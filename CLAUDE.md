@@ -265,8 +265,8 @@ release.
 
 - Phase 1 (DESIGN.md §9). The spikes' screens (Library: scan counts; Playlists: login and
   App Remote Test) are replaced as the real screens come.
-- Whether the hand-over on Spotify's "speed 0" (1 s before the stated end) cuts the song's
-  last second: the owner listens (DESIGN.md §6.1).
+- The hand-over on Spotify's "speed 0" (1 s before the stated end) sounded clean with one
+  song; try songs that end loud, without a fade, in phase 3 (DESIGN.md §6.1).
 - The Playlists tab's login spike moves to Settings → Spotify in phase 2 (tokens stored
   encrypted then; now in memory only).
 - The Library tab's spike screen is replaced by the real library in phase 1.

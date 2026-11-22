@@ -371,8 +371,9 @@ commands are acknowledged in 15–80 ms (pause up to 300 ms); a song plays 140�
   speed 0 within 2 s of the end, or no track / another song with at most 15 s left → ended;
   more left → the user's choice, and the app lets go.
 - **Hand-over Spotify → Spotify** by `play(next)` on the detected end: the next song played
-  175–242 ms after the detection, which itself comes about 1 s before the stated end. Whether
-  that cuts the last second off is for the owner's ears (open).
+  175–242 ms after the detection, which itself comes about 1 s before the stated end. To the
+  owner's ears the song ended cleanly, nothing cut (one song tried; listen again with songs
+  that end loud, without a fade, in phase 3).
 - Ours paused and resumed: no end detected. Another song chosen in the Spotify app with
   127 s left: the user's choice. With the app in the background or the phone locked, events
   kept coming and the hand-over ran (the process was alive; the real app keeps it alive with
