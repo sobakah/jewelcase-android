@@ -8,6 +8,8 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
 
 ### Added
 
+- **Shuffle Whole Albums** (Settings → Playback): shuffle plays albums in random order, each
+  from start to end, as on the desktop.
 - **App Icon** (Settings → Appearance): the nine discs of the desktop's app icons, as on the
   desktop; *Water Slide* by default.
 - **More in the song menus**, as on the desktop: **Go to Album** and **Go to Artist** (your

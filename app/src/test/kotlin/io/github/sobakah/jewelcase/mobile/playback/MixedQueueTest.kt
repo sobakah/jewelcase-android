@@ -275,6 +275,31 @@ class MixedQueueTest {
     }
 
     @Test
+    fun shufflingWholeAlbumsKeepsEachInOrderAndThePlayingOneFinishesFirst() {
+        val order = listOf("A/1", "A/2", "A/3", "B/1", "B/2", "B/3", "C/1", "solo")
+        queue.albumOf = { it.substringBefore('/', "").ifEmpty { null } }
+        repeat(20) {
+            queue.setItems(order, 1, 0)
+            queue.setShuffle(true)
+            val shuffled = queue.items.map { it.item }
+            assertEquals(listOf("A/2", "A/3"), shuffled.take(2))
+            assertEquals(order.toSet(), shuffled.toSet())
+            // B's songs together and in order; A/1 (before the song that played) on its own.
+            val b = shuffled.indexOf("B/1")
+            assertEquals(listOf("B/1", "B/2", "B/3"), shuffled.subList(b, b + 3))
+            queue.setShuffle(false)
+            assertEquals(order, queue.items.map { it.item })
+        }
+        // Songs ↔ albums while shuffled: shuffled again the new way, the current song first.
+        queue.setShuffle(true)
+        queue.albumOf = null
+        queue.reshuffle()
+        assertEquals("A/2", queue.items[0].item)
+        queue.setShuffle(false)
+        assertEquals(order, queue.items.map { it.item })
+    }
+
+    @Test
     fun repeatOneLinesUpTheSameSongAndTheEndStops() {
         start("a")
         assertEquals("local load a at 0, next null", calls.first())

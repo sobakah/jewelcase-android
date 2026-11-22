@@ -50,7 +50,9 @@ interface SpotifySide {
  *   itself; going the other way, ExoPlayer is stopped first, so it gives the focus up and its
  *   loss is never taken for the user's pause.
  * - Shuffle reorders the list (the current song first, the rest at random) and turning it off
- *   restores the order; the list is always the play order.
+ *   restores the order; the list is always the play order. With [albumOf] set (*Shuffle Whole
+ *   Albums*, Jewelcase's `shuffle-albums`) the albums come in random order, each in its order,
+ *   the rest of the playing album first.
  */
 class MixedQueue<T>(
     private val local: LocalSide<T>,
@@ -67,6 +69,12 @@ class MixedQueue<T>(
     class Entry<T>(val uid: Long, val item: T)
 
     enum class Phase { Idle, Buffering, Ready, Ended }
+
+    /**
+     * An entry's album, for shuffling whole albums; `null` shuffles songs. Changing it while
+     * shuffled: [reshuffle].
+     */
+    var albumOf: ((T) -> String?)? = null
 
     /** After every change (MixedPlayer's `invalidateState`). */
     var onChange: () -> Unit = {}
@@ -598,14 +606,50 @@ class MixedQueue<T>(
         }
     }
 
+    /** Shuffle again, the way [albumOf] says now (songs ↔ albums while shuffled, as on the desktop). */
+    fun reshuffle() {
+        if (!shuffled) return
+        setShuffle(false)
+        setShuffle(true)
+    }
+
     private fun shuffleKeepingCurrent() {
         original = entries.mapTo(mutableListOf()) { it.uid }
         val first = current
-        val rest = entries.filter { it !== first }.shuffled(random)
+        val albumOf = albumOf
+        val rest = if (albumOf == null) {
+            entries.filter { it !== first }.shuffled(random)
+        } else {
+            albumsShuffled(first, albumOf)
+        }
         entries.clear()
         first?.let { entries += it }
         entries += rest
         index = if (first != null) 0 else -1
+    }
+
+    /**
+     * The entries but [first] as whole albums in random order, each in the list's order: the
+     * playing album's songs after [first] lead, its songs before [first] are an album of their
+     * own. Songs without an album are one each.
+     */
+    private fun albumsShuffled(first: Entry<T>?, albumOf: (T) -> String?): List<Entry<T>> {
+        val playing = first?.let { albumOf(it.item) }
+        val firstAt = entries.indexOf(first)
+        val groups = linkedMapOf<Any, MutableList<Entry<T>>>()
+        val leadKey = Any()
+        entries.forEachIndexed { at, entry ->
+            if (entry === first) return@forEachIndexed
+            val album = albumOf(entry.item)
+            val key: Any = when {
+                album == null -> entry
+                album == playing && at > firstAt -> leadKey
+                else -> album
+            }
+            groups.getOrPut(key) { mutableListOf() } += entry
+        }
+        val lead = groups.remove(leadKey).orEmpty()
+        return lead + groups.values.shuffled(random).flatten()
     }
 
     private fun leaveStream() {

@@ -50,7 +50,9 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.Player
+import io.github.sobakah.jewelcase.mobile.JewelcaseApplication
 import io.github.sobakah.jewelcase.mobile.R
 import io.github.sobakah.jewelcase.mobile.matching.Source
 import io.github.sobakah.jewelcase.mobile.playback.PlayerConnection
@@ -75,6 +77,8 @@ fun FullPlayer(
 ) {
     val song = state.current ?: return
     var queueOpen by rememberSaveable { mutableStateOf(false) }
+    val settings = (LocalContext.current.applicationContext as JewelcaseApplication).container.settings
+    val shuffleAlbums by settings.shuffleAlbums.collectAsStateWithLifecycle(false)
     // While the thumb is dragged, the bar shows where it is, not where the song is.
     var dragging by remember { mutableStateOf<Float?>(null) }
 
@@ -148,7 +152,7 @@ fun FullPlayer(
                     Spacer(Modifier.weight(1f))
                     Text("−" + formatDuration(state.durationMs - shownMs), style = MaterialTheme.typography.labelMedium)
                 }
-                Controls(state, player)
+                Controls(state, player, shuffleAlbums)
                 PlayerToolbar(
                     lyricsOpen = lyricsOpen,
                     onLyricsOpen = onLyricsOpen,
@@ -268,7 +272,7 @@ private fun PlayerNotes(state: PlayerConnection.State, song: PlayerConnection.So
 }
 
 @Composable
-private fun Controls(state: PlayerConnection.State, player: PlayerConnection) {
+private fun Controls(state: PlayerConnection.State, player: PlayerConnection, shuffleAlbums: Boolean) {
     Row(
         horizontalArrangement = Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.CenterVertically,
@@ -277,7 +281,13 @@ private fun Controls(state: PlayerConnection.State, player: PlayerConnection) {
         IconToggleButton(checked = state.shuffle, onCheckedChange = { player.toggleShuffle() }) {
             Icon(
                 painterResource(R.drawable.ic_shuffle),
-                stringResource(if (state.shuffle) R.string.player_shuffle_on else R.string.player_shuffle_off)
+                stringResource(
+                    when {
+                        !state.shuffle -> R.string.player_shuffle_off
+                        shuffleAlbums -> R.string.player_shuffle_albums
+                        else -> R.string.player_shuffle_on
+                    }
+                )
             )
         }
         IconButton(onClick = { player.previous() }, modifier = Modifier.size(56.dp)) {

@@ -523,7 +523,12 @@ to play, holds commands until then, passes every state to `EndDetector` through 
   with *Play on This Phone* (App Remote's `connectSwitchToLocalDevice`).
 - Shuffle reorders the list (the current song first, the rest at random; off restores the
   order), because `SimpleBasePlayer` has no shuffle order of its own; the list is always the
-  play order, so the queue sheet can be rearranged while shuffled.
+  play order, so the queue sheet can be rearranged while shuffled. *Shuffle Whole Albums*
+  (Settings → Playback, off; Jewelcase's `shuffle-albums`): the albums in random order, each in
+  its order, the rest of the playing album first, songs before the current one of its album as
+  an album of their own (an album is its title and album artist, so a Spotify song and a file
+  of the same album are two albums). Switching while shuffled shuffles again; the shuffle
+  button says *Shuffle: Songs* or *Shuffle: Albums*.
 - Tested: `MixedQueueTest` (14 sequences), `MixedPlayerTest` on the emulator (a real ExoPlayer
   with the one-second test files and a fake Spotify side answering as the phone did:
   file → Spotify → Spotify → file to the end). By hand on the emulator (no Spotify app there):

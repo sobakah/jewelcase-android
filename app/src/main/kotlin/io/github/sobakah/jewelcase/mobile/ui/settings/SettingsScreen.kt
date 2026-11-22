@@ -128,6 +128,7 @@ fun SettingsScreen(onClose: () -> Unit, viewModel: SettingsViewModel = viewModel
     val folder by viewModel.folder.collectAsStateWithLifecycle()
     val replayGain by viewModel.replayGain.collectAsStateWithLifecycle()
     val restoreQueue by viewModel.restoreQueue.collectAsStateWithLifecycle()
+    val shuffleAlbums by viewModel.settings.shuffleAlbums.collectAsStateWithLifecycle(false)
     val songs by viewModel.songs.collectAsStateWithLifecycle()
     val scan by viewModel.library.state.collectAsStateWithLifecycle()
     val account by viewModel.account.state.collectAsStateWithLifecycle()
@@ -223,6 +224,18 @@ fun SettingsScreen(onClose: () -> Unit, viewModel: SettingsViewModel = viewModel
                     },
                     modifier = Modifier.clickable { scope.launch { viewModel.settings.setRestoreQueue(!restoreQueue) } }
                 ) { Text(stringResource(R.string.settings_restore_queue)) }
+                ListItem(
+                    supportingContent = { Text(stringResource(R.string.settings_shuffle_albums_body)) },
+                    trailingContent = {
+                        Switch(
+                            checked = shuffleAlbums,
+                            onCheckedChange = { on -> scope.launch { viewModel.settings.setShuffleAlbums(on) } }
+                        )
+                    },
+                    modifier = Modifier.clickable {
+                        scope.launch { viewModel.settings.setShuffleAlbums(!shuffleAlbums) }
+                    }
+                ) { Text(stringResource(R.string.settings_shuffle_albums)) }
 
                 Section(R.string.settings_lyrics)
                 ListItem(

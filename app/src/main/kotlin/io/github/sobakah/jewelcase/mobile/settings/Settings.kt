@@ -42,6 +42,13 @@ class Settings(private val context: Context) {
         context.dataStore.edit { it[REPLAY_GAIN] = mode.key }
     }
 
+    /** *Shuffle Whole Albums* (Jewelcase's `shuffle-albums`, off): albums in random order, each in order. */
+    val shuffleAlbums: Flow<Boolean> = context.dataStore.data.map { it[SHUFFLE_ALBUMS] ?: false }
+
+    suspend fun setShuffleAlbums(on: Boolean) {
+        context.dataStore.edit { it[SHUFFLE_ALBUMS] = on }
+    }
+
     /** Restore the queue at start, paused where it was (on by default). */
     val restoreQueue: Flow<Boolean> = context.dataStore.data.map { it[RESTORE_QUEUE] ?: true }
 
@@ -212,6 +219,7 @@ class Settings(private val context: Context) {
         val MUSIC_FOLDER = stringPreferencesKey("music_folder")
         val REPLAY_GAIN = stringPreferencesKey("replay_gain")
         val RESTORE_QUEUE = booleanPreferencesKey("restore_queue")
+        val SHUFFLE_ALBUMS = booleanPreferencesKey("shuffle_albums")
         val SPOTIFY_USER_ID = stringPreferencesKey("spotify_user_id")
         val SPOTIFY_USER_NAME = stringPreferencesKey("spotify_user_name")
         val SPOTIFY_LAST_SYNC = longPreferencesKey("spotify_last_sync")

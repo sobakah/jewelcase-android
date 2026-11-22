@@ -12,7 +12,10 @@
     <string name="player_next">Next</string>
     <string name="player_previous">Previous</string>
     <string name="player_shuffle_off">Shuffle: Off</string>
-    <string name="player_shuffle_on">Shuffle: On</string>
+    <string name="player_shuffle_on">Shuffle: Songs</string>
+    <string name="player_shuffle_albums">Shuffle: Albums</string>
+    <string name="settings_shuffle_albums">Shuffle Whole Albums</string>
+    <string name="settings_shuffle_albums_body">Shuffle plays albums in random order, each from start to end</string>
     <string name="player_repeat_off">Repeat: Off</string>
     <string name="player_repeat_all">Repeat: All</string>
     <string name="player_repeat_one">Repeat: One</string>

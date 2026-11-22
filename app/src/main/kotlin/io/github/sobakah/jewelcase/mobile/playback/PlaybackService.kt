@@ -78,6 +78,12 @@ class PlaybackService : MediaSessionService() {
                 applyReplayGain()
             }
         }
+        scope.launch {
+            container.settings.shuffleAlbums.collect { on ->
+                player.queue.albumOf = if (on) ::albumKey else null
+                player.queue.reshuffle()
+            }
+        }
         scope.launch { restoreQueue() }
         scope.launch {
             // Where it is, every few seconds while playing, so a restart comes back close.
@@ -286,4 +292,12 @@ class PlaybackService : MediaSessionService() {
             repeatMode = state?.repeatMode ?: Player.REPEAT_MODE_OFF
         )
     }
+}
+
+/** A queue entry's album for *Shuffle Whole Albums*: its title and album artist (else artist), case aside. */
+private fun albumKey(item: MediaItem): String? {
+    val metadata = item.mediaMetadata
+    val album = metadata.albumTitle?.toString()?.lowercase()?.ifBlank { null } ?: return null
+    val artist = (metadata.albumArtist ?: metadata.artist)?.toString()?.lowercase().orEmpty()
+    return "$artist\u0000$album"
 }
