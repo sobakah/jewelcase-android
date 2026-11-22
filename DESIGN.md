@@ -950,6 +950,10 @@ Spotify) is the owner's call too; until then the phone runs the debug build.
 
 ## 11. Later, perhaps
 
+*The owner's list (2026-11-22), for after the desktop features below are built:* listening
+statistics, creating playlists, crossfade, syncing with the desktop Jewelcase (perhaps with
+the play statistics), a TalkBack pass; new releases of followed artists with low priority.
+
 - Editing Spotify playlists (add a song from the library or a search, remove, reorder) with
   Jewelcase's sync model (CONCEPT.md §9.6).
 - Local playlists, and mixed ones.
