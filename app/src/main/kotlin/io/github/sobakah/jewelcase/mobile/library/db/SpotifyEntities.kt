@@ -93,3 +93,18 @@ data class MbReleaseEntity(
  */
 @Entity(tableName = "mb_isrc", primaryKeys = ["releaseId", "disc", "number", "isrc"])
 data class MbIsrcEntity(val releaseId: String, val disc: Int, val number: Int, val isrc: String)
+
+/**
+ * What LRCLIB answered for a Spotify song (DESIGN.md §8), kept so it's asked once: the lyrics,
+ * or that it had none ([found] false, asked again after 30 days).
+ */
+@Entity(tableName = "online_lyrics")
+data class OnlineLyricsEntity(
+    @PrimaryKey val uri: String,
+    /** When LRCLIB was asked (Unix ms). */
+    val checked: Long,
+    val found: Boolean,
+    val synced: String?,
+    val plain: String?,
+    val instrumental: Boolean
+)

@@ -27,6 +27,17 @@
     <string name="player_playing_in_spotify_body">You chose another song in the Spotify app. Play goes back to this queue.</string>
     <string name="player_playing_on">Playing on %1$s</string>
     <string name="player_play_on_this_phone">Play on This Phone</string>
+    <string name="player_lyrics">Lyrics</string>
+
+    <!-- Lyrics (DESIGN.md §8); the source labels are Jewelcase's -->
+    <string name="lyrics_source_in_the_file">In the File</string>
+    <string name="lyrics_source_lrc_file">LRC File</string>
+    <string name="lyrics_source_text_file">Text File</string>
+    <string name="lyrics_source_lrclib">LRCLIB</string>
+    <string name="lyrics_instrumental">Instrumental</string>
+    <string name="lyrics_none">No lyrics in this song\'s file.</string>
+    <string name="lyrics_none_lrclib">LRCLIB has no lyrics for this song.</string>
+    <string name="lyrics_spotify_not_asked">Lyrics for Spotify songs come from LRCLIB, with Online and Lyrics From LRCLIB on in Settings.</string>
     <string name="album_play">Play</string>
     <string name="album_shuffle">Shuffle</string>
 
@@ -104,8 +115,8 @@
     <string name="sync_offline">Spotify can\'t be reached. The playlists are from the last time.</string>
     <string name="sync_rate_limited">Spotify asks to wait until %1$s before reading again.</string>
     <string name="sync_failed">Reading Spotify failed: %1$s</string>
-    <string name="online_question_title">Find ISRCs Online?</string>
-    <string name="online_question_body">Most of your songs carry no ISRC, the code that matches them to Spotify\'s for sure. Jewelcase can ask MusicBrainz for them, once per album. Nothing about you is sent.</string>
+    <string name="online_question_title">Look Things Up Online?</string>
+    <string name="online_question_body">Most of your songs carry no ISRC, the code that matches them to Spotify\'s for sure. Jewelcase can ask MusicBrainz for them, once per album, and LRCLIB for the lyrics of Spotify songs. Nothing about you is sent.</string>
     <string name="online_not_now">Not Now</string>
     <string name="online_turn_on">Turn On</string>
 
@@ -146,8 +157,15 @@
     <string name="spotify_error_offline">The Spotify app is offline.</string>
     <string name="spotify_error_other">Spotify couldn\'t play it: %1$s</string>
     <string name="settings_online">Online</string>
-    <string name="settings_online_lookups">Look Up ISRCs Online</string>
-    <string name="settings_online_body">Asks MusicBrainz for the ISRCs of your albums, so more Spotify songs play from your files</string>
+    <string name="settings_online_lookups">Look Up ISRCs and Lyrics Online</string>
+    <string name="settings_online_body">Asks MusicBrainz for the ISRCs of your albums, so more Spotify songs play from your files, and LRCLIB for the lyrics of Spotify songs</string>
+    <string name="settings_lyrics">Lyrics</string>
+    <string name="settings_lyrics_layout">Lyrics Layout</string>
+    <string name="lyrics_layout_original_top">Original on Top</string>
+    <string name="lyrics_layout_romanization_top">Romanization on Top</string>
+    <string name="lyrics_layout_original_only">Original Only</string>
+    <string name="settings_lyrics_lrclib">Lyrics From LRCLIB</string>
+    <string name="settings_lyrics_lrclib_body">For Spotify songs, while their lyrics are shown; with Online on</string>
 
     <string name="library_empty_title">No Music Folder</string>
     <string name="library_empty_body">Choose the folder your music is in. Jewelcase only reads it.</string>

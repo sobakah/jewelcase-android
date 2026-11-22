@@ -25,6 +25,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -48,9 +49,19 @@ import io.github.sobakah.jewelcase.mobile.ui.components.SourceBadge
 import io.github.sobakah.jewelcase.mobile.ui.components.formatDuration
 import io.github.sobakah.jewelcase.mobile.ui.covers.Cover
 
-/** The full player (DESIGN.md §7.3): cover, title, seek bar, the controls, the queue. */
+/**
+ * The full player (DESIGN.md §7.3): cover, title, seek bar, the controls, the queue; with the
+ * lyrics on, the cover shrinks to a header and the lyrics take its place.
+ */
 @Composable
-fun FullPlayer(state: PlayerConnection.State, player: PlayerConnection, onClose: () -> Unit) {
+fun FullPlayer(
+    state: PlayerConnection.State,
+    player: PlayerConnection,
+    onClose: () -> Unit,
+    /** Kept by the caller, so the player opens again as it was left. */
+    lyricsOpen: Boolean,
+    onLyricsOpen: (Boolean) -> Unit
+) {
     val song = state.current ?: return
     var queueOpen by rememberSaveable { mutableStateOf(false) }
     // While the thumb is dragged, the bar shows where it is, not where the song is.
@@ -73,30 +84,27 @@ fun FullPlayer(state: PlayerConnection.State, player: PlayerConnection, onClose:
                 )
                 Spacer(Modifier.size(48.dp))
             }
-            Spacer(Modifier.weight(1f))
-            Cover(
-                song.coverKey,
-                RoundedCornerShape(28.dp),
-                Modifier.widthIn(max = 400.dp).fillMaxWidth().aspectRatio(1f),
-                imageUrl = song.imageUrl
-            )
-            Spacer(Modifier.weight(1f))
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    song.title,
-                    style = MaterialTheme.typography.headlineSmallEmphasized,
-                    maxLines = 1,
-                    modifier = Modifier.weight(1f).basicMarquee()
+            if (lyricsOpen) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)
+                ) {
+                    Cover(song.coverKey, RoundedCornerShape(12.dp), Modifier.size(64.dp), imageUrl = song.imageUrl)
+                    Column(Modifier.weight(1f)) { TitleAndArtist(song) }
+                }
+                LyricsView(song, state.positionMs, onSeek = player::seekTo, modifier = Modifier.weight(1f))
+            } else {
+                Spacer(Modifier.weight(1f))
+                Cover(
+                    song.coverKey,
+                    RoundedCornerShape(28.dp),
+                    Modifier.widthIn(max = 400.dp).fillMaxWidth().aspectRatio(1f),
+                    imageUrl = song.imageUrl
                 )
-                if (song.isStream) SourceBadge(Source.Spotify(pinned = false), Modifier.size(20.dp))
+                Spacer(Modifier.weight(1f))
+                TitleAndArtist(song)
             }
-            Text(
-                listOfNotNull(song.artist, song.album).joinToString(" · "),
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                modifier = Modifier.fillMaxWidth().basicMarquee()
-            )
             PlayerNotes(state, song, onPlayOnThisPhone = player::playOnThisPhone)
             val duration = state.durationMs.coerceAtLeast(1)
             val fraction = dragging ?: (state.positionMs.toFloat() / duration).coerceIn(0f, 1f)
@@ -121,13 +129,42 @@ fun FullPlayer(state: PlayerConnection.State, player: PlayerConnection, onClose:
                 Text("−" + formatDuration(state.durationMs - shownMs), style = MaterialTheme.typography.labelMedium)
             }
             Controls(state, player)
-            FilledTonalButton(onClick = { queueOpen = true }, modifier = Modifier.padding(vertical = 16.dp)) {
-                Icon(painterResource(R.drawable.ic_queue_music), contentDescription = null)
-                Text(stringResource(R.string.player_queue), modifier = Modifier.padding(start = 8.dp))
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.padding(vertical = 16.dp)
+            ) {
+                ToggleButton(checked = lyricsOpen, onCheckedChange = onLyricsOpen) {
+                    Icon(painterResource(R.drawable.ic_lyrics), contentDescription = null)
+                    Text(stringResource(R.string.player_lyrics), modifier = Modifier.padding(start = 8.dp))
+                }
+                FilledTonalButton(onClick = { queueOpen = true }) {
+                    Icon(painterResource(R.drawable.ic_queue_music), contentDescription = null)
+                    Text(stringResource(R.string.player_queue), modifier = Modifier.padding(start = 8.dp))
+                }
             }
         }
     }
     if (queueOpen) QueueSheet(state, player, onDismiss = { queueOpen = false })
+}
+
+@Composable
+private fun TitleAndArtist(song: PlayerConnection.Song) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            song.title,
+            style = MaterialTheme.typography.headlineSmallEmphasized,
+            maxLines = 1,
+            modifier = Modifier.weight(1f).basicMarquee()
+        )
+        if (song.isStream) SourceBadge(Source.Spotify(pinned = false), Modifier.size(20.dp))
+    }
+    Text(
+        listOfNotNull(song.artist, song.album).joinToString(" · "),
+        style = MaterialTheme.typography.titleMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 1,
+        modifier = Modifier.fillMaxWidth().basicMarquee()
+    )
 }
 
 /**

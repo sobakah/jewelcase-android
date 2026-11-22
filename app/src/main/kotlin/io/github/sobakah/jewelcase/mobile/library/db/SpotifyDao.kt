@@ -220,6 +220,14 @@ interface SpotifyDao {
     )
     fun searchSongs(query: String): Flow<List<SongChoiceRow>>
 
+    // LRCLIB (DESIGN.md §8) ------------------------------------------------------------------
+
+    @Query("SELECT * FROM online_lyrics WHERE uri = :uri")
+    suspend fun onlineLyrics(uri: String): OnlineLyricsEntity?
+
+    @Upsert
+    suspend fun saveOnlineLyrics(lyrics: OnlineLyricsEntity)
+
     // MusicBrainz ISRCs (DESIGN.md §5.4) --------------------------------------------------
 
     /** Releases with songs lacking an ISRC, not looked up since [since] (Unix ms). */

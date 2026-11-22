@@ -119,7 +119,23 @@ class Settings(private val context: Context) {
         }
     }
 
+    /** Which of a dual line is large (Jewelcase's `lyrics-layout`). */
+    val lyricsLayout: Flow<LyricsLayout> = context.dataStore.data.map { LyricsLayout.fromKey(it[LYRICS_LAYOUT]) }
+
+    suspend fun setLyricsLayout(layout: LyricsLayout) {
+        context.dataStore.edit { it[LYRICS_LAYOUT] = layout.key }
+    }
+
+    /** Lyrics from LRCLIB for Spotify songs (Jewelcase's `lyrics-lrclib`, on); with *Online* on. */
+    val lyricsLrclib: Flow<Boolean> = context.dataStore.data.map { it[LYRICS_LRCLIB] ?: true }
+
+    suspend fun setLyricsLrclib(on: Boolean) {
+        context.dataStore.edit { it[LYRICS_LRCLIB] = on }
+    }
+
     private companion object {
+        val LYRICS_LAYOUT = stringPreferencesKey("lyrics_layout")
+        val LYRICS_LRCLIB = booleanPreferencesKey("lyrics_lrclib")
         val SPOTIFY_CLIENT_ID = stringPreferencesKey("spotify_client_id")
         val MUSIC_FOLDER = stringPreferencesKey("music_folder")
         val REPLAY_GAIN = stringPreferencesKey("replay_gain")
@@ -131,5 +147,17 @@ class Settings(private val context: Context) {
         val SPOTIFY_SCOPES = stringSetPreferencesKey("spotify_scopes")
         val ONLINE_LOOKUPS = booleanPreferencesKey("online_lookups")
         val LIBRARY_ONLY = stringSetPreferencesKey("library_only_playlists")
+    }
+}
+
+/** Dual-line lyrics: which line is large, or the original only (Jewelcase's `lyrics-layout`). */
+enum class LyricsLayout(val key: String) {
+    OriginalTop("original-top"),
+    RomanizationTop("romanization-top"),
+    OriginalOnly("original-only")
+    ;
+
+    companion object {
+        fun fromKey(key: String?) = entries.firstOrNull { it.key == key } ?: OriginalTop
     }
 }

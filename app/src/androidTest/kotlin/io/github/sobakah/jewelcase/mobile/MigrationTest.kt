@@ -142,11 +142,28 @@ class MigrationTest {
         }
     }
 
+    @Test
+    fun version6To7AddsTheLrclibCache() {
+        helper.createDatabase(DB7, 6).use { db ->
+            db.execSQL(
+                "INSERT INTO queue_entry (position, kind, localTrackId, spotifyUri, origin) VALUES (0, 'local', 7, NULL, NULL)"
+            )
+        }
+        helper.runMigrationsAndValidate(DB7, 7, true).use { db ->
+            db.execSQL("INSERT INTO online_lyrics VALUES ('spotify:track:x', 1, 1, '[00:01.00]Hi', 'Hi', 0)")
+            db.query("SELECT COUNT(*) FROM queue_entry").use {
+                it.moveToFirst()
+                assertEquals(1, it.getInt(0))
+            }
+        }
+    }
+
     private companion object {
         const val DB = "migration-test"
         const val DB3 = "migration-test-3"
         const val DB4 = "migration-test-4"
         const val DB5 = "migration-test-5"
         const val DB6 = "migration-test-6"
+        const val DB7 = "migration-test-7"
     }
 }

@@ -8,6 +8,12 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
 
 ### Added
 
+- **Lyrics** in the player: synced lines that follow the song, the current one large; tap a
+  line to go there. Lyrics come from your files (tags, `.lrc` and `.txt` files), with the
+  romanization line under (or over) the original where the lyrics have one. Spotify songs get
+  their lyrics from LRCLIB, while the lyrics are on screen, with *Online* on.
+- Settings → Lyrics: **Lyrics Layout** (*Original on Top*, *Romanization on Top*, *Original
+  Only*) and **Lyrics From LRCLIB**.
 - **Spotify songs play in the queue**: playlists, Liked Songs and search results play as one
   queue, your files where you have them and the rest through the Spotify app, controlled from
   Jewelcase Mobile (also from the notification, the lock screen and headphones). Choosing

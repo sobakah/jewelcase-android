@@ -8,7 +8,8 @@ decision). Kotlin, Jetpack Compose with Material 3 Expressive, Media3, Room; a R
 (UniFFI) with code copied from Jewelcase for tags, matching and lyrics. User docs:
 [README.md](README.md); the design and its reasons: [DESIGN.md](DESIGN.md).
 
-**State (2026-11-22): phases 0 to 3 done and tried on the phone. Next: phase 4 (lyrics).** Phase 0: the toolchain and three
+**State (2026-11-22): phases 0 to 3 done and tried on the phone; phase 4 (lyrics) built and
+tried on the emulator, not yet on the phone.** Phase 0: the toolchain and three
 spikes (tags through UniFFI, the PKCE login, App Remote; the App Remote spike's code is in git
 history, its `EndDetector` stays for phase 3). Phase 1: the library (kept folder, incremental
 scan into Room, Jewelcase's album and artist model in Rust), its screens, Settings, and the
@@ -17,8 +18,10 @@ Settings → Spotify (encrypted tokens), the sync (snapshots, request counts), J
 matching in Rust, MusicBrainz ISRCs, the Playlists tab and playlist page with badges, the
 *Likely* sheet and per-song choices. Phase 3: the mixed queue (`MixedQueue`, `MixedPlayer`,
 App Remote in `SpotifyRemote`), the hand-overs, the Spotify app's choices, Connect (one
-`/me/player` request; scope added, so older logins *Connect Again*), the Search tab. DESIGN.md
-§9 has what's built and what's open.
+`/me/player` request; scope added, so older logins *Connect Again*), the Search tab. Phase 4:
+lyrics (Jewelcase's lyrics crate in `rust/src/lyrics/`, sidecars through SAF, LRCLIB with its
+cache, the player's lyrics view, Settings → Lyrics). DESIGN.md §9 has what's built and what's
+open.
 
 Jewelcase's repository (`../jewelcase`) is the reference for behaviour: `CONCEPT.md` §5
 (lyrics), §9.5–9.7 (Spotify playlists, matching, Soloist hand-over), and the code named in
@@ -128,23 +131,26 @@ Terms used in all seven:
 app/        the Android app (Kotlin, src/main/kotlin/io/github/sobakah/jewelcase/mobile/):
             ui/ (theme/, components/ (ItemMenu, SourceBadge), covers/ (Coil fetcher),
             PageNav (Navigation 3, all tabs), library/ (home, album, artist), playlists/
-            (tab, playlist page, sheets), search/, player/ (mini, full, queue sheet), settings/),
+            (tab, playlist page, sheets), search/, player/ (mini, full, lyrics, queue sheet),
+            settings/),
             library/ (MusicFolder: the SAF walk; Scanner; Library: folder and scans; db/: Room),
             playback/ (PlaybackService, MixedQueue: the queue and hand-over logic, MixedPlayer
             + ExoLocal: Media3's player over it, PlayerConnection, PlaybackStatus, ReplayGain,
             MediaIds), spotify/ (SpotifyAuth, SpotifyApi, KeystoreTokenStore, SpotifyAccount,
             SpotifySync, SpotifyPlaylists: the coordinator, SpotifyRemote: App Remote,
             EndDetector, SpotifySearch), matching/ (Matcher, Source,
-            MusicBrainz + IsrcLookup), settings/ (DataStore); planned: lyrics/;
+            MusicBrainz + IsrcLookup), lyrics/ (SongLyrics: sidecars and LyricsFinder,
+            Lrclib + SpotifyLyrics), settings/ (DataStore);
             src/debug/: the stand-in's network config; app/schemas/: Room's exported schemas
             (never edit a migration);
             app/libs/ holds the Spotify App Remote .aar (not on Maven; README.md there)
             build.gradle.kts also builds the Rust part: cargoNdk<Variant> (.so files) and
             uniffiBindings (Kotlin), both into app/build/generated/, nothing committed
 rust/       jewelcase-mobile-core: src/library/ mirrors Jewelcase's core/src/library/
-            (tags.rs, flac.rs, grouping.rs, titles.rs, artists.rs) and matching.rs, copied;
-            planned: lyrics. lib.rs is the UniFFI front (read_tags, read_cover, build_library,
-            album_folder, LibraryIndex, search_title); UPSTREAM.md names the Jewelcase commit
+            (tags.rs, flac.rs, grouping.rs, titles.rs, artists.rs), matching.rs and lyrics/
+            (Jewelcase's lyrics crate), copied. lib.rs is the UniFFI front (read_tags,
+            read_cover, build_library, album_folder, LibraryIndex, search_title, read_lyrics,
+            romanized_sidecar_name, online_lyrics); UPSTREAM.md names the Jewelcase commit
             each copied file came from and the differences. tests/data: generated media
 docs/       research notes
 tools/      env.sh and env.fish: the build environment (rustup's toolchain, SDK, Java 25);
@@ -309,8 +315,9 @@ release.
 
 ## Open items
 
-- Phase 4 (DESIGN.md §9): lyrics. Not tried in phase 3: the "Playing on …" line with Spotify
-  on a speaker or the desktop, and the gaps in milliseconds (they sounded clean).
+- Phase 4 on the phone with the owner: the owner's lyrics (nearly all synced and dual-line in
+  the tags, no sidecars), LRCLIB for Spotify songs. Then phase 5 (polish, release). Not tried
+  in phase 3: the gaps in milliseconds (they sounded clean).
 - No artist aliases on the phone (lyrembed's list): spelling differences make matches
   *Likely* only. A desktop sync (DESIGN.md §11) could bring the list.
 - The hand-over on Spotify's "speed 0" (1 s before the stated end) sounded clean with one

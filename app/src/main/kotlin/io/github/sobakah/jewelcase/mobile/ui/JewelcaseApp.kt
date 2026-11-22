@@ -79,6 +79,7 @@ fun JewelcaseApp() {
     val playerState by player.state.collectAsStateWithLifecycle()
     var current by rememberSaveable { mutableStateOf(Destination.Playlists) }
     var playerOpen by rememberSaveable { mutableStateOf(false) }
+    var lyricsOpen by rememberSaveable { mutableStateOf(false) }
     var settingsOpen by rememberSaveable { mutableStateOf(false) }
     // How far the back gesture has pulled the full player down (0 to 1).
     var backProgress by remember { mutableFloatStateOf(0f) }
@@ -177,7 +178,13 @@ fun JewelcaseApp() {
                         scaleY = scale
                     }
                 ) {
-                    FullPlayer(playerState, player, onClose = { playerOpen = false })
+                    FullPlayer(
+                        playerState,
+                        player,
+                        onClose = { playerOpen = false },
+                        lyricsOpen = lyricsOpen,
+                        onLyricsOpen = { lyricsOpen = it }
+                    )
                 }
             }
         }

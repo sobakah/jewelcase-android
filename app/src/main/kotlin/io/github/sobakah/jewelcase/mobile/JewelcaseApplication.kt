@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.pm.ApplicationInfo
 import android.os.Build
 import android.util.Log
+import androidx.core.net.toUri
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
@@ -12,6 +13,11 @@ import coil3.PlatformContext
 import coil3.SingletonImageLoader
 import io.github.sobakah.jewelcase.mobile.library.Library
 import io.github.sobakah.jewelcase.mobile.library.db.LibraryDatabase
+import io.github.sobakah.jewelcase.mobile.lyrics.Lrclib
+import io.github.sobakah.jewelcase.mobile.lyrics.LyricsFinder
+import io.github.sobakah.jewelcase.mobile.lyrics.RoomOnlineLyricsStore
+import io.github.sobakah.jewelcase.mobile.lyrics.SafLyricsFolder
+import io.github.sobakah.jewelcase.mobile.lyrics.SpotifyLyrics
 import io.github.sobakah.jewelcase.mobile.matching.IsrcLookup
 import io.github.sobakah.jewelcase.mobile.matching.Matcher
 import io.github.sobakah.jewelcase.mobile.matching.MusicBrainz
@@ -93,6 +99,17 @@ class AppContainer(private val application: Application) {
     )
     val spotifyAccount = SpotifyAccount(spotifyAuth, tokens, settings, scope)
     private val musicBrainz = MusicBrainz(userAgent())
+    private val lrclib = Lrclib(userAgent())
+    val lyrics = LyricsFinder(
+        folder = { settings.musicFolder.first()?.let { SafLyricsFolder(application.contentResolver, it.toUri()) } },
+        track = { library.dao.tracksById(listOf(it)).firstOrNull() },
+        spotify = SpotifyLyrics(
+            lrclib,
+            RoomOnlineLyricsStore(spotifyDao),
+            enabled = { settings.onlineLookups.first() == true && settings.lyricsLrclib.first() },
+            log = { Log.i("JcLyrics", it) }
+        )
+    )
     val playlists = SpotifyPlaylists(
         scope,
         settings,
@@ -184,9 +201,10 @@ class AppContainer(private val application: Application) {
         spotifyAuth.apiBase = base
         spotifyApi.apiBase = base
         musicBrainz.base = base
+        lrclib.base = base
     }
 
-    /** MusicBrainz asks for the app, its version and where it's from; nothing about the user. */
+    /** MusicBrainz and LRCLIB ask for the app, its version and where it's from; nothing about the user. */
     private fun userAgent(): String {
         val version = application.packageManager.getPackageInfo(application.packageName, 0).versionName
         return "JewelcaseMobile/$version ( https://github.com/sobakah/jewelcase-android )"

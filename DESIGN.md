@@ -737,6 +737,29 @@ designing a tablet layout.
   kanji would come out as Chinese pinyin), so if added at all, Hangul and kana only, off by
   default, and marked "automatic". Ask the owner first.
 
+*As built (phase 4, 2026-11-22):* Jewelcase's `jewelcase-lyrics` crate copied into
+`rust/src/lyrics/` (`lrc.rs` unchanged; sidecars passed in as text, the file as an open file
+descriptor: `rust/UPSTREAM.md`); UniFFI: `read_lyrics`, `romanized_sidecar_name`,
+`online_lyrics`. `lyrics/SongLyrics`: a library song's sidecars are found in its folder through
+the Storage Access Framework (the path's folders walked from the music folder, a few queries,
+only for the song shown); `LyricsFinder` keeps the last 20 songs' lyrics in memory.
+`lyrics/Lrclib`: LRCLIB as Jewelcase asks it (`app/src/lrclib.rs`): only from the lyrics view,
+every answer kept in Room (`online_lyrics`, version 7), misses for 30 days, an hour's pause
+after a 429 or 5xx (`Retry-After` if longer), 10 minutes after a network error, one request at
+a time, once more without the album; *Online* (now the switch for MusicBrainz and LRCLIB, as
+Jewelcase's `online-metadata`) and *Lyrics From LRCLIB* (on) must both be on. The player's
+*Lyrics* button (a `ToggleButton` next to *Queue*, remembered while the app runs) shrinks the
+cover to a header; `ui/player/LyricsView`: the current line a third of the way down, large and
+emphasized, moved there with `animateScrollToItem`; past lines faded, coming ones dimmed, an
+empty line as ♪; a tap seeks (also for Spotify songs); a scroll by hand (touch input only, via
+nested scrolling) stops following for 3 s; plain lyrics scroll as text; *Instrumental*; the
+source label (*In the File*, *LRC File*, *Text File*, *LRCLIB*). Settings → Lyrics: *Lyrics
+Layout* (*Original on Top*, *Romanization on Top*, *Original Only*) and *Lyrics From LRCLIB*.
+The player's position updates every 100 ms. Tried on the emulator with generated songs (lyrics
+in the tags with romanization lines, a `.lrc` with a `.ja-Latn.lrc`) and a stand-in LRCLIB;
+not yet on the phone. No romanization of its own (above). Not built: word-level highlighting
+(enhanced LRC; the word stamps are removed), a loading indicator.
+
 ## 9. Phases
 
 Each phase ends with something the owner can try on the phone, and a commit. These are
@@ -850,6 +873,8 @@ a tap plays from that row. Tried on the owner's phone (2026-11-22), as described
 
 **Phase 4: lyrics**: local sources, dual-line, the layout setting, LRCLIB, synced following
 for both players, tap to seek.
+
+*As built (2026-11-22):* all of the above (§8); not yet on the phone.
 
 **Phase 5: polish and release**: motion and shape details, the cover colour scheme, empty and
 error states, accessibility pass, release signing, the first release (§10).

@@ -44,8 +44,10 @@ class PlayerConnection(
 ) {
 
     data class Song(
-        /** Its index in the player's queue (not the play order when shuffled). */
+        /** Its index in the player's queue (the play order). */
         val index: Int,
+        /** "track:<id>@…" or "stream:<uri>@…" ([MediaIds]). */
+        val mediaId: String,
         val title: String,
         val artist: String?,
         val album: String?,
@@ -219,6 +221,7 @@ class PlayerConnection(
             val metadata = item.mediaMetadata
             Song(
                 index = index,
+                mediaId = item.mediaId,
                 title = metadata.title?.toString().orEmpty(),
                 artist = metadata.artist?.toString(),
                 album = metadata.albumTitle?.toString(),
@@ -249,7 +252,8 @@ class PlayerConnection(
         if (c.isPlaying) {
             ticker = scope.launch {
                 while (isActive) {
-                    delay(250)
+                    // Often enough for the lyrics to follow the song.
+                    delay(100)
                     _state.value = _state.value.copy(positionMs = c.currentPosition.coerceAtLeast(0))
                 }
             }

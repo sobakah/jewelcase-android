@@ -11,6 +11,7 @@ use std::path::PathBuf;
 use lofty::file::FileType;
 
 pub mod library;
+pub mod lyrics;
 pub mod matching;
 
 use library::tags::{self, TrackTags};
@@ -334,6 +335,116 @@ impl LibraryIndex {
 #[uniffi::export]
 pub fn search_title(title: String) -> String {
     matching::search_title(&title)
+}
+
+/// One line of lyrics: its time (synced lyrics), the original, and the romanization if any.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct LyricLine {
+    pub time_ms: Option<u64>,
+    pub primary: String,
+    pub secondary: Option<String>,
+}
+
+/// Where lyrics came from (the label beside them: *LRC File*, *Text File*, *In the File*, *LRCLIB*).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum LyricsSource {
+    LrcFile,
+    TextFile,
+    Embedded,
+    Online,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct SongLyrics {
+    pub lines: Vec<LyricLine>,
+    pub synced: bool,
+    /// At least one line has a romanization.
+    pub dual: bool,
+    pub source: LyricsSource,
+    /// The file's language tag, lowercase.
+    pub language: Option<String>,
+}
+
+/// A song's lyrics, or that it is an instrumental, or that there are none.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Enum)]
+pub enum LyricsResult {
+    Lyrics { lyrics: SongLyrics },
+    Instrumental,
+    NoLyrics,
+}
+
+impl From<lyrics::LyricsState> for LyricsResult {
+    fn from(state: lyrics::LyricsState) -> Self {
+        match state {
+            lyrics::LyricsState::Lyrics(l) => LyricsResult::Lyrics {
+                lyrics: SongLyrics {
+                    lines: l
+                        .lines
+                        .into_iter()
+                        .map(|line| LyricLine {
+                            time_ms: line.time_ms,
+                            primary: line.primary,
+                            secondary: line.secondary,
+                        })
+                        .collect(),
+                    synced: l.synced,
+                    dual: l.dual,
+                    source: match l.source {
+                        lyrics::Source::LrcFile => LyricsSource::LrcFile,
+                        lyrics::Source::TextFile => LyricsSource::TextFile,
+                        lyrics::Source::Embedded => LyricsSource::Embedded,
+                        lyrics::Source::Online => LyricsSource::Online,
+                    },
+                    language: l.language,
+                },
+            },
+            lyrics::LyricsState::Instrumental => LyricsResult::Instrumental,
+            lyrics::LyricsState::None => LyricsResult::NoLyrics,
+        }
+    }
+}
+
+/// The lyrics of the open file `fd` (it stays the caller's), in Jewelcase's order (CONCEPT.md
+/// §5): the `.lrc` sidecar, the tags (synced first), then plain text. The sidecars are read by
+/// the caller and passed as text (`romanized_lrc`: the one [`romanized_sidecar_name`] picks).
+#[uniffi::export]
+pub fn read_lyrics(
+    fd: i32,
+    file_name: String,
+    lrc: Option<String>,
+    romanized_lrc: Option<String>,
+    txt: Option<String>,
+    title: Option<String>,
+) -> LyricsResult {
+    let sidecars = lyrics::Sidecars {
+        lrc,
+        romanized: romanized_lrc,
+        txt,
+    };
+    match duplicate(fd) {
+        Ok(mut file) => {
+            lyrics::load(&mut file, hint(&file_name), &sidecars, title.as_deref()).into()
+        }
+        Err(_) => LyricsResult::NoLyrics,
+    }
+}
+
+/// Which of `names` (the files in a song's folder) is the song's romanized `.lrc`:
+/// `Song.ja-Latn.lrc`, `Song.romaji.lrc` (Jewelcase's rule).
+#[uniffi::export]
+pub fn romanized_sidecar_name(song: String, names: Vec<String>) -> Option<String> {
+    lyrics::sources::romanized_sidecar_name(&song, names.iter().map(String::as_str))
+        .map(str::to_owned)
+}
+
+/// Lyrics from LRCLIB: the synced text if it has timestamps, else the plain one.
+#[uniffi::export]
+pub fn online_lyrics(
+    synced: Option<String>,
+    plain: Option<String>,
+    instrumental: bool,
+) -> LyricsResult {
+    lyrics::from_online(synced.as_deref(), plain.as_deref(), instrumental).into()
 }
 
 /// The folder a file's album lives in, below the music folder: its folder, or the parent of a

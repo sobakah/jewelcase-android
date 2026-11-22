@@ -51,6 +51,7 @@ import io.github.sobakah.jewelcase.mobile.JewelcaseApplication
 import io.github.sobakah.jewelcase.mobile.R
 import io.github.sobakah.jewelcase.mobile.library.Library
 import io.github.sobakah.jewelcase.mobile.playback.ReplayGainMode
+import io.github.sobakah.jewelcase.mobile.settings.LyricsLayout
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifyAuth
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -66,6 +67,9 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     val replayGain: StateFlow<ReplayGainMode> =
         settings.replayGain.stateIn(viewModelScope, SharingStarted.Eagerly, ReplayGainMode.Auto)
     val restoreQueue: StateFlow<Boolean> = settings.restoreQueue.stateIn(viewModelScope, SharingStarted.Eagerly, true)
+    val lyricsLayout: StateFlow<LyricsLayout> =
+        settings.lyricsLayout.stateIn(viewModelScope, SharingStarted.Eagerly, LyricsLayout.OriginalTop)
+    val lyricsLrclib: StateFlow<Boolean> = settings.lyricsLrclib.stateIn(viewModelScope, SharingStarted.Eagerly, true)
     val songs: StateFlow<Int> = library.dao.trackCount().stateIn(viewModelScope, SharingStarted.Eagerly, 0)
     val account = container.spotifyAccount
     val clientId: StateFlow<String?> = settings.spotifyClientId.stateIn(viewModelScope, SharingStarted.Eagerly, null)
@@ -112,6 +116,9 @@ fun SettingsScreen(onClose: () -> Unit, viewModel: SettingsViewModel = viewModel
     val online by viewModel.online.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     var choosingGain by rememberSaveable { mutableStateOf(false) }
+    var choosingLayout by rememberSaveable { mutableStateOf(false) }
+    val lyricsLayout by viewModel.lyricsLayout.collectAsStateWithLifecycle()
+    val lyricsLrclib by viewModel.lyricsLrclib.collectAsStateWithLifecycle()
     var editingClientId by rememberSaveable { mutableStateOf(false) }
     val chooseFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) viewModel.library.folderChosen(uri)
@@ -192,6 +199,22 @@ fun SettingsScreen(onClose: () -> Unit, viewModel: SettingsViewModel = viewModel
                     modifier = Modifier.clickable { scope.launch { viewModel.settings.setRestoreQueue(!restoreQueue) } }
                 ) { Text(stringResource(R.string.settings_restore_queue)) }
 
+                Section(R.string.settings_lyrics)
+                ListItem(
+                    supportingContent = { Text(stringResource(lyricsLayout.label())) },
+                    modifier = Modifier.clickable { choosingLayout = true }
+                ) { Text(stringResource(R.string.settings_lyrics_layout)) }
+                ListItem(
+                    supportingContent = { Text(stringResource(R.string.settings_lyrics_lrclib_body)) },
+                    trailingContent = {
+                        Switch(
+                            checked = lyricsLrclib,
+                            onCheckedChange = { on -> scope.launch { viewModel.settings.setLyricsLrclib(on) } }
+                        )
+                    },
+                    modifier = Modifier.clickable { scope.launch { viewModel.settings.setLyricsLrclib(!lyricsLrclib) } }
+                ) { Text(stringResource(R.string.settings_lyrics_lrclib)) }
+
                 Section(R.string.settings_online)
                 ListItem(
                     supportingContent = { Text(stringResource(R.string.settings_online_body)) },
@@ -217,34 +240,76 @@ fun SettingsScreen(onClose: () -> Unit, viewModel: SettingsViewModel = viewModel
     }
 
     if (choosingGain) {
-        AlertDialog(
-            onDismissRequest = { choosingGain = false },
-            title = { Text(stringResource(R.string.settings_replay_gain)) },
-            text = {
-                Column(Modifier.selectableGroup()) {
-                    ReplayGainMode.entries.forEach { mode ->
-                        ListItem(
-                            leadingContent = { RadioButton(selected = mode == replayGain, onClick = null) },
-                            // On the dialog's own surface, not a box of their own.
-                            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                            supportingContent = { Text(stringResource(mode.description())) },
-                            modifier = Modifier.fillMaxWidth().selectable(
-                                selected = mode == replayGain,
-                                role = Role.RadioButton,
-                                onClick = {
-                                    scope.launch { viewModel.settings.setReplayGain(mode) }
-                                    choosingGain = false
-                                }
-                            )
-                        ) { Text(stringResource(mode.label())) }
-                    }
-                }
+        ChoiceDialog(
+            R.string.settings_replay_gain,
+            ReplayGainMode.entries,
+            replayGain,
+            label = { it.label() },
+            description = { it.description() },
+            onChoose = { mode ->
+                scope.launch { viewModel.settings.setReplayGain(mode) }
+                choosingGain = false
             },
-            confirmButton = {
-                TextButton(onClick = { choosingGain = false }) { Text(stringResource(R.string.settings_close)) }
-            }
+            onDismiss = { choosingGain = false }
         )
     }
+
+    if (choosingLayout) {
+        ChoiceDialog(
+            R.string.settings_lyrics_layout,
+            LyricsLayout.entries,
+            lyricsLayout,
+            label = { it.label() },
+            onChoose = { layout ->
+                scope.launch { viewModel.settings.setLyricsLayout(layout) }
+                choosingLayout = false
+            },
+            onDismiss = { choosingLayout = false }
+        )
+    }
+}
+
+/** A setting's choices as radio buttons, one line each (with a description if given). */
+@Composable
+private fun <T> ChoiceDialog(
+    title: Int,
+    choices: List<T>,
+    selected: T,
+    label: (T) -> Int,
+    description: ((T) -> Int)? = null,
+    onChoose: (T) -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(title)) },
+        text = {
+            Column(Modifier.selectableGroup()) {
+                choices.forEach { choice ->
+                    ListItem(
+                        leadingContent = { RadioButton(selected = choice == selected, onClick = null) },
+                        // On the dialog's own surface, not a box of their own.
+                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                        supportingContent = description?.let { d -> { Text(stringResource(d(choice))) } },
+                        modifier = Modifier.fillMaxWidth().selectable(
+                            selected = choice == selected,
+                            role = Role.RadioButton,
+                            onClick = { onChoose(choice) }
+                        )
+                    ) { Text(stringResource(label(choice))) }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.settings_close)) }
+        }
+    )
+}
+
+private fun LyricsLayout.label() = when (this) {
+    LyricsLayout.OriginalTop -> R.string.lyrics_layout_original_top
+    LyricsLayout.RomanizationTop -> R.string.lyrics_layout_romanization_top
+    LyricsLayout.OriginalOnly -> R.string.lyrics_layout_original_only
 }
 
 @Composable

@@ -22,7 +22,9 @@ music player, made for Android in Google's Material design. It is not a copy of 
   If your files carry no ISRC, it can ask MusicBrainz for them (only if you allow it).
 - Browse your own albums and artists, and search them and Spotify in one place.
 - Show synced lyrics from your files (`.lrc` files and lyrics in the tags), with the original
-  and its romanization on two lines, and lyrics from LRCLIB for Spotify songs.
+  and its romanization on two lines, and lyrics from LRCLIB for Spotify songs (with *Online*
+  on in Settings; asked only while the lyrics are on screen). Romanizations come from your
+  files (lyrembed writes them); the phone doesn't make its own.
 
 ## What you'll need
 

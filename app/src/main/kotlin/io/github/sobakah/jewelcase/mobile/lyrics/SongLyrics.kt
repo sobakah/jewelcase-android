@@ -1,0 +1,149 @@
+package io.github.sobakah.jewelcase.mobile.lyrics
+
+import android.content.ContentResolver
+import android.net.Uri
+import android.provider.DocumentsContract
+import android.provider.DocumentsContract.Document
+import androidx.core.net.toUri
+import io.github.sobakah.jewelcase.mobile.core.LyricLine
+import io.github.sobakah.jewelcase.mobile.core.LyricsResult
+import io.github.sobakah.jewelcase.mobile.core.readLyrics
+import io.github.sobakah.jewelcase.mobile.core.romanizedSidecarName
+import io.github.sobakah.jewelcase.mobile.library.db.TrackEntity
+import io.github.sobakah.jewelcase.mobile.playback.MediaIds
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+/** A song's folder as far as lyrics go: its files, their text, the song's own lyrics. */
+interface LyricsFolder {
+    /** The files in [folderPath] (below the music folder, "" for its top): name → document URI. */
+    fun list(folderPath: String): Map<String, String>
+
+    fun readText(uri: String): String?
+
+    /** The file's lyrics (Rust `read_lyrics`), with the sidecars' text. */
+    fun readLyrics(
+        uri: String,
+        fileName: String,
+        lrc: String?,
+        romanized: String?,
+        txt: String?,
+        title: String?
+    ): LyricsResult
+}
+
+/**
+ * A library song's lyrics in Jewelcase's order (CONCEPT.md §5): `Song.lrc`, the tags, `Song.txt`,
+ * with the romanization from `Song.ja-Latn.lrc` / `Song.romaji.lrc` (Rust picks it by name).
+ */
+fun libraryLyrics(folder: LyricsFolder, relativePath: String, documentUri: String, title: String?): LyricsResult {
+    val folderPath = relativePath.substringBeforeLast('/', "")
+    val name = relativePath.substringAfterLast('/')
+    val stem = name.substringBeforeLast('.')
+    val files = folder.list(folderPath)
+    val text = { file: String? -> file?.let(files::get)?.let(folder::readText) }
+    return folder.readLyrics(
+        documentUri,
+        name,
+        lrc = text("$stem.lrc"),
+        romanized = text(romanizedSidecarName(name, files.keys.toList())),
+        txt = text("$stem.txt"),
+        title = title
+    )
+}
+
+/** The music folder through the Storage Access Framework (only reads). */
+class SafLyricsFolder(private val resolver: ContentResolver, private val treeUri: Uri) : LyricsFolder {
+    override fun list(folderPath: String): Map<String, String> {
+        var folderId = DocumentsContract.getTreeDocumentId(treeUri)
+        for (segment in folderPath.split('/').filter { it.isNotEmpty() }) {
+            folderId = children(folderId).entries.firstOrNull { it.key == segment }?.value ?: return emptyMap()
+        }
+        return children(folderId).mapValues { (_, id) ->
+            DocumentsContract.buildDocumentUriUsingTree(treeUri, id).toString()
+        }
+    }
+
+    /** Name → document ID. */
+    private fun children(folderId: String): Map<String, String> {
+        val uri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, folderId)
+        val found = mutableMapOf<String, String>()
+        resolver.query(uri, arrayOf(Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME), null, null, null)
+            ?.use { cursor ->
+                while (cursor.moveToNext()) {
+                    val name = cursor.getString(1) ?: continue
+                    found[name] = cursor.getString(0)
+                }
+            }
+        return found
+    }
+
+    override fun readText(uri: String): String? = runCatching {
+        resolver.openInputStream(uri.toUri())?.use { it.readBytes().decodeToString() }
+    }.getOrNull()
+
+    override fun readLyrics(
+        uri: String,
+        fileName: String,
+        lrc: String?,
+        romanized: String?,
+        txt: String?,
+        title: String?
+    ): LyricsResult = resolver.openFileDescriptor(uri.toUri(), "r")?.use {
+        readLyrics(it.fd, fileName, lrc, romanized, txt, title)
+    } ?: LyricsResult.NoLyrics
+}
+
+/** What the lyrics view needs to find a song's lyrics (from the player's state). */
+data class LyricsRequest(
+    val mediaId: String,
+    val title: String,
+    val artist: String?,
+    val album: String?,
+    val durationMs: Long
+)
+
+/**
+ * The lyrics of the song that plays (DESIGN.md §8): a library song's from its file and sidecars,
+ * a Spotify song's from LRCLIB. The last few are kept in memory.
+ */
+class LyricsFinder(
+    private val folder: suspend () -> LyricsFolder?,
+    private val track: suspend (Long) -> TrackEntity?,
+    private val spotify: SpotifyLyrics
+) {
+    private val recent = object : LinkedHashMap<String, LyricsResult>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, LyricsResult>?) = size > KEEP
+    }
+
+    /** `null`: nothing to show yet and nothing known (LRCLIB not asked: off, or waiting). */
+    suspend fun find(request: LyricsRequest): LyricsResult? {
+        synchronized(recent) { recent[request.mediaId] }?.let { return it }
+        val found = MediaIds.streamUri(request.mediaId)?.let { uri ->
+            spotify.lyrics(uri, request.title, request.artist.orEmpty(), request.album, request.durationMs)
+        } ?: MediaIds.parse(request.mediaId)?.let { parsed ->
+            val entity = track(parsed.trackId) ?: return null
+            val source = folder() ?: return null
+            withContext(Dispatchers.IO) {
+                libraryLyrics(source, entity.relativePath, entity.documentUri, entity.title)
+            }
+        } ?: return null
+        synchronized(recent) { recent[request.mediaId] = found }
+        return found
+    }
+
+    private companion object {
+        const val KEEP = 20
+    }
+}
+
+/** The line that is sung at [positionMs]: the last one that started; -1 before the first. */
+fun activeLine(lines: List<LyricLine>, positionMs: Long): Int {
+    var active = -1
+    for ((index, line) in lines.withIndex()) {
+        val time = line.timeMs?.toLong() ?: return -1
+        if (time > positionMs) break
+        active = index
+    }
+    return active
+}
