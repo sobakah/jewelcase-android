@@ -31,6 +31,9 @@ music player, made for Android in Google's Material design. It is not a copy of 
   Settings; spelt letter by letter, so 사랑해 shows as "salanghae" rather than lyrembed's
   "saranghae"; lines with kanji stay as they are).
 
+Settings → Appearance → *App Icon* picks the disc of the app icon, from the desktop's nine.
+Android removes a home screen shortcut when the icon changes; add it again from the app list.
+
 ## What you'll need
 
 - An Android 15 or newer phone (made for the Pixel 11 Pro).

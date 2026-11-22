@@ -6,15 +6,20 @@ import android.provider.DocumentsContract
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.browser.customtabs.CustomTabsIntent
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
@@ -35,15 +40,24 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.core.content.res.ResourcesCompat
+import androidx.core.graphics.drawable.toBitmap
 import androidx.core.net.toUri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -53,6 +67,8 @@ import io.github.sobakah.jewelcase.mobile.JewelcaseApplication
 import io.github.sobakah.jewelcase.mobile.R
 import io.github.sobakah.jewelcase.mobile.library.Library
 import io.github.sobakah.jewelcase.mobile.playback.ReplayGainMode
+import io.github.sobakah.jewelcase.mobile.settings.AppIcon
+import io.github.sobakah.jewelcase.mobile.settings.AppIcons
 import io.github.sobakah.jewelcase.mobile.settings.LyricsLayout
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifyAuth
 import kotlinx.coroutines.flow.SharingStarted
@@ -122,6 +138,7 @@ fun SettingsScreen(onClose: () -> Unit, viewModel: SettingsViewModel = viewModel
     var choosingGain by rememberSaveable { mutableStateOf(false) }
     var choosingLayout by rememberSaveable { mutableStateOf(false) }
     var showingLicences by rememberSaveable { mutableStateOf(false) }
+    var choosingIcon by rememberSaveable { mutableStateOf(false) }
     val lyricsLayout by viewModel.lyricsLayout.collectAsStateWithLifecycle()
     val lyricsLrclib by viewModel.lyricsLrclib.collectAsStateWithLifecycle()
     val lyricsRomanize by viewModel.lyricsRomanize.collectAsStateWithLifecycle()
@@ -130,6 +147,8 @@ fun SettingsScreen(onClose: () -> Unit, viewModel: SettingsViewModel = viewModel
         if (uri != null) viewModel.library.folderChosen(uri)
     }
     val context = LocalContext.current
+    val appIcons = remember(context) { AppIcons(context) }
+    var appIcon by remember { mutableStateOf(appIcons.current()) }
     val version = remember(context) {
         context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
     }
@@ -233,6 +252,13 @@ fun SettingsScreen(onClose: () -> Unit, viewModel: SettingsViewModel = viewModel
                     modifier = Modifier.clickable { scope.launch { viewModel.settings.setLyricsLrclib(!lyricsLrclib) } }
                 ) { Text(stringResource(R.string.settings_lyrics_lrclib)) }
 
+                Section(R.string.settings_appearance)
+                ListItem(
+                    leadingContent = { AppIconImage(appIcon, 40.dp) },
+                    supportingContent = { Text(stringResource(appIcon.title)) },
+                    modifier = Modifier.clickable { choosingIcon = true }
+                ) { Text(stringResource(R.string.settings_app_icon)) }
+
                 Section(R.string.settings_online)
                 ListItem(
                     supportingContent = { Text(stringResource(R.string.settings_online_body)) },
@@ -293,6 +319,18 @@ fun SettingsScreen(onClose: () -> Unit, viewModel: SettingsViewModel = viewModel
             confirmButton = {
                 TextButton(onClick = { showingLicences = false }) { Text(stringResource(R.string.settings_close)) }
             }
+        )
+    }
+
+    if (choosingIcon) {
+        AppIconDialog(
+            appIcon,
+            onChoose = { icon ->
+                appIcons.choose(icon)
+                appIcon = icon
+                choosingIcon = false
+            },
+            onDismiss = { choosingIcon = false }
         )
     }
 
@@ -376,4 +414,65 @@ private fun ReplayGainMode.description() = when (this) {
     ReplayGainMode.Auto -> R.string.replay_gain_auto_body
     ReplayGainMode.Track -> R.string.replay_gain_track_body
     ReplayGainMode.Album -> R.string.replay_gain_album_body
+}
+
+/**
+ * Settings → App Icon: the nine discs as the launcher shows them (masked to its shape), the
+ * chosen one marked. Choosing changes the launcher's entry at once.
+ */
+@Composable
+private fun AppIconDialog(current: AppIcon, onChoose: (AppIcon) -> Unit, onDismiss: () -> Unit) {
+    val chosenFill = MaterialTheme.colorScheme.secondaryContainer
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.settings_app_icon)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(stringResource(R.string.settings_app_icon_body), style = MaterialTheme.typography.bodyMedium)
+                Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    AppIcon.entries.chunked(3).forEach { row ->
+                        Row(Modifier.fillMaxWidth()) {
+                            row.forEach { icon ->
+                                val chosen = icon == current
+                                val fill = if (chosen) chosenFill else Color.Transparent
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(16.dp))
+                                        .selectable(chosen, role = Role.RadioButton) { onChoose(icon) }
+                                        .background(fill)
+                                        .padding(vertical = 8.dp)
+                                ) {
+                                    AppIconImage(icon, 56.dp)
+                                    Text(
+                                        stringResource(icon.title),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        textAlign = TextAlign.Center,
+                                        modifier = Modifier.padding(top = 4.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.settings_close)) }
+        }
+    )
+}
+
+/** A disc's launcher icon, drawn by Android (its adaptive icon, in the launcher's shape). */
+@Composable
+private fun AppIconImage(icon: AppIcon, size: Dp) {
+    val resources = LocalResources.current
+    val pixels = with(LocalDensity.current) { size.roundToPx() }
+    val image = remember(icon, pixels, resources) {
+        ResourcesCompat.getDrawable(resources, icon.mipmap, null)
+            ?.toBitmap(pixels, pixels)
+            ?.asImageBitmap()
+    }
+    image?.let { Image(it, contentDescription = null, modifier = Modifier.size(size)) }
 }

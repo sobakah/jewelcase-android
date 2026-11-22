@@ -604,7 +604,8 @@ shuffled.
   "cookie" or "sunny" shapes) for the play button and the artist portraits' placeholder, used
   sparingly.
 - **Edge-to-edge** everywhere, with predictive back (the full player and sheets collapse
-  following the back gesture). A themed (monochrome) app icon layer.
+  following the back gesture). A themed (monochrome) app icon layer. The app icon: Jewelcase's
+  discs, chosen in Settings as on the desktop.
 - Haptics: a tick on play/pause, on the seek bar crossing lyric lines, and on reordering.
 
 *As built (phase 0):* in Material3 1.5.0, `MaterialExpressiveTheme`, `MotionScheme.expressive()`,
@@ -628,6 +629,19 @@ lyrics, Search, Playlists). The adaptive icon already had its monochrome layer. 
 font size on the emulator (Library, album page, player, Settings): everything wraps or ends in
 an ellipsis. Not built: the container transform from the mini player, `MaterialShapes` for the
 play button, a tick when the seek bar crosses lyric lines, ⋮ in the player; TalkBack not tried.
+
+*As built (the app icon, the owner's choice: all nine of the desktop's, as a setting):*
+Jewelcase's icon is a jewel case with a disc, and its setting picks the disc. An adaptive icon
+is masked to the launcher's shape, so the phone's icon is the disc alone, at the safe zone's
+size (a radius of 32 of 108 dp), on the case's dark tray (`#3D3846`), each desktop SVG drawn
+unchanged, moved and clipped to its disc (`tools/make-app-icons.py ../jewelcase`, 432 px
+lossless WebP foregrounds; a hand-drawn monochrome disc for themed icons). Settings →
+Appearance → **App Icon** shows the nine as the launcher draws them. Android has no setting for
+an app's icon: the manifest has one launcher `activity-alias` per disc, one enabled
+(`AppIcons`, `setComponentEnabledSettings` with `DONT_KILL_APP`; the package manager keeps the
+choice). A home screen shortcut of the old entry is removed by Android: the dialog says so.
+`MainActivity` itself has no launcher entry any more, so the first install of this build
+removes the shortcut once too.
 
 Follow m3.material.io and the Compose Material3 components as they are when building.
 Component names below describe the *role*; if a newer component fills it better, use that.

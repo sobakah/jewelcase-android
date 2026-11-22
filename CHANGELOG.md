@@ -8,6 +8,8 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
 
 ### Added
 
+- **App Icon** (Settings → Appearance): the nine discs of the desktop's app icons, as on the
+  desktop; *Water Slide* by default.
 - **More in the song menus**, as on the desktop: **Go to Album** and **Go to Artist** (your
   own album or artist page when you have it, else Spotify's), **Details** of the file (format,
   ReplayGain, ISRCs, the playlists it plays in, its lyrics, the file) and **Copy Title**. The

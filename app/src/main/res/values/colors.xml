@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- The launcher icon's background (a placeholder until phase 5). -->
-    <color name="ic_launcher_background">#3F51B5</color>
+    <!-- The launcher icon's background: the jewel case's dark tray (Jewelcase's icons). -->
+    <color name="ic_launcher_background">#3D3846</color>
 </resources>

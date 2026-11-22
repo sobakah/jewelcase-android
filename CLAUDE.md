@@ -144,7 +144,7 @@ app/        the Android app (Kotlin, src/main/kotlin/io/github/sobakah/jewelcase
             SpotifySync, SpotifyPlaylists: the coordinator, SpotifyRemote: App Remote,
             EndDetector, SpotifySearch), matching/ (Matcher, Source,
             MusicBrainz + IsrcLookup), lyrics/ (SongLyrics: sidecars and LyricsFinder,
-            Lrclib + SpotifyLyrics), settings/ (DataStore);
+            Lrclib + SpotifyLyrics), settings/ (DataStore; AppIcons: the launcher aliases);
             src/debug/: the stand-in's network config; app/schemas/: Room's exported schemas
             (never edit a migration);
             app/libs/ holds the Spotify App Remote .aar (not on Maven; README.md there)
@@ -158,7 +158,8 @@ rust/       jewelcase-mobile-core: src/library/ mirrors Jewelcase's core/src/lib
             each copied file came from and the differences. tests/data: generated media
 docs/       research notes
 tools/      env.sh and env.fish: the build environment (rustup's toolchain, SDK, Java 25);
-            make-test-media.py: generated test media (ffmpeg, mutagen)
+            make-test-media.py: generated test media (ffmpeg, mutagen);
+            make-app-icons.py: the app icons from Jewelcase's discs (ImageMagick + librsvg)
 gradle/     version catalogue (libs.versions.toml), wrapper
 ```
 
@@ -321,8 +322,8 @@ release.
 ## Open items
 
 - Now (the owner, 2026-11-22): desktop features 1–9. Done: Spotify's saved albums and
-  followed artists, sorting, more in the menus, others' playlists folded. Open: the nine app
-  icons as a setting, artist pictures, search and sort in a playlist, shuffle whole albums,
+  followed artists, sorting, more in the menus, others' playlists folded, the app icons.
+  Open: artist pictures, search and sort in a playlist, shuffle whole albums,
   recent searches and the lyrics kept open; then the mini player expanding into the full
   player, with the shape-morphing play button. Later: DESIGN.md §11.
 - Phase 5 (DESIGN.md §9): the rest of the polish (DESIGN.md §7.1, *As built*, Not built). No
