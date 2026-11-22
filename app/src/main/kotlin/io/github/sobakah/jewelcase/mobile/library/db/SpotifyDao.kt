@@ -42,7 +42,11 @@ data class PlaylistItemRow(
     val trackDurationMs: Long?,
     val trackCoverKey: String?,
     val trackFormat: String?,
-    val albumKey: String?
+    val albumKey: String?,
+    /** When it was added to the playlist (Unix seconds); the file's disc and number. */
+    val addedAt: Long? = null,
+    val trackDisc: Int? = null,
+    val trackNumber: Int? = null
 )
 
 /** A library song for matching (Rust `LocalSong`): the file's ISRCs, else MusicBrainz's. */
@@ -169,7 +173,8 @@ interface SpotifyDao {
                i.isPlayable, d.decision, m.sure AS matchSure, t.id AS trackId, t.title AS trackTitle,
                t.artist AS trackArtist, t.album AS trackAlbum, t.durationMs AS trackDurationMs,
                t.coverKey AS trackCoverKey, t.format AS trackFormat,
-               (SELECT at.albumKey FROM album_track at WHERE at.trackId = t.id LIMIT 1) AS albumKey
+               (SELECT at.albumKey FROM album_track at WHERE at.trackId = t.id LIMIT 1) AS albumKey,
+               i.addedAt, t.disc AS trackDisc, t.number AS trackNumber
         FROM playlist_item i
         LEFT JOIN match_decision d ON d.uri = i.uri
         LEFT JOIN spotify_match m ON m.uri = i.uri

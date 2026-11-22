@@ -25,15 +25,22 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -47,15 +54,19 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.sobakah.jewelcase.mobile.JewelcaseApplication
 import io.github.sobakah.jewelcase.mobile.R
+import io.github.sobakah.jewelcase.mobile.library.PlaylistSongSort
 import io.github.sobakah.jewelcase.mobile.library.db.MatchDecisionEntity
 import io.github.sobakah.jewelcase.mobile.library.db.PlaylistItemRow
 import io.github.sobakah.jewelcase.mobile.library.db.SpotifyPlaylistEntity
+import io.github.sobakah.jewelcase.mobile.library.matchesPlaylistSearch
+import io.github.sobakah.jewelcase.mobile.library.sortedPlaylistSongs
 import io.github.sobakah.jewelcase.mobile.matching.Source
 import io.github.sobakah.jewelcase.mobile.playback.QueueSong
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifyUris
 import io.github.sobakah.jewelcase.mobile.ui.SongMenu
 import io.github.sobakah.jewelcase.mobile.ui.SongRef
 import io.github.sobakah.jewelcase.mobile.ui.components.ItemMenu
+import io.github.sobakah.jewelcase.mobile.ui.components.SortMenu
 import io.github.sobakah.jewelcase.mobile.ui.components.SourceBadge
 import io.github.sobakah.jewelcase.mobile.ui.components.formatDuration
 import io.github.sobakah.jewelcase.mobile.ui.covers.Cover
@@ -92,6 +103,14 @@ class PlaylistViewModel(application: Application, private val playlistId: String
     val libraryOnly: StateFlow<Boolean> = container.settings.libraryOnlyPlaylists.map { playlistId in it }
         .stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
+    val sort: StateFlow<PlaylistSongSort> =
+        container.settings.playlistSongSorts.map { it[playlistId] ?: PlaylistSongSort.Custom }
+            .stateIn(viewModelScope, SharingStarted.Eagerly, PlaylistSongSort.Custom)
+
+    fun setSort(sort: PlaylistSongSort) {
+        viewModelScope.launch { container.settings.setPlaylistSongSort(playlistId, sort) }
+    }
+
     fun setLibraryOnly(on: Boolean) {
         viewModelScope.launch { container.settings.setLibraryOnly(playlistId, on) }
     }
@@ -110,6 +129,10 @@ fun PlaylistScreen(playlistId: String, back: () -> Unit) {
     val playlist by viewModel.playlist.collectAsStateWithLifecycle()
     val songs by viewModel.songs.collectAsStateWithLifecycle()
     val libraryOnly by viewModel.libraryOnly.collectAsStateWithLifecycle()
+    val sort by viewModel.sort.collectAsStateWithLifecycle()
+    // The search in the bar: open, and what it looks for (Jewelcase's playlist search).
+    var searching by rememberSaveable { mutableStateOf(false) }
+    var search by rememberSaveable { mutableStateOf("") }
     val p = playlist ?: return
     val player = LocalPlayer.current
     val context = LocalContext.current
@@ -118,19 +141,65 @@ fun PlaylistScreen(playlistId: String, back: () -> Unit) {
 
     val fromLibrary = songs.filter { it.source.playsFromLibrary }
     val likely = songs.filter { it.source is Source.Likely }
-    val shown = if (libraryOnly) fromLibrary else songs
+    val byRow = songs.associateBy { it.row.position }
+    val shown = sortedPlaylistSongs((if (libraryOnly) fromLibrary else songs).map { it.row }, sort)
+        .filter { searching.not() || matchesPlaylistSearch(it, search) }
+        .mapNotNull { byRow[it.position] }
     val playable = shown.mapNotNull { it.queueSong }
     val origin = "playlist:${p.id}"
 
     Column(Modifier.fillMaxSize()) {
         TopAppBar(
-            title = {},
+            title = {
+                if (searching) {
+                    val focus = remember { FocusRequester() }
+                    LaunchedEffect(Unit) { focus.requestFocus() }
+                    TextField(
+                        value = search,
+                        onValueChange = { search = it },
+                        placeholder = { Text(stringResource(R.string.playlist_search_hint)) },
+                        singleLine = true,
+                        colors = TextFieldDefaults.colors(
+                            focusedContainerColor = Color.Transparent,
+                            unfocusedContainerColor = Color.Transparent,
+                            focusedIndicatorColor = Color.Transparent,
+                            unfocusedIndicatorColor = Color.Transparent
+                        ),
+                        modifier = Modifier.fillMaxWidth().focusRequester(focus)
+                    )
+                }
+            },
             navigationIcon = {
                 IconButton(onClick = back) {
                     Icon(painterResource(R.drawable.ic_arrow_back), stringResource(R.string.back))
                 }
             },
             actions = {
+                if (searching) {
+                    IconButton(onClick = {
+                        searching = false
+                        search = ""
+                    }) {
+                        Icon(painterResource(R.drawable.ic_close), stringResource(R.string.playlist_search_close))
+                    }
+                } else {
+                    IconButton(onClick = { searching = true }) {
+                        Icon(painterResource(R.drawable.ic_search), stringResource(R.string.playlist_search))
+                    }
+                }
+                SortMenu(
+                    listOf(
+                        PlaylistSongSort.Custom to R.string.sort_spotify,
+                        PlaylistSongSort.Title to R.string.sort_title,
+                        PlaylistSongSort.Artist to R.string.sort_artist,
+                        PlaylistSongSort.Album to R.string.sort_album,
+                        PlaylistSongSort.Added to R.string.sort_added_oldest,
+                        PlaylistSongSort.AddedReversed to R.string.sort_added_newest,
+                        PlaylistSongSort.Duration to R.string.sort_length
+                    ),
+                    sort,
+                    viewModel::setSort
+                )
                 val copy = rememberCopy()
                 ItemMenu(
                     onPlayNext = { player.playNextSongs(playable, origin) }.takeIf { playable.isNotEmpty() },
@@ -189,6 +258,16 @@ fun PlaylistScreen(playlistId: String, back: () -> Unit) {
                         )
                     }
                 )
+            }
+            if (searching && search.isNotBlank() && shown.isEmpty()) {
+                item {
+                    Text(
+                        stringResource(R.string.playlist_search_nothing),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth().padding(24.dp)
+                    )
+                }
             }
             if (p.itemsHidden) {
                 item {

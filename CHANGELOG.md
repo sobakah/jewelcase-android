@@ -8,6 +8,8 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
 
 ### Added
 
+- **Search and sort in a playlist**: a search in the playlist's bar, and its songs by title,
+  artist, album, date added or length, kept per playlist.
 - **Recent Searches**: an empty search field lists your last five searches.
 - The player remembers whether the lyrics were open, also after a restart.
 - **Shuffle Whole Albums** (Settings → Playback): shuffle plays albums in random order, each

@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import io.github.sobakah.jewelcase.mobile.library.AlbumSort
 import io.github.sobakah.jewelcase.mobile.library.ArtistSort
+import io.github.sobakah.jewelcase.mobile.library.PlaylistSongSort
 import io.github.sobakah.jewelcase.mobile.library.PlaylistsSort
 import io.github.sobakah.jewelcase.mobile.playback.ReplayGainMode
 import kotlinx.coroutines.flow.Flow
@@ -40,6 +41,21 @@ class Settings(private val context: Context) {
 
     suspend fun setReplayGain(mode: ReplayGainMode) {
         context.dataStore.edit { it[REPLAY_GAIN] = mode.key }
+    }
+
+    /** Each playlist's chosen sort, by playlist ID (Spotify's order when none was chosen). */
+    val playlistSongSorts: Flow<Map<String, PlaylistSongSort>> = context.dataStore.data.map { prefs ->
+        prefs[PLAYLIST_SONG_SORTS].orEmpty().associate {
+            it.substringBeforeLast('=') to PlaylistSongSort.fromKey(it.substringAfterLast('='))
+        }
+    }
+
+    suspend fun setPlaylistSongSort(playlistId: String, sort: PlaylistSongSort) {
+        context.dataStore.edit { prefs ->
+            val others = prefs[PLAYLIST_SONG_SORTS].orEmpty().filterNot { it.substringBeforeLast('=') == playlistId }
+            prefs[PLAYLIST_SONG_SORTS] =
+                if (sort == PlaylistSongSort.Custom) others.toSet() else others.toSet() + "$playlistId=${sort.key}"
+        }
     }
 
     /** *Shuffle Whole Albums* (Jewelcase's `shuffle-albums`, off): albums in random order, each in order. */
@@ -245,6 +261,7 @@ class Settings(private val context: Context) {
         val REPLAY_GAIN = stringPreferencesKey("replay_gain")
         val RESTORE_QUEUE = booleanPreferencesKey("restore_queue")
         val SHUFFLE_ALBUMS = booleanPreferencesKey("shuffle_albums")
+        val PLAYLIST_SONG_SORTS = stringSetPreferencesKey("playlist_song_sorts")
         val RECENT_SEARCHES = stringPreferencesKey("recent_searches")
         val LYRICS_OPEN = booleanPreferencesKey("lyrics_open")
         val SPOTIFY_USER_ID = stringPreferencesKey("spotify_user_id")

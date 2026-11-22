@@ -281,6 +281,14 @@
     <string name="sort_added">Date Added</string>
     <string name="sort_name">Name</string>
     <string name="sort_spotify">Spotify\'s Order</string>
+    <string name="sort_album">Album</string>
+    <string name="sort_added_oldest">Date Added, Oldest First</string>
+    <string name="sort_added_newest">Date Added, Newest First</string>
+    <string name="sort_length">Length</string>
+    <string name="playlist_search">Search in Playlist</string>
+    <string name="playlist_search_hint">Search in This Playlist</string>
+    <string name="playlist_search_close">Close Search</string>
+    <string name="playlist_search_nothing">No song in this playlist matches.</string>
     <string name="shelf_fold">Fold</string>
     <string name="shelf_unfold">Unfold</string>
     <string name="shelf_followed_connect_again">Connect Again in Settings → Spotify to see the artists you follow.</string>

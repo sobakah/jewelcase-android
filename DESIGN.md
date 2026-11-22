@@ -683,6 +683,11 @@ transform from the mini player. Swiping down or the back gesture closes it.
   that row. ⋮ offers Play Next, Add to Queue, Use Library File…, Always Stream From Spotify,
   Go to Album, Go to Artist, Details, Copy Title, Open in Spotify.
 - The *Likely* banner (§5.4) at the top of the list while there are open questions.
+- *As built (as on the desktop):* **Search in Playlist** (a field in the bar: every word in
+  the title, artists or album, the file's or Spotify's) and a **sort** per playlist (Spotify's
+  order, title, artist, album, date added oldest or newest first, length; Jewelcase's
+  `sort_entries`: the file's tags where it plays from a file, an album's songs in album order),
+  kept per playlist. Play, Shuffle and the bar's menu take the songs shown, in the order shown.
 
 **Album**: large cover, title, artist, year, Play/Shuffle, then the songs with disc headers.
 
