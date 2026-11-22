@@ -582,4 +582,4 @@ error states, accessibility pass, release signing, the first release (§10).
 | R5 | The account's request allowance shared with the desktop | Few requests by design (§5.1); count them in the log as Jewelcase does |
 | Q1 | How does the music get onto the phone? | **Answered**: copied into the phone's Music folder (§4.1) |
 | Q2 | German translation from the start? | **Answered**: not at first (§7.7) |
-| Q3 | Release key: where is it kept, and is the repository public later? | Ask before phase 5. A public repository can't contain the Spotify SDK's `.aar` without checking its licence |
+| Q3 | Release key: where is it kept? | **Answered**: outside the repository, its password in the GNOME keyring (path in `CLAUDE.local.md`); created at the first release. Before the repository goes public, check whether the Spotify SDK's `.aar` may be in it |

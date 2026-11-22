@@ -1,0 +1,7 @@
+# The Rust part builds with rustup's toolchain (Fedora's rust has no Android targets).
+# rustup reads this file; tools/env.sh puts rustup's cargo on the PATH.
+[toolchain]
+channel = "stable"
+components = ["rustfmt", "clippy"]
+targets = ["aarch64-linux-android", "x86_64-linux-android"]
+profile = "minimal"

@@ -8,7 +8,8 @@ decision). Kotlin, Jetpack Compose with Material 3 Expressive, Media3, Room; a R
 (UniFFI) with code copied from Jewelcase for tags, matching and lyrics. User docs:
 [README.md](README.md); the design and its reasons: [DESIGN.md](DESIGN.md).
 
-**State (2026-11-22): planning only.** Nothing is built and no toolchain is installed. Start at
+**State (2026-11-22): planning only.** Nothing is built; Android Studio, the SDK and the Rust
+toolchain are installed, the NDK not yet (`CLAUDE.local.md`). Start at
 DESIGN.md §9, phase 0.
 
 Jewelcase's repository (`../jewelcase`) is the reference for behaviour: `CONCEPT.md` §5
@@ -123,6 +124,7 @@ app/        the Android app (Kotlin): ui/, playback/, library/, spotify/, matchi
 rust/       jewelcase-mobile-core: tags (lofty), matching, lyrics; UniFFI bindings;
             UPSTREAM.md names the Jewelcase commit each copied file came from
 docs/       spike notes and measurements
+tools/      env.sh and env.fish: the build environment (rustup's toolchain, SDK, Java 25)
 gradle/     version catalogue (libs.versions.toml), wrapper
 ```
 
@@ -135,9 +137,11 @@ gradle/     version catalogue (libs.versions.toml), wrapper
 
 ## Commands
 
-None work yet. Planned:
+None work yet. Every build shell first sources the environment (rustup's toolchain is not on the
+login PATH, so the other projects keep Fedora's cargo):
 
 ```sh
+. tools/env.sh                   # fish: source tools/env.fish
 ./gradlew assembleDebug          # debug APK (builds the Rust library through cargo-ndk)
 ./gradlew test                   # JVM unit tests
 ./gradlew connectedDebugAndroidTest   # instrumented tests on a running emulator
@@ -217,11 +221,11 @@ release.
   restored in March. Details: DESIGN.md §5.1, and Jewelcase's CONCEPT.md §9.1.
 - The Spotify Android SDK (App Remote, auth) comes as `.aar` files from the `spotify/android-sdk`
   GitHub releases, not from Maven; keep it in `app/libs/` with its version noted.
-- Fedora's `rust` package has no Android targets: the Rust part needs rustup (Fedora's `rustup`
-  package; ask first) with `aarch64-linux-android` and `x86_64-linux-android`.
-- Fedora's default Java is 27; Gradle and the Android Gradle Plugin may not run on it. Use
-  `java-25-openjdk-devel` (point `org.gradle.java.home` or `JAVA_HOME` at it) or Android
-  Studio's bundled JDK, and check the AGP compatibility table.
+- Fedora's `rust` package has no Android targets: the Rust part builds with rustup's toolchain
+  (`rust/rust-toolchain.toml`: stable, both Android targets), set up apart from Fedora's rust
+  (`tools/env.sh`; details in `CLAUDE.local.md`). Don't add rustup's cargo to the login PATH.
+- Fedora's default Java is 27; Gradle and the Android Gradle Plugin may not run on it.
+  `tools/env.sh` sets `JAVA_HOME` to Java 25; check the AGP compatibility table.
 - R128 gain tags are ignored when ReplayGain tags exist (some of the owner's cyanrip rips have
   R128 tags 10 dB too high). Some M4A files stop decoding partway on the desktop too: check the
   file before calling it a bug here.
