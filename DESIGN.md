@@ -1,7 +1,7 @@
 # Jewelcase Mobile: Design
 
-Status: **phase 0** (2026-11-22): the toolchain, an empty app and the tag spike are built;
-the App Remote and login spikes are open (§9). This document is the plan a session starts from; decisions marked *(decided)* were made with the owner, the others are proposals
+Status: **phase 0** (2026-11-22): the toolchain, an empty app, the tag spike and the login
+spike are done; the App Remote spike is open (§9). This document is the plan a session starts from; decisions marked *(decided)* were made with the owner, the others are proposals
 and can still change. When something is built, the matching section gets an *As built* note,
 the way Jewelcase's CONCEPT.md does.
 
@@ -246,6 +246,9 @@ Nothing found says App Remote changed in 2026. It is the most important thing to
 
 ### 5.2 Client ID and login *(proposal)*
 
+- *As built:* the owner created a new client ID for the phone (2026-11-22), with the redirect
+  URI, the debug package and its SHA-1, and Web API and Android ticked; the login works with it
+  (§9, phase 0). The proposal was:
 - **Use the owner's existing client ID** (the one Jewelcase uses) rather than creating a new
   one. It may be one of the grandfathered apps, and a new one starts fully restricted. Add to
   it in the dashboard:
@@ -583,7 +586,14 @@ anything (CLAUDE.md, Working rules).
    independently on the phone with the same result): most of the owner's rips carry none.
    Nearly all songs have synced lyrics, all embedded: the copy has **no `.lrc` sidecars**
    (§4.1).
-5. Open: needs the owner's client ID and the Spotify dashboard (R3).
+5. Done (2026-11-22, on the phone): the Playlists tab takes the client ID (DataStore), opens
+   Spotify's login in a Custom Tab (Authorization Code with PKCE), and the
+   `jewelcase-mobile://callback` redirect comes back to `MainActivity` (`singleTask`, which
+   closes the tab). The code is exchanged and `/v1/me` names the account. Spotify granted all
+   four scopes (`playlist-read-private`, `playlist-read-collaborative`, `user-library-read`,
+   `app-remote-control`). The owner made a **new client ID** for the phone (§5.2): created
+   after 2026-02-11, so all Development Mode limits apply; the request allowance is the
+   account's either way. Tokens stay in memory until phase 2.
 
 **Phase 1: local library and player**: folder choice, scan, Room, Library tab (albums,
 artists, songs), album and artist screens, `PlaybackService` with ExoPlayer, mini and full
@@ -650,7 +660,7 @@ error states, accessibility pass, release signing, the first release (§10).
 |---|---|---|
 | R1 | Does App Remote still work, for this client ID, in Development Mode, in 2026? Can a song's end be told reliably? | Phase 0 spike. If not: the Web API player fallback (§6.1), or Spotify songs open in the Spotify app |
 | R2 | Gaps at hand-over, two media notifications, audio focus races | Spike, then measure in phase 3 |
-| R3 | Does Spotify still accept a custom-scheme redirect, and an Android package on an existing (desktop) client ID? | Spotify dashboard, phase 0 |
+| R3 | Does Spotify still accept a custom-scheme redirect, and an Android package on a client ID? | **Settled** for the redirect and the login: `jewelcase-mobile://callback` works on a new client ID (§9). The package entry is App Remote's, tested with it |
 | R4 | Rust toolchain for Android on Fedora | **Settled**: rustup apart from Fedora's rust, cargo-ndk and the NDK build the library from Gradle; it runs on the emulator (§3.2, §9) |
 | R5 | The account's request allowance shared with the desktop | Few requests by design (§5.1); count them in the log as Jewelcase does |
 | Q1 | How does the music get onto the phone? | **Answered**: copied into the phone's Music folder (§4.1) |

@@ -10,8 +10,9 @@ decision). Kotlin, Jetpack Compose with Material 3 Expressive, Media3, Room; a R
 
 **State (2026-11-22): phase 0 under way.** Built: the toolchain, an empty Compose app (theme,
 navigation bar, empty states) and the tag spike (Rust `read_tags` through UniFFI; the Library
-tab scans a chosen folder and shows counts and times). Open in phase 0: the App Remote spike
-and the login spike, both with the owner (phone, Spotify dashboard). DESIGN.md §9 has the
+tab scans a chosen folder and shows counts and times) and the login spike (the Playlists tab:
+client ID, PKCE login in a Custom Tab, the account's name), both tried on the phone. Open in
+phase 0: the App Remote spike, with the owner. DESIGN.md §9 has the
 results so far.
 
 Jewelcase's repository (`../jewelcase`) is the reference for behaviour: `CONCEPT.md` §5
@@ -256,8 +257,9 @@ release.
 
 ## Open items
 
-- Phase 0: the App Remote spike (phone, owner), the login spike (client ID, dashboard: R3),
-  and installing the empty app on the phone (with the owner). DESIGN.md §9.
+- Phase 0: the App Remote spike (phone, owner). DESIGN.md §9.
+- The Playlists tab's login spike moves to Settings → Spotify in phase 2 (tokens stored
+  encrypted then; now in memory only).
 - The Library tab's spike screen is replaced by the real library in phase 1.
 - A release build has not run yet (R8 with JNA's keep rules is untested at runtime: the
   emulator is x86_64 and release builds are arm64 only).
