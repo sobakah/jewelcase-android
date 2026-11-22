@@ -24,6 +24,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -75,17 +76,36 @@ enum class Destination(
 
 @Composable
 fun JewelcaseApp() {
-    val player = (LocalContext.current.applicationContext as JewelcaseApplication).container.player
+    val context = LocalContext.current
+    val container = (context.applicationContext as JewelcaseApplication).container
+    val player = container.player
     val playerState by player.state.collectAsStateWithLifecycle()
     var current by rememberSaveable { mutableStateOf(Destination.Playlists) }
     var playerOpen by rememberSaveable { mutableStateOf(false) }
     var lyricsOpen by rememberSaveable { mutableStateOf(false) }
     var settingsOpen by rememberSaveable { mutableStateOf(false) }
+    // A page asked for from outside the tab (the player's menu): the tab's PageNav opens it.
+    var pageAsked by remember { mutableStateOf<PageKey?>(null) }
+    var detailsOf by rememberSaveable { mutableStateOf<Long?>(null) }
+    val scope = rememberCoroutineScope()
+    val songActions = remember(container) {
+        SongActions(
+            container.songLinks,
+            scope,
+            goTo = { page ->
+                playerOpen = false
+                settingsOpen = false
+                pageAsked = page
+            },
+            showDetails = { detailsOf = it },
+            unanswered = { unansweredToast(context) }
+        )
+    }
     // How far the back gesture has pulled the full player down (0 to 1).
     var backProgress by remember { mutableFloatStateOf(0f) }
     var settingsBack by remember { mutableFloatStateOf(0f) }
 
-    CompositionLocalProvider(LocalPlayer provides player) {
+    CompositionLocalProvider(LocalPlayer provides player, LocalSongActions provides songActions) {
         Box {
             Scaffold(
                 bottomBar = {
@@ -123,6 +143,8 @@ fun JewelcaseApp() {
                                 else -> PageKey.Home
                             },
                             openSettings = { settingsOpen = true },
+                            pageAsked = pageAsked,
+                            onPageOpened = { pageAsked = null },
                             modifier = Modifier.padding(bottom = padding.calculateBottomPadding())
                                 .testTag("screen_${current.name}")
                         )
@@ -189,6 +211,7 @@ fun JewelcaseApp() {
             }
         }
     }
+    detailsOf?.let { SongDetailsSheet(it, onDismiss = { detailsOf = null }) }
     if (!playerOpen) backProgress = 0f
     if (!settingsOpen) settingsBack = 0f
 }

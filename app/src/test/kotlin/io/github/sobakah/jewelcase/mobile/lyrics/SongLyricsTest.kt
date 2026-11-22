@@ -63,6 +63,14 @@ class SongLyricsTest {
     }
 
     @Test
+    fun theSidecarsDetailsShowsAreTheSongsOwn() {
+        val folder = Folder(mapOf("A/B" to listOf("01 Song.flac", "01 Song.lrc", "02 Other.txt")))
+        assertEquals(SidecarFiles(lrc = true, txt = false), sidecarFiles(folder, "A/B/01 Song.flac"))
+        assertEquals(SidecarFiles(lrc = false, txt = true), sidecarFiles(folder, "A/B/02 Other.mp3"))
+        assertEquals(SidecarFiles(lrc = false, txt = false), sidecarFiles(folder, "Top.mp3"))
+    }
+
+    @Test
     fun theLineBeingSung() {
         val lines = listOf(1_000L, 3_000L, 3_000L, 8_000L).map { LyricLine(it.toULong(), "x", null) }
         assertEquals(-1, activeLine(lines, 999))

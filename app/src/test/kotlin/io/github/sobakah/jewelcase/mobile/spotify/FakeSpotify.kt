@@ -29,6 +29,9 @@ class FakeSpotify : AutoCloseable {
     val albums = mutableMapOf<String, Pair<JSONObject, List<JSONObject>>>()
     val releases = mutableMapOf<String, List<JSONObject>>()
 
+    /** `GET /tracks/{id}`: a song with its album and artists. */
+    val tracks = mutableMapOf<String, JSONObject>()
+
     /** `GET /me/player`: the device Spotify plays on; `null` answers 204 (nothing plays). */
     var device: JSONObject? = null
 
@@ -135,6 +138,11 @@ class FakeSpotify : AutoCloseable {
                 val artists = JSONObject().put("items", JSONArray(slice)).put("total", followed.size)
                     .put("next", next ?: JSONObject.NULL)
                 send(exchange, 200, JSONObject().put("artists", artists).toString())
+            }
+
+            path.startsWith("/v1/tracks/") -> {
+                val track = tracks[path.removePrefix("/v1/tracks/")] ?: return send(exchange, 404, "{}")
+                send(exchange, 200, track.toString())
             }
 
             path.startsWith("/v1/albums/") && path.count { it == '/' } == 3 -> {

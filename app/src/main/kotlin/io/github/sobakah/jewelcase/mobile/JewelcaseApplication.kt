@@ -39,6 +39,8 @@ import io.github.sobakah.jewelcase.mobile.spotify.SpotifyRemote
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifySearch
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifyShelves
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifySync
+import io.github.sobakah.jewelcase.mobile.ui.LibraryLinks
+import io.github.sobakah.jewelcase.mobile.ui.SongLinks
 import io.github.sobakah.jewelcase.mobile.ui.covers.CoverFetcher
 import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
@@ -111,6 +113,17 @@ class AppContainer(private val application: Application) {
             override suspend fun setSavedAlbumsSignature(signature: String?) =
                 settings.setSavedAlbumsSignature(signature)
         }
+    )
+    val songLinks = SongLinks(
+        object : LibraryLinks {
+            override suspend fun albumKeyOf(trackId: Long) = library.dao.albumKeyOf(trackId)
+
+            override suspend fun creditedArtistKey(albumKey: String) = library.dao.creditedArtistKey(albumKey)
+
+            override suspend fun artistKeyNamed(name: String) = library.dao.artistKeyNamed(name)
+        },
+        shelves,
+        spotifyApi
     )
     private val musicBrainz = MusicBrainz(userAgent())
     private val lrclib = Lrclib(userAgent())

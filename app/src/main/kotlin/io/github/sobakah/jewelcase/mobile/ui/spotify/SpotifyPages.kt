@@ -60,7 +60,10 @@ import io.github.sobakah.jewelcase.mobile.playback.QueueSong
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifyAlbumSong
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifyException
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifyUris
+import io.github.sobakah.jewelcase.mobile.ui.LocalSongActions
 import io.github.sobakah.jewelcase.mobile.ui.PageKey
+import io.github.sobakah.jewelcase.mobile.ui.SongMenu
+import io.github.sobakah.jewelcase.mobile.ui.SongRef
 import io.github.sobakah.jewelcase.mobile.ui.components.DelayedLoadingIndicator
 import io.github.sobakah.jewelcase.mobile.ui.components.ItemMenu
 import io.github.sobakah.jewelcase.mobile.ui.components.SourceBadge
@@ -68,6 +71,7 @@ import io.github.sobakah.jewelcase.mobile.ui.components.formatDuration
 import io.github.sobakah.jewelcase.mobile.ui.covers.Cover
 import io.github.sobakah.jewelcase.mobile.ui.library.AlbumTile
 import io.github.sobakah.jewelcase.mobile.ui.player.LocalPlayer
+import io.github.sobakah.jewelcase.mobile.ui.rememberCopy
 import java.io.IOException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -168,10 +172,26 @@ fun SpotifyAlbumScreen(albumId: String, open: (PageKey) -> Unit, back: () -> Uni
                 }
             },
             actions = {
+                val actions = LocalSongActions.current
+                val copy = rememberCopy()
                 ItemMenu(
                     onPlayNext = { player.playNextSongs(playable, origin) }.takeIf { playable.isNotEmpty() },
                     onAddToQueue = { player.addSongsToQueue(playable, origin) }.takeIf { playable.isNotEmpty() },
-                    onOpenInSpotify = { SpotifyUris.open(context, "spotify:album:$albumId") }
+                    onOpenInSpotify = { SpotifyUris.open(context, "spotify:album:$albumId") },
+                    onShowArtist = album?.takeIf { it.artistIds.isNotEmpty() }?.let { a ->
+                        actions?.let {
+                            {
+                                it.goToArtist(
+                                    SongRef(
+                                        a.name,
+                                        artist = a.artists.firstOrNull(),
+                                        spotifyArtistId = a.artistIds.first()
+                                    )
+                                )
+                            }
+                        }
+                    },
+                    onCopyTitle = album?.let { a -> { copy(a.name) } }
                 )
             }
         )
@@ -284,10 +304,22 @@ fun SpotifyAlbumScreen(albumId: String, open: (PageKey) -> Unit, back: () -> Uni
                             ) {
                                 if (row.libraryTrackId == null) SourceBadge(Source.Spotify(pinned = false))
                                 Text(formatDuration(row.song.song.durationMs))
-                                ItemMenu(
+                                val song = row.song.song
+                                SongMenu(
+                                    SongRef(
+                                        song.title,
+                                        trackId = row.libraryTrackId,
+                                        spotifyUri = song.uri,
+                                        artist = song.artists.firstOrNull(),
+                                        spotifyAlbumId = a.id,
+                                        spotifyArtistId = a.artistIds.firstOrNull()?.takeIf {
+                                            song.artists == a.artists
+                                        }
+                                    ),
                                     onPlayNext = queueSong?.let { { player.playNextSongs(listOf(it), origin) } },
                                     onAddToQueue = queueSong?.let { { player.addSongsToQueue(listOf(it), origin) } },
-                                    onOpenInSpotify = { SpotifyUris.open(context, row.song.song.uri) }
+                                    showAlbum = false,
+                                    onOpenInSpotify = { SpotifyUris.open(context, song.uri) }
                                 )
                             }
                         }

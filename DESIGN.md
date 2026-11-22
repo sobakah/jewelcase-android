@@ -381,7 +381,7 @@ The same rules as Jewelcase (CONCEPT.md §9.5 and §9.7), run by the Rust `compa
    may be in your library", opening a sheet with *Play From Library* / *Keep Streaming* per
    song. Answers go into `match_decision` and are kept across re-reads.
 5. Per song (long press or ⋮): *Use Library File…* (pick a local song), *Always Stream From
-   Spotify* (`pinned_spotify`), *Show Album*.
+   Spotify* (`pinned_spotify`), *Go to Album*.
 
 **MusicBrainz ISRCs** *(decided, 2026-11-22)*: fewer than one song in ten on the phone carries
 an ISRC (§9, phase 0), so rule 1 would hardly ever apply. As Jewelcase does (CONCEPT.md §9.5,
@@ -662,7 +662,7 @@ transform from the mini player. Swiping down or the back gesture closes it.
   filter of the same name).
 - Rows: cover thumbnail, title, artist, the source badge (§6.3), duration. Tapping plays from
   that row. ⋮ offers Play Next, Add to Queue, Use Library File…, Always Stream From Spotify,
-  Show Album, Open in Spotify.
+  Go to Album, Go to Artist, Details, Copy Title, Open in Spotify.
 - The *Likely* banner (§5.4) at the top of the list while there are open questions.
 
 **Album**: large cover, title, artist, year, Play/Shuffle, then the songs with disc headers.
@@ -726,6 +726,22 @@ Open in Spotify). Play, Shuffle and tapping a library song play the playlist's l
 tapping a Spotify song opens it in the Spotify app (phase 3 plays it in the queue).
 Settings → Spotify and → Online as above. `LoadingIndicator` is still
 `ExperimentalMaterial3ExpressiveApi` (Material3 1.5); `PullToRefreshBox` is stable.
+
+*As built (the menus, as on the desktop):* every song's ⋮ is one component (`ui/SongActions`:
+`SongMenu`), in the song rows, the queue and the player's top bar (where the toolbar's ⋮ was
+planned): **Go to Album**, **Go to Artist**, **Details**, **Copy Title**, besides the actions
+above. *Go to* opens the page on the current tab and closes the player (`SongLinks`, as
+Jewelcase's player links): a song with a library file goes to its album, and to the library
+artist of the song's artist's name or else the album's artist; a Spotify song goes to the
+library's artist of that name, a Spotify artist the app knows, or asks Spotify
+(`GET /tracks/{id}`, once per song while the app runs) and opens Spotify's artist, and for the
+album reads it (`GET /albums/{id}`, which its page uses too) to open the library's album when
+it is the same release (Rust `library_albums_for`), else Spotify's. No answer: a toast.
+**Details** (songs with a file; a sheet, selectable) shows what the desktop's track details
+show: artist, album, album artist, number, year, release type, genre, length, format, channels,
+ReplayGain, ISRCs, barcode, the playlists that play the file, the kind of lyrics (embedded,
+`.lrc`, `.txt`) and the file. Album and playlist menus have Copy Title, the album's *Go to
+Artist*. Android shows its own note when something is copied.
 
 ### 7.4 Empty and error states
 

@@ -18,8 +18,8 @@ import io.github.sobakah.jewelcase.mobile.R
 /**
  * The ⋮ menu of a song, an album or a playlist, the same everywhere (CLAUDE.md: one component
  * per role). Each item shows when its action is given: Play Next, Add to Queue, Use Library
- * File…, Always Stream From Spotify (checked while on), Show Album where the album isn't on
- * screen, Open in Spotify (DESIGN.md §7.3).
+ * File…, Always Stream From Spotify (checked while on), Go to Album where the album isn't on
+ * screen, Go to Artist, Details, Copy Title, Open in Spotify (DESIGN.md §7.3; Jewelcase's names).
  */
 @Composable
 fun ItemMenu(
@@ -29,7 +29,10 @@ fun ItemMenu(
     onUseLibraryFile: (() -> Unit)? = null,
     alwaysStream: Boolean = false,
     onAlwaysStream: (() -> Unit)? = null,
-    onOpenInSpotify: (() -> Unit)? = null
+    onOpenInSpotify: (() -> Unit)? = null,
+    onShowArtist: (() -> Unit)? = null,
+    onDetails: (() -> Unit)? = null,
+    onCopyTitle: (() -> Unit)? = null
 ) {
     var open by rememberSaveable { mutableStateOf(false) }
 
@@ -59,6 +62,9 @@ fun ItemMenu(
             Item(R.string.menu_use_library_file, onUseLibraryFile)
             Item(R.string.menu_always_stream, onAlwaysStream, checked = alwaysStream)
             Item(R.string.menu_show_album, onShowAlbum)
+            Item(R.string.menu_go_to_artist, onShowArtist)
+            Item(R.string.menu_details, onDetails)
+            Item(R.string.menu_copy_title, onCopyTitle)
             Item(R.string.menu_open_in_spotify, onOpenInSpotify)
         }
     }

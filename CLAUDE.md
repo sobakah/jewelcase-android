@@ -133,7 +133,8 @@ Terms used in all seven:
 ```
 app/        the Android app (Kotlin, src/main/kotlin/io/github/sobakah/jewelcase/mobile/):
             ui/ (theme/, components/ (ItemMenu, SourceBadge), covers/ (Coil fetcher),
-            PageNav (Navigation 3, all tabs), library/ (home, album, artist), playlists/
+            PageNav (Navigation 3, all tabs), SongActions + SongLinks (every song's ⋮:
+            Go to Album / Artist, Details, Copy Title), library/ (home, album, artist), playlists/
             (tab, playlist page, sheets), search/, player/ (mini, full, lyrics, queue sheet),
             settings/),
             library/ (MusicFolder: the SAF walk; Scanner; Library: folder and scans; db/: Room),
@@ -319,11 +320,11 @@ release.
 
 ## Open items
 
-- Now (the owner, 2026-11-22): desktop features 1–9: Spotify's saved albums and followed
-  artists (with discographies as on the desktop), sorting, more in the menus (Go to Artist /
-  Album, Details, Copy Title), the nine app icons as a setting, artist pictures, search and
-  sort in a playlist, others' playlists folded, shuffle whole albums, recent searches and the
-  lyrics kept open; then the mini player expanding into the full player. Later: DESIGN.md §11.
+- Now (the owner, 2026-11-22): desktop features 1–9. Done: Spotify's saved albums and
+  followed artists, sorting, more in the menus, others' playlists folded. Open: the nine app
+  icons as a setting, artist pictures, search and sort in a playlist, shuffle whole albums,
+  recent searches and the lyrics kept open; then the mini player expanding into the full
+  player, with the shape-morphing play button. Later: DESIGN.md §11.
 - Phase 5 (DESIGN.md §9): the rest of the polish (DESIGN.md §7.1, *As built*, Not built). No
   GitHub repository or release until the owner asks; a signed release build is the owner's
   call (DESIGN.md §10). Not tried in phase 3: the gaps in milliseconds (they sounded clean).

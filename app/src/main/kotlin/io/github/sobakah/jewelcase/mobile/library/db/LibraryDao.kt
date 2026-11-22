@@ -217,6 +217,20 @@ interface LibraryDao {
     )
     fun artistAppearsOn(key: String): Flow<List<TrackRow>>
 
+    /** The album a song is on (its first, if several editions share the file). */
+    @Query("SELECT albumKey FROM album_track WHERE trackId = :trackId LIMIT 1")
+    suspend fun albumKeyOf(trackId: Long): String?
+
+    /** The page of an album's credited artist. */
+    @Query(
+        "SELECT artistKey FROM artist_album WHERE albumKey = :albumKey AND role = 'credit' ORDER BY position LIMIT 1"
+    )
+    suspend fun creditedArtistKey(albumKey: String): String?
+
+    /** A library artist by name, case aside. */
+    @Query("SELECT `key` FROM artist WHERE name = :name COLLATE NOCASE LIMIT 1")
+    suspend fun artistKeyNamed(name: String): String?
+
     @Query("SELECT * FROM track WHERE id IN (:ids)")
     suspend fun tracksById(ids: List<Long>): List<TrackEntity>
 

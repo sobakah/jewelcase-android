@@ -88,5 +88,12 @@ class LibraryDaoTest {
         assertEquals(listOf(3L), dao.artistAppearsOn("name:txt").first().map { it.id })
         assertEquals("name:txt", dao.albumArtistKey("one").first())
         assertEquals("one", dao.albumTracks("one").first().single().albumKey)
+        // Go to Album / Go to Artist.
+        assertEquals("two", dao.albumKeyOf(2))
+        assertEquals(null, dao.albumKeyOf(99))
+        assertEquals("name:txt", dao.creditedArtistKey("two"))
+        assertEquals(null, dao.creditedArtistKey("mix"))
+        assertEquals("name:txt", dao.artistKeyNamed("txt"))
+        assertEquals(null, dao.artistKeyNamed("TOMORROW X TOGETHER"))
     }
 }

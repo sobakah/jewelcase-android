@@ -43,7 +43,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import io.github.sobakah.jewelcase.mobile.R
 import io.github.sobakah.jewelcase.mobile.matching.Source
+import io.github.sobakah.jewelcase.mobile.playback.MediaIds
 import io.github.sobakah.jewelcase.mobile.playback.PlayerConnection
+import io.github.sobakah.jewelcase.mobile.ui.SongMenu
+import io.github.sobakah.jewelcase.mobile.ui.SongRef
 import io.github.sobakah.jewelcase.mobile.ui.components.SourceBadge
 import io.github.sobakah.jewelcase.mobile.ui.components.formatDuration
 import io.github.sobakah.jewelcase.mobile.ui.covers.Cover
@@ -181,9 +184,18 @@ private fun QueueRow(
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (song.isStream) SourceBadge(Source.Spotify(pinned = false))
                 Text(formatDuration(song.durationMs), style = MaterialTheme.typography.labelMedium)
+                SongMenu(song.ref(), onPlayNext = null, onAddToQueue = null)
                 dragHandle?.invoke()
             }
         },
         modifier = if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier
     ) { Text(song.title, maxLines = 1, overflow = TextOverflow.Ellipsis) }
 }
+
+/** A queue song as its menu sees it: the library file or the Spotify song, its first artist. */
+fun PlayerConnection.Song.ref() = SongRef(
+    title,
+    trackId = MediaIds.parse(mediaId)?.trackId,
+    spotifyUri = MediaIds.streamUri(mediaId),
+    artist = if (isStream) artist?.substringBefore(", ") else artist
+)

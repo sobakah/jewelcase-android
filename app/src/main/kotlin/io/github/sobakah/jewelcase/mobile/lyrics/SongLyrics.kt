@@ -52,6 +52,15 @@ fun libraryLyrics(folder: LyricsFolder, relativePath: String, documentUri: Strin
     )
 }
 
+/** Which sidecars a library song has, `Song.lrc` and `Song.txt` (Details, as on the desktop). */
+data class SidecarFiles(val lrc: Boolean, val txt: Boolean)
+
+fun sidecarFiles(folder: LyricsFolder, relativePath: String): SidecarFiles {
+    val stem = relativePath.substringAfterLast('/').substringBeforeLast('.')
+    val files = folder.list(relativePath.substringBeforeLast('/', ""))
+    return SidecarFiles(lrc = "$stem.lrc" in files, txt = "$stem.txt" in files)
+}
+
 /** The music folder through the Storage Access Framework (only reads). */
 class SafLyricsFolder(private val resolver: ContentResolver, private val treeUri: Uri) : LyricsFolder {
     override fun list(folderPath: String): Map<String, String> {
@@ -131,6 +140,12 @@ class LyricsFinder(
         val romanized = withContext(Dispatchers.Default) { autoRomanized(found.lyrics, romanize) }
             ?: return Found(found, false)
         return Found(LyricsResult.Lyrics(romanized), true)
+    }
+
+    /** A library song's sidecars; `null` without the folder. */
+    suspend fun sidecars(entity: TrackEntity): SidecarFiles? {
+        val source = folder() ?: return null
+        return withContext(Dispatchers.IO) { sidecarFiles(source, entity.relativePath) }
     }
 
     private suspend fun lyrics(request: LyricsRequest): LyricsResult? {

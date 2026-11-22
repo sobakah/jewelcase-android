@@ -54,6 +54,8 @@ import androidx.media3.common.Player
 import io.github.sobakah.jewelcase.mobile.R
 import io.github.sobakah.jewelcase.mobile.matching.Source
 import io.github.sobakah.jewelcase.mobile.playback.PlayerConnection
+import io.github.sobakah.jewelcase.mobile.spotify.SpotifyUris
+import io.github.sobakah.jewelcase.mobile.ui.SongMenu
 import io.github.sobakah.jewelcase.mobile.ui.components.SourceBadge
 import io.github.sobakah.jewelcase.mobile.ui.components.formatDuration
 import io.github.sobakah.jewelcase.mobile.ui.covers.Cover
@@ -92,7 +94,14 @@ fun FullPlayer(
                         textAlign = TextAlign.Center,
                         modifier = Modifier.weight(1f)
                     )
-                    Spacer(Modifier.size(48.dp))
+                    val context = LocalContext.current
+                    val ref = song.ref()
+                    SongMenu(
+                        ref,
+                        onPlayNext = null,
+                        onAddToQueue = null,
+                        onOpenInSpotify = ref.spotifyUri?.let { uri -> { SpotifyUris.open(context, uri) } }
+                    )
                 }
                 if (lyricsOpen) {
                     Row(

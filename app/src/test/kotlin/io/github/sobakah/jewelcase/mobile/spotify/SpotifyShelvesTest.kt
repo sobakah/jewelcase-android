@@ -1,13 +1,5 @@
 package io.github.sobakah.jewelcase.mobile.spotify
 
-import io.github.sobakah.jewelcase.mobile.library.db.AlbumArtistEntity
-import io.github.sobakah.jewelcase.mobile.library.db.LibraryAlbumFactsRow
-import io.github.sobakah.jewelcase.mobile.library.db.ShelfDao
-import io.github.sobakah.jewelcase.mobile.library.db.SpotifyAlbumEntity
-import io.github.sobakah.jewelcase.mobile.library.db.SpotifyArtistEntity
-import io.github.sobakah.jewelcase.mobile.library.db.SpotifyArtistReleaseEntity
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -30,77 +22,7 @@ class SpotifyShelvesTest {
     private val api = SpotifyApi(tokens, SpotifyAuth(), apiBase = spotify.base, clock = { now }, sleep = {})
 
     /** Room's part, in memory; the library has one album. */
-    private val dao = object : ShelfDao {
-        val albums = linkedMapOf<String, SpotifyAlbumEntity>()
-        val artists = linkedMapOf<String, SpotifyArtistEntity>()
-        val releases = mutableListOf<SpotifyArtistReleaseEntity>()
-
-        override fun savedAlbums(): Flow<List<SpotifyAlbumEntity>> = flowOf(saved())
-
-        fun saved() = albums.values.filter { it.savedPosition != null && !it.inLibrary }.sortedBy { it.savedPosition }
-
-        override suspend fun allAlbums() = albums.values.toList()
-
-        override fun album(id: String) = flowOf(albums[id])
-
-        override suspend fun albumNow(id: String) = albums[id]
-
-        override suspend fun upsertAlbums(albums: List<SpotifyAlbumEntity>) = albums.forEach { this.albums[it.id] = it }
-
-        override suspend fun clearSaved() = albums.replaceAll { _, a -> a.copy(savedPosition = null) }
-
-        override suspend fun setInLibrary(id: String, inLibrary: Boolean) {
-            albums[id]?.let { albums[id] = it.copy(inLibrary = inLibrary) }
-        }
-
-        override fun followedArtists() = flowOf(artists.values.filter { it.followedPosition != null })
-
-        override suspend fun allArtists() = artists.values.toList()
-
-        override fun artist(id: String) = flowOf(artists[id])
-
-        override suspend fun artistNow(id: String) = artists[id]
-
-        override fun followedNamed(name: String) = flowOf(artists.values.firstOrNull { it.name == name })
-
-        override suspend fun upsertArtists(artists: List<SpotifyArtistEntity>) = artists.forEach {
-            this.artists[it.id] =
-                it
-        }
-
-        override suspend fun clearFollowed() = artists.replaceAll { _, a -> a.copy(followedPosition = null) }
-
-        override suspend fun setReleasesRead(id: String, readAt: Long, total: Int) {
-            artists[id]?.let { artists[id] = it.copy(releasesReadAt = readAt, releasesTotal = total) }
-        }
-
-        override fun releases(artistId: String) = flowOf(
-            releases.filter {
-                it.artistId == artistId
-            }.sortedBy { it.position }.mapNotNull { albums[it.albumId] }
-        )
-
-        override suspend fun releaseCount(artistId: String) = releases.count { it.artistId == artistId }
-
-        override suspend fun clearReleases(artistId: String) {
-            releases.removeAll { it.artistId == artistId }
-        }
-
-        override suspend fun insertReleases(releases: List<SpotifyArtistReleaseEntity>) {
-            this.releases += releases
-        }
-
-        override suspend fun libraryAlbumFacts() =
-            listOf(LibraryAlbumFactsRow("k1", "In the Library", 2024, 10, barcode = "0000111122223"))
-
-        override suspend fun libraryAlbumArtists() = listOf(AlbumArtistEntity("k1", 0, "Artist"))
-
-        override suspend fun deleteAlbums() = albums.clear()
-
-        override suspend fun deleteArtists() = artists.clear()
-
-        override suspend fun deleteReleases() = releases.clear()
-    }
+    private val dao = FakeShelfDao()
 
     private var signature: String? = null
     private val shelves = SpotifyShelves(

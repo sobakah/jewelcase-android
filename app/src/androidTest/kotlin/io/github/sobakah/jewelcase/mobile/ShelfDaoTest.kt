@@ -55,6 +55,10 @@ class ShelfDaoTest {
         shelf.insertReleases(listOf(SpotifyArtistReleaseEntity("x", 0, "r2"), SpotifyArtistReleaseEntity("x", 1, "r1")))
         assertEquals(listOf("r2", "r1"), shelf.releases("x").first().map { it.id })
         assertEquals("x", shelf.followedNamed("ive").first()?.id)
+        // A followed artist before one only opened, of the same name.
+        shelf.upsertArtists(listOf(SpotifyArtistEntity("y", "IVE", null, emptyList(), followedPosition = null)))
+        assertEquals("x", shelf.spotifyArtistIdNamed("Ive"))
+        assertEquals(null, shelf.spotifyArtistIdNamed("aespa"))
 
         // A new list of saved albums: the old ones stay as albums, but not saved.
         shelf.replaceSaved(listOf(album("c", 0)))

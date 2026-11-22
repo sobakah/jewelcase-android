@@ -53,12 +53,14 @@ import io.github.sobakah.jewelcase.mobile.library.db.SpotifyPlaylistEntity
 import io.github.sobakah.jewelcase.mobile.matching.Source
 import io.github.sobakah.jewelcase.mobile.playback.QueueSong
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifyUris
-import io.github.sobakah.jewelcase.mobile.ui.PageKey
+import io.github.sobakah.jewelcase.mobile.ui.SongMenu
+import io.github.sobakah.jewelcase.mobile.ui.SongRef
 import io.github.sobakah.jewelcase.mobile.ui.components.ItemMenu
 import io.github.sobakah.jewelcase.mobile.ui.components.SourceBadge
 import io.github.sobakah.jewelcase.mobile.ui.components.formatDuration
 import io.github.sobakah.jewelcase.mobile.ui.covers.Cover
 import io.github.sobakah.jewelcase.mobile.ui.player.LocalPlayer
+import io.github.sobakah.jewelcase.mobile.ui.rememberCopy
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
@@ -102,7 +104,7 @@ class PlaylistViewModel(application: Application, private val playlistId: String
  * Spotify (DESIGN.md §6.1).
  */
 @Composable
-fun PlaylistScreen(playlistId: String, open: (PageKey) -> Unit, back: () -> Unit) {
+fun PlaylistScreen(playlistId: String, back: () -> Unit) {
     val app = LocalContext.current.applicationContext as Application
     val viewModel = viewModel(key = playlistId) { PlaylistViewModel(app, playlistId) }
     val playlist by viewModel.playlist.collectAsStateWithLifecycle()
@@ -129,11 +131,13 @@ fun PlaylistScreen(playlistId: String, open: (PageKey) -> Unit, back: () -> Unit
                 }
             },
             actions = {
+                val copy = rememberCopy()
                 ItemMenu(
                     onPlayNext = { player.playNextSongs(playable, origin) }.takeIf { playable.isNotEmpty() },
                     onAddToQueue = { player.addSongsToQueue(playable, origin) }.takeIf { playable.isNotEmpty() },
                     onOpenInSpotify = { SpotifyUris.open(context, "spotify:playlist:${p.id}") }
-                        .takeIf { p.id != SpotifyPlaylistEntity.LIKED_SONGS }
+                        .takeIf { p.id != SpotifyPlaylistEntity.LIKED_SONGS },
+                    onCopyTitle = { copy(p.name) }
                 )
             }
         )
@@ -163,7 +167,13 @@ fun PlaylistScreen(playlistId: String, open: (PageKey) -> Unit, back: () -> Unit
                         val trackId = (source as? Source.Library)?.trackId
                         val streamable = !song.row.isLocal && song.row.isPlayable
                         val queueSong = song.queueSong
-                        ItemMenu(
+                        SongMenu(
+                            SongRef(
+                                song.row.title,
+                                trackId = trackId,
+                                spotifyUri = song.row.uri,
+                                artist = song.row.artists.firstOrNull()
+                            ),
                             onPlayNext = queueSong?.let { { player.playNextSongs(listOf(it), origin) } },
                             onAddToQueue = queueSong?.let { { player.addSongsToQueue(listOf(it), origin) } },
                             onUseLibraryFile = { choosingFor = song.row.uri },
@@ -175,8 +185,6 @@ fun PlaylistScreen(playlistId: String, open: (PageKey) -> Unit, back: () -> Unit
                                     viewModel.playlists.keepStreaming(song.row.uri)
                                 }
                             }.takeIf { streamable },
-                            onShowAlbum = song.row.albumKey?.takeIf { trackId != null }
-                                ?.let { key -> { open(PageKey.AlbumPage(key)) } },
                             onOpenInSpotify = { SpotifyUris.open(context, song.row.uri) }.takeIf { !song.row.isLocal }
                         )
                     }

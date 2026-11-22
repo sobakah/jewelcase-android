@@ -1,7 +1,7 @@
 package io.github.sobakah.jewelcase.mobile.spotify
 
 import io.github.sobakah.jewelcase.mobile.core.AlbumFacts
-import io.github.sobakah.jewelcase.mobile.core.albumsInLibrary
+import io.github.sobakah.jewelcase.mobile.core.libraryAlbumsFor
 import io.github.sobakah.jewelcase.mobile.library.db.ShelfDao
 import io.github.sobakah.jewelcase.mobile.library.db.SpotifyAlbumEntity
 import io.github.sobakah.jewelcase.mobile.library.db.SpotifyArtistEntity
@@ -25,7 +25,7 @@ interface ShelfMemory {
  * - With each sync: the saved albums only when their first page changed (the total, the newest),
  *   as for Liked Songs; the followed artists (a page per 50; `user-follow-read`, older logins
  *   answer 403 and the shelf asks to connect again).
- * - Saved albums the library has (Rust `albums_in_library`: barcode, else artists and title,
+ * - Saved albums the library has (Rust `library_albums_for`: barcode, else artists and title,
  *   else artists, year, song count) are marked, and the shelf leaves them out.
  * - An album's songs when its page opens, kept while the app runs.
  * - An artist's releases when their page opens: the first 10 (one request), kept a week;
@@ -86,20 +86,43 @@ class SpotifyShelves(
 
     /** Which Spotify albums the library has (after a sync, a scan, or reading releases). */
     suspend fun markInLibrary() = withContext(Dispatchers.Default) {
-        val artists = dao.libraryAlbumArtists().groupBy({ it.albumKey }, { it.name })
-        val library = dao.libraryAlbumFacts().map {
-            AlbumFacts(it.title, artists[it.key].orEmpty(), it.year, it.trackCount.toUInt(), it.barcode)
-        }
         val spotify = dao.allAlbums()
         if (spotify.isEmpty()) return@withContext
-        val found = albumsInLibrary(
-            library,
-            spotify.map { AlbumFacts(it.name, it.artists, it.year, it.trackCount.toUInt(), it.upc) }
-        )
-        spotify.zip(found).forEach { (album, inLibrary) ->
+        val (_, library) = libraryFacts()
+        val found = libraryAlbumsFor(library, spotify.map { it.facts() })
+        spotify.zip(found).forEach { (album, index) ->
+            val inLibrary = index != null
             if (album.inLibrary != inLibrary) dao.setInLibrary(album.id, inLibrary)
         }
     }
+
+    /**
+     * The library's album that is the same release as this Spotify album, if any (*Go to
+     * Album*). Reads the album first, with its barcode (its page needs the songs anyway). Throws
+     * as [SpotifyApi].
+     */
+    suspend fun libraryAlbumKey(albumId: String): String? {
+        albumSongs(albumId)
+        val album = dao.albumNow(albumId) ?: return null
+        return withContext(Dispatchers.Default) {
+            val (keys, library) = libraryFacts()
+            libraryAlbumsFor(library, listOf(album.facts())).single()?.let { keys[it.toInt()] }
+        }
+    }
+
+    /** A Spotify artist of this name the app knows (followed, or opened before), without asking. */
+    suspend fun knownArtistNamed(name: String): String? = dao.spotifyArtistIdNamed(name)
+
+    /** The library's albums as Rust compares them, and their keys in the same order. */
+    private suspend fun libraryFacts(): Pair<List<String>, List<AlbumFacts>> {
+        val artists = dao.libraryAlbumArtists().groupBy({ it.albumKey }, { it.name })
+        val rows = dao.libraryAlbumFacts()
+        return rows.map { it.key } to rows.map {
+            AlbumFacts(it.title, artists[it.key].orEmpty(), it.year, it.trackCount.toUInt(), it.barcode)
+        }
+    }
+
+    private fun SpotifyAlbumEntity.facts() = AlbumFacts(name, artists, year, trackCount.toUInt(), upc)
 
     /** An album's songs (one request the first time while the app runs). Throws as [SpotifyApi]. */
     suspend fun albumSongs(id: String): List<SpotifyAlbumSong> {

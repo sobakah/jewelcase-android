@@ -40,6 +40,9 @@ data class SpotifySong(
 /** A position in a playlist; [song] is `null` for episodes and other non-songs. */
 data class PlaylistEntry(val position: Int, val song: SpotifySong?, val addedAt: Long?)
 
+/** A Spotify song's album and its artists (ID and name), from `GET /tracks/{id}`. */
+data class SpotifyTrackLinks(val album: SpotifyAlbum?, val artists: List<Pair<String, String>>)
+
 /** An album on Spotify (saved, or an artist's release; CONCEPT.md §9.8). */
 data class SpotifyAlbum(
     val id: String,
@@ -204,6 +207,19 @@ class SpotifyApi(
             sleep(PAGE_PAUSE_MS)
             page = get(next).optJSONObject("artists") ?: return total to artists
         }
+    }
+
+    /**
+     * A song's album and artists (`GET /tracks/{id}`), for *Go to Album* and *Go to Artist* on
+     * a Spotify song: one request when chosen, as on the desktop.
+     */
+    fun trackLinks(id: String): SpotifyTrackLinks {
+        val json = get("$apiBase/v1/tracks/${encode(id)}")
+        val artists = json.optJSONArray("artists").objects().mapNotNull { artist ->
+            val artistId = artist.optString("id").ifEmpty { return@mapNotNull null }
+            artistId to artist.optString("name")
+        }
+        return SpotifyTrackLinks(json.optJSONObject("album")?.let(::parseAlbum), artists)
     }
 
     /** An album and its songs (`GET /albums/{id}`, more pages for albums of over 50 songs). */

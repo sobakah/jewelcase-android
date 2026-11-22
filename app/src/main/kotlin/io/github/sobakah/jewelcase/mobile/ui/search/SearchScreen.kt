@@ -51,9 +51,10 @@ import io.github.sobakah.jewelcase.mobile.spotify.SpotifyAccount
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifySearch
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifyUris
 import io.github.sobakah.jewelcase.mobile.ui.PageKey
+import io.github.sobakah.jewelcase.mobile.ui.SongMenu
+import io.github.sobakah.jewelcase.mobile.ui.SongRef
 import io.github.sobakah.jewelcase.mobile.ui.components.DelayedLoadingIndicator
 import io.github.sobakah.jewelcase.mobile.ui.components.EmptyState
-import io.github.sobakah.jewelcase.mobile.ui.components.ItemMenu
 import io.github.sobakah.jewelcase.mobile.ui.components.SourceBadge
 import io.github.sobakah.jewelcase.mobile.ui.components.formatDuration
 import io.github.sobakah.jewelcase.mobile.ui.covers.Cover
@@ -202,7 +203,8 @@ fun SearchScreen(open: (PageKey) -> Unit) {
                         stream = false,
                         onClick = { player.play(listOf(song.id), origin = origin) },
                         menu = {
-                            ItemMenu(
+                            SongMenu(
+                                SongRef(song.title.orEmpty(), trackId = song.id, artist = song.artist),
                                 onPlayNext = { player.playNext(listOf(song.id), origin) },
                                 onAddToQueue = { player.addToQueue(listOf(song.id), origin) }
                             )
@@ -274,7 +276,13 @@ fun SearchScreen(open: (PageKey) -> Unit) {
                             stream = result.libraryTrackId == null,
                             onClick = { queueSong?.let { player.playSongs(listOf(it), origin = origin) } },
                             menu = {
-                                ItemMenu(
+                                SongMenu(
+                                    SongRef(
+                                        song.title,
+                                        trackId = result.libraryTrackId,
+                                        spotifyUri = song.uri,
+                                        artist = song.artists.firstOrNull()
+                                    ),
                                     onPlayNext = queueSong?.let { { player.playNextSongs(listOf(it), origin) } },
                                     onAddToQueue = queueSong?.let { { player.addSongsToQueue(listOf(it), origin) } },
                                     onOpenInSpotify = { SpotifyUris.open(context, song.uri) }

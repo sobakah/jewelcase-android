@@ -341,11 +341,12 @@ pub struct AlbumFacts {
     pub barcode: Option<String>,
 }
 
-/// For each of `spotify`'s albums, whether `library` has the same release (Jewelcase's
-/// `same_album`, CONCEPT.md §9.8: the barcode, else artists and title, else artists, year,
-/// song count and a word of the title). No aliases on the phone.
+/// For each of `spotify`'s albums, the index of the same release in `library`, if it has it
+/// (Jewelcase's `same_album`, CONCEPT.md §9.8: the barcode, else artists and title, else
+/// artists, year, song count and a word of the title): the shelves leave those out, and *Go to
+/// Album* opens the library's. No aliases on the phone.
 #[uniffi::export]
-pub fn albums_in_library(library: Vec<AlbumFacts>, spotify: Vec<AlbumFacts>) -> Vec<bool> {
+pub fn library_albums_for(library: Vec<AlbumFacts>, spotify: Vec<AlbumFacts>) -> Vec<Option<u32>> {
     fn facts(a: &AlbumFacts) -> matching::AlbumFacts<'_> {
         matching::AlbumFacts {
             title: &a.title,
@@ -363,7 +364,8 @@ pub fn albums_in_library(library: Vec<AlbumFacts>, spotify: Vec<AlbumFacts>) -> 
             let remote = facts(album);
             library
                 .iter()
-                .any(|local| matching::same_album(local, &remote, &aliases))
+                .position(|local| matching::same_album(local, &remote, &aliases))
+                .map(|index| index as u32)
         })
         .collect()
 }
@@ -735,7 +737,10 @@ mod tests {
             // Not in the library.
             album("MAP OF THE SOUL : 7", "BTS", Some(2020), 20, None),
         ];
-        assert_eq!(albums_in_library(library, spotify), [true, true, false]);
+        assert_eq!(
+            library_albums_for(library, spotify),
+            [Some(0), Some(1), None]
+        );
     }
 
     #[test]

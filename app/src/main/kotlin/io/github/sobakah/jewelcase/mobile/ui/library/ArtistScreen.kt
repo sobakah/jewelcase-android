@@ -43,7 +43,8 @@ import io.github.sobakah.jewelcase.mobile.library.db.SpotifyAlbumEntity
 import io.github.sobakah.jewelcase.mobile.library.db.SpotifyArtistEntity
 import io.github.sobakah.jewelcase.mobile.library.db.TrackRow
 import io.github.sobakah.jewelcase.mobile.ui.PageKey
-import io.github.sobakah.jewelcase.mobile.ui.components.ItemMenu
+import io.github.sobakah.jewelcase.mobile.ui.SongMenu
+import io.github.sobakah.jewelcase.mobile.ui.SongRef
 import io.github.sobakah.jewelcase.mobile.ui.components.formatDuration
 import io.github.sobakah.jewelcase.mobile.ui.covers.Cover
 import io.github.sobakah.jewelcase.mobile.ui.player.LocalPlayer
@@ -159,10 +160,10 @@ fun ArtistScreen(key: String, open: (PageKey) -> Unit, back: () -> Unit) {
                         trailingContent = {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(formatDuration(t.durationMs))
-                                ItemMenu(
+                                SongMenu(
+                                    SongRef(t.title.orEmpty(), trackId = t.id, artist = t.artist),
                                     onPlayNext = { player.playNext(listOf(t.id), origin) },
-                                    onAddToQueue = { player.addToQueue(listOf(t.id), origin) },
-                                    onShowAlbum = t.albumKey?.let { album -> { open(PageKey.AlbumPage(album)) } }
+                                    onAddToQueue = { player.addToQueue(listOf(t.id), origin) }
                                 )
                             }
                         },

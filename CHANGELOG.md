@@ -8,6 +8,10 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
 
 ### Added
 
+- **More in the song menus**, as on the desktop: **Go to Album** and **Go to Artist** (your
+  own album or artist page when you have it, else Spotify's), **Details** of the file (format,
+  ReplayGain, ISRCs, the playlists it plays in, its lyrics, the file) and **Copy Title**. The
+  player and the queue have the menu too; album and playlist menus copy their title.
 - **Sorting**: albums by artist, title, year or date added, artists by name or date added (as
   on the desktop, Spotify's shelves too), playlists in Spotify's order or by name.
 - Others' playlists, of which Spotify shows only the names, sit folded at the end of the

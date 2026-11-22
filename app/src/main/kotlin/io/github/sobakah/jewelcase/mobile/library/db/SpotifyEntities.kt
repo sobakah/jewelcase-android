@@ -117,7 +117,7 @@ data class OnlineLyricsEntity(
 /**
  * A Spotify album (CONCEPT.md §9.8): saved ([savedPosition], Spotify's order, newest first), or
  * a release on an artist's page. [inLibrary]: the library has the same release (Rust
- * `albums_in_library`), so the shelf leaves it out.
+ * `library_albums_for`), so the shelf leaves it out.
  */
 @Entity(tableName = "spotify_album")
 data class SpotifyAlbumEntity(

@@ -85,6 +85,21 @@ private const val LOCAL_TRACK =
 interface SpotifyDao {
     // Playlists ---------------------------------------------------------------------------
 
+    /**
+     * The playlists that play this library file (a sure match or the user's choice), in the
+     * Playlists tab's order: Details. Liked Songs has no name of its own.
+     */
+    @Query(
+        """
+        SELECT DISTINCT p.* FROM playlist_item i JOIN spotify_playlist p ON p.id = i.playlistId
+        LEFT JOIN match_decision d ON d.uri = i.uri LEFT JOIN spotify_match m ON m.uri = i.uri
+        WHERE (d.decision = 'library' AND d.trackId = :trackId)
+           OR (d.decision IS NULL AND m.sure AND m.trackId = :trackId)
+        ORDER BY p.position
+        """
+    )
+    suspend fun playlistsWith(trackId: Long): List<SpotifyPlaylistEntity>
+
     @Query("SELECT * FROM spotify_playlist")
     suspend fun playlists(): List<SpotifyPlaylistEntity>
 

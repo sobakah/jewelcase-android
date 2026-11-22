@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -83,8 +84,21 @@ private val backStackSaver = Saver<SnapshotStateList<PageKey>, List<String>>(
  * own back stack, starting at [home].
  */
 @Composable
-fun PageNav(home: PageKey, openSettings: () -> Unit, modifier: Modifier = Modifier) {
+fun PageNav(
+    home: PageKey,
+    openSettings: () -> Unit,
+    modifier: Modifier = Modifier,
+    pageAsked: PageKey? = null,
+    onPageOpened: () -> Unit = {}
+) {
     val backStack = rememberSaveable(home, saver = backStackSaver) { mutableStateListOf(home) }
+    // A page asked for from outside (Go to Album / Artist in the player): opened on this tab,
+    // unless it is already the page on top.
+    LaunchedEffect(pageAsked) {
+        val page = pageAsked ?: return@LaunchedEffect
+        if (backStack.lastOrNull() != page) backStack.add(page)
+        onPageOpened()
+    }
     val back: () -> Unit = { backStack.removeLastOrNull() }
     val open: (PageKey) -> Unit = { backStack.add(it) }
     val slide = MaterialTheme.motionScheme.defaultSpatialSpec<IntOffset>()
@@ -120,7 +134,7 @@ fun PageNav(home: PageKey, openSettings: () -> Unit, modifier: Modifier = Modifi
             entry<PageKey.Home> { Page { LibraryScreen(open = open, openSettings = openSettings) } }
             entry<PageKey.PlaylistsHome> { Page { PlaylistsScreen(open = open, openSettings = openSettings) } }
             entry<PageKey.SearchHome> { Page { SearchScreen(open = open) } }
-            entry<PageKey.PlaylistPage> { Page { PlaylistScreen(it.playlistId, open = open, back = back) } }
+            entry<PageKey.PlaylistPage> { Page { PlaylistScreen(it.playlistId, back = back) } }
             entry<PageKey.AlbumPage> { Page { AlbumScreen(it.albumKey, open = open, back = back) } }
             entry<PageKey.ArtistPage> { Page { ArtistScreen(it.artistKey, open = open, back = back) } }
             entry<PageKey.SpotifyAlbumPage> { Page { SpotifyAlbumScreen(it.albumId, open = open, back = back) } }

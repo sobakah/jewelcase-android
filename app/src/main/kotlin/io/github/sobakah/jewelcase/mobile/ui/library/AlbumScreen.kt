@@ -41,10 +41,13 @@ import io.github.sobakah.jewelcase.mobile.library.db.AlbumEntity
 import io.github.sobakah.jewelcase.mobile.library.db.TrackRow
 import io.github.sobakah.jewelcase.mobile.playback.MediaIds
 import io.github.sobakah.jewelcase.mobile.ui.PageKey
+import io.github.sobakah.jewelcase.mobile.ui.SongMenu
+import io.github.sobakah.jewelcase.mobile.ui.SongRef
 import io.github.sobakah.jewelcase.mobile.ui.components.ItemMenu
 import io.github.sobakah.jewelcase.mobile.ui.components.formatDuration
 import io.github.sobakah.jewelcase.mobile.ui.covers.Cover
 import io.github.sobakah.jewelcase.mobile.ui.player.LocalPlayer
+import io.github.sobakah.jewelcase.mobile.ui.rememberCopy
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
@@ -81,9 +84,12 @@ fun AlbumScreen(albumKey: String, open: (PageKey) -> Unit, back: () -> Unit) {
                 }
             },
             actions = {
+                val copy = rememberCopy()
                 ItemMenu(
                     onPlayNext = { player.playNext(ids, origin) },
-                    onAddToQueue = { player.addToQueue(ids, origin) }
+                    onAddToQueue = { player.addToQueue(ids, origin) },
+                    onShowArtist = artistKey?.let { key -> { open(PageKey.ArtistPage(key)) } },
+                    onCopyTitle = { copy(a.title) }
                 )
             }
         )
@@ -165,9 +171,11 @@ fun AlbumScreen(albumKey: String, open: (PageKey) -> Unit, back: () -> Unit) {
                         showArtist = track.artist != a.artistCredit,
                         onClick = { player.play(ids, start = index, origin = origin) },
                         menu = {
-                            ItemMenu(
+                            SongMenu(
+                                SongRef(track.title.orEmpty(), trackId = track.id, artist = track.artist),
                                 onPlayNext = { player.playNext(listOf(track.id), origin) },
-                                onAddToQueue = { player.addToQueue(listOf(track.id), origin) }
+                                onAddToQueue = { player.addToQueue(listOf(track.id), origin) },
+                                showAlbum = false
                             )
                         }
                     )

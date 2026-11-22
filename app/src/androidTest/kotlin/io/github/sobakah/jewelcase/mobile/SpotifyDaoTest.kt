@@ -97,6 +97,11 @@ class SpotifyDaoTest {
         assertEquals(3, p.librarySongs) // s0, s2, s4
         assertEquals(1, p.likelySongs) // s1
 
+        // Details: the playlists that play a file (a sure match or a choice; not Likely, not Spotify).
+        assertEquals(listOf(SpotifyPlaylistEntity.LIKED_SONGS, "p"), dao.playlistsWith(1).map { it.id })
+        assertEquals(listOf("p"), dao.playlistsWith(2).map { it.id }) // s4 chosen; s1 is only Likely
+        assertEquals(listOf("p"), dao.playlistsWith(3).map { it.id }) // s2 chosen; s3 pinned to Spotify
+
         val items = dao.items("p").first()
         assertEquals(
             listOf(

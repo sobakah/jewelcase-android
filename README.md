@@ -20,7 +20,9 @@ music player, made for Android in Google's Material design. It is not a copy of 
   offers to bring it back to the phone.
 - Find your copies by ISRC, or by title, artist and length. When it isn't sure, it asks.
   If your files carry no ISRC, it can ask MusicBrainz for them (only if you allow it).
-- Browse your own albums and artists, and search them and Spotify in one place.
+- Browse your own albums and artists, and search them and Spotify in one place. A song's ⋮
+  menu goes to its album or artist (yours, or Spotify's when you don't have it), shows the
+  file's details and copies its title.
 - Show synced lyrics from your files (`.lrc` files and lyrics in the tags), with the original
   and its romanization on two lines, and lyrics from LRCLIB for Spotify songs (with *Online*
   on in Settings; asked only while the lyrics are on screen). Romanizations come from your
