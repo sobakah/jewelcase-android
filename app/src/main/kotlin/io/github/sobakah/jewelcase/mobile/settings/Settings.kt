@@ -21,7 +21,15 @@ class Settings(private val context: Context) {
         }
     }
 
+    /** The music folder's document tree URI (DESIGN.md §4.1). */
+    val musicFolder: Flow<String?> = context.dataStore.data.map { it[MUSIC_FOLDER] }
+
+    suspend fun setMusicFolder(treeUri: String) {
+        context.dataStore.edit { it[MUSIC_FOLDER] = treeUri }
+    }
+
     private companion object {
         val SPOTIFY_CLIENT_ID = stringPreferencesKey("spotify_client_id")
+        val MUSIC_FOLDER = stringPreferencesKey("music_folder")
     }
 }

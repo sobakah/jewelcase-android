@@ -1,0 +1,114 @@
+package io.github.sobakah.jewelcase.mobile.library
+
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.SystemClock
+import android.util.Log
+import androidx.core.net.toUri
+import io.github.sobakah.jewelcase.mobile.library.db.LibraryDatabase
+import io.github.sobakah.jewelcase.mobile.settings.Settings
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+
+/**
+ * The local library: the chosen music folder, its scans, and the database the screens read
+ * (DESIGN.md §4). Scans run at start and when the app comes back, at most every few minutes.
+ */
+class Library(
+    private val context: Context,
+    private val scope: CoroutineScope,
+    private val settings: Settings,
+    val db: LibraryDatabase
+) {
+    sealed interface State {
+        /** Not known yet (settings loading). */
+        data object Starting : State
+        data object NoFolder : State
+
+        /** The folder was chosen once, but the permission to read it is gone. */
+        data object FolderLost : State
+        data class Scanning(val done: Int, val total: Int) : State
+        data class Ready(val last: ScanResult?) : State
+        data class Failed(val reason: String) : State
+    }
+
+    private val _state = MutableStateFlow<State>(State.Starting)
+    val state: StateFlow<State> = _state.asStateFlow()
+
+    val dao = db.dao()
+    private val scanner = Scanner(RoomLibraryStore(db))
+    private val scanning = Mutex()
+    private var lastScanAt = 0L
+
+    /** The user chose a folder: keep the permission, forget the old one, scan everything. */
+    fun folderChosen(treeUri: Uri) {
+        val resolver = context.contentResolver
+        resolver.takePersistableUriPermission(treeUri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        scope.launch {
+            val old = settings.musicFolder.first()
+            if (old != null && old != treeUri.toString()) {
+                runCatching {
+                    resolver.releasePersistableUriPermission(old.toUri(), Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+            }
+            settings.setMusicFolder(treeUri.toString())
+            scan(regroup = true)
+        }
+    }
+
+    /** At start and when the app comes back: scan if the last one is a while ago. */
+    fun scanIfDue() {
+        if (lastScanAt != 0L && SystemClock.elapsedRealtime() - lastScanAt < RESCAN_AFTER_MS) return
+        scope.launch { scan() }
+    }
+
+    fun rescan() {
+        scope.launch { scan(regroup = true) }
+    }
+
+    private suspend fun scan(regroup: Boolean = false) {
+        if (!scanning.tryLock()) return
+        try {
+            val folder = settings.musicFolder.first()
+            if (folder == null) {
+                _state.value = State.NoFolder
+                return
+            }
+            val uri = folder.toUri()
+            if (context.contentResolver.persistedUriPermissions.none { it.uri == uri && it.isReadPermission }) {
+                _state.value = State.FolderLost
+                return
+            }
+            lastScanAt = SystemClock.elapsedRealtime()
+            _state.value = State.Scanning(0, 0)
+            val result = scanner.scan(MusicFolder(context.contentResolver, uri), regroup) { done, total ->
+                _state.value = State.Scanning(done, total)
+            }
+            Log.i(
+                TAG,
+                "scan: ${result.songs} songs, ${result.read} read, ${result.removed} removed, " +
+                    "${result.unreadable.size} unreadable; listed in ${result.listMillis} ms, " +
+                    "read in ${result.readMillis} ms"
+            )
+            result.unreadable.forEach { Log.w(TAG, "unreadable: $it") }
+            _state.value = State.Ready(result)
+        } catch (e: Exception) {
+            Log.e(TAG, "scan failed", e)
+            _state.value = State.Failed(e.message ?: e.javaClass.simpleName)
+        } finally {
+            scanning.unlock()
+        }
+    }
+
+    private companion object {
+        const val TAG = "JcLibrary"
+        const val RESCAN_AFTER_MS = 5 * 60 * 1000L
+    }
+}

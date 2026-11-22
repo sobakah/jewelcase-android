@@ -49,16 +49,16 @@
     <string name="library_empty_body">Choose the folder your music is in. Jewelcase only reads it.</string>
     <string name="library_choose_folder">Choose Music Folder</string>
 
-    <!-- Library: phase 0's tag spike (replaced in phase 1) -->
+    <string name="library_folder_lost">Jewelcase may no longer read your music folder. Choose it again.</string>
     <string name="library_scanning">Reading the music folder…</string>
-    <plurals name="library_spike_songs">
+    <string name="library_scanning_progress" tools:ignore="PluralsCandidate">%1$d of %2$d new or changed files</string>
+    <plurals name="library_songs">
         <item quantity="one">%d song</item>
         <item quantity="other">%d songs</item>
     </plurals>
-    <string name="library_spike_isrc" tools:ignore="PluralsCandidate">%d with an ISRC</string>
-    <string name="library_spike_lyrics" tools:ignore="PluralsCandidate">%1$d with lyrics, %2$d of them synced</string>
-    <string name="library_spike_unreadable" tools:ignore="PluralsCandidate">%d unreadable</string>
-    <string name="library_spike_time">Listed in %1$d ms, tags read in %2$d ms</string>
+    <string name="library_scan_failed">The scan failed: %1$s</string>
+    <string name="library_last_scan" tools:ignore="PluralsCandidate">Last scan: %1$d read, %2$d removed, %3$d unreadable, in %4$d ms</string>
+    <string name="library_rescan">Rescan</string>
     <string name="library_choose_other_folder">Choose Another Folder</string>
 
     <string name="search_empty_title">Search</string>

@@ -1,26 +1,40 @@
 # Copied from Jewelcase
 
 The files here that come from Jewelcase (`sobakah/jewelcase`), the commit they were copied
-from, and how they differ. Keep the differences small; when a bug fixed here is a bug in
+from, and how they differ. `src/library/` mirrors Jewelcase's `core/src/library/`, so the
+copies keep their `super::` paths. Keep the differences small; when a bug fixed here is a bug in
 Jewelcase too, suggest the fix there (DESIGN.md §3.2).
 
 | File here | Jewelcase file | Commit |
 |---|---|---|
-| `src/tags.rs` | `core/src/library/tags.rs` | `bccc5abd59b6` |
-| `src/flac.rs` | `core/src/library/flac.rs` | `bccc5abd59b6` |
+| `src/library/tags.rs` | `core/src/library/tags.rs` | `bccc5abd59b6` |
+| `src/library/flac.rs` | `core/src/library/flac.rs` | `bccc5abd59b6` |
+| `src/library/titles.rs` | `core/src/library/titles.rs` | `bccc5abd59b6` |
+| `src/library/grouping.rs` | `core/src/library/grouping.rs` | `bccc5abd59b6` |
 
-Not copied: `src/lib.rs` (the UniFFI front), `tests/` (new tests on generated media).
+Not copied: `src/lib.rs` (the UniFFI front, including the gain rule below), `src/library/mod.rs`
+(only `TrackRecord`, as in Jewelcase's `library/mod.rs`), `tests/` (new tests on generated
+media).
 
 ## Differences
 
-### `src/tags.rs`
+### `src/library/tags.rs`
 
 - **Files, not paths.** `read_tags` and `read_front_cover` take `&mut File` (Android hands out
   file descriptors for documents, never paths) and a `hint: Option<FileType>` from the
   document's name, used only when the contents don't tell the type (`read_tagged`, new).
   Every read seeks to the start first, as the same file is read up to three times.
 - `read_release_comment` reads the same `File` instead of opening the path again.
+- **Peaks and R128 gains** are read too (`replaygain_track_peak`, `replaygain_album_peak`,
+  `r128_track`, `r128_album`, `parse_q78`): Jewelcase leaves them to GStreamer's `rgvolume`,
+  which Android doesn't have. `lib.rs` applies Jewelcase's rule (`prefer_replaygain_tags` in
+  `core/src/playback.rs`): ReplayGain tags win; R128 alone counts with +5 dB.
 
-### `src/flac.rs`
+### `src/library/flac.rs`
 
 - `stream_length` takes `&mut File` instead of a path and seeks to the start itself.
+
+### `src/library/titles.rs`, `src/library/grouping.rs`
+
+- Unchanged. `TrackRecord.path` holds the path below the music folder (grouping uses only its
+  folders).

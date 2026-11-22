@@ -36,6 +36,13 @@ pub struct TrackTags {
     pub lyrics: Option<Lyrics>,
     pub replaygain_track: Option<f64>,
     pub replaygain_album: Option<f64>,
+    /// Jewelcase Mobile: the peaks (linear, 1.0 = full scale), for the limiter.
+    pub replaygain_track_peak: Option<f64>,
+    pub replaygain_album_peak: Option<f64>,
+    /// Jewelcase Mobile: `R128_TRACK_GAIN`/`R128_ALBUM_GAIN` in dB (the tag holds Q7.8,
+    /// relative to −23 LUFS). Jewelcase leaves these to GStreamer's rgvolume.
+    pub r128_track: Option<f64>,
+    pub r128_album: Option<f64>,
     pub duration_ms: u64,
     pub format: String,
     pub bitrate: Option<u32>,
@@ -80,7 +87,7 @@ pub fn read_tags(
     // A FLAC header that doesn't say how long the stream is.
     if tags.duration_ms == 0
         && tagged.file_type() == FileType::Flac
-        && let Some(length) = crate::flac::stream_length(file)
+        && let Some(length) = super::flac::stream_length(file)
     {
         tags.duration_ms = length.duration_ms();
         if tags.bitrate.is_none_or(|b| b == 0) {
@@ -187,6 +194,19 @@ fn fill_from_tag(tags: &mut TrackTags, tag: &Tag) {
         .and_then(|l| parse_lyrics(&l));
     tags.replaygain_track = text(ItemKey::ReplayGainTrackGain).and_then(|v| parse_gain(&v));
     tags.replaygain_album = text(ItemKey::ReplayGainAlbumGain).and_then(|v| parse_gain(&v));
+    tags.replaygain_track_peak = text(ItemKey::ReplayGainTrackPeak).and_then(|v| parse_gain(&v));
+    tags.replaygain_album_peak = text(ItemKey::ReplayGainAlbumPeak).and_then(|v| parse_gain(&v));
+    tags.r128_track = text(ItemKey::R128TrackGain).and_then(|v| parse_q78(&v));
+    tags.r128_album = text(ItemKey::R128AlbumGain).and_then(|v| parse_q78(&v));
+}
+
+/// Jewelcase Mobile: an R128 gain tag (Q7.8 fixed point, "-1738") in dB.
+fn parse_q78(value: &str) -> Option<f64> {
+    value
+        .trim()
+        .parse::<i32>()
+        .ok()
+        .map(|q| f64::from(q) / 256.0)
 }
 
 /// `RELEASECOMMENT` isn't a generic lofty key, so it's read from the
@@ -346,6 +366,13 @@ mod tests {
         assert_eq!(parse_gain("-7.53 dB"), Some(-7.53));
         assert_eq!(parse_gain("+1.20 dB"), Some(1.2));
         assert_eq!(parse_gain("bogus"), None);
+    }
+
+    #[test]
+    fn r128_gains() {
+        assert_eq!(parse_q78("-1738"), Some(-1738.0 / 256.0));
+        assert_eq!(parse_q78(" 512 "), Some(2.0));
+        assert_eq!(parse_q78("-6.79 dB"), None);
     }
 
     #[test]

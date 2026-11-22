@@ -13,6 +13,9 @@ datastore = "1.3.0"
 browser = "1.10.0"
 org-json = "20260814"
 gson = "2.15.0"
+ksp = "2.3.14"
+room = "2.8.5"
+coil = "3.6.3"
 junit = "4.13.2"
 androidx-test-ext = "1.3.0"
 androidx-test-runner = "1.7.0"
@@ -33,6 +36,12 @@ jna = { module = "net.java.dev.jna:jna", version.ref = "jna" }
 androidx-datastore-preferences = { module = "androidx.datastore:datastore-preferences", version.ref = "datastore" }
 androidx-browser = { module = "androidx.browser:browser", version.ref = "browser" }
 gson = { module = "com.google.code.gson:gson", version.ref = "gson" }
+androidx-lifecycle-process = { module = "androidx.lifecycle:lifecycle-process", version.ref = "lifecycle" }
+androidx-room-runtime = { module = "androidx.room:room-runtime", version.ref = "room" }
+androidx-room-ktx = { module = "androidx.room:room-ktx", version.ref = "room" }
+androidx-room-compiler = { module = "androidx.room:room-compiler", version.ref = "room" }
+androidx-room-testing = { module = "androidx.room:room-testing", version.ref = "room" }
+coil-compose = { module = "io.coil-kt.coil3:coil-compose", version.ref = "coil" }
 # Android has org.json built in; the JVM tests need the real one.
 org-json = { module = "org.json:json", version.ref = "org-json" }
 junit = { module = "junit:junit", version.ref = "junit" }
@@ -43,3 +52,5 @@ androidx-test-runner = { module = "androidx.test:runner", version.ref = "android
 android-application = { id = "com.android.application", version.ref = "agp" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 ktlint = { id = "org.jlleitschuh.gradle.ktlint", version.ref = "ktlintPlugin" }
+ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
+room = { id = "androidx.room", version.ref = "room" }

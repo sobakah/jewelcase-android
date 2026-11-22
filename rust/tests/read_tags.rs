@@ -6,7 +6,7 @@ use std::io::Read;
 use std::os::fd::AsRawFd;
 use std::path::PathBuf;
 
-use jewelcase_mobile_core::{TagError, Tags, read_tags};
+use jewelcase_mobile_core::{TagError, Tags, read_cover, read_tags};
 
 fn data(name: &str) -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -29,8 +29,9 @@ fn flac_with_isrc_replaygain_lyrics_and_cover() {
     assert_eq!(tags.year, Some(2024));
     assert_eq!((tags.disc, tags.number), (Some(1), Some(1)));
     assert_eq!(tags.isrc.as_deref(), Some("KRA382400001"));
-    assert_eq!(tags.replaygain_track_db, Some(-7.53));
-    assert_eq!(tags.replaygain_album_db, Some(-8.10));
+    assert_eq!(tags.gain_track_db, Some(-7.53));
+    assert_eq!(tags.gain_album_db, Some(-8.10));
+    assert_eq!(tags.peak_track, Some(0.988525));
     assert!(tags.has_lyrics && tags.lyrics_synced);
     assert!(tags.has_cover);
     assert_eq!(tags.format, "FLAC");
@@ -105,4 +106,18 @@ fn a_bad_descriptor_or_a_file_that_isnt_audio_is_an_error() {
     let err = read_tags(file.as_raw_fd(), "read_tags.rs".into()).unwrap_err();
     assert!(matches!(err, TagError::Unreadable { .. }), "{err:?}");
     assert!(err.to_string().starts_with("read_tags.rs: "), "{err}");
+}
+
+#[test]
+fn the_embedded_cover_comes_as_stored() {
+    let file = File::open(data("song.flac")).unwrap();
+    let cover = read_cover(file.as_raw_fd(), "song.flac".into())
+        .unwrap()
+        .unwrap();
+    assert!(cover.starts_with(b"\x89PNG"), "{:?}", &cover[..8]);
+    let file = File::open(data("song.m4a")).unwrap();
+    assert_eq!(
+        read_cover(file.as_raw_fd(), "song.m4a".into()).unwrap(),
+        None
+    );
 }

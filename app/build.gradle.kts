@@ -5,6 +5,8 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ktlint)
+    alias(libs.plugins.ksp)
+    alias(libs.plugins.room)
 }
 
 // The version lives here and only here. versionCode is derived from it: 1.2.3 → 10203.
@@ -65,6 +67,12 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+}
+
+room {
+    // The exported schemas: Room's migration tests read them. Never edit a migration once a
+    // build has run it (CLAUDE.md).
+    schemaDirectory("$projectDir/schemas")
 }
 
 ktlint {
@@ -166,6 +174,12 @@ val uniffiBindings = tasks.register<UniffiBindingsTask>("uniffiBindings") {
     outputDir = layout.buildDirectory.dir("generated/uniffi")
 }
 
+// JVM unit tests call the Rust library too: the host build that uniffiBindings makes.
+tasks.withType<Test>().configureEach {
+    dependsOn(uniffiBindings)
+    systemProperty("jna.library.path", rootProject.file("rust/target/debug").path)
+}
+
 androidComponents {
     onVariants { variant: Variant ->
         val release = variant.buildType == "release"
@@ -197,6 +211,11 @@ dependencies {
     implementation(libs.jna) { artifact { type = "aar" } }
     debugImplementation(libs.compose.ui.tooling)
 
+    implementation(libs.androidx.lifecycle.process)
+    implementation(libs.androidx.room.runtime)
+    implementation(libs.androidx.room.ktx)
+    ksp(libs.androidx.room.compiler)
+    implementation(libs.coil.compose)
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.androidx.browser)
     // Spotify App Remote: not on Maven (app/libs/README.md); it needs Gson.
@@ -205,6 +224,9 @@ dependencies {
 
     testImplementation(libs.junit)
     testImplementation(libs.org.json)
+    // The Rust library built for this computer, through JNA's jar (it has the desktop natives).
+    testImplementation(libs.jna)
+    androidTestImplementation(libs.androidx.room.testing)
 
     androidTestImplementation(platform(libs.compose.bom))
     androidTestImplementation(libs.compose.ui.test.junit4)

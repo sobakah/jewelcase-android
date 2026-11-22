@@ -1,0 +1,151 @@
+package io.github.sobakah.jewelcase.mobile.library
+
+import io.github.sobakah.jewelcase.mobile.core.Album
+import io.github.sobakah.jewelcase.mobile.core.GroupTrack
+import io.github.sobakah.jewelcase.mobile.core.TagException
+import io.github.sobakah.jewelcase.mobile.core.Tags
+import io.github.sobakah.jewelcase.mobile.core.albumFolder
+import io.github.sobakah.jewelcase.mobile.core.groupAlbums
+import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withContext
+
+/** What a scan did. */
+data class ScanResult(
+    val songs: Int,
+    val read: Int,
+    val removed: Int,
+    /** Files whose tags couldn't be read, with why. */
+    val unreadable: List<String>,
+    val regrouped: Boolean,
+    val listMillis: Long,
+    val readMillis: Long
+)
+
+/**
+ * The library scan (DESIGN.md §4.2): walks the folder, reads only new and changed files
+ * (path, modification time, size), removes gone ones, gives every file its cover, and groups
+ * the albums again when anything changed.
+ */
+class Scanner(
+    private val store: LibraryStore,
+    private val group: (List<GroupTrack>) -> List<Album> = ::groupAlbums,
+    private val albumFolderOf: (String) -> String = ::albumFolder,
+    private val nowSeconds: () -> Long = { System.currentTimeMillis() / 1000 },
+    private val clock: () -> Long = System::nanoTime,
+    private val parallelism: Int = 4
+) {
+    suspend fun scan(
+        source: DocumentSource,
+        regroup: Boolean = false,
+        progress: (done: Int, total: Int) -> Unit = { _, _ -> }
+    ): ScanResult = withContext(Dispatchers.IO) {
+        val start = clock()
+        val listing = source.walk()
+        val listed = clock()
+        val known = store.knownFiles().associateBy { it.relativePath }
+
+        val changed = listing.audio.filter { doc ->
+            val k = known[doc.relativePath]
+            k == null || k.lastModified != doc.lastModified || k.size != doc.size || k.documentUri != doc.uri
+        }
+        val foundPaths = listing.audio.mapTo(HashSet()) { it.relativePath }
+        val removed = known.values.filter { it.relativePath !in foundPaths }.map { it.id }
+
+        val done = AtomicInteger()
+        val unreadable = mutableListOf<String>()
+        val permits = Semaphore(parallelism)
+        val read: List<Pair<AudioDocument, Tags>> = coroutineScope {
+            changed.map { doc ->
+                async {
+                    permits.withPermit {
+                        val tags = try {
+                            source.readTags(doc)
+                        } catch (e: TagException) {
+                            synchronized(unreadable) { unreadable += e.message ?: doc.relativePath }
+                            null
+                        }
+                        progress(done.incrementAndGet(), changed.size)
+                        tags?.let { doc to it }
+                    }
+                }
+            }.awaitAll().filterNotNull()
+        }
+        val readDone = clock()
+
+        val covers = FolderCovers(listing.images, albumFolderOf)
+        val save = read.map { (doc, tags) ->
+            val k = known[doc.relativePath]
+            trackEntity(
+                doc,
+                tags,
+                id = k?.id ?: 0,
+                added = k?.added ?: nowSeconds(),
+                coverKey = coverKey(doc.uri, doc.relativePath, tags.hasCover, covers)
+            )
+        }
+        val readPaths = read.mapTo(HashSet()) { it.first.relativePath }
+        val coverChanges = listing.audio
+            .filter { it.relativePath !in readPaths }
+            .mapNotNull { doc ->
+                known[doc.relativePath]?.let { k ->
+                    k to
+                        coverKey(doc.uri, doc.relativePath, k.hasCover, covers)
+                }
+            }
+            .filter { (k, key) -> k.coverKey != key }
+            .associate { (k, key) -> k.id to key }
+
+        store.applyFiles(save, removed, coverChanges)
+        val anythingChanged = save.isNotEmpty() || removed.isNotEmpty() || coverChanges.isNotEmpty()
+        if (anythingChanged || regroup) {
+            val albums = group(store.allTracks().map { it.toGroupTrack() })
+            store.replaceAlbums(albums.map { it.toRows() })
+        }
+        ScanResult(
+            songs = known.size - removed.size + save.count { it.id == 0L },
+            read = save.size,
+            removed = removed.size,
+            unreadable = unreadable.toList(),
+            regrouped = anythingChanged || regroup,
+            listMillis = (listed - start) / 1_000_000,
+            readMillis = (readDone - listed) / 1_000_000
+        )
+    }
+
+    /** An embedded picture wins; else cover/folder/front in the album folder (Jewelcase's order). */
+    private fun coverKey(uri: String, relativePath: String, hasCover: Boolean, covers: FolderCovers): String? =
+        if (hasCover) "e:$uri" else covers.forTrack(relativePath)?.let { "f:$it" }
+}
+
+/** The cover pictures of the album folders, by Jewelcase's names. */
+class FolderCovers(images: List<ImageDocument>, private val albumFolderOf: (String) -> String) {
+    private val byFolder: Map<String, String> = images
+        .mapNotNull { image ->
+            val name = image.relativePath.substringAfterLast('/')
+            val rank = rank(name) ?: return@mapNotNull null
+            Triple(image.relativePath.substringBeforeLast('/', ""), rank, image.uri)
+        }
+        .groupBy { it.first }
+        .mapValues { (_, candidates) -> candidates.minBy { it.second }.third }
+
+    fun forTrack(relativePath: String): String? = byFolder[albumFolderOf(relativePath)]
+
+    private companion object {
+        val NAMES = listOf("cover", "folder", "front")
+        val EXTENSIONS = listOf("jpg", "jpeg", "png", "webp")
+
+        /** Lower is better: the name first, then the extension. */
+        fun rank(fileName: String): Int? {
+            val base = fileName.substringBeforeLast('.').lowercase()
+            val nameRank = NAMES.indexOf(base).takeIf { it >= 0 } ?: return null
+            val extRank = EXTENSIONS.indexOf(FileKinds.extension(fileName)).takeIf { it >= 0 } ?: return null
+            return nameRank * EXTENSIONS.size + extRank
+        }
+    }
+}

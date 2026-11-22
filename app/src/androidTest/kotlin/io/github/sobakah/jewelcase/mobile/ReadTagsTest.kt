@@ -32,7 +32,7 @@ class ReadTagsTest {
         val tags = read("song.flac")
         assertEquals("Test Song 1", tags.title)
         assertEquals("KRA382400001", tags.isrc)
-        assertEquals(-7.53, tags.replaygainTrackDb!!, 0.001)
+        assertEquals(-7.53, tags.gainTrackDb!!, 0.001)
         assertTrue(tags.hasLyrics && tags.lyricsSynced && tags.hasCover)
         assertEquals("FLAC", tags.format)
     }

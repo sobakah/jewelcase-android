@@ -1,0 +1,95 @@
+package io.github.sobakah.jewelcase.mobile.library.db
+
+import androidx.room.ColumnInfo
+import androidx.room.Entity
+import androidx.room.Index
+import androidx.room.PrimaryKey
+
+/** One audio file below the music folder, with its tags (DESIGN.md §4.3). */
+@Entity(tableName = "track", indices = [Index(value = ["relativePath"], unique = true)])
+data class TrackEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    /** "Artist/Album/01 Song.flac": the file's identity across scans. */
+    val relativePath: String,
+    val documentUri: String,
+    val lastModified: Long,
+    val size: Long,
+    /** When the file was first seen (Unix seconds). */
+    val added: Long,
+    /** "e:<document>" (embedded picture) or "f:<document>" (cover.jpg in the album folder). */
+    val coverKey: String?,
+    val title: String?,
+    val artist: String?,
+    val album: String?,
+    val albumArtist: String?,
+    val albumArtists: List<String>,
+    val albumArtistSort: String?,
+    val disc: Int?,
+    val number: Int?,
+    val year: Int?,
+    val genres: List<String>,
+    val mbAlbumId: String?,
+    val mbReleaseGroupId: String?,
+    val mbAlbumArtistIds: List<String>,
+    val releaseComment: String?,
+    val releaseType: String?,
+    val compilation: Boolean,
+    val isrc: String?,
+    val barcode: String?,
+    val gainTrackDb: Double?,
+    val gainAlbumDb: Double?,
+    val peakTrack: Double?,
+    val peakAlbum: Double?,
+    val hasLyrics: Boolean,
+    val lyricsSynced: Boolean,
+    val hasCover: Boolean,
+    val durationMs: Long,
+    val format: String,
+    val bitrate: Int?,
+    val sampleRate: Int?,
+    val bitDepth: Int?,
+    val channels: Int?
+)
+
+/** An album, derived from its tracks by Jewelcase's rules (Rust `group_albums`). */
+@Entity(tableName = "album", indices = [Index("groupKey")])
+data class AlbumEntity(
+    @PrimaryKey val key: String,
+    /** Editions of one album share it; the grid shows the album whose key it is. */
+    val groupKey: String,
+    val title: String,
+    val sortTitle: String,
+    val edition: String?,
+    val artistCredit: String,
+    val artistSort: String,
+    val year: Int?,
+    /** "album", "ep" or "single". */
+    val releaseType: String,
+    val soundtrack: Boolean,
+    val compilation: Boolean,
+    val mbAlbumId: String?,
+    val durationMs: Long,
+    val trackCount: Int,
+    val coverKey: String?,
+    val added: Long
+)
+
+/** The album's tracks in play order. */
+@Entity(
+    tableName = "album_track",
+    primaryKeys = ["albumKey", "position"],
+    indices = [Index("trackId")]
+)
+data class AlbumTrackEntity(val albumKey: String, val position: Int, val trackId: Long, val disc: Int)
+
+/** One entry per album artist: what the Artists list is made of (CONCEPT.md §3.3). */
+@Entity(
+    tableName = "album_artist",
+    primaryKeys = ["albumKey", "position"],
+    indices = [Index("name")]
+)
+data class AlbumArtistEntity(
+    val albumKey: String,
+    val position: Int,
+    @ColumnInfo(collate = ColumnInfo.NOCASE) val name: String
+)
