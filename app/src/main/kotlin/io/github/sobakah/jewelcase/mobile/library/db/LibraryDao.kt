@@ -20,7 +20,14 @@ data class KnownFile(
 )
 
 /** An album artist with how many albums they have. */
-data class ArtistRow(val key: String, val name: String, val albumCount: Int)
+data class ArtistRow(
+    val key: String,
+    val name: String,
+    val albumCount: Int,
+    val sortName: String = name.lowercase(),
+    /** When their first album was added (Jewelcase's rule: a new album doesn't move them up). */
+    val added: Long = 0
+)
 
 /** An artist's album and how it's theirs. */
 data class ArtistAlbumRow(@androidx.room.Embedded val album: AlbumEntity, val role: String)
@@ -140,7 +147,7 @@ interface LibraryDao {
     /** Album artists (compilations have none), with their albums, editions counted once. */
     @Query(
         """
-        SELECT ar.key, ar.name, COUNT(DISTINCT al.groupKey) AS albumCount
+        SELECT ar.key, ar.name, COUNT(DISTINCT al.groupKey) AS albumCount, ar.sortName, MIN(al.added) AS added
         FROM artist ar JOIN artist_album aa ON aa.artistKey = ar.key JOIN album al ON al.key = aa.albumKey
         GROUP BY ar.key ORDER BY ar.sortName
         """
@@ -170,7 +177,7 @@ interface LibraryDao {
 
     @Query(
         """
-        SELECT ar.key, ar.name, COUNT(DISTINCT al.groupKey) AS albumCount
+        SELECT ar.key, ar.name, COUNT(DISTINCT al.groupKey) AS albumCount, ar.sortName, MIN(al.added) AS added
         FROM artist ar JOIN artist_album aa ON aa.artistKey = ar.key JOIN album al ON al.key = aa.albumKey
         WHERE ar.name LIKE '%' || :query || '%'
         GROUP BY ar.key ORDER BY ar.sortName LIMIT 30

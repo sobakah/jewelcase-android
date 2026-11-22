@@ -368,6 +368,13 @@ pub fn albums_in_library(library: Vec<AlbumFacts>, spotify: Vec<AlbumFacts>) -> 
         .collect()
 }
 
+/// How a title or name sorts (Jewelcase's `sort_key`: without a leading article, case folded):
+/// the Spotify shelves sort by it as the library's grids do.
+#[uniffi::export]
+pub fn sort_key(text: String) -> String {
+    library::titles::sort_key(&text)
+}
+
 /// A title for searching: without brackets, " - …" suffixes and featured artists
 /// ("Wildflower (with youjeen)" → "Wildflower").
 #[uniffi::export]

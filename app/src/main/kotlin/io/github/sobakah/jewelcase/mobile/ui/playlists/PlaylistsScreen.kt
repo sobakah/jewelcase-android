@@ -41,6 +41,8 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.sobakah.jewelcase.mobile.JewelcaseApplication
 import io.github.sobakah.jewelcase.mobile.R
+import io.github.sobakah.jewelcase.mobile.core.sortKey
+import io.github.sobakah.jewelcase.mobile.library.PlaylistsSort
 import io.github.sobakah.jewelcase.mobile.library.db.PlaylistRow
 import io.github.sobakah.jewelcase.mobile.library.db.SpotifyPlaylistEntity
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifyAccount
@@ -48,10 +50,13 @@ import io.github.sobakah.jewelcase.mobile.spotify.SpotifyPlaylists
 import io.github.sobakah.jewelcase.mobile.ui.PageKey
 import io.github.sobakah.jewelcase.mobile.ui.components.DelayedLoadingIndicator
 import io.github.sobakah.jewelcase.mobile.ui.components.EmptyState
+import io.github.sobakah.jewelcase.mobile.ui.components.SortMenu
 import io.github.sobakah.jewelcase.mobile.ui.covers.Cover
+import io.github.sobakah.jewelcase.mobile.ui.spotify.ShelfHeader
 import java.util.Date
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -59,8 +64,51 @@ class PlaylistsViewModel(application: Application) : AndroidViewModel(applicatio
     private val container = (application as JewelcaseApplication).container
     val account: StateFlow<SpotifyAccount.State> = container.spotifyAccount.state
     val sync: StateFlow<SpotifyPlaylists.State> = container.playlists.state
-    val rows: StateFlow<List<PlaylistRow>> =
-        container.spotifyDao.playlistRows().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    val sort: StateFlow<PlaylistsSort> =
+        container.settings.playlistsSort.stateIn(viewModelScope, SharingStarted.Eagerly, PlaylistsSort.Spotify)
+
+    /** Liked Songs and the account's own (and collaborative) playlists, in the chosen order. */
+    val rows: StateFlow<List<PlaylistRow>> = combine(
+        container.spotifyDao.playlistRows(),
+        container.settings.playlistsSort
+    ) {
+            rows,
+            sort
+        ->
+        rows.filter { it.playlist.owned }.sortedFor(sort)
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    /** Others' playlists (Spotify shares only their names in Development Mode), folded at the end. */
+    val followed: StateFlow<List<PlaylistRow>> = combine(
+        container.spotifyDao.playlistRows(),
+        container.settings.playlistsSort
+    ) {
+            rows,
+            sort
+        ->
+        rows.filter { !it.playlist.owned }.sortedFor(sort)
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    val showFollowed: StateFlow<Boolean> =
+        container.settings.showFollowedPlaylists.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    fun setSort(sort: PlaylistsSort) {
+        viewModelScope.launch { container.settings.setPlaylistsSort(sort) }
+    }
+
+    fun toggleFollowed() {
+        viewModelScope.launch { container.settings.setShowFollowedPlaylists(!showFollowed.value) }
+    }
+
+    /** Liked Songs first, then Spotify's order or by name. */
+    private fun List<PlaylistRow>.sortedFor(sort: PlaylistsSort) = when (sort) {
+        PlaylistsSort.Spotify -> sortedBy { it.playlist.position }
+
+        PlaylistsSort.Name -> sortedWith(
+            compareBy<PlaylistRow> {
+                it.playlist.id != SpotifyPlaylistEntity.LIKED_SONGS
+            }.thenBy { sortKey(it.playlist.name) }
+        )
+    }
 
     /** `null`: not asked yet. Starts as `false` so the question doesn't flash while loading. */
     val online: StateFlow<Boolean?> =
@@ -87,12 +135,25 @@ fun PlaylistsScreen(open: (PageKey) -> Unit, openSettings: () -> Unit, viewModel
     val account by viewModel.account.collectAsStateWithLifecycle()
     val sync by viewModel.sync.collectAsStateWithLifecycle()
     val rows by viewModel.rows.collectAsStateWithLifecycle()
+    val followed by viewModel.followed.collectAsStateWithLifecycle()
+    val showFollowed by viewModel.showFollowed.collectAsStateWithLifecycle()
+    val sort by viewModel.sort.collectAsStateWithLifecycle()
     val online by viewModel.online.collectAsStateWithLifecycle()
 
     Column(Modifier.fillMaxSize()) {
         TopAppBar(
             title = { Text(stringResource(R.string.nav_playlists)) },
             actions = {
+                if (account is SpotifyAccount.State.Connected) {
+                    SortMenu(
+                        listOf(
+                            PlaylistsSort.Spotify to R.string.sort_spotify,
+                            PlaylistsSort.Name to R.string.sort_name
+                        ),
+                        sort,
+                        viewModel::setSort
+                    )
+                }
                 IconButton(onClick = openSettings) {
                     Icon(painterResource(R.drawable.ic_account_circle), stringResource(R.string.settings_title))
                 }
@@ -112,7 +173,22 @@ fun PlaylistsScreen(open: (PageKey) -> Unit, openSettings: () -> Unit, viewModel
                     items(rows, key = { it.playlist.id }) { row ->
                         PlaylistListRow(row) { open(PageKey.PlaylistPage(row.playlist.id)) }
                     }
-                    if (rows.isEmpty() && sync !is SpotifyPlaylists.State.Syncing) {
+                    if (followed.isNotEmpty()) {
+                        item(key = "followed-header") {
+                            ShelfHeader(
+                                stringResource(R.string.playlists_followed, followed.size),
+                                showFollowed,
+                                viewModel::toggleFollowed,
+                                Modifier.padding(horizontal = 12.dp)
+                            )
+                        }
+                        if (showFollowed) {
+                            items(followed, key = { it.playlist.id }) { row ->
+                                PlaylistListRow(row) { open(PageKey.PlaylistPage(row.playlist.id)) }
+                            }
+                        }
+                    }
+                    if (rows.isEmpty() && followed.isEmpty() && sync !is SpotifyPlaylists.State.Syncing) {
                         item {
                             Text(
                                 stringResource(R.string.playlists_none),

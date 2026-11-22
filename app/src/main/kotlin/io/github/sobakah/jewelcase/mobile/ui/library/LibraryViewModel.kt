@@ -5,11 +5,18 @@ import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.sobakah.jewelcase.mobile.JewelcaseApplication
+import io.github.sobakah.jewelcase.mobile.core.sortKey
+import io.github.sobakah.jewelcase.mobile.library.AlbumSort
+import io.github.sobakah.jewelcase.mobile.library.AlbumSortKey
+import io.github.sobakah.jewelcase.mobile.library.ArtistSort
+import io.github.sobakah.jewelcase.mobile.library.ArtistSortKey
 import io.github.sobakah.jewelcase.mobile.library.Library
 import io.github.sobakah.jewelcase.mobile.library.db.AlbumEntity
 import io.github.sobakah.jewelcase.mobile.library.db.ArtistRow
 import io.github.sobakah.jewelcase.mobile.library.db.SpotifyAlbumEntity
 import io.github.sobakah.jewelcase.mobile.library.db.SpotifyArtistEntity
+import io.github.sobakah.jewelcase.mobile.library.sortedAlbums
+import io.github.sobakah.jewelcase.mobile.library.sortedArtists
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifyAccount
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifyAuth
 import kotlinx.coroutines.flow.SharingStarted
@@ -26,24 +33,56 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     private val settings = container.settings
 
     val state: StateFlow<Library.State> = library.state
-    val albums: StateFlow<List<AlbumEntity>?> = dao.albums().stateIn(viewModelScope, SharingStarted.Eagerly, null)
-    val artists: StateFlow<List<ArtistRow>?> = dao.artists().stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    val albumSort: StateFlow<AlbumSort> = settings.albumSort.stateIn(
+        viewModelScope,
+        SharingStarted.Eagerly,
+        AlbumSort.Artist
+    )
+    val artistSort: StateFlow<ArtistSort> = settings.artistSort.stateIn(
+        viewModelScope,
+        SharingStarted.Eagerly,
+        ArtistSort.Name
+    )
+
+    val albums: StateFlow<List<AlbumEntity>?> = combine(dao.albums(), settings.albumSort) { albums, sort ->
+        albums.sortedAlbums(sort) { AlbumSortKey(it.artistSort, it.sortTitle, it.year, it.added) }
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    val artists: StateFlow<List<ArtistRow>?> = combine(dao.artists(), settings.artistSort) { artists, sort ->
+        artists.sortedArtists(sort) { ArtistSortKey(it.sortName, it.added) }
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    fun setAlbumSort(sort: AlbumSort) {
+        viewModelScope.launch { settings.setAlbumSort(sort) }
+    }
+
+    fun setArtistSort(sort: ArtistSort) {
+        viewModelScope.launch { settings.setArtistSort(sort) }
+    }
 
     private val connected = container.spotifyAccount.state.map { it is SpotifyAccount.State.Connected }
 
-    /** Spotify's saved albums that aren't in the library (CONCEPT.md §9.8). */
-    val savedAlbums: StateFlow<List<SpotifyAlbumEntity>> = combine(container.shelfDao.savedAlbums(), connected) {
-            albums,
-            on
-        ->
-        if (on) albums else emptyList()
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    /** Spotify's saved albums that aren't in the library (CONCEPT.md §9.8), sorted as the library's. */
+    val savedAlbums: StateFlow<List<SpotifyAlbumEntity>> =
+        combine(container.shelfDao.savedAlbums(), connected, settings.albumSort) { albums, on, sort ->
+            if (!on) return@combine emptyList()
+            albums.sortedAlbums(sort) {
+                val artist = sortKey(it.artists.firstOrNull().orEmpty())
+                AlbumSortKey(artist, sortKey(it.name), it.year, -(it.savedPosition ?: 0).toLong())
+            }
+        }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
-    /** Followed artists whose name isn't among the library's artists. */
+    /** Followed artists whose name isn't among the library's artists, sorted as the library's. */
     val followedArtists: StateFlow<List<SpotifyArtistEntity>> =
-        combine(container.shelfDao.followedArtists(), dao.artists(), connected) { followed, artists, on ->
-            val names = artists.orEmpty().map { it.name.lowercase() }.toSet()
-            if (on) followed.filter { it.name.lowercase() !in names } else emptyList()
+        combine(container.shelfDao.followedArtists(), dao.artists(), connected, settings.artistSort) {
+                followed,
+                artists,
+                on,
+                sort
+            ->
+            if (!on) return@combine emptyList()
+            val names = artists.map { it.name.lowercase() }.toSet()
+            followed.filter { it.name.lowercase() !in names }
+                .sortedArtists(sort) { ArtistSortKey(sortKey(it.name), -(it.followedPosition ?: 0).toLong()) }
         }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     /** Connected with a login from before `user-follow-read`. */

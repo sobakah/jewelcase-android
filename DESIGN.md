@@ -359,6 +359,15 @@ library artist followed under the same name gets "On Spotify" with the releases 
 lacks. Read only: saving albums and following artists aren't built. Tried on the emulator
 against a stand-in.
 
+*As built (2026-11-22), sorting:* Jewelcase's `album-sort` (artist, then year, then title;
+title; year, newest first; date added) and `artist-sort` (name; date added, an artist's being
+their first album's), each Spotify shelf sorted by the same rule on its own (Rust `sort_key`
+for Spotify's names; date added is Spotify's order); the Playlists tab in Spotify's order or by
+name, Liked Songs first. One `SortMenu` (the sort symbol, the choice checked) in the Library
+bar (by view) and the Playlists bar. Others' playlists (not owned, so Spotify shares only their
+names) fold at the end of the Playlists tab, *Others' Playlists (N)*, remembered (Jewelcase's
+`show-followed-playlists`).
+
 ### 5.4 Matching
 
 The same rules as Jewelcase (CONCEPT.md §9.5 and §9.7), run by the Rust `compare`:

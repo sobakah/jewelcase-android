@@ -7,6 +7,9 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import io.github.sobakah.jewelcase.mobile.library.AlbumSort
+import io.github.sobakah.jewelcase.mobile.library.ArtistSort
+import io.github.sobakah.jewelcase.mobile.library.PlaylistsSort
 import io.github.sobakah.jewelcase.mobile.playback.ReplayGainMode
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -170,7 +173,35 @@ class Settings(private val context: Context) {
         context.dataStore.edit { it[SHOW_SPOTIFY_ARTISTS] = on }
     }
 
+    /** The sort orders (Jewelcase's `album-sort`, `artist-sort`) and the Playlists tab's. */
+    val albumSort: Flow<AlbumSort> = context.dataStore.data.map { AlbumSort.fromKey(it[ALBUM_SORT]) }
+    val artistSort: Flow<ArtistSort> = context.dataStore.data.map { ArtistSort.fromKey(it[ARTIST_SORT]) }
+    val playlistsSort: Flow<PlaylistsSort> = context.dataStore.data.map { PlaylistsSort.fromKey(it[PLAYLISTS_SORT]) }
+
+    suspend fun setAlbumSort(sort: AlbumSort) {
+        context.dataStore.edit { it[ALBUM_SORT] = sort.key }
+    }
+
+    suspend fun setArtistSort(sort: ArtistSort) {
+        context.dataStore.edit { it[ARTIST_SORT] = sort.key }
+    }
+
+    suspend fun setPlaylistsSort(sort: PlaylistsSort) {
+        context.dataStore.edit { it[PLAYLISTS_SORT] = sort.key }
+    }
+
+    /** Others' playlists, folded at the end of the Playlists tab (Jewelcase's `show-followed-playlists`: closed). */
+    val showFollowedPlaylists: Flow<Boolean> = context.dataStore.data.map { it[SHOW_FOLLOWED_PLAYLISTS] ?: false }
+
+    suspend fun setShowFollowedPlaylists(on: Boolean) {
+        context.dataStore.edit { it[SHOW_FOLLOWED_PLAYLISTS] = on }
+    }
+
     private companion object {
+        val ALBUM_SORT = stringPreferencesKey("album_sort")
+        val ARTIST_SORT = stringPreferencesKey("artist_sort")
+        val PLAYLISTS_SORT = stringPreferencesKey("playlists_sort")
+        val SHOW_FOLLOWED_PLAYLISTS = booleanPreferencesKey("show_followed_playlists")
         val SAVED_ALBUMS_SIGNATURE = stringPreferencesKey("saved_albums_signature")
         val SHOW_SPOTIFY_ALBUMS = booleanPreferencesKey("show_spotify_albums")
         val SHOW_SPOTIFY_ARTISTS = booleanPreferencesKey("show_spotify_artists")

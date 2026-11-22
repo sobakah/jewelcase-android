@@ -8,6 +8,10 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
 
 ### Added
 
+- **Sorting**: albums by artist, title, year or date added, artists by name or date added (as
+  on the desktop, Spotify's shelves too), playlists in Spotify's order or by name.
+- Others' playlists, of which Spotify shows only the names, sit folded at the end of the
+  Playlists tab.
 - **Spotify's saved albums and followed artists** at the end of Albums and Artists, apart from
   your library (albums you have are left out). Spotify albums open like your own, playing your
   files where you have the songs; artist pages show their albums, EPs and singles. Settings →

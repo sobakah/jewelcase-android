@@ -224,6 +224,14 @@
     <!-- Spotify's albums and artists, apart from the library (CONCEPT.md §9.8) -->
     <string name="shelf_saved_albums">Saved on Spotify (%1$d)</string>
     <string name="shelf_followed_artists">Followed on Spotify (%1$d)</string>
+    <string name="playlists_followed">Others\' Playlists (%1$d)</string>
+    <string name="sort">Sort</string>
+    <string name="sort_artist">Artist</string>
+    <string name="sort_title">Title</string>
+    <string name="sort_year">Year</string>
+    <string name="sort_added">Date Added</string>
+    <string name="sort_name">Name</string>
+    <string name="sort_spotify">Spotify\'s Order</string>
     <string name="shelf_fold">Fold</string>
     <string name="shelf_unfold">Unfold</string>
     <string name="shelf_followed_connect_again">Connect Again in Settings → Spotify to see the artists you follow.</string>

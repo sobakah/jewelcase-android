@@ -56,12 +56,15 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.sobakah.jewelcase.mobile.R
+import io.github.sobakah.jewelcase.mobile.library.AlbumSort
+import io.github.sobakah.jewelcase.mobile.library.ArtistSort
 import io.github.sobakah.jewelcase.mobile.library.Library
 import io.github.sobakah.jewelcase.mobile.library.db.AlbumEntity
 import io.github.sobakah.jewelcase.mobile.library.db.ArtistRow
 import io.github.sobakah.jewelcase.mobile.library.db.TrackRow
 import io.github.sobakah.jewelcase.mobile.ui.PageKey
 import io.github.sobakah.jewelcase.mobile.ui.components.EmptyState
+import io.github.sobakah.jewelcase.mobile.ui.components.SortMenu
 import io.github.sobakah.jewelcase.mobile.ui.components.formatDuration
 import io.github.sobakah.jewelcase.mobile.ui.covers.Cover
 import io.github.sobakah.jewelcase.mobile.ui.player.LocalPlayer
@@ -106,7 +109,28 @@ fun LibraryScreen(open: (PageKey) -> Unit, openSettings: () -> Unit, viewModel: 
 
     var view by rememberSaveable { mutableIntStateOf(0) }
     Column(Modifier.fillMaxSize()) {
-        LibraryTopBar(onRescan = viewModel::rescan, onSettings = openSettings)
+        val albumSort by viewModel.albumSort.collectAsStateWithLifecycle()
+        val artistSort by viewModel.artistSort.collectAsStateWithLifecycle()
+        LibraryTopBar(onRescan = viewModel::rescan, onSettings = openSettings) {
+            if (view == 0) {
+                SortMenu(
+                    listOf(
+                        AlbumSort.Artist to R.string.sort_artist,
+                        AlbumSort.Title to R.string.sort_title,
+                        AlbumSort.Year to R.string.sort_year,
+                        AlbumSort.Added to R.string.sort_added
+                    ),
+                    albumSort,
+                    viewModel::setAlbumSort
+                )
+            } else {
+                SortMenu(
+                    listOf(ArtistSort.Name to R.string.sort_name, ArtistSort.Added to R.string.sort_added),
+                    artistSort,
+                    viewModel::setArtistSort
+                )
+            }
+        }
         when (val s = state) {
             is Library.State.Scanning -> LinearWavyProgressIndicator(
                 progress = { if (s.total > 0) s.done.toFloat() / s.total else 0f },
@@ -147,11 +171,12 @@ fun LibraryScreen(open: (PageKey) -> Unit, openSettings: () -> Unit, viewModel: 
 }
 
 @Composable
-private fun LibraryTopBar(onRescan: () -> Unit, onSettings: () -> Unit) {
+private fun LibraryTopBar(onRescan: () -> Unit, onSettings: () -> Unit, sort: @Composable () -> Unit) {
     var menu by rememberSaveable { mutableStateOf(false) }
     TopAppBar(
         title = { Text(stringResource(R.string.nav_library)) },
         actions = {
+            sort()
             Box {
                 IconButton(onClick = { menu = true }) {
                     Icon(painterResource(R.drawable.ic_more_vert), stringResource(R.string.more_options))
