@@ -72,7 +72,7 @@ private val musicFolderUri = DocumentsContract.buildDocumentUri(
 /** Rounded covers in grids and lists (DESIGN.md §7.1). */
 val CoverShape = RoundedCornerShape(16.dp)
 
-/** The Library tab's home: Albums, Artists or Songs (DESIGN.md §7.2). */
+/** The Library tab's home: Albums or Artists (DESIGN.md §7.2). */
 @Composable
 fun LibraryScreen(open: (LibraryKey) -> Unit, viewModel: LibraryViewModel = viewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -116,12 +116,14 @@ fun LibraryScreen(open: (LibraryKey) -> Unit, viewModel: LibraryViewModel = view
 
             else -> Unit
         }
-        ViewSwitcher(view, onSelect = { view = it })
-        when (view) {
-            0 -> AlbumGrid(viewModel.albums.collectAsStateWithLifecycle().value, open)
-            1 -> ArtistList(viewModel.artists.collectAsStateWithLifecycle().value, open)
-            else -> SongList(viewModel.songs.collectAsStateWithLifecycle().value)
+        Box(Modifier.weight(1f)) {
+            when (view) {
+                0 -> AlbumGrid(viewModel.albums.collectAsStateWithLifecycle().value, open)
+                else -> ArtistList(viewModel.artists.collectAsStateWithLifecycle().value, open)
+            }
         }
+        // At the bottom, above the player, where the thumb is (the owner's choice).
+        ViewSwitcher(view, onSelect = { view = it })
     }
 }
 
@@ -156,10 +158,10 @@ private fun LibraryTopBar(onRescan: () -> Unit, onChooseFolder: () -> Unit) {
     )
 }
 
-/** Albums / Artists / Songs as a connected button group. */
+/** Albums / Artists as a connected button group. */
 @Composable
 private fun ViewSwitcher(selected: Int, onSelect: (Int) -> Unit) {
-    val labels = listOf(R.string.library_albums, R.string.library_artists, R.string.library_songs_view)
+    val labels = listOf(R.string.library_albums, R.string.library_artists)
     Row(
         horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
@@ -240,33 +242,6 @@ private fun ArtistList(artists: List<ArtistRow>?, open: (LibraryKey) -> Unit) {
                 },
                 modifier = Modifier.clickable { open(LibraryKey.ArtistPage(artist.name)) }
             ) { Text(artist.name) }
-        }
-    }
-}
-
-@Composable
-private fun SongList(songs: List<TrackRow>?) {
-    if (songs == null) return
-    if (songs.isEmpty()) {
-        EmptyHint(stringResource(R.string.library_no_songs))
-        return
-    }
-    val player = LocalPlayer.current
-    val ids = songs.map { it.id }
-    LazyColumn(Modifier.fillMaxSize()) {
-        itemsIndexed(songs, key = { _, song -> song.id }) { index, song ->
-            ListItem(
-                modifier = Modifier.clickable { player.play(ids, start = index, origin = "songs") },
-                supportingContent = {
-                    Text(
-                        listOfNotNull(song.artist, song.albumTitle).joinToString(" · "),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                },
-                leadingContent = { Cover(song.coverKey, RoundedCornerShape(8.dp), Modifier.size(48.dp)) },
-                trailingContent = { Text(formatDuration(song.durationMs)) }
-            ) { Text(song.title ?: "", maxLines = 1, overflow = TextOverflow.Ellipsis) }
         }
     }
 }

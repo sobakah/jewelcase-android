@@ -44,7 +44,7 @@ class LibraryDaoTest {
     )
 
     @Test
-    fun albumsArtistsAndSongs() = runBlocking {
+    fun albumsAndArtists() = runBlocking {
         dao.upsertTracks(listOf(track(1, "b song"), track(2, "A song"), track(3, "c song")))
         assertEquals(listOf("K-Pop", "Pop"), dao.allTracks().first { it.id == 1L }.genres)
         dao.replaceAlbums(
@@ -73,7 +73,6 @@ class LibraryDaoTest {
         assertEquals(1, artists.size)
         assertEquals(2, artists.single().albumCount)
         assertEquals(listOf("one", "two"), dao.artistAlbums("TXT").first().map { it.key }.sorted())
-        assertEquals(listOf("A song", "b song", "c song"), dao.songs().first().map { it.title })
         assertEquals("one", dao.albumTracks("one").first().single().albumKey)
     }
 }

@@ -480,7 +480,7 @@ A **navigation bar** (the short, flexible kind) with three destinations:
 | Destination | What it shows |
 |---|---|
 | **Playlists** (start) | Liked Songs first, then the Spotify playlists in Spotify's order. Each shows its cover and "38 of 50 from your library" |
-| **Library** | Albums (cover grid, the default) / Artists / Songs, switched with a connected button group at the top |
+| **Library** | Albums (cover grid, the default) / Artists, switched with a connected button group at the bottom, above the mini player *(decided, the owner, 2026-11-22: within the thumb's reach; no Songs view, single songs are found through Search and the playlists)* |
 | **Search** | One field (`SearchBar` expanding full screen): library songs, albums and artists first, then Spotify songs (10 results; Spotify's limit), each marked by where it plays from |
 
 Settings is reached from the account avatar in the top app bar.
@@ -664,15 +664,17 @@ artists, songs), album and artist screens, `PlaybackService` with ExoPlayer, min
 player, queue, ReplayGain, queue restore, the media notification.
 
 *As built (2026-11-22, on the emulator):* all of the above in a first form (§4.3, §6.2, §6.3),
-with the Library tab's top bar (Rescan, Choose Another Folder), Albums / Artists / Songs as a
-connected button group, the album page (Play / Shuffle, tap a song), the artist page (albums),
-the mini player, the full player (predictive back follows the gesture; shuffle and repeat name
-their mode) and the queue sheet. Material3 1.5: `ToggleButton`, the connected shapes,
-`FilledIconButton` with `IconButtonDefaults.shapes()` need no opt-in; `ModalBottomSheet` is
-still `ExperimentalMaterial3Api`; Media3's `onPlaybackResumption(…, isForPlayback)` is
-`@UnstableApi`. Open in phase 1: trying it on the phone with the owner's library; a Settings
-screen (ReplayGain, restore queue, the folder); *Play Next* / *Add to Queue*; the artist page's
-songs on other albums; the cover colour scheme waits for phase 5.
+with the Library tab's top bar (Rescan, Choose Another Folder), Albums / Artists as a connected
+button group at the bottom, album and artist pages that slide in and out (also under the back
+gesture; the owner found Navigation 3's default fade odd), the album page (Play / Shuffle, tap
+a song), the artist page (albums), the mini player, the full player (predictive back follows
+the gesture; shuffle and repeat name their mode) and the queue sheet. Material3 1.5:
+`ToggleButton`, the connected shapes, `FilledIconButton` with `IconButtonDefaults.shapes()`
+need no opt-in; `ModalBottomSheet` is still `ExperimentalMaterial3Api`; Media3's
+`onPlaybackResumption(…, isForPlayback)` is `@UnstableApi`. Open in phase 1: trying it on the
+phone with the owner's library; a Settings screen (ReplayGain, restore queue, the folder);
+*Play Next* / *Add to Queue*; the artist page's songs on other albums; the cover colour scheme
+waits for phase 5.
 
 **Phase 2: Spotify playlists**: Settings → Spotify (client ID guide, login), playlist and
 Liked Songs reading with snapshots, MusicBrainz ISRCs (§5.4), matching, the Playlists tab and

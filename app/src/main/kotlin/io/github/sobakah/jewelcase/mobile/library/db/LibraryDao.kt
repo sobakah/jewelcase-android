@@ -126,16 +126,6 @@ interface LibraryDao {
     )
     fun artistAlbums(name: String): Flow<List<AlbumEntity>>
 
-    @Query(
-        """
-        SELECT t.id, t.title, t.artist, at.albumKey, a.title AS albumTitle, at.disc, t.number,
-               t.durationMs, t.coverKey
-        FROM track t LEFT JOIN album_track at ON at.trackId = t.id LEFT JOIN album a ON a.key = at.albumKey
-        ORDER BY t.title COLLATE NOCASE
-        """
-    )
-    fun songs(): Flow<List<TrackRow>>
-
     @Query("SELECT * FROM track WHERE id IN (:ids)")
     suspend fun tracksById(ids: List<Long>): List<TrackEntity>
 

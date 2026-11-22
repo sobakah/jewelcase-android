@@ -81,10 +81,8 @@
     <string name="library_rescan">Rescan</string>
     <string name="library_albums">Albums</string>
     <string name="library_artists">Artists</string>
-    <string name="library_songs_view">Songs</string>
     <string name="library_no_albums">No albums in the music folder.</string>
     <string name="library_no_artists">No album artists in the music folder.</string>
-    <string name="library_no_songs">No songs in the music folder.</string>
     <plurals name="library_album_count">
         <item quantity="one">%d album</item>
         <item quantity="other">%d albums</item>
