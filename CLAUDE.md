@@ -8,11 +8,11 @@ decision). Kotlin, Jetpack Compose with Material 3 Expressive, Media3, Room; a R
 (UniFFI) with code copied from Jewelcase for tags, matching and lyrics. User docs:
 [README.md](README.md); the design and its reasons: [DESIGN.md](DESIGN.md).
 
-**State (2026-11-22): phase 0 done; phase 1 built and tried on the emulator, not yet on the
-phone.** Phase 0: the toolchain, and three spikes tried on the phone: tags through UniFFI, the
-PKCE login and App Remote (on the Playlists tab: the login, then a list of Spotify songs handed
-over song by song, `EndDetector`). Phase 1: the library (kept folder, incremental scan into
-Room, Jewelcase's album grouping in Rust), its screens, and the player (Media3 service, mini
+**State (2026-11-22): phases 0 and 1 done, tried on the phone; phase 2 is next.** Phase 0:
+the toolchain, and three spikes: tags through UniFFI, the PKCE login and App Remote (still on
+the Playlists tab: the login, then a list of Spotify songs handed over song by song,
+`EndDetector`). Phase 1: the library (kept folder, incremental scan into Room, Jewelcase's
+album and artist model in Rust), its screens, Settings, and the player (Media3 service, mini
 and full player, queue sheet, ReplayGain, queue restore). DESIGN.md §9 has what's built and
 what's open.
 
@@ -279,8 +279,8 @@ release.
 
 ## Open items
 
-- Phase 1 (DESIGN.md §9). The spikes' screens (Library: scan counts; Playlists: login and
-  App Remote Test) are replaced as the real screens come.
+- Phase 2 (DESIGN.md §9): Settings → Spotify, playlists, MusicBrainz ISRCs, matching. The
+  Playlists tab's spikes (login, App Remote Test) are replaced then.
 - The hand-over on Spotify's "speed 0" (1 s before the stated end) sounded clean with one
   song; try songs that end loud, without a fade, in phase 3 (DESIGN.md §6.1).
 - The Playlists tab's login spike moves to Settings → Spotify in phase 2 (tokens stored

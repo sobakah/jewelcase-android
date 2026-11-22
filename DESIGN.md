@@ -1,7 +1,7 @@
 # Jewelcase Mobile: Design
 
-Status: **phase 1 under way** (2026-11-22): phase 0 is done (toolchain, spikes); the local
-library and the player are built and tried on the emulator, not yet on the phone (§9). This
+Status: **phase 1 done** (2026-11-22): the toolchain and spikes (phase 0), the local library
+and the player (phase 1), tried on the phone (§9). Phase 2 (Spotify playlists) is next. This
 document is the plan a session starts from; decisions marked *(decided)* were made with the
 owner, the others are proposals and can still change. When something is built, the matching section gets an *As built* note,
 the way Jewelcase's CONCEPT.md does.
@@ -545,6 +545,12 @@ swipe to remove, and *Clear*.
   off until asked once, like Jewelcase's `online-metadata`).
 - *About*: version, licences (including the Spotify SDK's terms), source.
 
+*As built (phase 1):* `ui/settings/SettingsScreen`, opened from ⋮ in the Library bar until the
+account avatar comes (phase 2); it slides in from the right and follows the back gesture.
+Library (the folder's name, tap to choose another; Rescan with the song count), Playback
+(ReplayGain in a dialog of radio buttons with one line each; Restore the Queue at Start),
+About (version). The last scan's details, licences and source are not shown yet.
+
 ### 7.4 Empty and error states
 
 Every screen has its empty state with one clear action: no folder chosen (*Choose Music
@@ -663,18 +669,22 @@ anything (CLAUDE.md, Working rules).
 artists, songs), album and artist screens, `PlaybackService` with ExoPlayer, mini and full
 player, queue, ReplayGain, queue restore, the media notification.
 
-*As built (2026-11-22, on the emulator):* all of the above in a first form (§4.3, §6.2, §6.3),
-with the Library tab's top bar (Rescan, Choose Another Folder), Albums / Artists as a connected
-button group at the bottom, album and artist pages that slide in and out (also under the back
-gesture; the owner found Navigation 3's default fade odd), the album page (Play / Shuffle, tap
-a song), the artist page (albums), the mini player, the full player (predictive back follows
-the gesture; shuffle and repeat name their mode) and the queue sheet. Material3 1.5:
-`ToggleButton`, the connected shapes, `FilledIconButton` with `IconButtonDefaults.shapes()`
-need no opt-in; `ModalBottomSheet` is still `ExperimentalMaterial3Api`; Media3's
-`onPlaybackResumption(…, isForPlayback)` is `@UnstableApi`. Open in phase 1: trying it on the
-phone with the owner's library; a Settings screen (ReplayGain, restore queue, the folder);
-*Play Next* / *Add to Queue*; the artist page's songs on other albums; the cover colour scheme
-waits for phase 5.
+*As built (2026-11-22):* all of the above (§4.3, §6.2, §6.3, §7.3), tried by the owner on
+the phone: 410 songs scanned in 1.7 s; covers, editions, multi-disc albums, artists, playback,
+the queue, locking the phone and the restored queue all as expected. Built: the Library tab's
+top bar (Rescan, Settings), Albums / Artists as a connected button group at the bottom *(the
+owner's choice; no Songs view)*, album and artist pages that slide in and out, opaque so they
+don't show through each other (also under the back gesture; the owner found Navigation 3's
+default fade odd), the album page (Play / Shuffle, tap a song, ⋮ menus), the artist page
+(Albums, Collaborations, Appears On, by Jewelcase's `artists.rs`: names compared without case,
+the most frequent spelling shown, joint credits linked, an artist's songs on other albums), the
+mini player, the full player (predictive back follows the gesture; shuffle and repeat name their
+mode), the queue sheet, *Play Next* / *Add to Queue* in one shared ⋮ menu, and Settings.
+Material3 1.5: `ToggleButton`, the connected shapes, `FilledIconButton` with
+`IconButtonDefaults.shapes()` need no opt-in; `ModalBottomSheet` is still
+`ExperimentalMaterial3Api`; Media3's `onPlaybackResumption(…, isForPlayback)` is
+`@UnstableApi`. Left for later: the cover colour scheme (phase 5), artist aliases (lyrembed's
+list isn't on the phone), a positive-gain processor if quiet songs bother the owner.
 
 **Phase 2: Spotify playlists**: Settings → Spotify (client ID guide, login), playlist and
 Liked Songs reading with snapshots, MusicBrainz ISRCs (§5.4), matching, the Playlists tab and

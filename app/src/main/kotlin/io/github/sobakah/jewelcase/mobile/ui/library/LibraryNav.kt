@@ -50,7 +50,7 @@ private val backStackSaver = Saver<SnapshotStateList<LibraryKey>, List<String>>(
 
 /** The Library tab: home (albums, artists, songs), album and artist pages; predictive back. */
 @Composable
-fun LibraryNav(modifier: Modifier = Modifier) {
+fun LibraryNav(openSettings: () -> Unit, modifier: Modifier = Modifier) {
     val backStack = rememberSaveable(saver = backStackSaver) { mutableStateListOf<LibraryKey>(LibraryKey.Home) }
     val open: (LibraryKey) -> Unit = { backStack.add(it) }
     val slide = MaterialTheme.motionScheme.defaultSpatialSpec<IntOffset>()
@@ -83,7 +83,7 @@ fun LibraryNav(modifier: Modifier = Modifier) {
             )
         },
         entryProvider = entryProvider {
-            entry<LibraryKey.Home> { Page { LibraryScreen(open = open) } }
+            entry<LibraryKey.Home> { Page { LibraryScreen(open = open, openSettings = openSettings) } }
             entry<LibraryKey.AlbumPage> {
                 Page { AlbumScreen(it.albumKey, open = open, back = { backStack.removeLastOrNull() }) }
             }

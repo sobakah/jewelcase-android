@@ -74,7 +74,7 @@ val CoverShape = RoundedCornerShape(16.dp)
 
 /** The Library tab's home: Albums or Artists (DESIGN.md §7.2). */
 @Composable
-fun LibraryScreen(open: (LibraryKey) -> Unit, viewModel: LibraryViewModel = viewModel()) {
+fun LibraryScreen(open: (LibraryKey) -> Unit, openSettings: () -> Unit, viewModel: LibraryViewModel = viewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val chooseFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) viewModel.folderChosen(uri)
@@ -101,7 +101,7 @@ fun LibraryScreen(open: (LibraryKey) -> Unit, viewModel: LibraryViewModel = view
 
     var view by rememberSaveable { mutableIntStateOf(0) }
     Column(Modifier.fillMaxSize()) {
-        LibraryTopBar(onRescan = viewModel::rescan, onChooseFolder = choose)
+        LibraryTopBar(onRescan = viewModel::rescan, onSettings = openSettings)
         when (val s = state) {
             is Library.State.Scanning -> LinearWavyProgressIndicator(
                 progress = { if (s.total > 0) s.done.toFloat() / s.total else 0f },
@@ -128,7 +128,7 @@ fun LibraryScreen(open: (LibraryKey) -> Unit, viewModel: LibraryViewModel = view
 }
 
 @Composable
-private fun LibraryTopBar(onRescan: () -> Unit, onChooseFolder: () -> Unit) {
+private fun LibraryTopBar(onRescan: () -> Unit, onSettings: () -> Unit) {
     var menu by rememberSaveable { mutableStateOf(false) }
     TopAppBar(
         title = { Text(stringResource(R.string.nav_library)) },
@@ -146,10 +146,10 @@ private fun LibraryTopBar(onRescan: () -> Unit, onChooseFolder: () -> Unit) {
                         }
                     )
                     DropdownMenuItem(
-                        text = { Text(stringResource(R.string.library_choose_other_folder)) },
+                        text = { Text(stringResource(R.string.settings_title)) },
                         onClick = {
                             menu = false
-                            onChooseFolder()
+                            onSettings()
                         }
                     )
                 }

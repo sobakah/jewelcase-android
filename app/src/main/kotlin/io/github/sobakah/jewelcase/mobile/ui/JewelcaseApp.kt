@@ -4,7 +4,9 @@ import androidx.activity.compose.PredictiveBackHandler
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -38,6 +40,7 @@ import io.github.sobakah.jewelcase.mobile.ui.player.FullPlayer
 import io.github.sobakah.jewelcase.mobile.ui.player.LocalPlayer
 import io.github.sobakah.jewelcase.mobile.ui.player.MiniPlayer
 import io.github.sobakah.jewelcase.mobile.ui.playlists.PlaylistsScreen
+import io.github.sobakah.jewelcase.mobile.ui.settings.SettingsScreen
 import kotlin.coroutines.cancellation.CancellationException
 
 /** The navigation bar's destinations (DESIGN.md §7.2). */
@@ -77,8 +80,10 @@ fun JewelcaseApp() {
     val playerState by player.state.collectAsStateWithLifecycle()
     var current by rememberSaveable { mutableStateOf(Destination.Playlists) }
     var playerOpen by rememberSaveable { mutableStateOf(false) }
+    var settingsOpen by rememberSaveable { mutableStateOf(false) }
     // How far the back gesture has pulled the full player down (0 to 1).
     var backProgress by remember { mutableFloatStateOf(0f) }
+    var settingsBack by remember { mutableFloatStateOf(0f) }
 
     CompositionLocalProvider(LocalPlayer provides player) {
         Box {
@@ -113,7 +118,9 @@ fun JewelcaseApp() {
 
                     // Its screens have top app bars, which keep clear of the status bar themselves.
                     Destination.Library -> LibraryNav(
-                        Modifier.padding(bottom = padding.calculateBottomPadding()).testTag("screen_${current.name}")
+                        openSettings = { settingsOpen = true },
+                        modifier = Modifier.padding(bottom = padding.calculateBottomPadding())
+                            .testTag("screen_${current.name}")
                     )
 
                     else -> EmptyState(
@@ -122,6 +129,25 @@ fun JewelcaseApp() {
                         body = stringResource(current.emptyBody),
                         modifier = modifier
                     )
+                }
+            }
+            AnimatedVisibility(
+                visible = settingsOpen,
+                enter = slideInHorizontally(MaterialTheme.motionScheme.defaultSpatialSpec()) { it },
+                exit = slideOutHorizontally(MaterialTheme.motionScheme.defaultSpatialSpec()) { it }
+            ) {
+                // Predictive back: Settings slides right with the gesture, like the Library's pages.
+                PredictiveBackHandler(enabled = settingsOpen) { progress ->
+                    try {
+                        progress.collect { settingsBack = it.progress }
+                        settingsOpen = false
+                    } catch (e: CancellationException) {
+                        settingsBack = 0f
+                        throw e
+                    }
+                }
+                Box(Modifier.graphicsLayer { translationX = settingsBack * size.width }) {
+                    SettingsScreen(onClose = { settingsOpen = false })
                 }
             }
             AnimatedVisibility(
@@ -153,4 +179,5 @@ fun JewelcaseApp() {
         }
     }
     if (!playerOpen) backProgress = 0f
+    if (!settingsOpen) settingsBack = 0f
 }
