@@ -483,7 +483,8 @@ to play, holds commands until then, passes every state to `EndDetector` through 
   in Spotify starts the same way and then reports nothing more. So a moment without a song
   with more than 15 s left waits up to 2 s (`EndDetector.settle`): ours back where it was is a
   move and the queue keeps following; another song, or nothing, is the user's choice. Every
-  App Remote state is logged (`JcAppRemote`, debug).
+  App Remote state is logged (`JcAppRemote`, debug). Tried on the phone (2026-11-22): moves to
+  the computer and back are followed, Play starts at once on either device.
 - **Errors** (no Spotify app, not logged in, App Remote refused, connection lost) stop the
   queue with the reason in the player; Play tries again; Next goes on to the next song.
 - **Spotify Connect** *(the owner's choice, 2026-11-22: ask once, show it)*: App Remote can't
