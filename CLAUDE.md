@@ -8,8 +8,7 @@ decision). Kotlin, Jetpack Compose with Material 3 Expressive, Media3, Room; a R
 (UniFFI) with code copied from Jewelcase for tags, matching and lyrics. User docs:
 [README.md](README.md); the design and its reasons: [DESIGN.md](DESIGN.md).
 
-**State (2026-11-22): phases 0, 1 and 2 done and tried on the phone; phase 3 built and tried
-on the emulator against fakes, not yet on the phone.** Phase 0: the toolchain and three
+**State (2026-11-22): phases 0 to 3 done and tried on the phone. Next: phase 4 (lyrics).** Phase 0: the toolchain and three
 spikes (tags through UniFFI, the PKCE login, App Remote; the App Remote spike's code is in git
 history, its `EndDetector` stays for phase 3). Phase 1: the library (kept folder, incremental
 scan into Room, Jewelcase's album and artist model in Rust), its screens, Settings, and the
@@ -310,10 +309,8 @@ release.
 
 ## Open items
 
-- Phase 3 on the phone with the owner: *Connect Again*, then the mixed queue with App Remote
-  (file ↔ Spotify gaps, two notifications, audio focus, a song chosen in the Spotify app,
-  Connect to another device and the one `/me/player` request in the log, Search). Then phase 4
-  (lyrics).
+- Phase 4 (DESIGN.md §9): lyrics. Not tried in phase 3: the "Playing on …" line with Spotify
+  on a speaker or the desktop, and the gaps in milliseconds (they sounded clean).
 - No artist aliases on the phone (lyrembed's list): spelling differences make matches
   *Likely* only. A desktop sync (DESIGN.md §11) could bring the list.
 - The hand-over on Spotify's "speed 0" (1 s before the stated end) sounded clean with one

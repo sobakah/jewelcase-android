@@ -494,8 +494,11 @@ to play, holds commands until then, passes every state to `EndDetector` through 
   with the one-second test files and a fake Spotify side answering as the phone did:
   file → Spotify → Spotify → file to the end). By hand on the emulator (no Spotify app there):
   Spotify songs in the queue with their images and badges, the error, Next past it, the queue
-  restored with its Spotify songs. **Not tried yet**: App Remote in the queue on the phone (the
-  gaps, the two notifications, audio focus against Spotify, Connect).
+  restored with its Spotify songs. **On the owner's phone (2026-11-22):** a mixed playlist
+  plays as one queue, the switches between files and Spotify sound clean, pause and resume
+  work from the app, the notification and another Spotify device (which sees the phone as the
+  player); **only Jewelcase Mobile's notification shows**, not Spotify's; another song chosen
+  in the Spotify app lets go, and Play returns to the queue; Search plays from its results.
 
 **Fallback if App Remote proves unusable:** the Web API's `/me/player/*` endpoints, playing on
 the phone's Spotify device. They are slower, need the Spotify app to be an active device, and
@@ -837,7 +840,7 @@ and artists as you type (SQL `LIKE`), then Spotify's songs (`/search?type=track&
 ms after typing stops, each query once while the app runs, Jewelcase's rule), matched against
 the library: a sure match plays from the file and isn't listed twice. Albums and artists open
 in the Search tab's own pages. The playlist page queues the songs shown, library and Spotify;
-a tap plays from that row. Not tried on the phone yet.
+a tap plays from that row. Tried on the owner's phone (2026-11-22), as described in §6.1.
 
 **Phase 4: lyrics**: local sources, dual-line, the layout setting, LRCLIB, synced following
 for both players, tap to seek.
@@ -891,7 +894,7 @@ error states, accessibility pass, release signing, the first release (§10).
 | # | Question | How it's settled |
 |---|---|---|
 | R1 | Does App Remote still work, for this client ID, in Development Mode, in 2026? Can a song's end be told reliably? | **Settled** (phase 0, §6.1): yes, with Spotify 9.2. The SDK is unmaintained since 2023 (no deprecation notice), so a Spotify update could still break it; the fallbacks stay |
-| R2 | Gaps at hand-over, two media notifications, audio focus races | Spotify → Spotify: about 0.2 s (§6.1). Local ↔ Spotify, notifications next to ours, and audio focus: built in phase 3 (§6.1), to be measured on the phone |
+| R2 | Gaps at hand-over, two media notifications, audio focus races | **Settled** (phase 3, on the phone, §6.1): the switches sound clean to the owner's ears, only our notification shows, pauses from anywhere follow. Not measured in milliseconds |
 | R3 | Does Spotify still accept a custom-scheme redirect, and an Android package on a client ID? | **Settled** for the redirect and the login: `jewelcase-mobile://callback` works on a new client ID (§9). The package entry is App Remote's, tested with it |
 | R4 | Rust toolchain for Android on Fedora | **Settled**: rustup apart from Fedora's rust, cargo-ndk and the NDK build the library from Gradle; it runs on the emulator (§3.2, §9) |
 | R5 | The account's request allowance shared with the desktop | Few requests by design (§5.1); counted by kind in the log after every sync (phase 2: an unchanged library costs two requests) |
