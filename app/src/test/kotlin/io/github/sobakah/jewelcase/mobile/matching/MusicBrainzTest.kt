@@ -57,9 +57,10 @@ class MusicBrainzTest {
 
     @Test
     fun releaseIsrcsByDiscAndNumber() {
-        // Jewelcase's test case (metadata/src/lib.rs, release_isrcs_by_disc_and_number).
+        // Jewelcase's test case (metadata/src/lib.rs, release_isrcs_by_disc_and_number): every
+        // ISRC of a recording, once.
         assertEquals(
-            listOf(Triple(1, 1, "KRA382000123"), Triple(2, 1, "GBAYE0000001")),
+            listOf(Triple(1, 1, "KRA382000123"), Triple(2, 1, "GBAYE0000001"), Triple(2, 1, "GBBKS1700107")),
             MusicBrainz.parseReleaseIsrcs(RELEASE)
         )
     }
@@ -68,7 +69,7 @@ class MusicBrainzTest {
     fun oneRequestASecondWithTheUserAgent() = runBlocking {
         val store = MemoryStore(listOf(A, B))
         val result = IsrcLookup(store, musicBrainz, clock = { now }).run()
-        assertEquals(IsrcLookup.Result(releases = 2, isrcs = 4, stopped = null), result)
+        assertEquals(IsrcLookup.Result(releases = 2, isrcs = 6, stopped = null), result)
         assertEquals(listOf(A, B), requests.map { it.first })
         assertTrue(requests.all { it.second == "JewelcaseMobile/test ( https://example.invalid )" })
         // The second request waited for the first's second to pass.
@@ -125,7 +126,7 @@ class MusicBrainzTest {
                 {"position": 2, "recording": {"isrcs": []}}
               ]},
               {"position": 2, "tracks": [
-                {"position": 1, "recording": {"isrcs": ["GBAYE0000001"]}}
+                {"position": 1, "recording": {"isrcs": ["GBAYE0000001", "GBBKS1700107", "gbaye0000001"]}}
               ]}
             ]}
             """

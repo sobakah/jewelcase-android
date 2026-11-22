@@ -122,7 +122,8 @@ These parts carry Jewelcase's hard-won rules, and Jewelcase has them in Rust wit
   non-Latin line as primary (`unicode-script`), romanized sidecars (`Song.ja-Latn.lrc`,
   `.romaji.lrc`), `LYRICS-ROMANIZED`, and the instrumental rules.
 - **lofty** reads exactly what the owner's library holds: ISRCs in FLAC `ISRC`, ID3 `TSRC` and
-  the iTunes `xid ` atom (`label:isrc:<ISRC>`), lyrics in `USLT`/`SYLT`/`LYRICS`/`©lyr`,
+  the iTunes `xid ` atom (`label:isrc:<ISRC>`; MP4 `ISRC` freeform atoms too, as lyrembed
+  writes them), every ISRC of a file (a recording often has several), lyrics in `USLT`/`SYLT`/`LYRICS`/`©lyr`,
   ReplayGain and R128 tags. Android's own MediaStore exposes none of that, and Media3's
   metadata extraction drops some of it (whether it keeps `xid ` and `©lyr` is unverified).
 
@@ -237,6 +238,12 @@ Songs is a row of `spotify_playlist`** (id `liked`, position −1) with its song
 `playlist_item`, not a table of its own: one code path for both. Where a song plays from is
 worked out when shown (`matching/Source`): the user's decision, then the match; a decision
 for a file that's gone is dropped at the next matching.
+
+*As built (2026-11-22), version 5:* every ISRC of a song, as Jewelcase's migration 034:
+`track.isrcs` (all of the file's; `isrc` stays the first) and `mb_isrc` with one row per ISRC
+(the ISRC is part of its key). The migration marks files with an ISRC as changed, so the next
+scan reads them again, and empties `mb_release` and `mb_isrc`, so MusicBrainz is asked again
+(one request per album, only for albums with songs still lacking an ISRC).
 
 *As built (phase 1), scanning (§4.2):* the folder is kept (DataStore and the persisted read
 permission); `Scanner` walks it, reads only new and changed files (path, modification time,
@@ -381,6 +388,12 @@ MusicBrainz (503 three times) or the network ends the round. *Online* is off unt
 once: a card on the Playlists tab asks, Settings → Online has the switch. Android 17 blocks
 the network for apps in the background, so a round cut short when the app leaves goes on the
 next time.
+
+*As built (2026-11-22), several ISRCs:* a recording often has several (a reissue, another
+label), and lyrembed and cdport now write every ISRC MusicBrainz knows into the files. Taken
+from Jewelcase (commit `99252feb5d68`): the copied `tags.rs` reads all of a file's ISRCs, the
+match index and `compare` take any of them, and the MusicBrainz parser keeps all of a
+recording's. Matching gets the file's ISRCs, else MusicBrainz's.
 
 ## 6. Playback
 

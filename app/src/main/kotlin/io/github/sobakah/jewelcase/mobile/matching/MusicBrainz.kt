@@ -75,7 +75,10 @@ class MusicBrainz(
         const val INTERVAL_MS = 1000L
         val MBID = Regex("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
 
-        /** Jewelcase's `parse_release_isrcs`: the first ISRC of each recording, by disc and position. */
+        /**
+         * Jewelcase's `parse_release_isrcs`: every ISRC of each recording, by disc and position (a
+         * recording often has several, and Spotify's copy may carry any).
+         */
         fun parseReleaseIsrcs(release: JSONObject): List<Triple<Int, Int, String>> {
             val isrcs = mutableListOf<Triple<Int, Int, String>>()
             val media = release.optJSONArray("media") ?: return isrcs
@@ -87,9 +90,11 @@ class MusicBrainz(
                     val track = tracks.optJSONObject(t) ?: continue
                     val position = track.optInt("position", -1).takeIf { it >= 0 } ?: continue
                     val list = track.optJSONObject("recording")?.optJSONArray("isrcs") ?: continue
-                    val isrc = (0 until list.length()).firstNotNullOfOrNull { list.optString(it).ifEmpty { null } }
-                        ?.trim()?.uppercase()?.takeIf { it.length == 12 } ?: continue
-                    isrcs += Triple(disc, position, isrc)
+                    for (i in 0 until list.length()) {
+                        val isrc = list.optString(i).trim().uppercase().takeIf { it.length == 12 } ?: continue
+                        val entry = Triple(disc, position, isrc)
+                        if (entry !in isrcs) isrcs += entry
+                    }
                 }
             }
             return isrcs

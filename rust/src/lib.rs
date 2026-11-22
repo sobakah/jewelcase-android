@@ -39,8 +39,12 @@ pub struct Tags {
     pub release_comment: Option<String>,
     pub release_type: Option<String>,
     pub compilation: bool,
-    /// From FLAC/Vorbis `ISRC`, ID3 `TSRC`, MP4 `ISRC`, or the iTunes `xid ` atom.
+    /// The first of `isrcs`: shown, and what Spotify is asked for.
     pub isrc: Option<String>,
+    /// Every ISRC of the file, without repeats: FLAC/Vorbis `ISRC`, ID3 `TSRC`, MP4 `ISRC`,
+    /// or else the iTunes `xid ` atom. A recording often has several (a reissue, another
+    /// label), and Spotify's copy may carry any of them.
+    pub isrcs: Vec<String>,
     pub barcode: Option<String>,
     /// The gain to apply (ReplayGain reference, −18 LUFS): ReplayGain tags when the file has
     /// any, else R128 tags + 5 dB. R128 is ignored next to ReplayGain (Jewelcase's rule:
@@ -240,8 +244,8 @@ pub struct LocalSong {
     pub album_artist: Option<String>,
     pub album: Option<String>,
     pub duration_ms: u64,
-    /// The file's ISRC, else MusicBrainz's (DESIGN.md §5.4).
-    pub isrc: Option<String>,
+    /// The file's ISRCs, else MusicBrainz's (DESIGN.md §5.4); any of them matches.
+    pub isrcs: Vec<String>,
     /// "FLAC", "MPEG-4", …: decides between several copies.
     pub format: String,
 }
@@ -289,7 +293,7 @@ impl LibraryIndex {
                 album_artist: s.album_artist,
                 album: s.album,
                 duration_ms: s.duration_ms,
-                isrc: s.isrc,
+                isrcs: s.isrcs,
                 format: s.format,
             })
             .collect();
@@ -369,6 +373,7 @@ fn from_track_tags(tags: TrackTags, has_cover: bool) -> Tags {
         release_type: tags.release_type,
         compilation: tags.compilation,
         isrc: tags.isrc,
+        isrcs: tags.isrcs,
         barcode: tags.barcode,
         duration_ms: tags.duration_ms,
         format: tags.format,
@@ -399,6 +404,7 @@ fn to_track_tags(tags: Tags) -> TrackTags {
         release_type: tags.release_type,
         compilation: tags.compilation,
         isrc: tags.isrc,
+        isrcs: tags.isrcs,
         barcode: tags.barcode,
         duration_ms: tags.duration_ms,
         format: tags.format,
@@ -473,20 +479,20 @@ mod tests {
 
     #[test]
     fn the_index_finds_by_isrc_and_by_title() {
-        let song = |id, title: &str, format: &str, isrc: Option<&str>| LocalSong {
+        let song = |id, title: &str, format: &str, isrcs: &[&str]| LocalSong {
             track_id: id,
             title: title.into(),
             artist: Some("IVE".into()),
             album_artist: Some("IVE".into()),
             album: Some("I've IVE".into()),
             duration_ms: 180_000,
-            isrc: isrc.map(Into::into),
+            isrcs: isrcs.iter().map(|&i| i.into()).collect(),
             format: format.into(),
         };
         let index = LibraryIndex::new(vec![
-            song(1, "Kitsch", "MP3", None),
-            song(2, "Kitsch", "FLAC", None),
-            song(3, "I AM", "FLAC", Some("KRA302300001")),
+            song(1, "Kitsch", "MP3", &[]),
+            song(2, "Kitsch", "FLAC", &[]),
+            song(3, "I AM", "FLAC", &["KRA302300001", "KRA302300009"]),
         ]);
         let remote = |title: &str, isrc: Option<&str>, duration_ms| RemoteSong {
             title: title.into(),
@@ -507,11 +513,14 @@ mod tests {
                 remote("Kitsch", None, 181_000),
                 // The ISRC, whatever the title says.
                 remote("Something Else", Some("kra302300001"), 1),
+                // Any of the song's ISRCs.
+                remote("I AM (Remastered)", Some("KRA302300009"), 1),
                 remote("Kitsch", None, 188_000),
                 remote("Kitsch (Inst.)", None, 180_000),
             ]),
             [
                 sure(2),
+                sure(3),
                 sure(3),
                 Some(SongMatch {
                     track_id: 2,

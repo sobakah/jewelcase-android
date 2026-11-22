@@ -6,6 +6,8 @@ import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
+import androidx.room.migration.AutoMigrationSpec
+import androidx.sqlite.db.SupportSQLiteDatabase
 
 /**
  * The library database (DESIGN.md §4.3). Every schema change is a new version with a new
@@ -29,7 +31,7 @@ import androidx.room.TypeConverters
         MbReleaseEntity::class,
         MbIsrcEntity::class
     ],
-    version = 4,
+    version = 5,
     exportSchema = true,
     autoMigrations = [
         // 2: the play queue (new tables only).
@@ -37,7 +39,9 @@ import androidx.room.TypeConverters
         // 3: album artists by Jewelcase's model (new tables only).
         AutoMigration(from = 2, to = 3),
         // 4: Spotify playlists, matches, decisions, MusicBrainz ISRCs (new tables only).
-        AutoMigration(from = 3, to = 4)
+        AutoMigration(from = 3, to = 4),
+        // 5: every ISRC of a song (track.isrcs, mb_isrc by ISRC too).
+        AutoMigration(from = 4, to = 5, spec = LibraryDatabase.AllIsrcs::class)
     ]
 )
 @TypeConverters(Converters::class)
@@ -45,6 +49,19 @@ abstract class LibraryDatabase : RoomDatabase() {
     abstract fun dao(): LibraryDao
 
     abstract fun spotifyDao(): SpotifyDao
+
+    /**
+     * 4 → 5 (Jewelcase's migration 034): files with an ISRC are read again, so their other ISRCs
+     * get filled in; MusicBrainz is asked again (one request per release), as only the first
+     * ISRC of a recording was kept.
+     */
+    class AllIsrcs : AutoMigrationSpec {
+        override fun onPostMigrate(db: SupportSQLiteDatabase) {
+            db.execSQL("UPDATE track SET lastModified = -1 WHERE isrc IS NOT NULL")
+            db.execSQL("DELETE FROM mb_isrc")
+            db.execSQL("DELETE FROM mb_release")
+        }
+    }
 
     companion object {
         fun open(context: Context): LibraryDatabase =

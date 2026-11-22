@@ -23,8 +23,22 @@ class MatcherTest {
         }
     }
 
-    private fun local(id: Long, title: String, isrc: String? = null, format: String = "FLAC", seconds: Long = 200) =
-        MatchSongRow(id, title, "TOMORROW X TOGETHER", "TOMORROW X TOGETHER", "The Album", seconds * 1000, isrc, format)
+    private fun local(
+        id: Long,
+        title: String,
+        isrcs: List<String> = emptyList(),
+        format: String = "FLAC",
+        seconds: Long = 200
+    ) = MatchSongRow(
+        id,
+        title,
+        "TOMORROW X TOGETHER",
+        "TOMORROW X TOGETHER",
+        "The Album",
+        seconds * 1000,
+        isrcs,
+        format
+    )
 
     private fun remote(uri: String, title: String, artist: String = "TOMORROW X TOGETHER", isrc: String? = null) =
         RemoteSongRow("spotify:track:$uri", title, listOf(artist), "The Album", 201_000, isrc)
@@ -35,8 +49,8 @@ class MatcherTest {
             listOf(
                 local(1, "0X1=LOVESONG (I Know I Love You)", format = "MPEG-4"),
                 local(2, "0X1=LOVESONG (I Know I Love You)", format = "FLAC"),
-                // An ISRC from MusicBrainz, a title Spotify spells differently.
-                local(3, "Sugar Rush Ride", isrc = "USA2P2300001"),
+                // Two ISRCs, Spotify's copy has the second; a title Spotify spells differently.
+                local(3, "Sugar Rush Ride", isrcs = listOf("USA2P2200009", "USA2P2300001")),
                 local(4, "Deja Vu")
             ),
             listOf(

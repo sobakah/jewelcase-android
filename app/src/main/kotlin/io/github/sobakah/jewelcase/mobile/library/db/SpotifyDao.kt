@@ -45,7 +45,7 @@ data class PlaylistItemRow(
     val albumKey: String?
 )
 
-/** A library song for matching (Rust `LocalSong`): the file's ISRC, else MusicBrainz's. */
+/** A library song for matching (Rust `LocalSong`): the file's ISRCs, else MusicBrainz's. */
 data class MatchSongRow(
     val id: Long,
     val title: String?,
@@ -53,7 +53,7 @@ data class MatchSongRow(
     val albumArtist: String?,
     val album: String?,
     val durationMs: Long,
-    val isrc: String?,
+    val isrcs: List<String>,
     val format: String
 )
 
@@ -169,10 +169,15 @@ interface SpotifyDao {
     @Query(
         """
         SELECT t.id, t.title, t.artist, t.albumArtist, t.album, t.durationMs,
-               COALESCE(t.isrc, mi.isrc) AS isrc, t.format
+               COALESCE(
+                   NULLIF(t.isrcs, ''),
+                   t.isrc,
+                   (SELECT group_concat(mi.isrc, char(31)) FROM mb_isrc mi
+                    WHERE mi.releaseId = t.mbAlbumId AND mi.disc = COALESCE(t.disc, 1) AND mi.number = t.number),
+                   ''
+               ) AS isrcs,
+               t.format
         FROM track t
-        LEFT JOIN mb_isrc mi
-          ON mi.releaseId = t.mbAlbumId AND mi.disc = COALESCE(t.disc, 1) AND mi.number = t.number
         """
     )
     suspend fun matchSongs(): List<MatchSongRow>

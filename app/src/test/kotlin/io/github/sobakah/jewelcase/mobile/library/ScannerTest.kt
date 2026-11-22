@@ -26,7 +26,7 @@ class ScannerTest {
         title = title, artist = albumArtist, album = album, albumArtist = albumArtist, albumArtists = emptyList(),
         albumArtistSort = null, disc = disc.toUInt(), number = number.toUInt(), year = 2024, genres = emptyList(),
         mbAlbumId = null, mbReleaseGroupId = null, mbAlbumArtistIds = emptyList(), releaseComment = null,
-        releaseType = null, compilation = false, isrc = null, barcode = null, gainTrackDb = null,
+        releaseType = null, compilation = false, isrc = null, isrcs = emptyList(), barcode = null, gainTrackDb = null,
         gainAlbumDb = null, peakTrack = null, peakAlbum = null, hasLyrics = false, lyricsSynced = false,
         hasCover = hasCover, durationMs = 200_000u, format = "FLAC", bitrate = null, sampleRate = null,
         bitDepth = null, channels = null

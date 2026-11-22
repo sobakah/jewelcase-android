@@ -19,7 +19,8 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
   Spotify**. **Only Songs in My Library** shows just the songs you have, remembered per
   playlist.
 - **Look Up ISRCs Online**: Jewelcase Mobile can ask MusicBrainz for the ISRCs of your albums
-  (once per album, nothing about you is sent), so more songs are recognised for sure.
+  (once per album, nothing about you is sent), so more songs are recognised for sure. A song
+  with several ISRCs (a reissue, another label) is recognised by any of them.
 - **Your music folder as a library**: choose the folder once; songs are read again only when
   they change. Albums are grouped the way Jewelcase groups them (editions, disc folders,
   singles and EPs), with covers from the files or the album folder.

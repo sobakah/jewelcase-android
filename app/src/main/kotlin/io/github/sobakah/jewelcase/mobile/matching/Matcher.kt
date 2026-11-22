@@ -50,7 +50,7 @@ class Matcher(private val store: MatchStore) {
                     albumArtist = it.albumArtist,
                     album = it.album,
                     durationMs = it.durationMs.coerceAtLeast(0).toULong(),
-                    isrc = it.isrc,
+                    isrcs = it.isrcs,
                     format = it.format
                 )
             }

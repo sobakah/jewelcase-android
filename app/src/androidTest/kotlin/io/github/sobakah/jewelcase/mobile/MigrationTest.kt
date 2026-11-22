@@ -81,9 +81,49 @@ class MigrationTest {
         }
     }
 
+    @Test
+    fun version4To5RereadsFilesWithAnIsrcAndAsksMusicBrainzAgain() {
+        helper.createDatabase(DB5, 4).use { db ->
+            for ((id, isrc) in listOf(1 to "'ABC000000001'", 2 to "NULL")) {
+                db.execSQL(
+                    """
+                    INSERT INTO track (id, relativePath, documentUri, lastModified, size, added, coverKey, title,
+                        artist, album, albumArtist, albumArtists, albumArtistSort, disc, number, year, genres,
+                        mbAlbumId, mbReleaseGroupId, mbAlbumArtistIds, releaseComment, releaseType, compilation,
+                        isrc, barcode, gainTrackDb, gainAlbumDb, peakTrack, peakAlbum, hasLyrics, lyricsSynced,
+                        hasCover, durationMs, format, bitrate, sampleRate, bitDepth, channels)
+                    VALUES ($id, 'A/B/0$id.flac', 'doc:$id', 1000, 2, 3, NULL, 'Song', 'A', 'B', 'A', '', NULL, 1,
+                        $id, 2020, '', 'r', NULL, '', NULL, NULL, 0, $isrc, NULL, NULL, NULL, NULL, NULL, 0, 0, 0,
+                        1000, 'FLAC', NULL, NULL, NULL, NULL)
+                    """.trimIndent()
+                )
+            }
+            db.execSQL("INSERT INTO mb_release VALUES ('r', 1, 1)")
+            db.execSQL("INSERT INTO mb_isrc VALUES ('r', 1, 2, 'ABC000000002')")
+        }
+        helper.runMigrationsAndValidate(DB5, 5, true).use { db ->
+            db.query("SELECT id, lastModified, isrcs FROM track ORDER BY id").use {
+                val rows =
+                    buildList { while (it.moveToNext()) add(Triple(it.getLong(0), it.getLong(1), it.getString(2))) }
+                // Only the file with an ISRC is read again.
+                assertEquals(listOf(Triple(1L, -1L, ""), Triple(2L, 1000L, "")), rows)
+            }
+            for (table in listOf("mb_release", "mb_isrc")) {
+                db.query("SELECT COUNT(*) FROM $table").use {
+                    it.moveToFirst()
+                    assertEquals(table, 0, it.getInt(0))
+                }
+            }
+            // Several ISRCs for one song.
+            db.execSQL("INSERT INTO mb_isrc VALUES ('r', 1, 2, 'ABC000000002')")
+            db.execSQL("INSERT INTO mb_isrc VALUES ('r', 1, 2, 'ABC000000022')")
+        }
+    }
+
     private companion object {
         const val DB = "migration-test"
         const val DB3 = "migration-test-3"
         const val DB4 = "migration-test-4"
+        const val DB5 = "migration-test-5"
     }
 }

@@ -33,17 +33,23 @@ class SpotifyDaoTest {
     @After
     fun close() = db.close()
 
-    private fun track(id: Long, title: String, isrc: String? = null, mbAlbumId: String? = null, disc: Int? = 1) =
-        TrackEntity(
-            id = id, relativePath = "p/$id.flac", documentUri = "doc:$id", lastModified = 1, size = 1, added = 1,
-            coverKey = "e:doc:$id", title = title, artist = "A", album = "X", albumArtist = "A",
-            albumArtists = emptyList(), albumArtistSort = null, disc = disc, number = id.toInt(), year = 2020,
-            genres = emptyList(), mbAlbumId = mbAlbumId, mbReleaseGroupId = null, mbAlbumArtistIds = emptyList(),
-            releaseComment = null, releaseType = null, compilation = false, isrc = isrc, barcode = null,
-            gainTrackDb = null, gainAlbumDb = null, peakTrack = null, peakAlbum = null, hasLyrics = false,
-            lyricsSynced = false, hasCover = true, durationMs = 1000, format = "FLAC", bitrate = null,
-            sampleRate = null, bitDepth = null, channels = null
-        )
+    private fun track(
+        id: Long,
+        title: String,
+        isrc: String? = null,
+        mbAlbumId: String? = null,
+        disc: Int? = 1,
+        isrcs: List<String> = listOfNotNull(isrc)
+    ) = TrackEntity(
+        id = id, relativePath = "p/$id.flac", documentUri = "doc:$id", lastModified = 1, size = 1, added = 1,
+        coverKey = "e:doc:$id", title = title, artist = "A", album = "X", albumArtist = "A",
+        albumArtists = emptyList(), albumArtistSort = null, disc = disc, number = id.toInt(), year = 2020,
+        genres = emptyList(), mbAlbumId = mbAlbumId, mbReleaseGroupId = null, mbAlbumArtistIds = emptyList(),
+        releaseComment = null, releaseType = null, compilation = false, isrc = isrc, isrcs = isrcs, barcode = null,
+        gainTrackDb = null, gainAlbumDb = null, peakTrack = null, peakAlbum = null, hasLyrics = false,
+        lyricsSynced = false, hasCover = true, durationMs = 1000, format = "FLAC", bitrate = null,
+        sampleRate = null, bitDepth = null, channels = null
+    )
 
     private fun playlist(id: String, position: Int) = SpotifyPlaylistEntity(
         id = id, name = "P $id", ownerName = "me", owned = true, collaborative = false, snapshotId = "s",
@@ -122,10 +128,18 @@ class SpotifyDaoTest {
         val release = "11111111-2222-3333-4444-555555555555"
         db.dao().upsertTracks(
             listOf(
-                track(1, "Has one", isrc = "FILE00000001", mbAlbumId = release),
-                track(2, "Gets one", mbAlbumId = release),
+                track(
+                    1,
+                    "Has two",
+                    isrc = "FILE00000001",
+                    mbAlbumId = release,
+                    isrcs = listOf("FILE00000001", "FILE00000009")
+                ),
+                track(2, "Gets two", mbAlbumId = release),
                 track(3, "No disc tag", mbAlbumId = release, disc = null),
-                track(4, "No release")
+                track(4, "No release"),
+                // Read before version 5: the first ISRC only, until the file is read again.
+                track(5, "Old row", isrc = "FILE00000005", isrcs = emptyList())
             )
         )
         assertEquals(listOf(release), dao.releasesToLookUp(since = 0))
@@ -134,12 +148,22 @@ class SpotifyDaoTest {
             listOf(
                 MbIsrcEntity(release, 1, 1, "MBZ000000001"),
                 MbIsrcEntity(release, 1, 2, "MBZ000000002"),
+                MbIsrcEntity(release, 1, 2, "MBZ000000022"),
                 MbIsrcEntity(release, 1, 3, "MBZ000000003")
             )
         )
-        val isrcs = dao.matchSongs().associate { it.id to it.isrc }
-        // The file's own wins; a missing disc number counts as disc 1.
-        assertEquals(mapOf(1L to "FILE00000001", 2L to "MBZ000000002", 3L to "MBZ000000003", 4L to null), isrcs)
+        val isrcs = dao.matchSongs().associate { it.id to it.isrcs.sorted() }
+        // The file's own win, all of them; else all of MusicBrainz'; a missing disc number counts as disc 1.
+        assertEquals(
+            mapOf(
+                1L to listOf("FILE00000001", "FILE00000009"),
+                2L to listOf("MBZ000000002", "MBZ000000022"),
+                3L to listOf("MBZ000000003"),
+                4L to emptyList(),
+                5L to listOf("FILE00000005")
+            ),
+            isrcs
+        )
         // Looked up at 1000: not again until half a year later.
         assertEquals(emptyList<String>(), dao.releasesToLookUp(since = 999))
         assertEquals(listOf(release), dao.releasesToLookUp(since = 1000))

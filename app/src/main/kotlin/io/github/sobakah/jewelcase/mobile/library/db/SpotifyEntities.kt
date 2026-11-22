@@ -87,6 +87,9 @@ data class MbReleaseEntity(
     val ok: Boolean
 )
 
-/** A song's ISRC by MusicBrainz, joined to `track` by release ID, disc and number. Never written to files. */
-@Entity(tableName = "mb_isrc", primaryKeys = ["releaseId", "disc", "number"])
+/**
+ * A song's ISRC by MusicBrainz, joined to `track` by release ID, disc and number; one row per
+ * ISRC, as a recording often has several. Never written to files.
+ */
+@Entity(tableName = "mb_isrc", primaryKeys = ["releaseId", "disc", "number", "isrc"])
 data class MbIsrcEntity(val releaseId: String, val disc: Int, val number: Int, val isrc: String)

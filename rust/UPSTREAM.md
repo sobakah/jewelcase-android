@@ -7,12 +7,12 @@ Jewelcase too, suggest the fix there (DESIGN.md §3.2).
 
 | File here | Jewelcase file | Commit |
 |---|---|---|
-| `src/library/tags.rs` | `core/src/library/tags.rs` | `bccc5abd59b6` |
+| `src/library/tags.rs` | `core/src/library/tags.rs` | `99252feb5d68` |
 | `src/library/flac.rs` | `core/src/library/flac.rs` | `bccc5abd59b6` |
 | `src/library/titles.rs` | `core/src/library/titles.rs` | `bccc5abd59b6` |
 | `src/library/grouping.rs` | `core/src/library/grouping.rs` | `bccc5abd59b6` |
 | `src/library/artists.rs` | `core/src/library/artists.rs` | `bccc5abd59b6` |
-| `src/matching.rs` | `core/src/matching.rs` | `bccc5abd59b6` |
+| `src/matching.rs` | `core/src/matching.rs` | `99252feb5d68` |
 
 Not copied: `src/lib.rs` (the UniFFI front, including the gain rule below), `src/library/mod.rs`
 (only `TrackRecord`, as in Jewelcase's `library/mod.rs`), `tests/` (new tests on generated
@@ -32,6 +32,7 @@ media). `matching.rs` sits at the crate root as in Jewelcase's `core`, so its
   `r128_track`, `r128_album`, `parse_q78`): Jewelcase leaves them to GStreamer's `rgvolume`,
   which Android doesn't have. `lib.rs` applies Jewelcase's rule (`prefer_replaygain_tags` in
   `core/src/playback.rs`): ReplayGain tags win; R128 alone counts with +5 dB.
+- The test `every_isrc_of_a_file` opens the file for `read_tags` (`&mut File`, no hint).
 
 ### `src/library/flac.rs`
 
@@ -47,4 +48,4 @@ media). `matching.rs` sits at the crate root as in Jewelcase's `core`, so its
 
 - Unchanged. `lib.rs` wraps its `MatchIndex` as `LibraryIndex`, always with empty `Aliases`:
   an artist spelt another way ("TXT" for "TOMORROW X TOGETHER") makes a match *Likely* at
-  best, and the user decides. The ISRC passed in is the file's, else MusicBrainz's.
+  best, and the user decides. The ISRCs passed in are the file's, else MusicBrainz's.

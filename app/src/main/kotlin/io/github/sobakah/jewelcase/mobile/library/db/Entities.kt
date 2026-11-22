@@ -34,7 +34,10 @@ data class TrackEntity(
     val releaseComment: String?,
     val releaseType: String?,
     val compilation: Boolean,
+    /** The first of [isrcs]: shown, and what Spotify is asked for. */
     val isrc: String?,
+    /** Every ISRC of the file (a recording often has several); any of them matches. */
+    @ColumnInfo(defaultValue = "") val isrcs: List<String> = emptyList(),
     val barcode: String?,
     val gainTrackDb: Double?,
     val gainAlbumDb: Double?,
