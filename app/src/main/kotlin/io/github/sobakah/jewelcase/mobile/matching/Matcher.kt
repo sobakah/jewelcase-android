@@ -4,6 +4,7 @@ import io.github.sobakah.jewelcase.mobile.core.LibraryIndex
 import io.github.sobakah.jewelcase.mobile.core.LocalSong
 import io.github.sobakah.jewelcase.mobile.core.MatchConfidence
 import io.github.sobakah.jewelcase.mobile.core.RemoteSong
+import io.github.sobakah.jewelcase.mobile.core.SongMatch
 import io.github.sobakah.jewelcase.mobile.library.db.MatchSongRow
 import io.github.sobakah.jewelcase.mobile.library.db.RemoteSongRow
 import io.github.sobakah.jewelcase.mobile.library.db.SpotifyDao
@@ -42,19 +43,7 @@ class Matcher(private val store: MatchStore) {
         val matches = if (remotes.isEmpty()) {
             emptyList()
         } else {
-            val locals = store.matchSongs().map {
-                LocalSong(
-                    trackId = it.id,
-                    title = it.title.orEmpty(),
-                    artist = it.artist,
-                    albumArtist = it.albumArtist,
-                    album = it.album,
-                    durationMs = it.durationMs.coerceAtLeast(0).toULong(),
-                    isrcs = it.isrcs,
-                    format = it.format
-                )
-            }
-            val found = LibraryIndex(locals).use { index ->
+            val found = LibraryIndex(localSongs()).use { index ->
                 index.findAll(
                     remotes.map {
                         RemoteSong(it.title, it.artists, it.album, it.durationMs.coerceAtLeast(0).toULong(), it.isrc)
@@ -67,5 +56,23 @@ class Matcher(private val store: MatchStore) {
         }
         store.replaceMatches(matches)
         Result(remotes.size, matches.count { it.sure }, matches.count { !it.sure })
+    }
+
+    /** The library copy of each of [songs] (Spotify search results), sure or likely; nothing is kept. */
+    suspend fun find(songs: List<RemoteSong>): List<SongMatch?> = withContext(Dispatchers.Default) {
+        if (songs.isEmpty()) emptyList() else LibraryIndex(localSongs()).use { it.findAll(songs) }
+    }
+
+    private suspend fun localSongs() = store.matchSongs().map {
+        LocalSong(
+            trackId = it.id,
+            title = it.title.orEmpty(),
+            artist = it.artist,
+            albumArtist = it.albumArtist,
+            album = it.album,
+            durationMs = it.durationMs.coerceAtLeast(0).toULong(),
+            isrcs = it.isrcs,
+            format = it.format
+        )
     }
 }

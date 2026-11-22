@@ -1,8 +1,10 @@
 package io.github.sobakah.jewelcase.mobile.playback
 
 /**
- * The queue's media IDs: "track:<id>", with where it was started from after "@" ("album:<key>",
- * "songs"). The UI sends only these; the service looks up the rest (the file, the tags).
+ * The queue's media IDs: "track:<id>" for a library song, "stream:<Spotify URI>" for a Spotify
+ * song, with where it was started from after "@" ("album:<key>", "playlist:<id>", "search").
+ * For library songs the UI sends only these and the service looks up the rest (the file, the
+ * tags); Spotify songs come with their title, artists and image.
  */
 object MediaIds {
     data class Parsed(val trackId: Long, val origin: String?)
@@ -16,6 +18,15 @@ object MediaIds {
         val origin = rest.substringAfter('@', "").ifEmpty { null }
         return Parsed(id, origin)
     }
+
+    fun stream(uri: String, origin: String?) = if (origin == null) "stream:$uri" else "stream:$uri@$origin"
+
+    /** The Spotify URI of a stream's ID; `null` for a library song. */
+    fun streamUri(mediaId: String): String? =
+        mediaId.takeIf { it.startsWith("stream:") }?.removePrefix("stream:")?.substringBefore('@')?.ifEmpty { null }
+
+    /** Where a song of either kind was started from. */
+    fun origin(mediaId: String): String? = mediaId.substringAfter('@', "").ifEmpty { null }
 
     fun album(key: String) = "album:$key"
 

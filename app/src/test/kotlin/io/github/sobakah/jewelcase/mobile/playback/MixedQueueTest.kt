@@ -1,0 +1,294 @@
+package io.github.sobakah.jewelcase.mobile.playback
+
+import io.github.sobakah.jewelcase.mobile.spotify.EndDetector
+import kotlin.random.Random
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** The mixed queue's hand-overs with fake sides (DESIGN.md §6.1, §10). Songs are strings; "spotify:…" streams. */
+class MixedQueueTest {
+    private var now = 1_000_000L
+    private val calls = mutableListOf<String>()
+
+    private val local = object : LocalSide<String> {
+        override var positionMs = 0L
+
+        override fun load(current: String, positionMs: Long, play: Boolean, next: String?) {
+            calls += "local load $current at $positionMs${if (play) " playing" else ""}, next $next"
+            this.positionMs = positionMs
+        }
+
+        override fun setNext(next: String?) {
+            calls += "local next $next"
+        }
+
+        override fun play() {
+            calls += "local play"
+        }
+
+        override fun pause() {
+            calls += "local pause"
+        }
+
+        override fun seekTo(positionMs: Long) {
+            calls += "local seek $positionMs"
+        }
+
+        override fun stop() {
+            calls += "local stop"
+        }
+    }
+
+    private val spotify = object : SpotifySide {
+        override fun play(uri: String) {
+            calls += "spotify play $uri"
+        }
+
+        override fun pause() {
+            calls += "spotify pause"
+        }
+
+        override fun resume() {
+            calls += "spotify resume"
+        }
+
+        override fun seekTo(positionMs: Long) {
+            calls += "spotify seek $positionMs"
+        }
+    }
+
+    private var spotifyStarts = 0
+    private val queue = MixedQueue(
+        local,
+        spotify,
+        streamUri = { it.takeIf { s -> s.startsWith("spotify:") } },
+        durationOf = { DURATION },
+        clock = { now },
+        random = Random(7)
+    ).apply { onSpotifyStarted = { spotifyStarts++ } }
+
+    private fun state(uri: String?, positionMs: Long, paused: Boolean = false, speed: Float = 1f) =
+        EndDetector.State(uri, positionMs, DURATION, paused, speed, now)
+
+    private fun start(vararg songs: String, at: Int = 0) {
+        queue.setItems(songs.toList(), at, 0)
+        queue.prepare()
+        queue.setPlayWhenReady(true)
+    }
+
+    /** Spotify starts the song we asked for, then plays it to its end (speed 0 a second before, as on the phone). */
+    private fun spotifyPlaysToTheEnd(uri: String) {
+        now += 200
+        queue.spotifyState(state(uri, 0))
+        now += DURATION - 1_000
+        queue.spotifyState(state(uri, DURATION - 1_000, speed = 0f))
+    }
+
+    @Test
+    fun libraryToSpotifyAndBack() {
+        start("a", "spotify:track:x", "b")
+        assertEquals(listOf("local load a at 0, next null", "local play"), calls)
+        calls.clear()
+
+        queue.localEnded()
+        assertEquals(1, queue.index)
+        assertEquals(MixedQueue.Phase.Buffering, queue.phase)
+        // ExoPlayer is stopped before Spotify plays: its focus goes, and isn't lost to Spotify.
+        assertEquals(listOf("local stop", "spotify play spotify:track:x"), calls)
+        calls.clear()
+
+        spotifyPlaysToTheEnd("spotify:track:x")
+        assertEquals(2, queue.index)
+        assertTrue(queue.autoAdvanced)
+        // The library song takes the focus, and Spotify, at its end, needs no pause.
+        assertEquals(listOf("local load b at 0 playing, next null"), calls)
+        assertEquals(1, spotifyStarts)
+    }
+
+    @Test
+    fun librarySongsFollowEachOtherWithoutAGap() {
+        start("a", "b", "c")
+        assertEquals("local load a at 0, next b", calls.first())
+        calls.clear()
+        queue.localAdvanced()
+        assertEquals(1, queue.index)
+        assertEquals(listOf("local next c"), calls)
+    }
+
+    @Test
+    fun spotifyToSpotifyHandsOverWithoutAPause() {
+        start("spotify:track:x", "spotify:track:y")
+        spotifyPlaysToTheEnd("spotify:track:x")
+        assertEquals(1, queue.index)
+        assertEquals(listOf("spotify play spotify:track:x", "spotify play spotify:track:y"), calls)
+        now += 200
+        queue.spotifyState(state("spotify:track:y", 0))
+        assertEquals(MixedQueue.Phase.Ready, queue.phase)
+        // Hand-overs within the queue don't ask for the device again.
+        assertEquals(1, spotifyStarts)
+    }
+
+    @Test
+    fun anotherSongChosenInSpotifyLetsGoAndPlayStartsOursAgain() {
+        start("spotify:track:x", "a")
+        now += 200
+        queue.spotifyState(state("spotify:track:x", 0))
+        now += 50_000
+        queue.spotifyState(state("spotify:track:x", 50_000))
+        calls.clear()
+        now += 1_000
+        queue.spotifyState(state("spotify:track:other", 0))
+        assertTrue(queue.letGo)
+        assertFalse(queue.playWhenReady)
+        assertEquals(0, queue.index)
+        assertEquals(emptyList<String>(), calls)
+        assertEquals(51_000, queue.positionMs())
+
+        queue.setPlayWhenReady(true)
+        assertFalse(queue.letGo)
+        assertEquals(listOf("spotify play spotify:track:x"), calls)
+        now += 200
+        queue.spotifyState(state("spotify:track:x", 0))
+        assertEquals("spotify seek 51000", calls.last())
+    }
+
+    @Test
+    fun pausingInSpotifyPausesTheQueueButOurOwnPauseIsNotUndoneByItsEcho() {
+        start("spotify:track:x")
+        now += 200
+        queue.spotifyState(state("spotify:track:x", 0))
+        now += 10_000
+        queue.spotifyState(state("spotify:track:x", 10_000, paused = true))
+        assertFalse(queue.playWhenReady)
+        now += 5_000
+        queue.spotifyState(state("spotify:track:x", 10_000))
+        assertTrue(queue.playWhenReady)
+
+        calls.clear()
+        queue.setPlayWhenReady(false)
+        assertEquals(listOf("spotify pause"), calls)
+        now += 100
+        // A state from before the pause arrives late.
+        queue.spotifyState(state("spotify:track:x", 15_100))
+        assertFalse(queue.playWhenReady)
+        // Resuming asks for the device again ("after starting or resuming").
+        queue.setPlayWhenReady(true)
+        assertEquals("spotify resume", calls.last())
+        assertEquals(2, spotifyStarts)
+    }
+
+    @Test
+    fun aSeekBeforeSpotifyStartsWaitsForTheStart() {
+        start("spotify:track:x")
+        queue.seek(0, 30_000)
+        assertEquals(30_000, queue.positionMs())
+        now += 200
+        queue.spotifyState(state("spotify:track:x", 0))
+        assertEquals("spotify seek 30000", calls.last())
+        assertEquals(30_000, queue.positionMs())
+        now += 1_000
+        assertEquals(31_000, queue.positionMs())
+    }
+
+    @Test
+    fun skippingFromSpotifyToALibrarySongPausesSpotify() {
+        start("spotify:track:x", "a")
+        now += 200
+        queue.spotifyState(state("spotify:track:x", 0))
+        calls.clear()
+        queue.seek(1, 0)
+        assertEquals(listOf("spotify pause", "local load a at 0 playing, next null"), calls)
+        // Spotify's pause, once it's not ours any more, changes nothing.
+        queue.spotifyState(state("spotify:track:x", 3_000, paused = true))
+        assertTrue(queue.playWhenReady)
+    }
+
+    @Test
+    fun shuffleKeepsTheCurrentSongFirstAndOffRestoresTheOrder() {
+        queue.setItems(listOf("a", "b", "c", "d", "e"), 2, 0)
+        queue.setShuffle(true)
+        assertEquals("c", queue.items[0].item)
+        assertEquals(0, queue.index)
+        assertEquals(setOf("a", "b", "c", "d", "e"), queue.items.map { it.item }.toSet())
+        // Play Next while shuffled: after the current song in both orders.
+        queue.add(1, listOf("n"))
+        queue.setShuffle(false)
+        assertEquals(listOf("a", "b", "c", "n", "d", "e"), queue.items.map { it.item })
+        assertEquals(2, queue.index)
+    }
+
+    @Test
+    fun repeatOneLinesUpTheSameSongAndTheEndStops() {
+        start("a")
+        assertEquals("local load a at 0, next null", calls.first())
+        queue.setRepeat(MixedQueue.REPEAT_ONE)
+        assertEquals("local next a", calls.last())
+        queue.setRepeat(MixedQueue.REPEAT_OFF)
+        queue.localEnded()
+        assertTrue(queue.ended)
+        assertEquals(MixedQueue.Phase.Ended, queue.phase)
+    }
+
+    @Test
+    fun removingThePlayingSpotifySongGoesOnWithTheNext() {
+        start("spotify:track:x", "a")
+        now += 200
+        queue.spotifyState(state("spotify:track:x", 0))
+        calls.clear()
+        queue.remove(0, 1)
+        assertEquals(listOf("spotify pause", "local load a at 0 playing, next null"), calls)
+        assertEquals(0, queue.index)
+    }
+
+    @Test
+    fun aFailureIsShownAndPlayTriesAgain() {
+        start("spotify:track:x")
+        queue.spotifyFailed("The Spotify app isn't installed")
+        assertEquals("The Spotify app isn't installed", queue.error)
+        assertEquals(MixedQueue.Phase.Idle, queue.phase)
+        calls.clear()
+        queue.prepare()
+        assertNull(queue.error)
+        assertEquals(listOf("spotify play spotify:track:x"), calls)
+    }
+
+    @Test
+    fun skippingPastASpotifySongThatFailedPlaysTheNext() {
+        start("spotify:track:x", "a")
+        queue.spotifyFailed("The Spotify app isn't installed")
+        calls.clear()
+        queue.seek(1, 0)
+        assertNull(queue.error)
+        assertEquals(MixedQueue.Phase.Ready, queue.phase)
+        assertEquals(listOf("local load a at 0 playing, next null"), calls)
+    }
+
+    @Test
+    fun theFocusGoingElsewherePausesALibrarySong() {
+        start("a")
+        queue.localPaused()
+        assertFalse(queue.playWhenReady)
+    }
+
+    @Test
+    fun aRestoredQueueHoldsItsPositionUntilPrepared() {
+        queue.restore(listOf("a", "spotify:track:x"), 1, 42_000, shuffle = false, repeat = MixedQueue.REPEAT_ALL)
+        assertEquals(42_000, queue.positionMs())
+        assertEquals(emptyList<String>(), calls)
+        queue.prepare()
+        // Paused: nothing goes to Spotify until Play.
+        assertEquals(emptyList<String>(), calls)
+        queue.setPlayWhenReady(true)
+        assertEquals(listOf("spotify play spotify:track:x"), calls)
+        now += 200
+        queue.spotifyState(state("spotify:track:x", 0))
+        assertEquals("spotify seek 42000", calls.last())
+    }
+
+    private companion object {
+        const val DURATION = 200_000L
+    }
+}

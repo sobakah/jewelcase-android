@@ -21,6 +21,13 @@ class FakeSpotify : AutoCloseable {
     var pageSize = 2
     var validToken = "AT"
 
+    /** `GET /me/player`: the device Spotify plays on; `null` answers 204 (nothing plays). */
+    var device: JSONObject? = null
+
+    /** `GET /search?type=track`: the songs found, whatever the query; the last query asked. */
+    val found = mutableListOf<JSONObject>()
+    var lastQuery: String? = null
+
     /** Status and Retry-After for the next requests, first come first served. */
     val interrupts = ArrayDeque<Pair<Int, Long?>>()
 
@@ -77,6 +84,18 @@ class FakeSpotify : AutoCloseable {
         val offset = query["offset"]?.toInt() ?: 0
         when {
             path == "/v1/me" -> send(exchange, 200, """{"id":"me","display_name":"Me"}""")
+
+            path == "/v1/me/player" -> device?.let {
+                send(exchange, 200, JSONObject().put("device", it).put("is_playing", true).toString())
+            } ?: run {
+                exchange.sendResponseHeaders(204, -1)
+            }
+
+            path == "/v1/search" -> {
+                lastQuery = query["q"]
+                val tracks = JSONObject().put("items", JSONArray(found.map { it.getJSONObject("item") }))
+                send(exchange, 200, JSONObject().put("tracks", tracks).toString())
+            }
 
             path == "/v1/me/playlists" -> send(exchange, 200, page(path, playlists, offset))
 

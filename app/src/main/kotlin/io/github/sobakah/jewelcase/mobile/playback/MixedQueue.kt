@@ -1,0 +1,634 @@
+package io.github.sobakah.jewelcase.mobile.playback
+
+import io.github.sobakah.jewelcase.mobile.spotify.EndDetector
+import kotlin.random.Random
+
+/** The library side of the mixed queue: ExoPlayer, one file at a time with the next one lined up (gapless). */
+interface LocalSide<T> {
+    /** Plays [current] from [positionMs] (or holds it, paused), with [next] lined up after it. */
+    fun load(current: T, positionMs: Long, play: Boolean, next: T?)
+
+    /** What follows the current file; `null`: nothing (a Spotify song or the end comes next). */
+    fun setNext(next: T?)
+
+    fun play()
+
+    fun pause()
+
+    fun seekTo(positionMs: Long)
+
+    fun stop()
+
+    val positionMs: Long
+}
+
+/**
+ * The Spotify side: App Remote. Commands only; what Spotify does comes back through
+ * [MixedQueue.spotifyState] and [MixedQueue.spotifyFailed].
+ */
+interface SpotifySide {
+    fun play(uri: String)
+
+    fun pause()
+
+    fun resume()
+
+    fun seekTo(positionMs: Long)
+}
+
+/**
+ * The mixed queue (DESIGN.md §6.1): library songs and Spotify songs in one list, each played by
+ * its side, and the hand-over between them. Pure logic on one thread (the player's), so tests
+ * drive it with fakes; `MixedPlayer` makes a Media3 player of it.
+ *
+ * - A library song plays in ExoPlayer with the next song lined up when that is a library song
+ *   too, so library songs follow each other without a gap.
+ * - A Spotify song plays through App Remote; [EndDetector] tells from Spotify's states when it
+ *   ended (then the queue decides what follows, not Spotify), and when the user chose another
+ *   song in the Spotify app (then the queue lets go: [letGo]).
+ * - Going from Spotify to a library song, ExoPlayer takes the audio focus and Spotify pauses
+ *   itself; going the other way, ExoPlayer is stopped first, so it gives the focus up and its
+ *   loss is never taken for the user's pause.
+ * - Shuffle reorders the list (the current song first, the rest at random) and turning it off
+ *   restores the order; the list is always the play order.
+ */
+class MixedQueue<T>(
+    private val local: LocalSide<T>,
+    private val spotify: SpotifySide,
+    /** The Spotify URI of a stream, `null` for a library song. */
+    private val streamUri: (T) -> String?,
+    private val durationOf: (T) -> Long,
+    private val clock: () -> Long,
+    private val random: Random = Random.Default,
+    private val log: (String) -> Unit = {}
+) {
+    class Entry<T>(val uid: Long, val item: T)
+
+    enum class Phase { Idle, Buffering, Ready, Ended }
+
+    /** After every change (MixedPlayer's `invalidateState`). */
+    var onChange: () -> Unit = {}
+
+    /** A Spotify song of ours plays, the first since the queue was started or resumed (the device check). */
+    var onSpotifyStarted: () -> Unit = {}
+
+    private var nextUid = 1L
+    private val entries = mutableListOf<Entry<T>>()
+
+    /** The entries' unshuffled order (uids), while shuffled. */
+    private var original: MutableList<Long>? = null
+
+    val items: List<Entry<T>> get() = entries
+
+    var index = -1
+        private set
+    var playWhenReady = false
+        private set
+    var repeatMode = REPEAT_OFF
+        private set
+    var shuffled = false
+        private set
+
+    /** Played to the end (repeat off). */
+    var ended = false
+        private set
+
+    /** Asked to play (Media3's prepare); off after stop and after an error. */
+    var prepared = false
+        private set
+    var error: String? = null
+        private set
+
+    /** The user chose another song in the Spotify app while ours played: ours let go (DESIGN.md §6.1). */
+    var letGo = false
+        private set
+
+    /** Set when the queue moved on by itself; MixedPlayer reports it once and clears it. */
+    var autoAdvanced = false
+
+    private enum class Stream { None, Starting, Playing }
+
+    private var stream = Stream.None
+    private val detector = EndDetector()
+    private var lastState: EndDetector.State? = null
+    private var pendingSeekMs = 0L
+    private var heldPositionMs = 0L
+    private var lastCommandAt = Long.MIN_VALUE / 2
+    private var commandedAt: Long? = null
+    private var startedSincePlay = false
+    private var localLoaded = false
+    private var localNext: Long? = null
+
+    val current: Entry<T>? get() = entries.getOrNull(index)
+
+    /** Whether the current song is a Spotify song. */
+    val currentIsStream: Boolean get() = current?.let { streamUri(it.item) != null } == true
+
+    val phase: Phase
+        get() = when {
+            entries.isEmpty() || !prepared -> Phase.Idle
+            ended -> Phase.Ended
+            currentIsStream && stream == Stream.Starting -> Phase.Buffering
+            else -> Phase.Ready
+        }
+
+    fun positionMs(): Long {
+        val entry = current ?: return 0
+        if (ended) return durationOf(entry.item)
+        if (streamUri(entry.item) == null) return if (localLoaded) local.positionMs else heldPositionMs
+        return when (stream) {
+            Stream.Playing -> lastState?.let { s ->
+                val played = if (s.paused) 0L else ((clock() - s.atMs) * s.speed).toLong()
+                (s.positionMs + played).coerceIn(0, maxOf(s.durationMs, 0))
+            } ?: heldPositionMs
+
+            Stream.Starting -> pendingSeekMs
+
+            Stream.None -> heldPositionMs
+        }
+    }
+
+    // Commands (Media3's, through MixedPlayer) ------------------------------------------------
+
+    fun setItems(items: List<T>, start: Int, positionMs: Long) {
+        leave()
+        entries.clear()
+        entries += items.map { Entry(nextUid++, it) }
+        original = null
+        index = if (entries.isEmpty()) -1 else start.coerceIn(entries.indices)
+        if (shuffled) shuffleKeepingCurrent()
+        ended = false
+        letGo = false
+        error = null
+        startedSincePlay = false
+        heldPositionMs = positionMs.coerceAtLeast(0)
+        if (entries.isEmpty()) changed() else startCurrent(heldPositionMs)
+    }
+
+    /** The saved queue at start, as it was (already in play order when shuffled), paused. */
+    fun restore(items: List<T>, start: Int, positionMs: Long, shuffle: Boolean, repeat: Int) {
+        leave()
+        entries.clear()
+        entries += items.map { Entry(nextUid++, it) }
+        shuffled = shuffle
+        original = if (shuffle) entries.mapTo(mutableListOf()) { it.uid } else null
+        repeatMode = repeat
+        index = if (entries.isEmpty()) -1 else start.coerceIn(entries.indices)
+        playWhenReady = false
+        prepared = false
+        ended = false
+        heldPositionMs = positionMs.coerceAtLeast(0)
+        changed()
+    }
+
+    fun prepare() {
+        if (prepared && error == null) return
+        prepared = true
+        error = null
+        if (entries.isEmpty()) changed() else startCurrent(heldPositionMs)
+    }
+
+    fun stop() {
+        heldPositionMs = positionMs()
+        leave()
+        prepared = false
+        changed()
+    }
+
+    fun release() = leave()
+
+    fun setPlayWhenReady(play: Boolean) {
+        if (play == playWhenReady && !(play && letGo)) return
+        playWhenReady = play
+        if (play) {
+            letGo = false
+            startedSincePlay = false
+        }
+        val entry = current
+        if (entry == null || !prepared || ended) return changed()
+        val uri = streamUri(entry.item)
+        if (uri == null) {
+            if (!localLoaded) return startCurrent(heldPositionMs)
+            if (play) local.play() else local.pause()
+        } else {
+            when (stream) {
+                Stream.Playing -> {
+                    command()
+                    if (play) {
+                        detector.weResumed()
+                        spotify.resume()
+                        startedSincePlay = true
+                        onSpotifyStarted()
+                    } else {
+                        heldPositionMs = positionMs()
+                        detector.wePaused()
+                        spotify.pause()
+                    }
+                }
+
+                // Paused before it started: the start pauses it.
+                Stream.Starting -> Unit
+
+                Stream.None -> if (play) startStream(uri, heldPositionMs)
+            }
+        }
+        changed()
+    }
+
+    /** Media3's seek: within the current song, or to another one. */
+    fun seek(target: Int, positionMs: Long) {
+        if (target !in entries.indices) return
+        val position = positionMs.coerceAtLeast(0)
+        if (target == index && !ended && !letGo) {
+            val entry = entries[index]
+            if (streamUri(entry.item) == null) {
+                if (localLoaded) local.seekTo(position) else heldPositionMs = position
+            } else {
+                when (stream) {
+                    Stream.Playing -> {
+                        command()
+                        spotify.seekTo(position)
+                        lastState = lastState?.copy(positionMs = position, atMs = clock())
+                    }
+
+                    Stream.Starting -> pendingSeekMs = position
+
+                    Stream.None -> heldPositionMs = position
+                }
+            }
+            return changed()
+        }
+        index = target
+        ended = false
+        letGo = false
+        // Going on from a song that couldn't play: the next one plays (a stopped queue stays stopped).
+        if (error != null) {
+            error = null
+            prepared = true
+        }
+        startCurrent(position)
+    }
+
+    fun add(at: Int, items: List<T>) {
+        if (items.isEmpty()) return
+        val new = items.map { Entry(nextUid++, it) }
+        val position = at.coerceIn(0, entries.size)
+        val wasEmpty = entries.isEmpty()
+        val currentUid = current?.uid
+        entries.addAll(position, new)
+        original?.let { order ->
+            // Play Next goes after the current song in the unshuffled order too; the rest at the end.
+            val after = if (currentUid != null && position == index + 1) order.indexOf(currentUid) + 1 else order.size
+            order.addAll(after.coerceIn(0, order.size), new.map { it.uid })
+        }
+        if (wasEmpty) {
+            index = 0
+            ended = false
+            return startCurrent(0)
+        }
+        if (index >= position) index += new.size
+        refreshNext()
+        changed()
+    }
+
+    fun remove(from: Int, to: Int) {
+        val end = to.coerceAtMost(entries.size)
+        if (from < 0 || from >= end) return
+        val removed = (from until end).map { entries[it].uid }.toSet()
+        val currentRemoved = index in from until end
+        repeat(end - from) { entries.removeAt(from) }
+        original?.removeAll(removed)
+        when {
+            entries.isEmpty() -> {
+                leave()
+                index = -1
+                ended = false
+                changed()
+            }
+
+            currentRemoved -> {
+                leave()
+                when {
+                    from < entries.size -> {
+                        index = from
+                        startCurrent(0)
+                    }
+
+                    repeatMode == REPEAT_ALL -> {
+                        index = 0
+                        startCurrent(0)
+                    }
+
+                    else -> {
+                        index = entries.size - 1
+                        ended = true
+                        changed()
+                    }
+                }
+            }
+
+            else -> {
+                if (index >= end) index -= end - from
+                refreshNext()
+                changed()
+            }
+        }
+    }
+
+    /** Media3's move: the songs [from] until [to] go to [newIndex]. */
+    fun move(from: Int, to: Int, newIndex: Int) {
+        val end = to.coerceAtMost(entries.size)
+        if (from < 0 || from >= end) return
+        val currentUid = current?.uid
+        val moved = entries.subList(from, end).toList()
+        repeat(end - from) { entries.removeAt(from) }
+        entries.addAll(newIndex.coerceIn(0, entries.size), moved)
+        index = entries.indexOfFirst { it.uid == currentUid }
+        refreshNext()
+        changed()
+    }
+
+    fun setShuffle(on: Boolean) {
+        if (on == shuffled) return
+        shuffled = on
+        if (on) {
+            shuffleKeepingCurrent()
+        } else {
+            val order = original
+            original = null
+            if (order != null) {
+                val byUid = entries.associateBy { it.uid }
+                val currentUid = current?.uid
+                val restored = order.mapNotNull(byUid::get)
+                entries.clear()
+                entries += restored
+                index = entries.indexOfFirst { it.uid == currentUid }
+            }
+        }
+        refreshNext()
+        changed()
+    }
+
+    fun setRepeat(mode: Int) {
+        repeatMode = mode
+        refreshNext()
+        changed()
+    }
+
+    // What the sides report ---------------------------------------------------------------------
+
+    /** ExoPlayer went on to the song lined up after the current one. */
+    fun localAdvanced() {
+        val next = nextIndex()
+        if (next < 0 || entries[next].uid != localNext) {
+            // The queue changed under it: start what should play now.
+            return startCurrent(0)
+        }
+        index = next
+        autoAdvanced = true
+        val upcoming = upcomingLocal()
+        localNext = upcoming?.uid
+        local.setNext(upcoming?.item)
+        changed()
+    }
+
+    /** ExoPlayer played to the end, with nothing lined up. */
+    fun localEnded() {
+        if (!localLoaded || currentIsStream) return
+        advanceAfterEnd("library song ended")
+    }
+
+    /** ExoPlayer paused by itself: the audio focus went elsewhere for good, or headphones came out. */
+    fun localPaused() {
+        if (!playWhenReady || currentIsStream) return
+        playWhenReady = false
+        changed()
+    }
+
+    fun localFailed(reason: String) {
+        if (currentIsStream) return
+        heldPositionMs = positionMs()
+        stopLocal()
+        error = reason
+        prepared = false
+        changed()
+    }
+
+    /** A state from App Remote's subscription. */
+    fun spotifyState(state: EndDetector.State) {
+        val entry = current ?: return
+        val ours = streamUri(entry.item) ?: return
+        if (stream == Stream.None) return
+        when (val verdict = detector.observe(state)) {
+            EndDetector.Verdict.Started -> {
+                stream = Stream.Playing
+                lastState = state
+                commandedAt?.let { log("Spotify plays $ours ${clock() - it} ms after the command") }
+                commandedAt = null
+                if (pendingSeekMs > 0) {
+                    command()
+                    spotify.seekTo(pendingSeekMs)
+                    lastState = state.copy(positionMs = pendingSeekMs)
+                }
+                pendingSeekMs = 0
+                if (!playWhenReady) {
+                    command()
+                    detector.wePaused()
+                    spotify.pause()
+                } else if (!startedSincePlay) {
+                    startedSincePlay = true
+                    onSpotifyStarted()
+                }
+                changed()
+            }
+
+            is EndDetector.Verdict.Ended -> {
+                stream = Stream.None
+                lastState = null
+                val next = entries.getOrNull(nextIndex())
+                val nextUri = next?.let { streamUri(it.item) }
+                if (verdict.movedTo != null && nextUri != null && verdict.movedTo == nextUri) {
+                    // Spotify plays our next song by itself already.
+                    log("Spotify song ended (${verdict.how}); Spotify plays the next one itself")
+                    index = nextIndex()
+                    autoAdvanced = true
+                    detector.expect(nextUri, alreadyPlaying = true)
+                    stream = Stream.Playing
+                    lastState = state
+                    return changed()
+                }
+                if (verdict.movedTo != null && nextUri == null) {
+                    // Spotify went on with something of its own: stop it before ours starts.
+                    command()
+                    spotify.pause()
+                }
+                advanceAfterEnd("Spotify song ended: ${verdict.how}")
+            }
+
+            is EndDetector.Verdict.UserChoice -> {
+                log(
+                    "Spotify plays ${verdict.movedTo ?: "nothing"} with ${verdict.leftMs ?: "?"} ms of ours left: letting go"
+                )
+                heldPositionMs = positionMs()
+                stream = Stream.None
+                lastState = null
+                letGo = true
+                playWhenReady = false
+                changed()
+            }
+
+            EndDetector.Verdict.Nothing -> {
+                if (stream != Stream.Playing || state.uri != ours) return
+                lastState = state
+                // Paused or resumed in the Spotify app, its notification, or by a call; our
+                // own commands echo back for a moment, so those are left alone.
+                if (clock() - lastCommandAt > COMMAND_GRACE_MS) {
+                    if (state.paused && playWhenReady) {
+                        playWhenReady = false
+                        heldPositionMs = state.positionMs
+                    } else if (!state.paused && !playWhenReady) {
+                        playWhenReady = true
+                    }
+                }
+                changed()
+            }
+        }
+    }
+
+    /** App Remote couldn't connect or play: shown as the player's error; Play tries again. */
+    fun spotifyFailed(reason: String) {
+        if (!currentIsStream || stream == Stream.None) return
+        log("Spotify failed: $reason")
+        heldPositionMs = positionMs()
+        stream = Stream.None
+        detector.forget()
+        lastState = null
+        error = reason
+        prepared = false
+        changed()
+    }
+
+    // Inside --------------------------------------------------------------------------------------
+
+    private fun startCurrent(positionMs: Long) {
+        val entry = current ?: return changed()
+        letGo = false
+        if (!prepared) {
+            heldPositionMs = positionMs
+            return changed()
+        }
+        val uri = streamUri(entry.item)
+        if (uri == null) {
+            leaveStream()
+            val next = upcomingLocal()
+            localNext = next?.uid
+            localLoaded = true
+            local.load(entry.item, positionMs, playWhenReady, next?.item)
+        } else {
+            val wasStreaming = stream != Stream.None
+            stream = Stream.None
+            detector.forget()
+            lastState = null
+            stopLocal()
+            heldPositionMs = positionMs
+            if (playWhenReady) {
+                startStream(uri, positionMs)
+            } else if (wasStreaming) {
+                command()
+                spotify.pause()
+            }
+        }
+        changed()
+    }
+
+    private fun startStream(uri: String, positionMs: Long) {
+        detector.expect(uri)
+        stream = Stream.Starting
+        pendingSeekMs = positionMs
+        lastState = null
+        command()
+        commandedAt = clock()
+        spotify.play(uri)
+    }
+
+    private fun advanceAfterEnd(why: String) {
+        val next = nextIndex()
+        log("$why → ${if (next < 0) "the end" else "#${next + 1}"}")
+        if (next < 0) {
+            leave()
+            ended = true
+            return changed()
+        }
+        index = next
+        autoAdvanced = true
+        startCurrent(0)
+    }
+
+    /** What plays after the current song by itself: the same again (repeat one), the next, the first (repeat all). */
+    private fun nextIndex(): Int = when {
+        index < 0 -> -1
+        repeatMode == REPEAT_ONE -> index
+        index + 1 < entries.size -> index + 1
+        repeatMode == REPEAT_ALL -> 0
+        else -> -1
+    }
+
+    /** The library song to line up in ExoPlayer, if a library song comes next. */
+    private fun upcomingLocal(): Entry<T>? = entries.getOrNull(nextIndex())?.takeIf { streamUri(it.item) == null }
+
+    private fun refreshNext() {
+        if (!localLoaded) return
+        val next = upcomingLocal()
+        if (next?.uid != localNext) {
+            localNext = next?.uid
+            local.setNext(next?.item)
+        }
+    }
+
+    private fun shuffleKeepingCurrent() {
+        original = entries.mapTo(mutableListOf()) { it.uid }
+        val first = current
+        val rest = entries.filter { it !== first }.shuffled(random)
+        entries.clear()
+        first?.let { entries += it }
+        entries += rest
+        index = if (first != null) 0 else -1
+    }
+
+    private fun leaveStream() {
+        if (stream == Stream.None) return
+        command()
+        spotify.pause()
+        stream = Stream.None
+        detector.forget()
+        lastState = null
+    }
+
+    private fun stopLocal() {
+        if (!localLoaded) return
+        local.stop()
+        localLoaded = false
+        localNext = null
+    }
+
+    private fun leave() {
+        leaveStream()
+        stopLocal()
+    }
+
+    private fun command() {
+        lastCommandAt = clock()
+    }
+
+    private fun changed() = onChange()
+
+    companion object {
+        // Media3's repeat modes.
+        const val REPEAT_OFF = 0
+        const val REPEAT_ONE = 1
+        const val REPEAT_ALL = 2
+
+        /** Spotify's states this soon after our own command are its echo, not the user's doing. */
+        const val COMMAND_GRACE_MS = 1_500L
+    }
+}

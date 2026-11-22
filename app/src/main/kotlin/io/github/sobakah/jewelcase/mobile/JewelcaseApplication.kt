@@ -2,6 +2,7 @@ package io.github.sobakah.jewelcase.mobile
 
 import android.app.Application
 import android.content.pm.ApplicationInfo
+import android.os.Build
 import android.util.Log
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
@@ -16,6 +17,7 @@ import io.github.sobakah.jewelcase.mobile.matching.Matcher
 import io.github.sobakah.jewelcase.mobile.matching.MusicBrainz
 import io.github.sobakah.jewelcase.mobile.matching.RoomIsrcStore
 import io.github.sobakah.jewelcase.mobile.matching.RoomMatchStore
+import io.github.sobakah.jewelcase.mobile.playback.PlaybackStatus
 import io.github.sobakah.jewelcase.mobile.playback.PlayerConnection
 import io.github.sobakah.jewelcase.mobile.settings.Settings
 import io.github.sobakah.jewelcase.mobile.spotify.KeystoreTokenStore
@@ -23,13 +25,22 @@ import io.github.sobakah.jewelcase.mobile.spotify.RoomSpotifyStore
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifyAccount
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifyApi
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifyAuth
+import io.github.sobakah.jewelcase.mobile.spotify.SpotifyDevice
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifyPlaylists
+import io.github.sobakah.jewelcase.mobile.spotify.SpotifyRemote
+import io.github.sobakah.jewelcase.mobile.spotify.SpotifySearch
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifySync
 import io.github.sobakah.jewelcase.mobile.ui.covers.CoverFetcher
+import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** Holds the [AppContainer]; no DI framework (DESIGN.md §3.1). */
 class JewelcaseApplication :
@@ -69,7 +80,8 @@ class AppContainer(private val application: Application) {
     private val db = LibraryDatabase.open(application)
     val library = Library(application, scope, settings, db)
     val spotifyDao = db.spotifyDao()
-    val player = PlayerConnection(application, scope)
+    val playbackStatus = MutableStateFlow(PlaybackStatus())
+    val player = PlayerConnection(application, scope, playbackStatus)
 
     private val spotifyAuth = SpotifyAuth()
     private val tokens = KeystoreTokenStore(application)
@@ -92,8 +104,72 @@ class AppContainer(private val application: Application) {
         Matcher(RoomMatchStore(spotifyDao))
     )
 
+    private companion object {
+        const val DEVICE_CHECK_DELAY_MS = 2_000L
+    }
+
+    /** The client ID as last set, for App Remote (which connects outside a coroutine). */
+    @Volatile
+    private var clientId: String? = null
+
+    val spotifyRemote = SpotifyRemote(application) { clientId }
+    val matcher = Matcher(RoomMatchStore(spotifyDao))
+    val spotifySearch = SpotifySearch(spotifyApi, matcher)
+
     init {
+        player.onPlayOnThisPhone = ::playOnThisPhone
         library.onChanged = playlists::libraryChanged
+        scope.launch {
+            settings.spotifyClientId.collect {
+                clientId = it
+                spotifyApi.clientId = it
+            }
+        }
+    }
+
+    /**
+     * Which device Spotify plays on (DESIGN.md §6.1): one request, when the queue starts a
+     * Spotify song after starting or resuming; never polled. Logins from before phase 3 lack
+     * the permission and ask nothing.
+     */
+    fun checkSpotifyDevice() {
+        scope.launch {
+            if (SpotifyAuth.PLAYBACK_STATE !in settings.spotifyScopes.first().orEmpty()) {
+                playbackStatus.update { it.copy(device = null, deviceUnknown = true) }
+                return@launch
+            }
+            // Spotify's Web API learns of the new song a moment after App Remote does.
+            delay(DEVICE_CHECK_DELAY_MS)
+            val device = try {
+                withContext(Dispatchers.IO) { spotifyApi.player() }
+            } catch (e: IOException) {
+                Log.w("JcSpotify", "which device Spotify plays on: ${e.message}")
+                return@launch
+            }
+            spotifyApi.takeRequestCounts()?.let { Log.i("JcSpotify", "requests: $it") }
+            val elsewhere = device?.takeUnless { isThisPhone(it) }
+            Log.i(
+                "JcSpotify",
+                "Spotify plays on ${if (elsewhere == null) "this phone" else "another device (${elsewhere.type})"}"
+            )
+            playbackStatus.update { it.copy(device = elsewhere?.name, deviceUnknown = false) }
+        }
+    }
+
+    /** Spotify Connect: Spotify's playback moves to this phone. */
+    fun playOnThisPhone() {
+        spotifyRemote.switchToThisPhone()
+        playbackStatus.update { it.copy(device = null) }
+    }
+
+    /** Spotify names a phone by its device name (Settings → About), else its model. */
+    private fun isThisPhone(device: SpotifyDevice): Boolean {
+        if (!device.type.equals("Smartphone", ignoreCase = true)) return false
+        val name = android.provider.Settings.Global.getString(
+            application.contentResolver,
+            android.provider.Settings.Global.DEVICE_NAME
+        )
+        return device.name == name || device.name == Build.MODEL
     }
 
     /**

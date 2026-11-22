@@ -114,9 +114,13 @@ fun JewelcaseApp() {
                 val modifier = Modifier.padding(padding).testTag("screen_${current.name}")
                 when (current) {
                     // Their screens have top app bars, which keep clear of the status bar themselves.
-                    Destination.Playlists, Destination.Library -> key(current) {
+                    Destination.Playlists, Destination.Library, Destination.Search -> key(current) {
                         PageNav(
-                            home = if (current == Destination.Playlists) PageKey.PlaylistsHome else PageKey.Home,
+                            home = when (current) {
+                                Destination.Playlists -> PageKey.PlaylistsHome
+                                Destination.Search -> PageKey.SearchHome
+                                else -> PageKey.Home
+                            },
                             openSettings = { settingsOpen = true },
                             modifier = Modifier.padding(bottom = padding.calculateBottomPadding())
                                 .testTag("screen_${current.name}")

@@ -22,6 +22,11 @@
     <string name="player_next_up">Next Up</string>
     <string name="player_clear">Clear</string>
     <string name="player_reorder">Reorder</string>
+    <!-- The queue let go after another song was chosen in the Spotify app (DESIGN.md §6.1). -->
+    <string name="player_playing_in_spotify">Playing in Spotify</string>
+    <string name="player_playing_in_spotify_body">You chose another song in the Spotify app. Play goes back to this queue.</string>
+    <string name="player_playing_on">Playing on %1$s</string>
+    <string name="player_play_on_this_phone">Play on This Phone</string>
     <string name="album_play">Play</string>
     <string name="album_shuffle">Shuffle</string>
 
@@ -130,6 +135,16 @@
     <string name="spotify_app">Spotify App</string>
     <string name="spotify_app_installed">Installed</string>
     <string name="spotify_app_missing">Not installed. Songs only on Spotify play through it.</string>
+    <string name="spotify_reconnect">Connect Again</string>
+    <string name="spotify_reconnect_body">So the player can show when Spotify plays on another device</string>
+
+    <!-- App Remote's failures, shown in the player -->
+    <string name="spotify_error_no_app">The Spotify app isn\'t installed.</string>
+    <string name="spotify_error_no_client">Connect Spotify in Settings first.</string>
+    <string name="spotify_error_not_logged_in">Log in to the Spotify app first.</string>
+    <string name="spotify_error_not_authorized">Spotify doesn\'t let Jewelcase Mobile control it. Check the Android package and its SHA-1 in Spotify\'s dashboard (Settings → Spotify → Client ID).</string>
+    <string name="spotify_error_offline">The Spotify app is offline.</string>
+    <string name="spotify_error_other">Spotify couldn\'t play it: %1$s</string>
     <string name="settings_online">Online</string>
     <string name="settings_online_lookups">Look Up ISRCs Online</string>
     <string name="settings_online_body">Asks MusicBrainz for the ISRCs of your albums, so more Spotify songs play from your files</string>
@@ -166,4 +181,16 @@
 
     <string name="search_empty_title">Search</string>
     <string name="search_empty_body">Songs, albums and artists from your library and Spotify.</string>
+
+    <!-- Search (DESIGN.md §7.2) -->
+    <string name="search_hint">Search Your Library and Spotify</string>
+    <string name="search_clear">Clear Search</string>
+    <string name="search_songs">Songs</string>
+    <string name="search_albums">Albums</string>
+    <string name="search_artists">Artists</string>
+    <string name="search_on_spotify">On Spotify</string>
+    <string name="search_nothing">Nothing found in your library.</string>
+    <string name="search_spotify_nothing">Nothing found on Spotify.</string>
+    <string name="search_spotify_failed">Spotify\'s results aren\'t available: %1$s</string>
+    <string name="search_spotify_not_connected">Connect Spotify in Settings to search it too.</string>
 </resources>

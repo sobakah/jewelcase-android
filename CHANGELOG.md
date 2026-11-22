@@ -8,6 +8,16 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
 
 ### Added
 
+- **Spotify songs play in the queue**: playlists, Liked Songs and search results play as one
+  queue, your files where you have them and the rest through the Spotify app, controlled from
+  Jewelcase Mobile (also from the notification, the lock screen and headphones). Choosing
+  another song in the Spotify app lets go of the queue until you press Play again.
+- **Search**: your songs, albums and artists as you type, then songs on Spotify; a Spotify song
+  you have plays from your file.
+- When Spotify plays on another device, the player shows which, with **Play on This Phone**.
+  Settings → Spotify offers **Connect Again** once to allow this.
+- Shuffle reorders the queue around the current song, so the queue can be rearranged while
+  shuffled too.
 - **Spotify playlists and Liked Songs** on the Playlists tab. Connect your account in Settings,
   which walks you through making a client ID. Playlists are read again only when they changed
   on Spotify; pull down to read them now.

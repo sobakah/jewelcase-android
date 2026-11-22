@@ -22,6 +22,7 @@ import io.github.sobakah.jewelcase.mobile.ui.library.ArtistScreen
 import io.github.sobakah.jewelcase.mobile.ui.library.LibraryScreen
 import io.github.sobakah.jewelcase.mobile.ui.playlists.PlaylistScreen
 import io.github.sobakah.jewelcase.mobile.ui.playlists.PlaylistsScreen
+import io.github.sobakah.jewelcase.mobile.ui.search.SearchScreen
 
 /** Where a tab can be: its home, and the pages opened from it. */
 sealed interface PageKey {
@@ -29,6 +30,8 @@ sealed interface PageKey {
     data object Home : PageKey
 
     data object PlaylistsHome : PageKey
+
+    data object SearchHome : PageKey
 
     data class PlaylistPage(val playlistId: String) : PageKey
 
@@ -43,6 +46,7 @@ private val backStackSaver = Saver<SnapshotStateList<PageKey>, List<String>>(
             when (it) {
                 PageKey.Home -> "home"
                 PageKey.PlaylistsHome -> "playlists"
+                PageKey.SearchHome -> "search"
                 is PageKey.PlaylistPage -> "playlist:${it.playlistId}"
                 is PageKey.AlbumPage -> "album:${it.albumKey}"
                 is PageKey.ArtistPage -> "artist:${it.artistKey}"
@@ -56,6 +60,7 @@ private val backStackSaver = Saver<SnapshotStateList<PageKey>, List<String>>(
                 it.startsWith("artist:") -> PageKey.ArtistPage(it.removePrefix("artist:"))
                 it.startsWith("playlist:") -> PageKey.PlaylistPage(it.removePrefix("playlist:"))
                 it == "playlists" -> PageKey.PlaylistsHome
+                it == "search" -> PageKey.SearchHome
                 else -> PageKey.Home
             }
         }
@@ -63,8 +68,8 @@ private val backStackSaver = Saver<SnapshotStateList<PageKey>, List<String>>(
 )
 
 /**
- * A tab's pages (the Library's albums and artists, the Playlists' playlists, and the albums
- * opened from them), with the same slide everywhere and predictive back. Each tab keeps its
+ * A tab's pages (the Library's albums and artists, the Playlists' playlists, Search, and the
+ * albums and artists opened from them), with the same slide everywhere and predictive back. Each tab keeps its
  * own back stack, starting at [home].
  */
 @Composable
@@ -104,6 +109,7 @@ fun PageNav(home: PageKey, openSettings: () -> Unit, modifier: Modifier = Modifi
         entryProvider = entryProvider {
             entry<PageKey.Home> { Page { LibraryScreen(open = open, openSettings = openSettings) } }
             entry<PageKey.PlaylistsHome> { Page { PlaylistsScreen(open = open, openSettings = openSettings) } }
+            entry<PageKey.SearchHome> { Page { SearchScreen(open = open) } }
             entry<PageKey.PlaylistPage> { Page { PlaylistScreen(it.playlistId, open = open, back = back) } }
             entry<PageKey.AlbumPage> { Page { AlbumScreen(it.albumKey, open = open, back = back) } }
             entry<PageKey.ArtistPage> { Page { ArtistScreen(it.artistKey, open = open, back = back) } }

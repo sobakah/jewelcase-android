@@ -12,6 +12,12 @@ object Extras {
     const val COVER_KEY = "coverKey"
     const val GAIN_TRACK = "gainTrack"
     const val GAIN_ALBUM = "gainAlbum"
+
+    /** A Spotify song's image (https). */
+    const val IMAGE_URL = "imageUrl"
+
+    /** A Spotify song's artists, one per entry (the metadata's artist joins them). */
+    const val ARTISTS = "artists"
 }
 
 /** A library song as the player plays it (the file through its document URI). */
@@ -41,6 +47,34 @@ fun TrackEntity.toMediaItem(origin: String?): MediaItem {
         .setUri(documentUri)
         .setMediaMetadata(metadata)
         .build()
+}
+
+/** A Spotify song as the queue holds it: no URI, App Remote plays it by its Spotify URI. */
+fun streamMediaItem(
+    uri: String,
+    title: String,
+    artists: List<String>,
+    album: String?,
+    durationMs: Long,
+    imageUrl: String?,
+    origin: String?
+): MediaItem {
+    val extras = Bundle().apply {
+        imageUrl?.let { putString(Extras.IMAGE_URL, it) }
+        putStringArrayList(Extras.ARTISTS, ArrayList(artists))
+    }
+    val metadata = MediaMetadata.Builder()
+        .setTitle(title)
+        .setArtist(artists.joinToString(", ").ifEmpty { null })
+        .setAlbumTitle(album)
+        .setDurationMs(durationMs)
+        .setIsPlayable(true)
+        .setIsBrowsable(false)
+        .setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC)
+        .setExtras(extras)
+        .apply { imageUrl?.let { setArtworkUri(it.toUri()) } }
+        .build()
+    return MediaItem.Builder().setMediaId(MediaIds.stream(uri, origin)).setMediaMetadata(metadata).build()
 }
 
 /** The gains of a queued song, from its extras. */

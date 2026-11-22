@@ -1,0 +1,145 @@
+package io.github.sobakah.jewelcase.mobile.spotify
+
+import android.content.Context
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.util.Log
+import com.spotify.android.appremote.api.ConnectionParams
+import com.spotify.android.appremote.api.Connector
+import com.spotify.android.appremote.api.SpotifyAppRemote
+import com.spotify.android.appremote.api.error.AuthenticationFailedException
+import com.spotify.android.appremote.api.error.CouldNotFindSpotifyApp
+import com.spotify.android.appremote.api.error.NotLoggedInException
+import com.spotify.android.appremote.api.error.OfflineModeException
+import com.spotify.android.appremote.api.error.UserNotAuthorizedException
+import com.spotify.protocol.client.CallResult
+import com.spotify.protocol.types.PlayerState
+import io.github.sobakah.jewelcase.mobile.R
+import io.github.sobakah.jewelcase.mobile.playback.SpotifySide
+
+/**
+ * The Spotify app, played through App Remote (DESIGN.md §6.1): connects when a Spotify song is
+ * to play (half a second, measured in phase 0), holds commands until then, and passes every
+ * player state on to [onState] for the hand-over. Failures go to [onFailure] in words for the
+ * player. Everything runs on the main thread, as the player does.
+ */
+class SpotifyRemote(private val context: Context, private val clientId: () -> String?) : SpotifySide {
+    var onState: (EndDetector.State) -> Unit = {}
+    var onFailure: (String) -> Unit = {}
+
+    private val main = Handler(Looper.getMainLooper())
+    private var remote: SpotifyAppRemote? = null
+    private var connecting = false
+    private val waiting = mutableListOf<Pair<String, (SpotifyAppRemote) -> CallResult<*>>>()
+
+    override fun play(uri: String) = send("play $uri") { it.playerApi.play(uri) }
+
+    override fun pause() {
+        // Nothing to pause when not connected: Spotify isn't playing for us.
+        if (remote?.isConnected == true) send("pause") { it.playerApi.pause() }
+    }
+
+    override fun resume() = send("resume") { it.playerApi.resume() }
+
+    override fun seekTo(positionMs: Long) = send("seek ${positionMs / 1000} s") { it.playerApi.seekTo(positionMs) }
+
+    /** Spotify Connect: move Spotify's playback from another device to this phone. */
+    fun switchToThisPhone() = send("switch to this phone") { it.connectApi.connectSwitchToLocalDevice() }
+
+    fun disconnect() {
+        waiting.clear()
+        remote?.let(SpotifyAppRemote::disconnect)
+        remote = null
+        connecting = false
+    }
+
+    private fun send(what: String, call: (SpotifyAppRemote) -> CallResult<*>) {
+        val connected = remote?.takeIf { it.isConnected }
+        if (connected != null) return run(connected, what, call)
+        waiting += what to call
+        connect()
+    }
+
+    private fun run(appRemote: SpotifyAppRemote, what: String, call: (SpotifyAppRemote) -> CallResult<*>) {
+        val sent = SystemClock.elapsedRealtime()
+        call(appRemote)
+            .setResultCallback { Log.d(TAG, "$what: done after ${SystemClock.elapsedRealtime() - sent} ms") }
+            .setErrorCallback { error ->
+                Log.w(TAG, "$what failed: ${error.javaClass.simpleName}: ${error.message}")
+                onMain { onFailure(describe(error)) }
+            }
+    }
+
+    private fun connect() {
+        if (connecting) return
+        if (!SpotifyAppRemote.isSpotifyInstalled(context)) return fail(context.getString(R.string.spotify_error_no_app))
+        val id = clientId() ?: return fail(context.getString(R.string.spotify_error_no_client))
+        connecting = true
+        val asked = SystemClock.elapsedRealtime()
+        val params = ConnectionParams.Builder(id)
+            .setRedirectUri(SpotifyAuth.REDIRECT_URI)
+            .showAuthView(true)
+            .build()
+        SpotifyAppRemote.connect(
+            context,
+            params,
+            object : Connector.ConnectionListener {
+                override fun onConnected(appRemote: SpotifyAppRemote) = onMain {
+                    connecting = false
+                    remote = appRemote
+                    Log.i(TAG, "connected after ${SystemClock.elapsedRealtime() - asked} ms")
+                    appRemote.playerApi.subscribeToPlayerState()
+                        .setEventCallback { state -> onMain { onState(state.toDetectorState()) } }
+                        .setErrorCallback { Log.w(TAG, "subscription: ${it.message}") }
+                    val queued = waiting.toList()
+                    waiting.clear()
+                    queued.forEach { (what, call) -> run(appRemote, what, call) }
+                }
+
+                // Also when a connection that worked is lost later (Spotify stopped, say).
+                override fun onFailure(error: Throwable) = onMain {
+                    connecting = false
+                    remote = null
+                    Log.w(TAG, "connection failed or lost: ${error.javaClass.simpleName}: ${error.message}")
+                    fail(describe(error))
+                }
+            }
+        )
+    }
+
+    private fun fail(reason: String) {
+        waiting.clear()
+        onFailure(reason)
+    }
+
+    private fun describe(error: Throwable): String = when (error) {
+        is CouldNotFindSpotifyApp -> context.getString(R.string.spotify_error_no_app)
+
+        is NotLoggedInException -> context.getString(R.string.spotify_error_not_logged_in)
+
+        is UserNotAuthorizedException, is AuthenticationFailedException ->
+            context.getString(R.string.spotify_error_not_authorized)
+
+        is OfflineModeException -> context.getString(R.string.spotify_error_offline)
+
+        else -> context.getString(R.string.spotify_error_other, error.message ?: error.javaClass.simpleName)
+    }
+
+    private fun onMain(block: () -> Unit) {
+        if (Looper.myLooper() == Looper.getMainLooper()) block() else main.post(block)
+    }
+
+    private companion object {
+        const val TAG = "JcAppRemote"
+
+        fun PlayerState.toDetectorState() = EndDetector.State(
+            uri = track?.uri,
+            positionMs = playbackPosition,
+            durationMs = track?.duration ?: 0,
+            paused = isPaused,
+            speed = playbackSpeed,
+            atMs = SystemClock.elapsedRealtime()
+        )
+    }
+}

@@ -25,18 +25,22 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.guava.future
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 /**
  * Plays the queue in the background with one media session: the notification, lock screen,
- * Bluetooth buttons and Now Playing all see it (DESIGN.md §6). Phase 1: library songs through
- * ExoPlayer; phase 3 puts the mixed player in its place.
+ * Bluetooth buttons and Now Playing all see it (DESIGN.md §6). The session's player is
+ * [MixedPlayer]: library songs through ExoPlayer, Spotify songs through App Remote. Media3's
+ * `SimpleBasePlayer`, which it is built on, is `@UnstableApi`.
  */
+@OptIn(UnstableApi::class)
 class PlaybackService : MediaSessionService() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
-    private lateinit var player: ExoPlayer
+    private lateinit var exo: ExoPlayer
+    private lateinit var player: MixedPlayer
     private var session: MediaSession? = null
     private val container by lazy { (application as JewelcaseApplication).container }
     private val dao by lazy { container.library.dao }
@@ -45,13 +49,17 @@ class PlaybackService : MediaSessionService() {
 
     override fun onCreate() {
         super.onCreate()
-        player = ExoPlayer.Builder(this)
+        exo = ExoPlayer.Builder(this)
             .setAudioAttributes(
                 AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(),
                 true
             )
             .setHandleAudioBecomingNoisy(true)
             .build()
+        player = MixedPlayer(exo, container.spotifyRemote) { Log.i(TAG, it) }
+        container.spotifyRemote.onState = player.queue::spotifyState
+        container.spotifyRemote.onFailure = player.queue::spotifyFailed
+        player.queue.onSpotifyStarted = container::checkSpotifyDevice
         player.addListener(listener)
         session = MediaSession.Builder(this, player)
             .setCallback(callback)
@@ -94,17 +102,22 @@ class PlaybackService : MediaSessionService() {
         session?.release()
         session = null
         player.release()
+        exo.release()
+        container.spotifyRemote.disconnect()
         scope.cancel()
         super.onDestroy()
     }
 
-    /** Songs come from the UI as IDs only; the files and tags come from the library. */
+    /**
+     * Library songs come from the UI as IDs only (the files and tags come from the library);
+     * Spotify songs with their details.
+     */
     private val callback = object : MediaSession.Callback {
         override fun onAddMediaItems(
             mediaSession: MediaSession,
             controller: MediaSession.ControllerInfo,
             mediaItems: List<MediaItem>
-        ): ListenableFuture<List<MediaItem>> = scope.future { resolve(mediaItems.map { it.mediaId }) }
+        ): ListenableFuture<List<MediaItem>> = scope.future { resolve(mediaItems) }
 
         /**
          * Playback resumption (the system's media controls after a restart): the kept queue. The
@@ -125,10 +138,16 @@ class PlaybackService : MediaSessionService() {
         }
     }
 
-    private suspend fun resolve(mediaIds: List<String>): List<MediaItem> {
-        val parsed = mediaIds.mapNotNull(MediaIds::parse)
-        val tracks = dao.tracksById(parsed.map { it.trackId }.distinct()).associateBy { it.id }
-        return parsed.mapNotNull { p -> tracks[p.trackId]?.toMediaItem(p.origin) }
+    private suspend fun resolve(items: List<MediaItem>): List<MediaItem> {
+        val ids = items.mapNotNull { MediaIds.parse(it.mediaId)?.trackId }.distinct()
+        val tracks = dao.tracksById(ids).associateBy { it.id }
+        return items.mapNotNull { item ->
+            MediaIds.parse(item.mediaId)?.let { p -> return@mapNotNull tracks[p.trackId]?.toMediaItem(p.origin) }
+            // A stream keeps what the UI sent (no URI: App Remote plays it by its Spotify URI).
+            MediaIds.streamUri(item.mediaId)?.let {
+                MediaItem.Builder().setMediaId(item.mediaId).setMediaMetadata(item.mediaMetadata).build()
+            }
+        }
     }
 
     private val listener = object : Player.Listener {
@@ -156,19 +175,29 @@ class PlaybackService : MediaSessionService() {
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             if (!isPlaying) scope.launch { saveState() }
         }
+
+        override fun onEvents(player: Player, events: Player.Events) {
+            val letGo = this@PlaybackService.player.queue.letGo
+            if (container.playbackStatus.value.letGo !=
+                letGo
+            ) {
+                container.playbackStatus.update { it.copy(letGo = letGo) }
+            }
+        }
     }
 
-    /** Jewelcase's ReplayGain rules, as the player's volume for the current song. */
+    /** Jewelcase's ReplayGain rules, as ExoPlayer's volume for the current library song. */
     private fun applyReplayGain() {
         val item = player.currentMediaItem ?: return
+        if (MediaIds.streamUri(item.mediaId) != null) return
         val (track, album) = item.mediaMetadata.gains()
         val origins = (0 until player.mediaItemCount).map { MediaIds.parse(player.getMediaItemAt(it).mediaId)?.origin }
         val inOrder = MediaIds.albumInOrder(origins, player.shuffleModeEnabled)
         val gain = ReplayGain.gainDb(replayGainMode, inOrder, track, album)
-        player.volume = ReplayGain.volume(gain)
+        player.localVolume = ReplayGain.volume(gain)
         Log.d(
             TAG,
-            "ReplayGain $replayGainMode, album in order: $inOrder, gain ${gain ?: "none"} dB → volume ${player.volume}"
+            "ReplayGain $replayGainMode, album in order: $inOrder, gain ${gain ?: "none"} dB → volume ${player.localVolume}"
         )
     }
 
@@ -177,9 +206,7 @@ class PlaybackService : MediaSessionService() {
         saveQueueJob = scope.launch {
             delay(500)
             val entries = (0 until player.mediaItemCount).mapNotNull { index ->
-                MediaIds.parse(player.getMediaItemAt(index).mediaId)?.let {
-                    QueueEntryEntity(index, "local", it.trackId, null, it.origin)
-                }
+                queueEntry(index, player.getMediaItemAt(index))
             }
             dao.replaceQueue(entries)
             saveState()
@@ -202,9 +229,46 @@ class PlaybackService : MediaSessionService() {
         const val TAG = "JcPlayback"
     }
 
+    private fun queueEntry(position: Int, item: MediaItem): QueueEntryEntity? {
+        MediaIds.parse(item.mediaId)?.let { return QueueEntryEntity(position, "local", it.trackId, null, it.origin) }
+        val uri = MediaIds.streamUri(item.mediaId) ?: return null
+        val metadata = item.mediaMetadata
+        return QueueEntryEntity(
+            position,
+            "spotify",
+            null,
+            uri,
+            MediaIds.origin(item.mediaId),
+            title = metadata.title?.toString(),
+            artists = metadata.extras?.getStringArrayList(Extras.ARTISTS).orEmpty(),
+            album = metadata.albumTitle?.toString(),
+            durationMs = metadata.durationMs,
+            imageUrl = metadata.extras?.getString(Extras.IMAGE_URL)
+        )
+    }
+
     private suspend fun loadQueue(): Pair<List<MediaItem>, QueueStateEntity?> {
-        val entries = dao.queueEntries().filter { it.kind == "local" && it.localTrackId != null }
-        val items = resolve(entries.map { MediaIds.track(it.localTrackId!!, it.origin) })
+        val entries = dao.queueEntries()
+        val tracks = dao.tracksById(entries.mapNotNull { it.localTrackId }.distinct()).associateBy { it.id }
+        val items = entries.mapNotNull { entry ->
+            when (entry.kind) {
+                "local" -> entry.localTrackId?.let(tracks::get)?.toMediaItem(entry.origin)
+
+                "spotify" -> entry.spotifyUri?.let { uri ->
+                    streamMediaItem(
+                        uri,
+                        entry.title.orEmpty(),
+                        entry.artists,
+                        entry.album,
+                        entry.durationMs ?: 0,
+                        entry.imageUrl,
+                        entry.origin
+                    )
+                }
+
+                else -> null
+            }
+        }
         return items to dao.queueState()
     }
 
@@ -214,10 +278,12 @@ class PlaybackService : MediaSessionService() {
         val (items, state) = loadQueue()
         if (items.isEmpty() || player.mediaItemCount > 0) return
         val index = (state?.currentIndex ?: 0).coerceIn(0, items.size - 1)
-        player.setMediaItems(items, index, state?.positionMs ?: 0)
-        player.shuffleModeEnabled = state?.shuffle ?: false
-        player.repeatMode = state?.repeatMode ?: Player.REPEAT_MODE_OFF
-        player.playWhenReady = false
-        player.prepare()
+        player.restore(
+            items,
+            index,
+            state?.positionMs ?: 0,
+            shuffle = state?.shuffle ?: false,
+            repeatMode = state?.repeatMode ?: Player.REPEAT_MODE_OFF
+        )
     }
 }

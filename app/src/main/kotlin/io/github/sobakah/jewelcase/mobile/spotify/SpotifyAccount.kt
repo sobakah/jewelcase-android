@@ -80,9 +80,11 @@ class SpotifyAccount(
                     val refresh =
                         received.refreshToken ?: throw SpotifyAuth.AuthException("Spotify sent no refresh token")
                     tokens.save(StoredTokens(received.accessToken, refresh, clock() + received.expiresInSeconds * 1000))
-                    auth.me(received.accessToken)
+                    auth.me(received.accessToken) to received.scope.split(' ').filter { it.isNotEmpty() }.toSet()
+                }.let { (user, scopes) ->
+                    settings.setSpotifyUser(user.id, user.displayName, scopes)
+                    user
                 }
-                settings.setSpotifyUser(user.id, user.displayName)
                 onConnected()
                 State.Connected(user.id, user.displayName)
             } catch (e: Exception) {

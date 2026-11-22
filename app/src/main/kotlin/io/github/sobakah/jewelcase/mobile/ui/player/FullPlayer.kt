@@ -24,6 +24,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -33,6 +34,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -40,7 +42,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.Player
 import io.github.sobakah.jewelcase.mobile.R
+import io.github.sobakah.jewelcase.mobile.matching.Source
 import io.github.sobakah.jewelcase.mobile.playback.PlayerConnection
+import io.github.sobakah.jewelcase.mobile.ui.components.SourceBadge
 import io.github.sobakah.jewelcase.mobile.ui.components.formatDuration
 import io.github.sobakah.jewelcase.mobile.ui.covers.Cover
 
@@ -73,15 +77,19 @@ fun FullPlayer(state: PlayerConnection.State, player: PlayerConnection, onClose:
             Cover(
                 song.coverKey,
                 RoundedCornerShape(28.dp),
-                Modifier.widthIn(max = 400.dp).fillMaxWidth().aspectRatio(1f)
+                Modifier.widthIn(max = 400.dp).fillMaxWidth().aspectRatio(1f),
+                imageUrl = song.imageUrl
             )
             Spacer(Modifier.weight(1f))
-            Text(
-                song.title,
-                style = MaterialTheme.typography.headlineSmallEmphasized,
-                maxLines = 1,
-                modifier = Modifier.fillMaxWidth().basicMarquee()
-            )
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    song.title,
+                    style = MaterialTheme.typography.headlineSmallEmphasized,
+                    maxLines = 1,
+                    modifier = Modifier.weight(1f).basicMarquee()
+                )
+                if (song.isStream) SourceBadge(Source.Spotify(pinned = false), Modifier.size(20.dp))
+            }
             Text(
                 listOfNotNull(song.artist, song.album).joinToString(" · "),
                 style = MaterialTheme.typography.titleMedium,
@@ -89,6 +97,7 @@ fun FullPlayer(state: PlayerConnection.State, player: PlayerConnection, onClose:
                 maxLines = 1,
                 modifier = Modifier.fillMaxWidth().basicMarquee()
             )
+            PlayerNotes(state, song, onPlayOnThisPhone = player::playOnThisPhone)
             val duration = state.durationMs.coerceAtLeast(1)
             val fraction = dragging ?: (state.positionMs.toFloat() / duration).coerceIn(0f, 1f)
             val slider = rememberSliderState()
@@ -119,6 +128,47 @@ fun FullPlayer(state: PlayerConnection.State, player: PlayerConnection, onClose:
         }
     }
     if (queueOpen) QueueSheet(state, player, onDismiss = { queueOpen = false })
+}
+
+/**
+ * What else the player has to say (DESIGN.md §6.1, §7.3): why it stopped, that the queue let
+ * go for a song chosen in the Spotify app, or that Spotify plays on another device.
+ */
+@Composable
+private fun PlayerNotes(state: PlayerConnection.State, song: PlayerConnection.Song, onPlayOnThisPhone: () -> Unit) {
+    val note: @Composable (String, Color) -> Unit = { text, color ->
+        Text(
+            text,
+            style = MaterialTheme.typography.bodyMedium,
+            color = color,
+            modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
+        )
+    }
+    when {
+        state.error != null -> note(state.error, MaterialTheme.colorScheme.error)
+
+        state.status.letGo -> Column(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+            Text(stringResource(R.string.player_playing_in_spotify), style = MaterialTheme.typography.titleSmall)
+            Text(
+                stringResource(R.string.player_playing_in_spotify_body),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+
+        song.isStream && state.status.device != null -> Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
+        ) {
+            Text(
+                stringResource(R.string.player_playing_on, state.status.device),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.weight(1f)
+            )
+            TextButton(onClick = onPlayOnThisPhone) { Text(stringResource(R.string.player_play_on_this_phone)) }
+        }
+    }
 }
 
 @Composable

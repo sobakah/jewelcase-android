@@ -1,0 +1,148 @@
+package io.github.sobakah.jewelcase.mobile
+
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
+import androidx.media3.common.Player
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import io.github.sobakah.jewelcase.mobile.playback.MediaIds
+import io.github.sobakah.jewelcase.mobile.playback.MixedPlayer
+import io.github.sobakah.jewelcase.mobile.playback.SpotifySide
+import io.github.sobakah.jewelcase.mobile.playback.streamMediaItem
+import io.github.sobakah.jewelcase.mobile.spotify.EndDetector
+import java.io.File
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/**
+ * The mixed player with a real ExoPlayer and the generated one-second songs, and a stand-in
+ * for App Remote that answers as Spotify did on the phone (DESIGN.md §6.1, *As built*): the
+ * song plays 200 ms after `play`, and ends with speed 0 a second before its stated end.
+ */
+@RunWith(AndroidJUnit4::class)
+class MixedPlayerTest {
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    private val main = Handler(Looper.getMainLooper())
+    private val calls = mutableListOf<String>()
+    private lateinit var exo: ExoPlayer
+    private lateinit var player: MixedPlayer
+
+    /** Plays a stream for [STREAM_MS], then ends it as Spotify does. */
+    private val spotify = object : SpotifySide {
+        override fun play(uri: String) {
+            calls += "spotify play $uri"
+            main.postDelayed({ state(uri, 0, speed = 1f) }, 200)
+            main.postDelayed({ state(uri, STREAM_MS - 1_000, speed = 0f) }, 200 + STREAM_PLAYS_MS)
+        }
+
+        override fun pause() {
+            calls += "spotify pause"
+        }
+
+        override fun resume() {
+            calls += "spotify resume"
+        }
+
+        override fun seekTo(positionMs: Long) {
+            calls += "spotify seek"
+        }
+
+        private fun state(uri: String, positionMs: Long, speed: Float) = player.queue.spotifyState(
+            EndDetector.State(uri, positionMs, STREAM_MS, false, speed, SystemClock.elapsedRealtime())
+        )
+    }
+
+    private fun onMain(block: () -> Unit) = instrumentation.runOnMainSync(block)
+
+    private fun song(name: String): MediaItem {
+        val file = File(instrumentation.targetContext.cacheDir, name)
+        instrumentation.context.assets.open(name).use { input -> file.outputStream().use { input.copyTo(it) } }
+        return MediaItem.Builder()
+            .setMediaId(MediaIds.track(name.hashCode().toLong(), null))
+            .setUri(file.toURI().toString())
+            .setMediaMetadata(MediaMetadata.Builder().setTitle(name).setDurationMs(1_000).build())
+            .build()
+    }
+
+    private fun stream(id: String) = streamMediaItem("spotify:track:$id", id, listOf("A"), null, STREAM_MS, null, null)
+
+    /** Plays [items] to the end; returns the transitions seen ("index reason"). */
+    private fun playToTheEnd(items: List<MediaItem>): List<String> {
+        val transitions = mutableListOf<String>()
+        val ended = CountDownLatch(1)
+        onMain {
+            exo = ExoPlayer.Builder(instrumentation.targetContext).build()
+            player = MixedPlayer(exo, spotify) {}
+            player.addListener(
+                object : Player.Listener {
+                    override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                        transitions += "${player.currentMediaItemIndex} $reason"
+                    }
+
+                    override fun onPlaybackStateChanged(playbackState: Int) {
+                        if (playbackState == Player.STATE_ENDED) ended.countDown()
+                    }
+                }
+            )
+            player.setMediaItems(items)
+            player.prepare()
+            player.play()
+        }
+        assertTrue("the queue didn't end", ended.await(20, TimeUnit.SECONDS))
+        return transitions
+    }
+
+    @After
+    fun release() = onMain {
+        player.release()
+        exo.release()
+    }
+
+    @Test
+    fun librarySongsFollowEachOther() {
+        val transitions = playToTheEnd(listOf(song("song.flac"), song("song.mp3"), song("song.m4a")))
+        // The first comes with the new list, then two automatic transitions.
+        assertEquals(
+            listOf(
+                "0 ${Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED}",
+                "1 ${Player.MEDIA_ITEM_TRANSITION_REASON_AUTO}",
+                "2 ${Player.MEDIA_ITEM_TRANSITION_REASON_AUTO}"
+            ),
+            transitions
+        )
+        assertEquals(emptyList<String>(), calls)
+    }
+
+    @Test
+    fun libraryToSpotifyToSpotifyToLibrary() {
+        val transitions = playToTheEnd(listOf(song("song.flac"), stream("x"), stream("y"), song("song.mp3")))
+        assertEquals(
+            listOf(
+                "0 ${Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED}",
+                "1 ${Player.MEDIA_ITEM_TRANSITION_REASON_AUTO}",
+                "2 ${Player.MEDIA_ITEM_TRANSITION_REASON_AUTO}",
+                "3 ${Player.MEDIA_ITEM_TRANSITION_REASON_AUTO}"
+            ),
+            transitions
+        )
+        // Spotify → Spotify by `play`, and nothing to pause at the ends.
+        assertEquals(listOf("spotify play spotify:track:x", "spotify play spotify:track:y"), calls)
+        onMain { assertEquals(3, player.currentMediaItemIndex) }
+    }
+
+    private companion object {
+        const val STREAM_MS = 3_000L
+
+        /** How long a stream plays before Spotify reports its end (a second before the stated end). */
+        const val STREAM_PLAYS_MS = 2_000L
+    }
+}

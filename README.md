@@ -13,10 +13,14 @@ music player, made for Android in Google's Material design. It is not a copy of 
 ## What it will do
 
 - Show your Spotify playlists and Liked Songs. Each song you have in your music folder plays
-  from the file; the others play through the Spotify app.
+  from the file; the others play through the Spotify app, in the same queue, controlled from
+  Jewelcase Mobile (the Spotify app plays in the background). If you choose another song in the
+  Spotify app, Jewelcase Mobile stops following its queue until you press Play there again.
+  When Spotify plays on another device (a speaker, your computer), the player says so and
+  offers to bring it back to the phone.
 - Find your copies by ISRC, or by title, artist and length. When it isn't sure, it asks.
   If your files carry no ISRC, it can ask MusicBrainz for them (only if you allow it).
-- Browse your own albums and artists.
+- Browse your own albums and artists, and search them and Spotify in one place.
 - Show synced lyrics from your files (`.lrc` files and lyrics in the tags), with the original
   and its romanization on two lines, and lyrics from LRCLIB for Spotify songs.
 
@@ -26,4 +30,6 @@ music player, made for Android in Google's Material design. It is not a copy of 
 - Your music in a folder on the phone. Jewelcase Mobile only reads it; it never changes your
   files.
 - For Spotify: a Spotify Premium account, the Spotify app on the phone, and a client ID of your
-  own from developer.spotify.com (Settings will walk you through it).
+  own from developer.spotify.com (Settings will walk you through it). If you connected before
+  the Spotify app's songs played in the queue, Settings offers *Connect Again* once, for the
+  permission to see which device Spotify plays on.

@@ -1,0 +1,334 @@
+package io.github.sobakah.jewelcase.mobile.ui.search
+
+import android.app.Application
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SearchBarDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.compose.viewModel
+import io.github.sobakah.jewelcase.mobile.JewelcaseApplication
+import io.github.sobakah.jewelcase.mobile.R
+import io.github.sobakah.jewelcase.mobile.library.db.AlbumEntity
+import io.github.sobakah.jewelcase.mobile.library.db.ArtistRow
+import io.github.sobakah.jewelcase.mobile.library.db.SongChoiceRow
+import io.github.sobakah.jewelcase.mobile.matching.Source
+import io.github.sobakah.jewelcase.mobile.playback.QueueSong
+import io.github.sobakah.jewelcase.mobile.spotify.SpotifyAccount
+import io.github.sobakah.jewelcase.mobile.spotify.SpotifySearch
+import io.github.sobakah.jewelcase.mobile.spotify.SpotifyUris
+import io.github.sobakah.jewelcase.mobile.ui.PageKey
+import io.github.sobakah.jewelcase.mobile.ui.components.EmptyState
+import io.github.sobakah.jewelcase.mobile.ui.components.ItemMenu
+import io.github.sobakah.jewelcase.mobile.ui.components.SourceBadge
+import io.github.sobakah.jewelcase.mobile.ui.components.formatDuration
+import io.github.sobakah.jewelcase.mobile.ui.covers.Cover
+import io.github.sobakah.jewelcase.mobile.ui.library.AlbumTile
+import io.github.sobakah.jewelcase.mobile.ui.library.ArtistItem
+import io.github.sobakah.jewelcase.mobile.ui.player.LocalPlayer
+import java.io.IOException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.transformLatest
+
+/** Spotify's part of a search. */
+sealed interface SpotifyResults {
+    data object Idle : SpotifyResults
+
+    data object NotConnected : SpotifyResults
+
+    data object Loading : SpotifyResults
+
+    data class Done(val results: List<SpotifySearch.Result>) : SpotifyResults
+
+    data class Failed(val reason: String) : SpotifyResults
+}
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class SearchViewModel(application: Application) : AndroidViewModel(application) {
+    private val container = (application as JewelcaseApplication).container
+    private val dao = container.library.dao
+
+    val query = MutableStateFlow("")
+    private val trimmed = query.map { it.trim() }.distinctUntilChanged()
+
+    val songs: StateFlow<List<SongChoiceRow>> = trimmed
+        .flatMapLatest { if (it.isEmpty()) flowOf(emptyList()) else dao.searchTracks(it) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    val albums: StateFlow<List<AlbumEntity>> = trimmed
+        .flatMapLatest { if (it.isEmpty()) flowOf(emptyList()) else dao.searchAlbums(it) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    val artists: StateFlow<List<ArtistRow>> = trimmed
+        .flatMapLatest { if (it.isEmpty()) flowOf(emptyList()) else dao.searchArtists(it) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    /** Spotify is asked 450 ms after typing stops (Jewelcase's rule), each query once while the app runs. */
+    val spotify: StateFlow<SpotifyResults> = combine(trimmed, container.spotifyAccount.state) { q, account ->
+        q to (account is SpotifyAccount.State.Connected)
+    }
+        .distinctUntilChanged()
+        .transformLatest { (q, connected) ->
+            when {
+                q.isEmpty() -> emit(SpotifyResults.Idle)
+
+                !connected -> emit(SpotifyResults.NotConnected)
+
+                else -> {
+                    delay(TYPING_PAUSE_MS)
+                    emit(SpotifyResults.Loading)
+                    emit(
+                        try {
+                            SpotifyResults.Done(container.spotifySearch.songs(q))
+                        } catch (e: IOException) {
+                            SpotifyResults.Failed(e.message ?: e.javaClass.simpleName)
+                        }
+                    )
+                }
+            }
+        }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, SpotifyResults.Idle)
+
+    private companion object {
+        const val TYPING_PAUSE_MS = 450L
+    }
+}
+
+/**
+ * The Search tab (DESIGN.md §7.2): one field; the library's songs, albums and artists as you
+ * type, then Spotify's songs, each marked by where it plays from. A Spotify song the matcher is
+ * sure of plays from the file and isn't listed twice.
+ */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun SearchScreen(open: (PageKey) -> Unit) {
+    val app = LocalContext.current.applicationContext as Application
+    val viewModel = viewModel { SearchViewModel(app) }
+    val query by viewModel.query.collectAsStateWithLifecycle()
+    val songs by viewModel.songs.collectAsStateWithLifecycle()
+    val albums by viewModel.albums.collectAsStateWithLifecycle()
+    val artists by viewModel.artists.collectAsStateWithLifecycle()
+    val spotify by viewModel.spotify.collectAsStateWithLifecycle()
+    val player = LocalPlayer.current
+    val context = LocalContext.current
+    val focus = LocalFocusManager.current
+
+    Column(Modifier.fillMaxSize()) {
+        Surface(
+            shape = SearchBarDefaults.inputFieldShape,
+            color = SearchBarDefaults.colors().containerColor,
+            modifier = Modifier.statusBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth()
+        ) {
+            SearchBarDefaults.InputField(
+                query = query,
+                onQueryChange = { viewModel.query.value = it },
+                onSearch = { focus.clearFocus() },
+                expanded = false,
+                onExpandedChange = {},
+                placeholder = { Text(stringResource(R.string.search_hint)) },
+                leadingIcon = { Icon(painterResource(R.drawable.ic_search), contentDescription = null) },
+                trailingIcon = if (query.isNotEmpty()) {
+                    {
+                        IconButton(onClick = { viewModel.query.value = "" }) {
+                            Icon(painterResource(R.drawable.ic_close), stringResource(R.string.search_clear))
+                        }
+                    }
+                } else {
+                    null
+                }
+            )
+        }
+        if (query.isBlank()) {
+            EmptyState(
+                icon = painterResource(R.drawable.ic_search),
+                title = stringResource(R.string.search_empty_title),
+                body = stringResource(R.string.search_empty_body)
+            )
+            return@Column
+        }
+        val origin = "search"
+        LazyColumn(Modifier.fillMaxSize()) {
+            if (songs.isNotEmpty()) {
+                item { Heading(R.string.search_songs) }
+                items(songs, key = { "song:${it.id}" }) { song ->
+                    ResultRow(
+                        title = song.title.orEmpty(),
+                        details = listOfNotNull(song.artist, song.albumTitle).joinToString(" · "),
+                        coverKey = song.coverKey,
+                        imageUrl = null,
+                        durationMs = song.durationMs,
+                        stream = false,
+                        onClick = { player.play(listOf(song.id), origin = origin) },
+                        menu = {
+                            ItemMenu(
+                                onPlayNext = { player.playNext(listOf(song.id), origin) },
+                                onAddToQueue = { player.addToQueue(listOf(song.id), origin) }
+                            )
+                        }
+                    )
+                }
+            }
+            if (albums.isNotEmpty()) {
+                item { Heading(R.string.search_albums) }
+                item {
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        items(albums, key = { it.key }) { album ->
+                            Box(Modifier.width(140.dp)) { AlbumTile(album, open) }
+                        }
+                    }
+                }
+            }
+            if (artists.isNotEmpty()) {
+                item { Heading(R.string.search_artists) }
+                items(artists, key = { "artist:${it.key}" }) { ArtistItem(it, open) }
+            }
+            if (songs.isEmpty() && albums.isEmpty() && artists.isEmpty()) {
+                item { Note(stringResource(R.string.search_nothing)) }
+            }
+            item { Heading(R.string.search_on_spotify) }
+            when (val s = spotify) {
+                SpotifyResults.Idle -> Unit
+
+                SpotifyResults.NotConnected -> item { Note(stringResource(R.string.search_spotify_not_connected)) }
+
+                SpotifyResults.Loading -> item {
+                    Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
+                        LoadingIndicator()
+                    }
+                }
+
+                is SpotifyResults.Failed -> item { Note(stringResource(R.string.search_spotify_failed, s.reason)) }
+
+                is SpotifyResults.Done -> {
+                    val listed = songs.map { it.id }.toSet()
+                    val results = s.results.filter { it.libraryTrackId == null || it.libraryTrackId !in listed }
+                    if (results.isEmpty()) item { Note(stringResource(R.string.search_spotify_nothing)) }
+                    items(results, key = { "spotify:${it.song.uri}" }) { result ->
+                        val song = result.song
+                        val queueSong: QueueSong? = when {
+                            result.libraryTrackId != null -> QueueSong.Library(result.libraryTrackId)
+
+                            song.isPlayable && !song.isLocal -> QueueSong.Stream(
+                                song.uri,
+                                song.title,
+                                song.artists,
+                                song.album,
+                                song.durationMs,
+                                song.imageUrl
+                            )
+
+                            else -> null
+                        }
+                        ResultRow(
+                            title = song.title,
+                            details = listOfNotNull(song.artists.joinToString(", ").ifEmpty { null }, song.album)
+                                .joinToString(" · "),
+                            coverKey = null,
+                            imageUrl = song.imageUrl,
+                            durationMs = song.durationMs,
+                            stream = result.libraryTrackId == null,
+                            onClick = { queueSong?.let { player.playSongs(listOf(it), origin = origin) } },
+                            menu = {
+                                ItemMenu(
+                                    onPlayNext = queueSong?.let { { player.playNextSongs(listOf(it), origin) } },
+                                    onAddToQueue = queueSong?.let { { player.addSongsToQueue(listOf(it), origin) } },
+                                    onOpenInSpotify = { SpotifyUris.open(context, song.uri) }
+                                )
+                            }
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Heading(text: Int) {
+    Text(
+        stringResource(text),
+        style = MaterialTheme.typography.titleMedium,
+        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp)
+    )
+}
+
+@Composable
+private fun Note(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+    )
+}
+
+/** A song found: cover, title, details, the source badge (Spotify only), length, ⋮; as the playlist page's rows. */
+@Composable
+private fun ResultRow(
+    title: String,
+    details: String,
+    coverKey: String?,
+    imageUrl: String?,
+    durationMs: Long,
+    stream: Boolean,
+    onClick: () -> Unit,
+    menu: @Composable () -> Unit
+) {
+    ListItem(
+        modifier = Modifier.clickable(onClick = onClick),
+        leadingContent = { Cover(coverKey, RoundedCornerShape(8.dp), Modifier.size(44.dp), imageUrl = imageUrl) },
+        supportingContent = { Text(details, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        trailingContent = {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (stream) SourceBadge(Source.Spotify(pinned = false))
+                Text(formatDuration(durationMs))
+                menu()
+            }
+        }
+    ) { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+}

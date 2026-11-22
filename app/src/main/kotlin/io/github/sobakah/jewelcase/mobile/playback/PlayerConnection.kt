@@ -17,12 +17,31 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
+/** A song for the queue: a library file by its ID, or a Spotify song with what the player shows of it. */
+sealed interface QueueSong {
+    data class Library(val trackId: Long) : QueueSong
+
+    data class Stream(
+        val uri: String,
+        val title: String,
+        val artists: List<String>,
+        val album: String?,
+        val durationMs: Long,
+        val imageUrl: String?
+    ) : QueueSong
+}
+
 /**
  * The screens' side of playback: a [MediaController] on [PlaybackService] while the app is
- * visible, its state as a [StateFlow], and the commands. The queue holds song IDs only; the
- * service finds the files.
+ * visible, its state as a [StateFlow], and the commands. Library songs go as IDs only (the
+ * service finds the files); Spotify songs with their details. [status] is what the service
+ * adds (DESIGN.md §6.1): *Playing in Spotify*, the Connect device.
  */
-class PlayerConnection(private val context: Context, private val scope: CoroutineScope) {
+class PlayerConnection(
+    private val context: Context,
+    private val scope: CoroutineScope,
+    private val status: StateFlow<PlaybackStatus>
+) {
 
     data class Song(
         /** Its index in the player's queue (not the play order when shuffled). */
@@ -31,7 +50,10 @@ class PlayerConnection(private val context: Context, private val scope: Coroutin
         val artist: String?,
         val album: String?,
         val coverKey: String?,
-        val durationMs: Long
+        val durationMs: Long,
+        /** A Spotify song's image; library songs have [coverKey]. */
+        val imageUrl: String? = null,
+        val isStream: Boolean = false
     )
 
     data class State(
@@ -46,7 +68,10 @@ class PlayerConnection(private val context: Context, private val scope: Coroutin
         val positionMs: Long = 0,
         val durationMs: Long = 0,
         val shuffle: Boolean = false,
-        val repeatMode: Int = Player.REPEAT_MODE_OFF
+        val repeatMode: Int = Player.REPEAT_MODE_OFF,
+        /** Why it stopped (App Remote couldn't connect, a file unreadable); Play tries again. */
+        val error: String? = null,
+        val status: PlaybackStatus = PlaybackStatus()
     )
 
     private val _state = MutableStateFlow(State())
@@ -71,6 +96,10 @@ class PlayerConnection(private val context: Context, private val scope: Coroutin
         }, ContextCompat.getMainExecutor(context))
     }
 
+    init {
+        scope.launch { status.collect { s -> _state.value = _state.value.copy(status = s) } }
+    }
+
     /** MainActivity's onStop: let go, so the service can stop when nothing plays. */
     fun disconnect() {
         ticker?.cancel()
@@ -79,25 +108,35 @@ class PlayerConnection(private val context: Context, private val scope: Coroutin
         controller = null
     }
 
-    /** Plays [trackIds] from [start] (a random one when shuffling), replacing the queue. */
-    fun play(trackIds: List<Long>, start: Int = 0, origin: String?, shuffle: Boolean = false) {
+    /** Plays library songs [trackIds] from [start] (a random one when shuffling), replacing the queue. */
+    fun play(trackIds: List<Long>, start: Int = 0, origin: String?, shuffle: Boolean = false) =
+        playSongs(trackIds.map(QueueSong::Library), start, origin, shuffle)
+
+    /** Plays [songs], library and Spotify songs mixed, from [start] (a random one when shuffling). */
+    fun playSongs(songs: List<QueueSong>, start: Int = 0, origin: String?, shuffle: Boolean = false) {
         val c = controller ?: return
-        if (trackIds.isEmpty()) return
-        val first = if (shuffle) trackIds.indices.random() else start.coerceIn(trackIds.indices)
+        if (songs.isEmpty()) return
+        val first = if (shuffle) songs.indices.random() else start.coerceIn(songs.indices)
+        // Shuffle reorders the queue around the song that plays (MixedQueue), so it comes after.
+        c.shuffleModeEnabled = false
+        c.setMediaItems(items(songs, origin), first, 0)
         c.shuffleModeEnabled = shuffle
-        c.setMediaItems(items(trackIds, origin), first, 0)
         c.prepare()
         c.play()
     }
 
-    fun playNext(trackIds: List<Long>, origin: String?) {
+    fun playNext(trackIds: List<Long>, origin: String?) = playNextSongs(trackIds.map(QueueSong::Library), origin)
+
+    fun playNextSongs(songs: List<QueueSong>, origin: String?) {
         val c = controller ?: return
         val at = if (c.mediaItemCount == 0) 0 else c.currentMediaItemIndex + 1
-        c.addMediaItems(at, items(trackIds, origin))
+        c.addMediaItems(at, items(songs, origin))
     }
 
-    fun addToQueue(trackIds: List<Long>, origin: String?) {
-        controller?.addMediaItems(items(trackIds, origin))
+    fun addToQueue(trackIds: List<Long>, origin: String?) = addSongsToQueue(trackIds.map(QueueSong::Library), origin)
+
+    fun addSongsToQueue(songs: List<QueueSong>, origin: String?) {
+        controller?.addMediaItems(items(songs, origin))
     }
 
     fun playPause() {
@@ -106,6 +145,8 @@ class PlayerConnection(private val context: Context, private val scope: Coroutin
             c.pause()
         } else {
             if (c.playbackState == Player.STATE_ENDED) c.seekToDefaultPosition()
+            // After an error (Spotify couldn't play): try again.
+            if (c.playbackState == Player.STATE_IDLE) c.prepare()
             c.play()
         }
     }
@@ -140,6 +181,12 @@ class PlayerConnection(private val context: Context, private val scope: Coroutin
         }
     }
 
+    /** Spotify Connect: Spotify's playback moves from another device to this phone. */
+    fun playOnThisPhone() = onPlayOnThisPhone()
+
+    /** Set by the container (App Remote lives there). */
+    var onPlayOnThisPhone: () -> Unit = {}
+
     fun remove(index: Int) = controller?.removeMediaItem(index)
 
     fun move(from: Int, to: Int) = controller?.moveMediaItem(from, to)
@@ -152,8 +199,14 @@ class PlayerConnection(private val context: Context, private val scope: Coroutin
         if (c.currentMediaItemIndex > 0) c.removeMediaItems(0, c.currentMediaItemIndex)
     }
 
-    private fun items(trackIds: List<Long>, origin: String?) =
-        trackIds.map { MediaItem.Builder().setMediaId(MediaIds.track(it, origin)).build() }
+    private fun items(songs: List<QueueSong>, origin: String?) = songs.map { song ->
+        when (song) {
+            is QueueSong.Library -> MediaItem.Builder().setMediaId(MediaIds.track(song.trackId, origin)).build()
+
+            is QueueSong.Stream ->
+                streamMediaItem(song.uri, song.title, song.artists, song.album, song.durationMs, song.imageUrl, origin)
+        }
+    }
 
     private val listener = object : Player.Listener {
         override fun onEvents(player: Player, events: Player.Events) = update()
@@ -162,14 +215,17 @@ class PlayerConnection(private val context: Context, private val scope: Coroutin
     private fun update() {
         val c = controller ?: return
         val songs = (0 until c.mediaItemCount).map { index ->
-            val metadata = c.getMediaItemAt(index).mediaMetadata
+            val item = c.getMediaItemAt(index)
+            val metadata = item.mediaMetadata
             Song(
                 index = index,
                 title = metadata.title?.toString().orEmpty(),
                 artist = metadata.artist?.toString(),
                 album = metadata.albumTitle?.toString(),
                 coverKey = metadata.extras?.getString(Extras.COVER_KEY),
-                durationMs = metadata.durationMs ?: 0
+                durationMs = metadata.durationMs ?: 0,
+                imageUrl = metadata.extras?.getString(Extras.IMAGE_URL),
+                isStream = MediaIds.streamUri(item.mediaId) != null
             )
         }
         val order = playOrder(c)
@@ -185,7 +241,9 @@ class PlayerConnection(private val context: Context, private val scope: Coroutin
             positionMs = c.currentPosition.coerceAtLeast(0),
             durationMs = c.duration.takeIf { it != C.TIME_UNSET } ?: songs.getOrNull(currentIndex)?.durationMs ?: 0,
             shuffle = c.shuffleModeEnabled,
-            repeatMode = c.repeatMode
+            repeatMode = c.repeatMode,
+            error = c.playerError?.message,
+            status = status.value
         )
         ticker?.cancel()
         if (c.isPlaying) {

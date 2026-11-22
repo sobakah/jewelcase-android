@@ -40,6 +40,9 @@ data class SpotifySong(
 /** A position in a playlist; [song] is `null` for episodes and other non-songs. */
 data class PlaylistEntry(val position: Int, val song: SpotifySong?, val addedAt: Long?)
 
+/** The device Spotify plays on (`GET /me/player`): "Pixel 11 Pro", "Smartphone". */
+data class SpotifyDevice(val name: String, val type: String)
+
 /** A page of a list: its entries, the list's length, and the next page's URL. */
 data class Page<T>(val items: List<T>, val total: Int, val next: String?)
 
@@ -117,6 +120,22 @@ class SpotifyApi(
     fun playlistItems(id: String): List<PlaylistEntry> =
         getAll("$apiBase/v1/playlists/${encode(id)}/items?limit=50&market=from_token")
             .mapIndexed { position, row -> parseEntry(row, position) }
+
+    /**
+     * Where Spotify plays now, `null` when it plays nowhere (204). Asked once when the queue
+     * starts a Spotify song after starting or resuming, never polled (DESIGN.md §6.1); needs
+     * `user-read-playback-state`.
+     */
+    fun player(): SpotifyDevice? {
+        val device = get("$apiBase/v1/me/player").optJSONObject("device") ?: return null
+        return SpotifyDevice(device.optString("name"), device.optString("type"))
+    }
+
+    /** Up to 10 songs for [query] (Development Mode's most, and no `market=from_token`; DESIGN.md §5.1). */
+    fun searchSongs(query: String): List<SpotifySong> {
+        val json = get("$apiBase/v1/search?type=track&limit=10&q=${encode(query)}")
+        return json.optJSONObject("tracks")?.optJSONArray("items").objects().mapNotNull { parseSong(it, false) }
+    }
 
     /** Liked Songs' first page (the newest songs): enough to tell whether anything changed. */
     fun likedFirstPage(): Page<PlaylistEntry> = page(get("$apiBase/v1/me/tracks?limit=50"), 0)

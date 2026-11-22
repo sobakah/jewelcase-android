@@ -147,6 +147,37 @@ interface LibraryDao {
     )
     fun artists(): Flow<List<ArtistRow>>
 
+    // Search (DESIGN.md §7.2): words anywhere, case aside (SQLite's LIKE ignores ASCII case).
+
+    @Query(
+        """
+        SELECT t.id, t.title, t.artist, a.title AS albumTitle, t.durationMs, t.coverKey, t.format
+        FROM track t LEFT JOIN album_track at ON at.trackId = t.id LEFT JOIN album a ON a.key = at.albumKey
+        WHERE t.title LIKE '%' || :query || '%' OR t.artist LIKE '%' || :query || '%'
+        GROUP BY t.id ORDER BY t.title LIMIT 30
+        """
+    )
+    fun searchTracks(query: String): Flow<List<SongChoiceRow>>
+
+    @Query(
+        """
+        SELECT * FROM album WHERE key = groupKey
+          AND (title LIKE '%' || :query || '%' OR artistCredit LIKE '%' || :query || '%')
+        ORDER BY artistSort, sortTitle LIMIT 30
+        """
+    )
+    fun searchAlbums(query: String): Flow<List<AlbumEntity>>
+
+    @Query(
+        """
+        SELECT ar.key, ar.name, COUNT(DISTINCT al.groupKey) AS albumCount
+        FROM artist ar JOIN artist_album aa ON aa.artistKey = ar.key JOIN album al ON al.key = aa.albumKey
+        WHERE ar.name LIKE '%' || :query || '%'
+        GROUP BY ar.key ORDER BY ar.sortName LIMIT 30
+        """
+    )
+    fun searchArtists(query: String): Flow<List<ArtistRow>>
+
     @Query("SELECT * FROM artist WHERE key = :key")
     fun artist(key: String): Flow<ArtistEntity?>
 

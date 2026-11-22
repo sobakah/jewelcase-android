@@ -463,6 +463,40 @@ commands are acknowledged in 15–80 ms (pause up to 300 ms); a song plays 140�
 - Not tested yet: Spotify Connect to another device, audio focus against a local player, the
   local ↔ Spotify gap (phase 3, with ExoPlayer).
 
+*As built (phase 3, 2026-11-22; on the emulator against fakes, not yet on the phone):*
+`playback/MixedQueue` holds the queue and the hand-over as plain logic (JVM-tested with fake
+sides); `MixedPlayer` (Media3 `SimpleBasePlayer`, `@UnstableApi`) makes the session's player of
+it; `ExoLocal` is ExoPlayer with the current file and the next one lined up when it is a file
+too (gapless as before); `spotify/SpotifyRemote` is App Remote (connects when a Spotify song is
+to play, holds commands until then, passes every state to `EndDetector` through the queue).
+- **Hand-overs**: file → Spotify: ExoPlayer is *stopped* first (it gives up the audio focus, so
+  Spotify taking it is never seen as a pause), then `play(uri)`. Spotify → Spotify: `play(next)`
+  on the detected end, no `queue(uri)` (Spotify's queue can't be cleared). Spotify → file:
+  ExoPlayer starts and takes the focus, Spotify pauses itself; skipping away from a Spotify song
+  pauses it. A seek before Spotify reports the song playing waits for that.
+- **Pauses made outside the app** (Spotify's notification, the Spotify app, a call): Spotify's
+  state is mirrored into the queue, except within 1.5 s of our own command (its echo).
+- **The user's choice in Spotify** (another song with more than 15 s of ours left): the queue
+  lets go, pauses at that position and the player shows *Playing in Spotify*; Play starts ours
+  again there.
+- **Errors** (no Spotify app, not logged in, App Remote refused, connection lost) stop the
+  queue with the reason in the player; Play tries again; Next goes on to the next song.
+- **Spotify Connect** *(the owner's choice, 2026-11-22: ask once, show it)*: App Remote can't
+  tell the device. When the queue starts a Spotify song after starting or resuming (not on each
+  hand-over), one `GET /me/player` 2 s later (scope `user-read-playback-state`, added in phase
+  3: older logins get *Connect Again* in Settings and ask nothing). Another device than this
+  phone (its type "Smartphone" and its name the phone's device name or model): "Playing on …"
+  with *Play on This Phone* (App Remote's `connectSwitchToLocalDevice`).
+- Shuffle reorders the list (the current song first, the rest at random; off restores the
+  order), because `SimpleBasePlayer` has no shuffle order of its own; the list is always the
+  play order, so the queue sheet can be rearranged while shuffled.
+- Tested: `MixedQueueTest` (14 sequences), `MixedPlayerTest` on the emulator (a real ExoPlayer
+  with the one-second test files and a fake Spotify side answering as the phone did:
+  file → Spotify → Spotify → file to the end). By hand on the emulator (no Spotify app there):
+  Spotify songs in the queue with their images and badges, the error, Next past it, the queue
+  restored with its Spotify songs. **Not tried yet**: App Remote in the queue on the phone (the
+  gaps, the two notifications, audio focus against Spotify, Connect).
+
 **Fallback if App Remote proves unusable:** the Web API's `/me/player/*` endpoints, playing on
 the phone's Spotify device. They are slower, need the Spotify app to be an active device, and
 cost requests from the account's allowance, so they're a fallback only.
@@ -508,6 +542,11 @@ and Clear. Not built: *Play Next* / *Add to Queue* menus (the commands exist in
 Spotify's icon (green, unaltered: Simple Icons' path) for streams, greyed rows for
 unavailable songs (a local file in the Spotify app, or not playable in the country). Used on
 the playlist page; the queue holds only library songs until phase 3.
+
+*As built (phase 3):* the queue holds Spotify songs too (`stream:<uri>@<origin>`, with title,
+artists, album, length and image; Room version 6 keeps them in `queue_entry` for the restore).
+The queue sheet, mini and full player show their image and the badge; reordering works while
+shuffled.
 
 ## 7. Interface
 
@@ -784,10 +823,21 @@ instrumental and a live version not taken for the plain song; a song found only 
 MusicBrainz's ISRC once *Online* was on), a refresh with nothing changed (2 requests), the
 *Likely* sheet, *Use Library File…* and back, the filter, *Show Album*, playing from a
 playlist, and the login kept across a restart without asking Spotify again within the hour.
-Not tried yet: the owner's account and phone.
+On the owner's phone (2026-11-22): 47 playlists (24 read, 23 others' hidden), Liked Songs, 157
+requests for the first sync; matches by ISRC once MusicBrainz's or the files' ISRCs were there;
+the filter as expected.
 
 **Phase 3: the mixed queue**: `MixedPlayer` with `SpotifyPlayer`, the hand-over, audio focus,
 the Spotify app's choices, Connect devices, Search with Spotify results.
+
+*As built (2026-11-22):* the mixed queue, the hand-overs, audio focus, the Spotify app's
+choices, Connect (§6.1, §6.3), and **Search** (§7.2): a field at the top of the Search tab
+(`SearchBarDefaults.InputField`, not the expanding `SearchBar`); the library's songs, albums
+and artists as you type (SQL `LIKE`), then Spotify's songs (`/search?type=track&limit=10`, 450
+ms after typing stops, each query once while the app runs, Jewelcase's rule), matched against
+the library: a sure match plays from the file and isn't listed twice. Albums and artists open
+in the Search tab's own pages. The playlist page queues the songs shown, library and Spotify;
+a tap plays from that row. Not tried on the phone yet.
 
 **Phase 4: lyrics**: local sources, dual-line, the layout setting, LRCLIB, synced following
 for both players, tap to seek.
@@ -841,7 +891,7 @@ error states, accessibility pass, release signing, the first release (§10).
 | # | Question | How it's settled |
 |---|---|---|
 | R1 | Does App Remote still work, for this client ID, in Development Mode, in 2026? Can a song's end be told reliably? | **Settled** (phase 0, §6.1): yes, with Spotify 9.2. The SDK is unmaintained since 2023 (no deprecation notice), so a Spotify update could still break it; the fallbacks stay |
-| R2 | Gaps at hand-over, two media notifications, audio focus races | Spotify → Spotify: about 0.2 s (§6.1). Local ↔ Spotify, notifications next to ours, and audio focus: phase 3 |
+| R2 | Gaps at hand-over, two media notifications, audio focus races | Spotify → Spotify: about 0.2 s (§6.1). Local ↔ Spotify, notifications next to ours, and audio focus: built in phase 3 (§6.1), to be measured on the phone |
 | R3 | Does Spotify still accept a custom-scheme redirect, and an Android package on a client ID? | **Settled** for the redirect and the login: `jewelcase-mobile://callback` works on a new client ID (§9). The package entry is App Remote's, tested with it |
 | R4 | Rust toolchain for Android on Fedora | **Settled**: rustup apart from Fedora's rust, cargo-ndk and the NDK build the library from Gradle; it runs on the emulator (§3.2, §9) |
 | R5 | The account's request allowance shared with the desktop | Few requests by design (§5.1); counted by kind in the log after every sync (phase 2: an unchanged library costs two requests) |

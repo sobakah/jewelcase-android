@@ -232,23 +232,27 @@ private fun ArtistList(artists: List<ArtistRow>?, open: (PageKey) -> Unit) {
         return
     }
     LazyColumn(Modifier.fillMaxSize()) {
-        items(artists, key = { it.key }) { artist ->
-            ListItem(
-                supportingContent = {
-                    Text(pluralStringResource(R.plurals.library_album_count, artist.albumCount, artist.albumCount))
-                },
-                leadingContent = {
-                    Box(
-                        Modifier.size(48.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Cover(null, CircleShape, Modifier.size(48.dp))
-                    }
-                },
-                modifier = Modifier.clickable { open(PageKey.ArtistPage(artist.key)) }
-            ) { Text(artist.name) }
-        }
+        items(artists, key = { it.key }) { artist -> ArtistItem(artist, open) }
     }
+}
+
+/** An artist in a list: the name and how many albums; opens the artist page. */
+@Composable
+fun ArtistItem(artist: ArtistRow, open: (PageKey) -> Unit) {
+    ListItem(
+        supportingContent = {
+            Text(pluralStringResource(R.plurals.library_album_count, artist.albumCount, artist.albumCount))
+        },
+        leadingContent = {
+            Box(
+                Modifier.size(48.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Cover(null, CircleShape, Modifier.size(48.dp))
+            }
+        },
+        modifier = Modifier.clickable { open(PageKey.ArtistPage(artist.key)) }
+    ) { Text(artist.name) }
 }
 
 @Composable

@@ -3,6 +3,7 @@ package io.github.sobakah.jewelcase.mobile.ui.player
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -41,14 +42,17 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import io.github.sobakah.jewelcase.mobile.R
+import io.github.sobakah.jewelcase.mobile.matching.Source
 import io.github.sobakah.jewelcase.mobile.playback.PlayerConnection
+import io.github.sobakah.jewelcase.mobile.ui.components.SourceBadge
 import io.github.sobakah.jewelcase.mobile.ui.components.formatDuration
 import io.github.sobakah.jewelcase.mobile.ui.covers.Cover
 
 /**
  * The queue over the player (DESIGN.md §7.3): the current song, then Next Up with drag handles
- * and swipe to remove, and Clear. Reordering is off while shuffled (the order shown then isn't
- * the queue's). `ModalBottomSheet` is still experimental in Material3 1.5.
+ * and swipe to remove, and Clear; Spotify songs with Spotify's icon. Shuffle reorders the queue
+ * itself (MixedQueue), so dragging works while shuffled too. `ModalBottomSheet` is still
+ * experimental in Material3 1.5.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -101,63 +105,57 @@ fun QueueSheet(state: PlayerConnection.State, player: PlayerConnection, onDismis
                         .zIndex(if (isDragged) 1f else 0f)
                         .graphicsLayer { translationY = if (isDragged) offset else 0f }
                 ) {
-                    val handle: Modifier? = if (state.shuffle) {
-                        null
-                    } else {
-                        Modifier.pointerInput(song.index) {
-                            detectDragGestures(
-                                onDragStart = {
-                                    dragged = rows.indexOfFirst { it.index == song.index }
-                                    draggedFrom = dragged ?: 0
-                                    offset = 0f
-                                    haptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
-                                },
-                                onDrag = { change, amount ->
-                                    change.consume()
-                                    offset += amount.y
-                                    val at = dragged ?: return@detectDragGestures
-                                    val height = listState.layoutInfo.visibleItemsInfo
-                                        .firstOrNull { it.key == song.index }?.size?.toFloat()
-                                        ?: return@detectDragGestures
-                                    val target = when {
-                                        offset > height / 2 && at < rows.lastIndex -> at + 1
-                                        offset < -height / 2 && at > 0 -> at - 1
-                                        else -> at
-                                    }
-                                    if (target != at) {
-                                        rows = rows.toMutableList().apply { add(target, removeAt(at)) }
-                                        offset -= (target - at) * height
-                                        dragged = target
-                                        haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                                    }
-                                },
-                                onDragEnd = {
-                                    val to = dragged
-                                    if (to != null && to != draggedFrom) {
-                                        player.move(firstUpNextIndex + draggedFrom, firstUpNextIndex + to)
-                                    }
-                                    dragged = null
-                                    offset = 0f
-                                },
-                                onDragCancel = {
-                                    rows = state.upNext
-                                    dragged = null
-                                    offset = 0f
+                    val handle: Modifier = Modifier.pointerInput(song.index) {
+                        detectDragGestures(
+                            onDragStart = {
+                                dragged = rows.indexOfFirst { it.index == song.index }
+                                draggedFrom = dragged ?: 0
+                                offset = 0f
+                                haptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
+                            },
+                            onDrag = { change, amount ->
+                                change.consume()
+                                offset += amount.y
+                                val at = dragged ?: return@detectDragGestures
+                                val height = listState.layoutInfo.visibleItemsInfo
+                                    .firstOrNull { it.key == song.index }?.size?.toFloat()
+                                    ?: return@detectDragGestures
+                                val target = when {
+                                    offset > height / 2 && at < rows.lastIndex -> at + 1
+                                    offset < -height / 2 && at > 0 -> at - 1
+                                    else -> at
                                 }
-                            )
-                        }
+                                if (target != at) {
+                                    rows = rows.toMutableList().apply { add(target, removeAt(at)) }
+                                    offset -= (target - at) * height
+                                    dragged = target
+                                    haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                                }
+                            },
+                            onDragEnd = {
+                                val to = dragged
+                                if (to != null && to != draggedFrom) {
+                                    player.move(firstUpNextIndex + draggedFrom, firstUpNextIndex + to)
+                                }
+                                dragged = null
+                                offset = 0f
+                            },
+                            onDragCancel = {
+                                rows = state.upNext
+                                dragged = null
+                                offset = 0f
+                            }
+                        )
                     }
                     Box(Modifier.background(MaterialTheme.colorScheme.surfaceContainerLow)) {
                         QueueRow(
                             song,
-                            dragHandle = handle?.let { gesture ->
-                                {
-                                    Icon(
-                                        painterResource(R.drawable.ic_drag_handle),
-                                        stringResource(R.string.player_reorder),
-                                        modifier = gesture.padding(start = 12.dp).size(24.dp)
-                                    )
-                                }
+                            dragHandle = {
+                                Icon(
+                                    painterResource(R.drawable.ic_drag_handle),
+                                    stringResource(R.string.player_reorder),
+                                    modifier = handle.padding(start = 4.dp).size(24.dp)
+                                )
                             },
                             onClick = { player.skipTo(song.index) }
                         )
@@ -175,10 +173,13 @@ private fun QueueRow(
     onClick: (() -> Unit)? = null
 ) {
     ListItem(
-        leadingContent = { Cover(song.coverKey, RoundedCornerShape(8.dp), Modifier.size(44.dp)) },
+        leadingContent = {
+            Cover(song.coverKey, RoundedCornerShape(8.dp), Modifier.size(44.dp), imageUrl = song.imageUrl)
+        },
         supportingContent = song.artist?.let { { Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis) } },
         trailingContent = {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (song.isStream) SourceBadge(Source.Spotify(pinned = false))
                 Text(formatDuration(song.durationMs), style = MaterialTheme.typography.labelMedium)
                 dragHandle?.invoke()
             }

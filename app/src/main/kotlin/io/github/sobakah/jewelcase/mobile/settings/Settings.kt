@@ -52,13 +52,21 @@ class Settings(private val context: Context) {
         id to (it[SPOTIFY_USER_NAME] ?: id)
     }
 
-    suspend fun setSpotifyUser(id: String?, name: String?) {
+    /**
+     * What the login granted (Spotify's `scope`), so a login from before a scope was added is
+     * known (it asks to connect again); `null` for logins from before phase 3.
+     */
+    val spotifyScopes: Flow<Set<String>?> = context.dataStore.data.map { it[SPOTIFY_SCOPES] }
+
+    suspend fun setSpotifyUser(id: String?, name: String?, scopes: Set<String>? = null) {
         context.dataStore.edit {
             if (id == null) {
                 it.remove(SPOTIFY_USER_ID)
                 it.remove(SPOTIFY_USER_NAME)
                 it.remove(SPOTIFY_LAST_SYNC)
+                it.remove(SPOTIFY_SCOPES)
             } else {
+                scopes?.let { granted -> it[SPOTIFY_SCOPES] = granted }
                 it[SPOTIFY_USER_ID] = id
                 it[SPOTIFY_USER_NAME] = name ?: id
             }
@@ -120,6 +128,7 @@ class Settings(private val context: Context) {
         val SPOTIFY_USER_NAME = stringPreferencesKey("spotify_user_name")
         val SPOTIFY_LAST_SYNC = longPreferencesKey("spotify_last_sync")
         val SPOTIFY_BLOCKS = stringSetPreferencesKey("spotify_blocks")
+        val SPOTIFY_SCOPES = stringSetPreferencesKey("spotify_scopes")
         val ONLINE_LOOKUPS = booleanPreferencesKey("online_lookups")
         val LIBRARY_ONLY = stringSetPreferencesKey("library_only_playlists")
     }

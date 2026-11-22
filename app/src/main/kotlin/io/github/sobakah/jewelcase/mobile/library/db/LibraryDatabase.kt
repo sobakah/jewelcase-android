@@ -31,7 +31,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         MbReleaseEntity::class,
         MbIsrcEntity::class
     ],
-    version = 5,
+    version = 6,
     exportSchema = true,
     autoMigrations = [
         // 2: the play queue (new tables only).
@@ -41,7 +41,9 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         // 4: Spotify playlists, matches, decisions, MusicBrainz ISRCs (new tables only).
         AutoMigration(from = 3, to = 4),
         // 5: every ISRC of a song (track.isrcs, mb_isrc by ISRC too).
-        AutoMigration(from = 4, to = 5, spec = LibraryDatabase.AllIsrcs::class)
+        AutoMigration(from = 4, to = 5, spec = LibraryDatabase.AllIsrcs::class),
+        // 6: Spotify songs in the saved queue, with their details (new columns only).
+        AutoMigration(from = 5, to = 6)
     ]
 )
 @TypeConverters(Converters::class)

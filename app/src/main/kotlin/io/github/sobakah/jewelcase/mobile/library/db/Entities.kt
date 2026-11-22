@@ -99,7 +99,7 @@ data class AlbumArtistEntity(
 
 /**
  * One entry of the play queue, kept so it comes back at start (DESIGN.md §4.3). `kind` is
- * "local" (a library track) or, from phase 3, "spotify".
+ * "local" (a library track) or "spotify" (a stream).
  */
 @Entity(tableName = "queue_entry")
 data class QueueEntryEntity(
@@ -107,8 +107,14 @@ data class QueueEntryEntity(
     val kind: String,
     val localTrackId: Long?,
     val spotifyUri: String?,
-    /** Where it was started from: "album:<key>", "songs", … (for automatic ReplayGain). */
-    val origin: String?
+    /** Where it was started from: "album:<key>", "playlist:<id>", … (for automatic ReplayGain). */
+    val origin: String?,
+    // A Spotify song's details, so the restored queue can show it without asking Spotify (version 6).
+    val title: String? = null,
+    @ColumnInfo(defaultValue = "") val artists: List<String> = emptyList(),
+    val album: String? = null,
+    val durationMs: Long? = null,
+    val imageUrl: String? = null
 )
 
 /** Where the queue was: one row. */

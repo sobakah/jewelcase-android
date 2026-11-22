@@ -53,7 +53,7 @@ fun MiniPlayer(state: PlayerConnection.State, onOpen: () -> Unit, onPlayPause: (
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
             ) {
-                Cover(song.coverKey, RoundedCornerShape(8.dp), Modifier.size(44.dp))
+                Cover(song.coverKey, RoundedCornerShape(8.dp), Modifier.size(44.dp), imageUrl = song.imageUrl)
                 Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                     Text(
                         song.title,

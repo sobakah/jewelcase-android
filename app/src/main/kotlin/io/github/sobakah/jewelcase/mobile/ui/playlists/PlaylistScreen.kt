@@ -51,6 +51,7 @@ import io.github.sobakah.jewelcase.mobile.library.db.MatchDecisionEntity
 import io.github.sobakah.jewelcase.mobile.library.db.PlaylistItemRow
 import io.github.sobakah.jewelcase.mobile.library.db.SpotifyPlaylistEntity
 import io.github.sobakah.jewelcase.mobile.matching.Source
+import io.github.sobakah.jewelcase.mobile.playback.QueueSong
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifyUris
 import io.github.sobakah.jewelcase.mobile.ui.PageKey
 import io.github.sobakah.jewelcase.mobile.ui.components.ItemMenu
@@ -65,7 +66,18 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 /** A playlist song and where it plays from. */
-data class PlaylistSong(val row: PlaylistItemRow, val source: Source)
+data class PlaylistSong(val row: PlaylistItemRow, val source: Source) {
+    /** As the queue takes it: the library file, or the Spotify song (also while *Likely*); unavailable: nothing. */
+    val queueSong: QueueSong?
+        get() = when (source) {
+            is Source.Library -> QueueSong.Library(source.trackId)
+
+            is Source.Likely, is Source.Spotify ->
+                QueueSong.Stream(row.uri, row.title, row.artists, row.album, row.durationMs, row.imageUrl)
+
+            is Source.Unavailable -> null
+        }
+}
 
 class PlaylistViewModel(application: Application, private val playlistId: String) : AndroidViewModel(application) {
     private val container = (application as JewelcaseApplication).container
@@ -86,7 +98,8 @@ class PlaylistViewModel(application: Application, private val playlistId: String
 /**
  * A playlist (DESIGN.md §7.3): header with how many songs play from the library, Play and
  * Shuffle, *Only Songs in My Library*, the *Likely* banner, then the songs with their source.
- * Phase 2: only library songs play here; a Spotify song opens in the Spotify app.
+ * Play, Shuffle and a tap queue the songs shown: library songs from the files, the rest from
+ * Spotify (DESIGN.md §6.1).
  */
 @Composable
 fun PlaylistScreen(playlistId: String, open: (PageKey) -> Unit, back: () -> Unit) {
@@ -104,7 +117,7 @@ fun PlaylistScreen(playlistId: String, open: (PageKey) -> Unit, back: () -> Unit
     val fromLibrary = songs.filter { it.source.playsFromLibrary }
     val likely = songs.filter { it.source is Source.Likely }
     val shown = if (libraryOnly) fromLibrary else songs
-    val ids = fromLibrary.map { (it.source as Source.Library).trackId }
+    val playable = shown.mapNotNull { it.queueSong }
     val origin = "playlist:${p.id}"
 
     Column(Modifier.fillMaxSize()) {
@@ -117,8 +130,8 @@ fun PlaylistScreen(playlistId: String, open: (PageKey) -> Unit, back: () -> Unit
             },
             actions = {
                 ItemMenu(
-                    onPlayNext = { player.playNext(ids, origin) }.takeIf { ids.isNotEmpty() },
-                    onAddToQueue = { player.addToQueue(ids, origin) }.takeIf { ids.isNotEmpty() },
+                    onPlayNext = { player.playNextSongs(playable, origin) }.takeIf { playable.isNotEmpty() },
+                    onAddToQueue = { player.addSongsToQueue(playable, origin) }.takeIf { playable.isNotEmpty() },
                     onOpenInSpotify = { SpotifyUris.open(context, "spotify:playlist:${p.id}") }
                         .takeIf { p.id != SpotifyPlaylistEntity.LIKED_SONGS }
                 )
@@ -130,8 +143,9 @@ fun PlaylistScreen(playlistId: String, open: (PageKey) -> Unit, back: () -> Unit
                     p,
                     songs = songs.size,
                     library = fromLibrary.size,
-                    onPlay = { player.play(ids, origin = origin) },
-                    onShuffle = { player.play(ids, origin = origin, shuffle = true) },
+                    playable = playable.size,
+                    onPlay = { player.playSongs(playable, origin = origin) },
+                    onShuffle = { player.playSongs(playable, origin = origin, shuffle = true) },
                     libraryOnly = libraryOnly.takeIf { fromLibrary.size < songs.size || it },
                     onLibraryOnly = viewModel::setLibraryOnly
                 )
@@ -141,19 +155,17 @@ fun PlaylistScreen(playlistId: String, open: (PageKey) -> Unit, back: () -> Unit
                 SongRow(
                     song,
                     onClick = {
-                        when (val source = song.source) {
-                            is Source.Library -> player.play(ids, start = ids.indexOf(source.trackId), origin = origin)
-                            is Source.Spotify, is Source.Likely -> SpotifyUris.open(context, song.row.uri)
-                            is Source.Unavailable -> Unit
-                        }
+                        val start = shown.filter { it.queueSong != null }.indexOf(song)
+                        if (start >= 0) player.playSongs(playable, start = start, origin = origin)
                     },
                     menu = {
                         val source = song.source
                         val trackId = (source as? Source.Library)?.trackId
                         val streamable = !song.row.isLocal && song.row.isPlayable
+                        val queueSong = song.queueSong
                         ItemMenu(
-                            onPlayNext = trackId?.let { { player.playNext(listOf(it), origin) } },
-                            onAddToQueue = trackId?.let { { player.addToQueue(listOf(it), origin) } },
+                            onPlayNext = queueSong?.let { { player.playNextSongs(listOf(it), origin) } },
+                            onAddToQueue = queueSong?.let { { player.addSongsToQueue(listOf(it), origin) } },
                             onUseLibraryFile = { choosingFor = song.row.uri },
                             alwaysStream = song.row.decision == MatchDecisionEntity.SPOTIFY,
                             onAlwaysStream = {
@@ -217,6 +229,8 @@ private fun Header(
     playlist: SpotifyPlaylistEntity,
     songs: Int,
     library: Int,
+    /** Songs that can play (from the files or Spotify), as shown. */
+    playable: Int,
     onPlay: () -> Unit,
     onShuffle: () -> Unit,
     /** `null`: the chip isn't offered (every song plays from the library). */
@@ -263,11 +277,11 @@ private fun Header(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.padding(top = 12.dp)
             ) {
-                Button(onClick = onPlay, enabled = library > 0) {
+                Button(onClick = onPlay, enabled = playable > 0) {
                     Icon(painterResource(R.drawable.ic_play_arrow), contentDescription = null)
                     Text(stringResource(R.string.album_play), modifier = Modifier.padding(start = 8.dp))
                 }
-                FilledTonalButton(onClick = onShuffle, enabled = library > 0) {
+                FilledTonalButton(onClick = onShuffle, enabled = playable > 0) {
                     Icon(painterResource(R.drawable.ic_shuffle), contentDescription = null)
                     Text(stringResource(R.string.album_shuffle), modifier = Modifier.padding(start = 8.dp))
                 }

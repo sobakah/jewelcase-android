@@ -120,10 +120,33 @@ class MigrationTest {
         }
     }
 
+    @Test
+    fun version5To6KeepsTheQueueAndTakesSpotifySongs() {
+        helper.createDatabase(DB6, 5).use { db ->
+            db.execSQL("INSERT INTO queue_entry VALUES (0, 'local', 7, NULL, 'album:x')")
+        }
+        helper.runMigrationsAndValidate(DB6, 6, true).use { db ->
+            db.query("SELECT localTrackId, title, artists FROM queue_entry").use {
+                it.moveToFirst()
+                assertEquals(7L, it.getLong(0))
+                assertEquals(true, it.isNull(1))
+                assertEquals("", it.getString(2))
+            }
+            db.execSQL(
+                """
+                INSERT INTO queue_entry (position, kind, localTrackId, spotifyUri, origin, title, artists, album,
+                    durationMs, imageUrl)
+                VALUES (1, 'spotify', NULL, 'spotify:track:x', 'playlist:p', 'T', 'A', 'X', 1000, 'https://i.scdn.co/x')
+                """.trimIndent()
+            )
+        }
+    }
+
     private companion object {
         const val DB = "migration-test"
         const val DB3 = "migration-test-3"
         const val DB4 = "migration-test-4"
         const val DB5 = "migration-test-5"
+        const val DB6 = "migration-test-6"
     }
 }

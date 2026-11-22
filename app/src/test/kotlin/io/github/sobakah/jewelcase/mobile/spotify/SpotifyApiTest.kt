@@ -159,6 +159,25 @@ class SpotifyApiTest {
     }
 
     @Test
+    fun theDeviceSpotifyPlaysOnAndNothingPlaying() {
+        assertNull(api.player())
+        spotify.device = JSONObject().put("name", "Living Room").put("type", "Speaker").put("is_active", true)
+        assertEquals(SpotifyDevice("Living Room", "Speaker"), api.player())
+        assertEquals("me/player 2", api.takeRequestCounts())
+    }
+
+    @Test
+    fun searchAsksForTenSongsWithoutTheMarket() {
+        spotify.found += FakeSpotify.song("s1", title = "Wildflower", isrc = "kra302300001")
+        val songs = api.searchSongs("wildflower rm")
+        assertEquals("wildflower rm", spotify.lastQuery)
+        assertEquals(listOf("spotify:track:s1"), songs.map { it.uri })
+        assertEquals("KRA302300001", songs[0].isrc)
+        val asked = spotify.requests.last()
+        assertEquals("GET /v1/search", asked)
+    }
+
+    @Test
     fun likedSongsPageByPage() {
         repeat(5) { spotify.liked += FakeSpotify.song("l$it") }
         val first = api.likedFirstPage()

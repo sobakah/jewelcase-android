@@ -123,9 +123,17 @@ class SpotifyAuth(
         const val ACCOUNTS_BASE = "https://accounts.spotify.com"
         const val API_BASE = "https://api.spotify.com"
 
+        /** Which device Spotify plays on (DESIGN.md §6.1); added in phase 3, so older logins lack it. */
+        const val PLAYBACK_STATE = "user-read-playback-state"
+
         /** Read only until playlist editing is designed (DESIGN.md §11); App Remote's own. */
-        val SCOPES =
-            listOf("playlist-read-private", "playlist-read-collaborative", "user-library-read", "app-remote-control")
+        val SCOPES = listOf(
+            "playlist-read-private",
+            "playlist-read-collaborative",
+            "user-library-read",
+            "app-remote-control",
+            PLAYBACK_STATE
+        )
 
         private fun form(vararg pairs: Pair<String, String>) =
             pairs.joinToString("&") { (k, v) -> "${URLEncoder.encode(k, "UTF-8")}=${URLEncoder.encode(v, "UTF-8")}" }

@@ -47,6 +47,8 @@ import java.security.MessageDigest
 fun SpotifySettings(
     account: SpotifyAccount.State,
     clientId: String?,
+    /** Connected, but without a permission added since: offer *Connect Again*. */
+    needsReconnect: Boolean,
     onEditClientId: () -> Unit,
     onConnect: () -> Unit,
     onDisconnect: () -> Unit
@@ -63,12 +65,20 @@ fun SpotifySettings(
     ) { Text(stringResource(R.string.spotify_client_id_title)) }
 
     when (account) {
-        is SpotifyAccount.State.Connected -> ListItem(
-            supportingContent = { Text(stringResource(R.string.spotify_connected_as, account.name)) },
-            trailingContent = {
-                TextButton(onClick = onDisconnect) { Text(stringResource(R.string.spotify_disconnect)) }
+        is SpotifyAccount.State.Connected -> {
+            ListItem(
+                supportingContent = { Text(stringResource(R.string.spotify_connected_as, account.name)) },
+                trailingContent = {
+                    TextButton(onClick = onDisconnect) { Text(stringResource(R.string.spotify_disconnect)) }
+                }
+            ) { Text(stringResource(R.string.spotify_account)) }
+            if (needsReconnect && clientId != null) {
+                ListItem(
+                    supportingContent = { Text(stringResource(R.string.spotify_reconnect_body)) },
+                    modifier = Modifier.clickable(onClick = onConnect)
+                ) { Text(stringResource(R.string.spotify_reconnect)) }
             }
-        ) { Text(stringResource(R.string.spotify_account)) }
+        }
 
         SpotifyAccount.State.InBrowser, SpotifyAccount.State.Finishing -> ListItem(
             supportingContent = { Text(stringResource(R.string.spotify_finishing)) }

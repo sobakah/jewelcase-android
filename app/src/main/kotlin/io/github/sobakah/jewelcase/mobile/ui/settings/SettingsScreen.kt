@@ -51,8 +51,10 @@ import io.github.sobakah.jewelcase.mobile.JewelcaseApplication
 import io.github.sobakah.jewelcase.mobile.R
 import io.github.sobakah.jewelcase.mobile.library.Library
 import io.github.sobakah.jewelcase.mobile.playback.ReplayGainMode
+import io.github.sobakah.jewelcase.mobile.spotify.SpotifyAuth
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -67,6 +69,11 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     val songs: StateFlow<Int> = library.dao.trackCount().stateIn(viewModelScope, SharingStarted.Eagerly, 0)
     val account = container.spotifyAccount
     val clientId: StateFlow<String?> = settings.spotifyClientId.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /** The login lacks a permission added since (which device Spotify plays on). */
+    val needsReconnect: StateFlow<Boolean> = settings.spotifyScopes
+        .map { SpotifyAuth.PLAYBACK_STATE !in it.orEmpty() }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
     val online: StateFlow<Boolean?> = settings.onlineLookups.stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
     fun setOnline(on: Boolean) {
@@ -101,6 +108,7 @@ fun SettingsScreen(onClose: () -> Unit, viewModel: SettingsViewModel = viewModel
     val scan by viewModel.library.state.collectAsStateWithLifecycle()
     val account by viewModel.account.state.collectAsStateWithLifecycle()
     val clientId by viewModel.clientId.collectAsStateWithLifecycle()
+    val needsReconnect by viewModel.needsReconnect.collectAsStateWithLifecycle()
     val online by viewModel.online.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     var choosingGain by rememberSaveable { mutableStateOf(false) }
@@ -158,6 +166,7 @@ fun SettingsScreen(onClose: () -> Unit, viewModel: SettingsViewModel = viewModel
                 SpotifySettings(
                     account = account,
                     clientId = clientId,
+                    needsReconnect = needsReconnect,
                     onEditClientId = { editingClientId = true },
                     onConnect = {
                         clientId?.let { id ->
