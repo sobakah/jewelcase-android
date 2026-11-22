@@ -13,6 +13,8 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
   romanization line under (or over) the original where the lyrics have one. Spotify songs get
   their lyrics from LRCLIB, while the lyrics are on screen, with *Online* on. Lyrics in a
   non-Latin script get their romanization from another version on LRCLIB when one fits.
+- **Romanize Automatically** (Settings → Lyrics, on): Korean and Japanese kana lyrics without a
+  romanization get one from Android, marked as such; lines with kanji stay as they are.
 - Settings → Lyrics: **Lyrics Layout** (*Original on Top*, *Romanization on Top*, *Original
   Only*) and **Lyrics From LRCLIB**.
 - **Spotify songs play in the queue**: playlists, Liked Songs and search results play as one

@@ -772,6 +772,18 @@ kept with the lyrics (`online_lyrics.romanized`, version 8); nothing found is as
 30 days. Uploads under a romanized title ("Yoru ni Kakeru") aren't found by the original's
 title. Tried on the emulator with a stand-in.
 
+*As built (2026-11-22), Android's romanization* *(the owner's choice, after LRCLIB had no
+romanized "Growl" by EXO: all 20 uploads the same Hangul lyrics; Android's built-in rather than
+a port of lyrembed's `korean-romanizer`, for LRCLIB's lyrics and the files', as a setting)*:
+Settings → Lyrics → *Romanize Automatically* (on). Lyrics without any romanization (none in
+the file, none from LRCLIB's other versions) get one line by line from ICU's `Hangul-Latin;
+Hiragana-Latin; Katakana-Latin` (`lyrics/AutoRomanization`), marked "Romanized Automatically"
+beside the source; Latin lines stay single, and so do lines with Han characters (ICU would read
+kanji as pinyin), so Japanese songs get it only on their kana lines. ICU spells letter by letter,
+without Korean's sound changes: 사랑해 → salanghae (lyrembed: saranghae), 학교 → haggyo; its
+hyphens between syllables are dropped unless the line has its own. Nothing is written to the
+files; it's done when the lyrics are shown.
+
 ## 9. Phases
 
 Each phase ends with something the owner can try on the phone, and a commit. These are

@@ -110,14 +110,30 @@ data class LyricsRequest(
 class LyricsFinder(
     private val folder: suspend () -> LyricsFolder?,
     private val track: suspend (Long) -> TrackEntity?,
-    private val spotify: SpotifyLyrics
+    private val spotify: SpotifyLyrics,
+    /** Android's transliteration for lyrics without a romanization ([autoRomanized]). */
+    private val romanize: (String) -> String?
 ) {
+    /** Lyrics to show, and whether their romanization is Android's ([autoRomanized]). */
+    data class Found(val result: LyricsResult, val autoRomanized: Boolean)
+
     private val recent = object : LinkedHashMap<String, LyricsResult>(16, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, LyricsResult>?) = size > KEEP
     }
 
-    /** `null`: nothing to show yet and nothing known (LRCLIB not asked: off, or waiting). */
-    suspend fun find(request: LyricsRequest): LyricsResult? {
+    /**
+     * `null`: nothing to show yet and nothing known (LRCLIB not asked: off, or waiting).
+     * [romanizeAutomatically]: the setting *Romanize Automatically*.
+     */
+    suspend fun find(request: LyricsRequest, romanizeAutomatically: Boolean): Found? {
+        val found = lyrics(request) ?: return null
+        if (!romanizeAutomatically || found !is LyricsResult.Lyrics) return Found(found, false)
+        val romanized = withContext(Dispatchers.Default) { autoRomanized(found.lyrics, romanize) }
+            ?: return Found(found, false)
+        return Found(LyricsResult.Lyrics(romanized), true)
+    }
+
+    private suspend fun lyrics(request: LyricsRequest): LyricsResult? {
         synchronized(recent) { recent[request.mediaId] }?.let { return it }
         val found = MediaIds.streamUri(request.mediaId)?.let { uri ->
             spotify.lyrics(uri, request.title, request.artist.orEmpty(), request.album, request.durationMs)

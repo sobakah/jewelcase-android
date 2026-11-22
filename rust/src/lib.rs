@@ -464,6 +464,13 @@ fn online(synced: Option<&str>, plain: Option<&str>, instrumental: bool) -> Opti
     }
 }
 
+/// Only Latin letters (Jewelcase's rule: digits, punctuation and spaces don't count): a line
+/// that needs no romanization.
+#[uniffi::export]
+pub fn is_latin(text: String) -> bool {
+    lyrics::lrc::is_latin(&text)
+}
+
 /// LRCLIB's lyrics are in a non-Latin script without a romanization: worth looking for one.
 #[uniffi::export]
 pub fn online_needs_romanization(

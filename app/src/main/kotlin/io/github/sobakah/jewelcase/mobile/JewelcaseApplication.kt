@@ -13,6 +13,7 @@ import coil3.PlatformContext
 import coil3.SingletonImageLoader
 import io.github.sobakah.jewelcase.mobile.library.Library
 import io.github.sobakah.jewelcase.mobile.library.db.LibraryDatabase
+import io.github.sobakah.jewelcase.mobile.lyrics.AndroidRomanizer
 import io.github.sobakah.jewelcase.mobile.lyrics.Lrclib
 import io.github.sobakah.jewelcase.mobile.lyrics.LyricsFinder
 import io.github.sobakah.jewelcase.mobile.lyrics.RoomOnlineLyricsStore
@@ -108,7 +109,8 @@ class AppContainer(private val application: Application) {
             RoomOnlineLyricsStore(spotifyDao),
             enabled = { settings.onlineLookups.first() == true && settings.lyricsLrclib.first() },
             log = { Log.i("JcLyrics", it) }
-        )
+        ),
+        romanize = AndroidRomanizer()::romanize
     )
     val playlists = SpotifyPlaylists(
         scope,

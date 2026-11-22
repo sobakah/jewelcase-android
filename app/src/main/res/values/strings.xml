@@ -35,6 +35,7 @@
     <string name="lyrics_source_text_file">Text File</string>
     <string name="lyrics_source_lrclib">LRCLIB</string>
     <string name="lyrics_instrumental">Instrumental</string>
+    <string name="lyrics_romanized_automatically">Romanized Automatically</string>
     <string name="lyrics_none">No lyrics in this song\'s file.</string>
     <string name="lyrics_none_lrclib">LRCLIB has no lyrics for this song.</string>
     <string name="lyrics_spotify_not_asked">Lyrics for Spotify songs come from LRCLIB, with Online and Lyrics From LRCLIB on in Settings.</string>
@@ -164,6 +165,8 @@
     <string name="lyrics_layout_original_top">Original on Top</string>
     <string name="lyrics_layout_romanization_top">Romanization on Top</string>
     <string name="lyrics_layout_original_only">Original Only</string>
+    <string name="settings_lyrics_romanize">Romanize Automatically</string>
+    <string name="settings_lyrics_romanize_body">Korean and Japanese kana lyrics without a romanization get one from Android, spelt letter by letter; lines with kanji stay as they are</string>
     <string name="settings_lyrics_lrclib">Lyrics From LRCLIB</string>
     <string name="settings_lyrics_lrclib_body">For Spotify songs, while their lyrics are shown; with Online on</string>
 

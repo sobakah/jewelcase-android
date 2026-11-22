@@ -24,8 +24,10 @@ music player, made for Android in Google's Material design. It is not a copy of 
 - Show synced lyrics from your files (`.lrc` files and lyrics in the tags), with the original
   and its romanization on two lines, and lyrics from LRCLIB for Spotify songs (with *Online*
   on in Settings; asked only while the lyrics are on screen). Romanizations come from your
-  files (lyrembed writes them), and for Spotify songs from another version on LRCLIB when one
-  fits; the phone doesn't make its own.
+  files (lyrembed writes them), for Spotify songs from another version on LRCLIB when one
+  fits, and otherwise from Android for Korean and Japanese kana (*Romanize Automatically* in
+  Settings; spelt letter by letter, so 사랑해 shows as "salanghae" rather than lyrembed's
+  "saranghae"; lines with kanji stay as they are).
 
 ## What you'll need
 

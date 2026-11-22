@@ -70,6 +70,8 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     val lyricsLayout: StateFlow<LyricsLayout> =
         settings.lyricsLayout.stateIn(viewModelScope, SharingStarted.Eagerly, LyricsLayout.OriginalTop)
     val lyricsLrclib: StateFlow<Boolean> = settings.lyricsLrclib.stateIn(viewModelScope, SharingStarted.Eagerly, true)
+    val lyricsRomanize: StateFlow<Boolean> =
+        settings.lyricsRomanize.stateIn(viewModelScope, SharingStarted.Eagerly, true)
     val songs: StateFlow<Int> = library.dao.trackCount().stateIn(viewModelScope, SharingStarted.Eagerly, 0)
     val account = container.spotifyAccount
     val clientId: StateFlow<String?> = settings.spotifyClientId.stateIn(viewModelScope, SharingStarted.Eagerly, null)
@@ -119,6 +121,7 @@ fun SettingsScreen(onClose: () -> Unit, viewModel: SettingsViewModel = viewModel
     var choosingLayout by rememberSaveable { mutableStateOf(false) }
     val lyricsLayout by viewModel.lyricsLayout.collectAsStateWithLifecycle()
     val lyricsLrclib by viewModel.lyricsLrclib.collectAsStateWithLifecycle()
+    val lyricsRomanize by viewModel.lyricsRomanize.collectAsStateWithLifecycle()
     var editingClientId by rememberSaveable { mutableStateOf(false) }
     val chooseFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) viewModel.library.folderChosen(uri)
@@ -204,6 +207,18 @@ fun SettingsScreen(onClose: () -> Unit, viewModel: SettingsViewModel = viewModel
                     supportingContent = { Text(stringResource(lyricsLayout.label())) },
                     modifier = Modifier.clickable { choosingLayout = true }
                 ) { Text(stringResource(R.string.settings_lyrics_layout)) }
+                ListItem(
+                    supportingContent = { Text(stringResource(R.string.settings_lyrics_romanize_body)) },
+                    trailingContent = {
+                        Switch(
+                            checked = lyricsRomanize,
+                            onCheckedChange = { on -> scope.launch { viewModel.settings.setLyricsRomanize(on) } }
+                        )
+                    },
+                    modifier = Modifier.clickable {
+                        scope.launch { viewModel.settings.setLyricsRomanize(!lyricsRomanize) }
+                    }
+                ) { Text(stringResource(R.string.settings_lyrics_romanize)) }
                 ListItem(
                     supportingContent = { Text(stringResource(R.string.settings_lyrics_lrclib_body)) },
                     trailingContent = {

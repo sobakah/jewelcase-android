@@ -41,6 +41,7 @@ import io.github.sobakah.jewelcase.mobile.core.LyricLine
 import io.github.sobakah.jewelcase.mobile.core.LyricsResult
 import io.github.sobakah.jewelcase.mobile.core.LyricsSource
 import io.github.sobakah.jewelcase.mobile.core.SongLyrics
+import io.github.sobakah.jewelcase.mobile.lyrics.LyricsFinder
 import io.github.sobakah.jewelcase.mobile.lyrics.LyricsRequest
 import io.github.sobakah.jewelcase.mobile.lyrics.activeLine
 import io.github.sobakah.jewelcase.mobile.playback.PlayerConnection
@@ -51,7 +52,7 @@ import kotlinx.coroutines.delay
 private sealed interface Loaded {
     data object Looking : Loaded
 
-    data class Done(val result: LyricsResult?) : Loaded
+    data class Done(val found: LyricsFinder.Found?) : Loaded
 }
 
 /**
@@ -65,17 +66,19 @@ private sealed interface Loaded {
 fun LyricsView(song: PlayerConnection.Song, positionMs: Long, onSeek: (Long) -> Unit, modifier: Modifier = Modifier) {
     val container = (LocalContext.current.applicationContext as JewelcaseApplication).container
     val layout by container.settings.lyricsLayout.collectAsStateWithLifecycle(LyricsLayout.OriginalTop)
+    val romanize by container.settings.lyricsRomanize.collectAsStateWithLifecycle(null)
     val request = LyricsRequest(song.mediaId, song.title, song.artist, song.album, song.durationMs)
-    val loaded by produceState<Loaded>(Loaded.Looking, song.mediaId) {
+    val loaded by produceState<Loaded>(Loaded.Looking, song.mediaId, romanize) {
         value = Loaded.Looking
-        value = Loaded.Done(container.lyrics.find(request))
+        val automatically = romanize ?: return@produceState
+        value = Loaded.Done(container.lyrics.find(request, automatically))
     }
     Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         when (val state = loaded) {
             Loaded.Looking -> Unit
 
-            is Loaded.Done -> when (val result = state.result) {
-                is LyricsResult.Lyrics -> Lines(result.lyrics, positionMs, layout, onSeek)
+            is Loaded.Done -> when (val result = state.found?.result) {
+                is LyricsResult.Lyrics -> Lines(result.lyrics, state.found.autoRomanized, positionMs, layout, onSeek)
 
                 LyricsResult.Instrumental -> Note(stringResource(R.string.lyrics_instrumental))
 
@@ -104,7 +107,13 @@ private fun Note(text: String) {
 }
 
 @Composable
-private fun Lines(lyrics: SongLyrics, positionMs: Long, layout: LyricsLayout, onSeek: (Long) -> Unit) {
+private fun Lines(
+    lyrics: SongLyrics,
+    autoRomanized: Boolean,
+    positionMs: Long,
+    layout: LyricsLayout,
+    onSeek: (Long) -> Unit
+) {
     val listState = rememberLazyListState()
     val active = if (lyrics.synced) activeLine(lyrics.lines, positionMs) else -1
     // When the user last scrolled by hand (their drags and flings, not the view's own scrolling);
@@ -131,7 +140,8 @@ private fun Lines(lyrics: SongLyrics, positionMs: Long, layout: LyricsLayout, on
     }
     Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
         Text(
-            stringResource(lyrics.source.label()),
+            stringResource(lyrics.source.label()) +
+                if (autoRomanized) " · " + stringResource(R.string.lyrics_romanized_automatically) else "",
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(bottom = 4.dp)

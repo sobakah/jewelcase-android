@@ -21,7 +21,8 @@ App Remote in `SpotifyRemote`), the hand-overs, the Spotify app's choices, Conne
 `/me/player` request; scope added, so older logins *Connect Again*), the Search tab. Phase 4:
 lyrics (Jewelcase's lyrics crate in `rust/src/lyrics/`, sidecars through SAF, LRCLIB with its
 cache and a romanization from its other versions (`rust/src/romanization.rs`, the phone's own),
-the player's lyrics view, Settings → Lyrics). DESIGN.md §9 has what's built and what's
+Android's ICU romanization for Korean and kana as a setting (the owner's choice), the player's
+lyrics view, Settings → Lyrics). DESIGN.md §9 has what's built and what's
 open.
 
 Jewelcase's repository (`../jewelcase`) is the reference for behaviour: `CONCEPT.md` §5

@@ -133,7 +133,18 @@ class Settings(private val context: Context) {
         context.dataStore.edit { it[LYRICS_LRCLIB] = on }
     }
 
+    /**
+     * Lyrics without a romanization get Android's (Korean, kana; the owner's choice, on): marked
+     * *Romanized Automatically*.
+     */
+    val lyricsRomanize: Flow<Boolean> = context.dataStore.data.map { it[LYRICS_ROMANIZE] ?: true }
+
+    suspend fun setLyricsRomanize(on: Boolean) {
+        context.dataStore.edit { it[LYRICS_ROMANIZE] = on }
+    }
+
     private companion object {
+        val LYRICS_ROMANIZE = booleanPreferencesKey("lyrics_romanize")
         val LYRICS_LAYOUT = stringPreferencesKey("lyrics_layout")
         val LYRICS_LRCLIB = booleanPreferencesKey("lyrics_lrclib")
         val SPOTIFY_CLIENT_ID = stringPreferencesKey("spotify_client_id")
