@@ -40,6 +40,7 @@ import io.github.sobakah.jewelcase.mobile.R
 import io.github.sobakah.jewelcase.mobile.library.db.AlbumEntity
 import io.github.sobakah.jewelcase.mobile.library.db.TrackRow
 import io.github.sobakah.jewelcase.mobile.playback.MediaIds
+import io.github.sobakah.jewelcase.mobile.ui.components.ItemMenu
 import io.github.sobakah.jewelcase.mobile.ui.components.formatDuration
 import io.github.sobakah.jewelcase.mobile.ui.covers.Cover
 import io.github.sobakah.jewelcase.mobile.ui.player.LocalPlayer
@@ -50,6 +51,8 @@ import kotlinx.coroutines.flow.stateIn
 class AlbumViewModel(application: Application, albumKey: String) : AndroidViewModel(application) {
     private val dao = (application as JewelcaseApplication).container.library.dao
     val album: StateFlow<AlbumEntity?> = dao.album(albumKey).stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    val artistKey: StateFlow<String?> =
+        dao.albumArtistKey(albumKey).stateIn(viewModelScope, SharingStarted.Eagerly, null)
     val tracks: StateFlow<List<TrackRow>> =
         dao.albumTracks(albumKey).stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 }
@@ -61,6 +64,7 @@ fun AlbumScreen(albumKey: String, open: (LibraryKey) -> Unit, back: () -> Unit) 
     val viewModel = viewModel(key = albumKey) { AlbumViewModel(app, albumKey) }
     val album by viewModel.album.collectAsStateWithLifecycle()
     val tracks by viewModel.tracks.collectAsStateWithLifecycle()
+    val artistKey by viewModel.artistKey.collectAsStateWithLifecycle()
     val a = album ?: return
     val player = LocalPlayer.current
     val ids = tracks.map { it.id }
@@ -74,6 +78,12 @@ fun AlbumScreen(albumKey: String, open: (LibraryKey) -> Unit, back: () -> Unit) 
                 IconButton(onClick = back) {
                     Icon(painterResource(R.drawable.ic_arrow_back), stringResource(R.string.back))
                 }
+            },
+            actions = {
+                ItemMenu(
+                    onPlayNext = { player.playNext(ids, origin) },
+                    onAddToQueue = { player.addToQueue(ids, origin) }
+                )
             }
         )
         LazyColumn(Modifier.fillMaxSize()) {
@@ -106,8 +116,8 @@ fun AlbumScreen(albumKey: String, open: (LibraryKey) -> Unit, back: () -> Unit) 
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.primary,
                         textAlign = TextAlign.Center,
-                        modifier = Modifier.clickable(enabled = !a.compilation) {
-                            open(LibraryKey.ArtistPage(a.artistCredit))
+                        modifier = Modifier.clickable(enabled = artistKey != null) {
+                            artistKey?.let { open(LibraryKey.ArtistPage(it)) }
                         }
                     )
                     Text(
@@ -149,9 +159,17 @@ fun AlbumScreen(albumKey: String, open: (LibraryKey) -> Unit, back: () -> Unit) 
                 lastDisc = track.disc
                 val index = tracks.indexOf(track)
                 item(key = track.id) {
-                    AlbumTrack(track, showArtist = track.artist != a.artistCredit) {
-                        player.play(ids, start = index, origin = origin)
-                    }
+                    AlbumTrack(
+                        track,
+                        showArtist = track.artist != a.artistCredit,
+                        onClick = { player.play(ids, start = index, origin = origin) },
+                        menu = {
+                            ItemMenu(
+                                onPlayNext = { player.playNext(listOf(track.id), origin) },
+                                onAddToQueue = { player.addToQueue(listOf(track.id), origin) }
+                            )
+                        }
+                    )
                 }
             }
         }
@@ -170,7 +188,7 @@ private fun albumFacts(album: AlbumEntity): String {
 }
 
 @Composable
-private fun AlbumTrack(track: TrackRow, showArtist: Boolean, onClick: () -> Unit) {
+private fun AlbumTrack(track: TrackRow, showArtist: Boolean, onClick: () -> Unit, menu: @Composable () -> Unit) {
     ListItem(
         modifier = Modifier.clickable(onClick = onClick),
         leadingContent = {
@@ -187,6 +205,11 @@ private fun AlbumTrack(track: TrackRow, showArtist: Boolean, onClick: () -> Unit
         } else {
             null
         },
-        trailingContent = { Text(formatDuration(track.durationMs)) }
+        trailingContent = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(formatDuration(track.durationMs))
+                menu()
+            }
+        }
     ) { Text(track.title ?: "", maxLines = 1, overflow = TextOverflow.Ellipsis) }
 }

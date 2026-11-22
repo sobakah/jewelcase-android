@@ -2,10 +2,14 @@ package io.github.sobakah.jewelcase.mobile.library
 
 import io.github.sobakah.jewelcase.mobile.core.Album
 import io.github.sobakah.jewelcase.mobile.core.GroupTrack
+import io.github.sobakah.jewelcase.mobile.core.LibraryModel
 import io.github.sobakah.jewelcase.mobile.core.Tags
 import io.github.sobakah.jewelcase.mobile.library.db.AlbumArtistEntity
 import io.github.sobakah.jewelcase.mobile.library.db.AlbumEntity
 import io.github.sobakah.jewelcase.mobile.library.db.AlbumTrackEntity
+import io.github.sobakah.jewelcase.mobile.library.db.ArtistAlbumEntity
+import io.github.sobakah.jewelcase.mobile.library.db.ArtistEntity
+import io.github.sobakah.jewelcase.mobile.library.db.ArtistTrackEntity
 import io.github.sobakah.jewelcase.mobile.library.db.TrackEntity
 
 /** A file's row from its document and freshly read tags. */
@@ -117,4 +121,21 @@ fun Album.toRows() = AlbumRows(
         AlbumTrackEntity(key, position, trackId, trackDiscs.getOrNull(position)?.toInt() ?: 1)
     },
     artists = albumArtists.mapIndexed { position, name -> AlbumArtistEntity(key, position, name) }
+)
+
+/** The rows the library's albums and artists become. */
+data class LibraryRows(
+    val albums: List<AlbumRows>,
+    val artists: List<ArtistEntity>,
+    val artistAlbums: List<ArtistAlbumEntity>,
+    val artistTracks: List<ArtistTrackEntity>
+)
+
+fun LibraryModel.toRows() = LibraryRows(
+    albums = albums.map { it.toRows() },
+    artists = artists.map { ArtistEntity(it.key, it.name, it.sortName) },
+    artistAlbums = artists.flatMap { artist ->
+        artist.albums.map { ArtistAlbumEntity(artist.key, it.albumKey, it.role, it.position.toInt()) }
+    },
+    artistTracks = artists.flatMap { artist -> artist.appearsOn.distinct().map { ArtistTrackEntity(artist.key, it) } }
 )

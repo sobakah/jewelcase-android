@@ -118,3 +118,21 @@ data class QueueStateEntity(
     /** Media3's repeat mode: 0 off, 1 one, 2 all. */
     val repeatMode: Int
 )
+
+/** An album artist by Jewelcase's model (Rust `build_library`, CONCEPT.md §3.3). */
+@Entity(tableName = "artist")
+data class ArtistEntity(
+    /** `name:<lowercase name>`, plus `#<mbid>` for homonyms. */
+    @PrimaryKey val key: String,
+    /** The most frequent spelling. */
+    val name: String,
+    val sortName: String
+)
+
+/** An artist's album: "credit" (an album artist) or "collaboration" (part of a joint credit). */
+@Entity(tableName = "artist_album", primaryKeys = ["artistKey", "albumKey"], indices = [Index("albumKey")])
+data class ArtistAlbumEntity(val artistKey: String, val albumKey: String, val role: String, val position: Int)
+
+/** An artist's song on another artist's album ("Appears on"). */
+@Entity(tableName = "artist_track", primaryKeys = ["artistKey", "trackId"])
+data class ArtistTrackEntity(val artistKey: String, val trackId: Long)

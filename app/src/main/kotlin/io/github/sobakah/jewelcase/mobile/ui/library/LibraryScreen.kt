@@ -197,25 +197,29 @@ fun AlbumGrid(albums: List<AlbumEntity>?, open: (LibraryKey) -> Unit, modifier: 
         verticalArrangement = Arrangement.spacedBy(16.dp),
         modifier = modifier.fillMaxSize()
     ) {
-        items(albums, key = { it.key }) { album ->
-            Column(Modifier.clickable { open(LibraryKey.AlbumPage(album.key)) }) {
-                Cover(album.coverKey, CoverShape, Modifier.fillMaxWidth().aspectRatio(1f))
-                Text(
-                    album.title,
-                    style = MaterialTheme.typography.titleSmall,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = 8.dp)
-                )
-                Text(
-                    album.artistCredit,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-        }
+        items(albums, key = { it.key }) { album -> AlbumTile(album, open) }
+    }
+}
+
+/** An album in a grid: cover, title, artist; opens the album page. */
+@Composable
+fun AlbumTile(album: AlbumEntity, open: (LibraryKey) -> Unit) {
+    Column(Modifier.clickable { open(LibraryKey.AlbumPage(album.key)) }) {
+        Cover(album.coverKey, CoverShape, Modifier.fillMaxWidth().aspectRatio(1f))
+        Text(
+            album.title,
+            style = MaterialTheme.typography.titleSmall,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = 8.dp)
+        )
+        Text(
+            album.artistCredit,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }
 
@@ -227,7 +231,7 @@ private fun ArtistList(artists: List<ArtistRow>?, open: (LibraryKey) -> Unit) {
         return
     }
     LazyColumn(Modifier.fillMaxSize()) {
-        items(artists, key = { it.name }) { artist ->
+        items(artists, key = { it.key }) { artist ->
             ListItem(
                 supportingContent = {
                     Text(pluralStringResource(R.plurals.library_album_count, artist.albumCount, artist.albumCount))
@@ -240,7 +244,7 @@ private fun ArtistList(artists: List<ArtistRow>?, open: (LibraryKey) -> Unit) {
                         Cover(null, CircleShape, Modifier.size(48.dp))
                     }
                 },
-                modifier = Modifier.clickable { open(LibraryKey.ArtistPage(artist.name)) }
+                modifier = Modifier.clickable { open(LibraryKey.ArtistPage(artist.key)) }
             ) { Text(artist.name) }
         }
     }

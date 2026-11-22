@@ -18,13 +18,18 @@ import androidx.room.TypeConverters
         AlbumTrackEntity::class,
         AlbumArtistEntity::class,
         QueueEntryEntity::class,
-        QueueStateEntity::class
+        QueueStateEntity::class,
+        ArtistEntity::class,
+        ArtistAlbumEntity::class,
+        ArtistTrackEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = true,
     autoMigrations = [
         // 2: the play queue (new tables only).
-        AutoMigration(from = 1, to = 2)
+        AutoMigration(from = 1, to = 2),
+        // 3: album artists by Jewelcase's model (new tables only).
+        AutoMigration(from = 2, to = 3)
     ]
 )
 @TypeConverters(Converters::class)

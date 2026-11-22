@@ -1,51 +1,147 @@
 package io.github.sobakah.jewelcase.mobile.ui.library
 
 import android.app.Application
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridScope
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.sobakah.jewelcase.mobile.JewelcaseApplication
 import io.github.sobakah.jewelcase.mobile.R
-import io.github.sobakah.jewelcase.mobile.library.db.AlbumEntity
+import io.github.sobakah.jewelcase.mobile.library.db.ArtistAlbumRow
+import io.github.sobakah.jewelcase.mobile.library.db.ArtistEntity
+import io.github.sobakah.jewelcase.mobile.library.db.TrackRow
+import io.github.sobakah.jewelcase.mobile.ui.components.ItemMenu
+import io.github.sobakah.jewelcase.mobile.ui.components.formatDuration
+import io.github.sobakah.jewelcase.mobile.ui.covers.Cover
+import io.github.sobakah.jewelcase.mobile.ui.player.LocalPlayer
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 
-class ArtistViewModel(application: Application, name: String) : AndroidViewModel(application) {
+class ArtistViewModel(application: Application, key: String) : AndroidViewModel(application) {
     private val dao = (application as JewelcaseApplication).container.library.dao
-    val albums: StateFlow<List<AlbumEntity>?> = dao.artistAlbums(
-        name
-    ).stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    val artist: StateFlow<ArtistEntity?> = dao.artist(key).stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    val albums: StateFlow<List<ArtistAlbumRow>?> =
+        dao.artistAlbums(key).stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    val appearsOn: StateFlow<List<TrackRow>> =
+        dao.artistAppearsOn(key).stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 }
 
-/** A library artist: their albums (DESIGN.md §7.3). */
+/**
+ * A library artist (DESIGN.md §7.3): their albums, the joint ones, and their songs on other
+ * artists' albums (Jewelcase's artist page: a member's solo song on the band's album).
+ */
 @Composable
-fun ArtistScreen(name: String, open: (LibraryKey) -> Unit, back: () -> Unit) {
+fun ArtistScreen(key: String, open: (LibraryKey) -> Unit, back: () -> Unit) {
     val app = LocalContext.current.applicationContext as Application
-    val viewModel = viewModel(key = name) { ArtistViewModel(app, name) }
+    val viewModel = viewModel(key = key) { ArtistViewModel(app, key) }
+    val artist by viewModel.artist.collectAsStateWithLifecycle()
     val albums by viewModel.albums.collectAsStateWithLifecycle()
+    val appearsOn by viewModel.appearsOn.collectAsStateWithLifecycle()
+    val player = LocalPlayer.current
+    val own = albums.orEmpty().filter { it.role == "credit" }
+    val joint = albums.orEmpty().filter { it.role != "credit" }
+
     Column(Modifier.fillMaxSize()) {
         TopAppBar(
-            title = { Text(name) },
+            title = { Text(artist?.name.orEmpty()) },
             navigationIcon = {
                 IconButton(onClick = back) {
                     Icon(painterResource(R.drawable.ic_arrow_back), stringResource(R.string.back))
                 }
             }
         )
-        AlbumGrid(albums, open)
+        LazyVerticalGrid(
+            columns = GridCells.Adaptive(minSize = 156.dp),
+            contentPadding = PaddingValues(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+            modifier = Modifier.fillMaxSize()
+        ) {
+            albumSection(R.string.artist_albums, own, open, showHeader = joint.isNotEmpty() || appearsOn.isNotEmpty())
+            albumSection(R.string.artist_collaborations, joint, open)
+            if (appearsOn.isNotEmpty()) {
+                header(R.string.artist_appears_on)
+                val ids = appearsOn.map { it.id }
+                val origin = "artist:$key"
+                itemsIndexed(appearsOn, key = { _, t ->
+                    "t${t.id}"
+                }, span = { _, _ -> GridItemSpan(maxLineSpan) }) { i, t ->
+                    ListItem(
+                        leadingContent = { Cover(t.coverKey, RoundedCornerShape(8.dp), Modifier.size(48.dp)) },
+                        supportingContent = {
+                            Text(
+                                listOfNotNull(t.artist, t.albumTitle).joinToString(" · "),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        },
+                        trailingContent = {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(formatDuration(t.durationMs))
+                                ItemMenu(
+                                    onPlayNext = { player.playNext(listOf(t.id), origin) },
+                                    onAddToQueue = { player.addToQueue(listOf(t.id), origin) },
+                                    onShowAlbum = t.albumKey?.let { album -> { open(LibraryKey.AlbumPage(album)) } }
+                                )
+                            }
+                        },
+                        modifier = Modifier.clickable { player.play(ids, start = i, origin = origin) }
+                    ) { Text(t.title.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                }
+            }
+        }
     }
+}
+
+private fun LazyGridScope.header(title: Int) {
+    item(key = "h$title", span = { GridItemSpan(maxLineSpan) }) {
+        Text(
+            stringResource(title),
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.padding(top = 8.dp)
+        )
+    }
+}
+
+private fun LazyGridScope.albumSection(
+    title: Int,
+    albums: List<ArtistAlbumRow>,
+    open: (LibraryKey) -> Unit,
+    showHeader: Boolean = true
+) {
+    if (albums.isEmpty()) return
+    if (showHeader) header(title)
+    items(albums, key = { it.album.key }) { row -> AlbumTile(row.album, open) }
 }

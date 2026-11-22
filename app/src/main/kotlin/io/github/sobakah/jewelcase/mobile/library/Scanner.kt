@@ -1,11 +1,11 @@
 package io.github.sobakah.jewelcase.mobile.library
 
-import io.github.sobakah.jewelcase.mobile.core.Album
 import io.github.sobakah.jewelcase.mobile.core.GroupTrack
+import io.github.sobakah.jewelcase.mobile.core.LibraryModel
 import io.github.sobakah.jewelcase.mobile.core.TagException
 import io.github.sobakah.jewelcase.mobile.core.Tags
 import io.github.sobakah.jewelcase.mobile.core.albumFolder
-import io.github.sobakah.jewelcase.mobile.core.groupAlbums
+import io.github.sobakah.jewelcase.mobile.core.buildLibrary
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -34,7 +34,7 @@ data class ScanResult(
  */
 class Scanner(
     private val store: LibraryStore,
-    private val group: (List<GroupTrack>) -> List<Album> = ::groupAlbums,
+    private val group: (List<GroupTrack>) -> LibraryModel = ::buildLibrary,
     private val albumFolderOf: (String) -> String = ::albumFolder,
     private val nowSeconds: () -> Long = { System.currentTimeMillis() / 1000 },
     private val clock: () -> Long = System::nanoTime,
@@ -104,8 +104,7 @@ class Scanner(
         store.applyFiles(save, removed, coverChanges)
         val anythingChanged = save.isNotEmpty() || removed.isNotEmpty() || coverChanges.isNotEmpty()
         if (anythingChanged || regroup) {
-            val albums = group(store.allTracks().map { it.toGroupTrack() })
-            store.replaceAlbums(albums.map { it.toRows() })
+            store.replaceLibrary(group(store.allTracks().map { it.toGroupTrack() }).toRows())
         }
         ScanResult(
             songs = known.size - removed.size + save.count { it.id == 0L },

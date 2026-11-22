@@ -14,7 +14,7 @@ interface LibraryStore {
 
     suspend fun allTracks(): List<TrackEntity>
 
-    suspend fun replaceAlbums(albums: List<AlbumRows>)
+    suspend fun replaceLibrary(library: LibraryRows)
 }
 
 class RoomLibraryStore(private val db: LibraryDatabase) : LibraryStore {
@@ -31,9 +31,12 @@ class RoomLibraryStore(private val db: LibraryDatabase) : LibraryStore {
 
     override suspend fun allTracks() = dao.allTracks()
 
-    override suspend fun replaceAlbums(albums: List<AlbumRows>) = dao.replaceAlbums(
-        albums.map { it.album },
-        albums.flatMap { it.tracks },
-        albums.flatMap { it.artists }
+    override suspend fun replaceLibrary(library: LibraryRows) = dao.replaceLibrary(
+        library.albums.map { it.album },
+        library.albums.flatMap { it.tracks },
+        library.albums.flatMap { it.artists },
+        library.artists,
+        library.artistAlbums,
+        library.artistTracks
     )
 }

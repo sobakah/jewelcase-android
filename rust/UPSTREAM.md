@@ -11,6 +11,7 @@ Jewelcase too, suggest the fix there (DESIGN.md §3.2).
 | `src/library/flac.rs` | `core/src/library/flac.rs` | `bccc5abd59b6` |
 | `src/library/titles.rs` | `core/src/library/titles.rs` | `bccc5abd59b6` |
 | `src/library/grouping.rs` | `core/src/library/grouping.rs` | `bccc5abd59b6` |
+| `src/library/artists.rs` | `core/src/library/artists.rs` | `bccc5abd59b6` |
 
 Not copied: `src/lib.rs` (the UniFFI front, including the gain rule below), `src/library/mod.rs`
 (only `TrackRecord`, as in Jewelcase's `library/mod.rs`), `tests/` (new tests on generated
@@ -34,7 +35,8 @@ media).
 
 - `stream_length` takes `&mut File` instead of a path and seeks to the start itself.
 
-### `src/library/titles.rs`, `src/library/grouping.rs`
+### `src/library/titles.rs`, `src/library/grouping.rs`, `src/library/artists.rs`
 
-- Unchanged. `TrackRecord.path` holds the path below the music folder (grouping uses only its
-  folders).
+- Unchanged. `artists.rs` runs with empty `Aliases` here (lyrembed's alias list isn't on the
+  phone); its `tracing` lines go nowhere. `TrackRecord.path` holds the path below the music
+  folder (grouping uses only its folders).

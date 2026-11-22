@@ -20,7 +20,10 @@ data class KnownFile(
 )
 
 /** An album artist with how many albums they have. */
-data class ArtistRow(val name: String, val albumCount: Int)
+data class ArtistRow(val key: String, val name: String, val albumCount: Int)
+
+/** An artist's album and how it's theirs. */
+data class ArtistAlbumRow(@androidx.room.Embedded val album: AlbumEntity, val role: String)
 
 /** A track as lists show it. */
 data class TrackRow(
@@ -72,19 +75,46 @@ interface LibraryDao {
     @Insert
     suspend fun insertAlbumArtists(artists: List<AlbumArtistEntity>)
 
-    /** The albums, all at once: they are derived, so a change regroups everything. */
+    @Query("DELETE FROM artist")
+    suspend fun clearArtists()
+
+    @Query("DELETE FROM artist_album")
+    suspend fun clearArtistAlbums()
+
+    @Query("DELETE FROM artist_track")
+    suspend fun clearArtistTracks()
+
+    @Insert
+    suspend fun insertArtists(artists: List<ArtistEntity>)
+
+    @Insert
+    suspend fun insertArtistAlbums(albums: List<ArtistAlbumEntity>)
+
+    @Insert
+    suspend fun insertArtistTracks(tracks: List<ArtistTrackEntity>)
+
+    /** Albums and artists, all at once: they are derived, so a change regroups everything. */
     @Transaction
-    suspend fun replaceAlbums(
+    suspend fun replaceLibrary(
         albums: List<AlbumEntity>,
         tracks: List<AlbumTrackEntity>,
-        artists: List<AlbumArtistEntity>
+        albumArtists: List<AlbumArtistEntity>,
+        artists: List<ArtistEntity>,
+        artistAlbums: List<ArtistAlbumEntity>,
+        artistTracks: List<ArtistTrackEntity>
     ) {
+        clearArtistTracks()
+        clearArtistAlbums()
+        clearArtists()
         clearAlbumArtists()
         clearAlbumTracks()
         clearAlbums()
         insertAlbums(albums)
         insertAlbumTracks(tracks)
-        insertAlbumArtists(artists)
+        insertAlbumArtists(albumArtists)
+        insertArtists(artists)
+        insertArtistAlbums(artistAlbums)
+        insertArtistTracks(artistTracks)
     }
 
     @Query("SELECT COUNT(*) FROM track")
@@ -107,24 +137,47 @@ interface LibraryDao {
     )
     fun albumTracks(key: String): Flow<List<TrackRow>>
 
-    /** Album artists, compilations left out (CONCEPT.md §3.3, rule 5). */
+    /** Album artists (compilations have none), with their albums, editions counted once. */
     @Query(
         """
-        SELECT MIN(aa.name) AS name, COUNT(DISTINCT a.groupKey) AS albumCount
-        FROM album_artist aa JOIN album a ON a.key = aa.albumKey
-        WHERE a.compilation = 0
-        GROUP BY aa.name ORDER BY aa.name
+        SELECT ar.key, ar.name, COUNT(DISTINCT al.groupKey) AS albumCount
+        FROM artist ar JOIN artist_album aa ON aa.artistKey = ar.key JOIN album al ON al.key = aa.albumKey
+        GROUP BY ar.key ORDER BY ar.sortName
         """
     )
     fun artists(): Flow<List<ArtistRow>>
 
+    @Query("SELECT * FROM artist WHERE key = :key")
+    fun artist(key: String): Flow<ArtistEntity?>
+
+    /** The artist an album page links to: its first credited album artist. */
+    @Query(
+        "SELECT artistKey FROM artist_album WHERE albumKey = :albumKey AND role = 'credit' ORDER BY position LIMIT 1"
+    )
+    fun albumArtistKey(albumKey: String): Flow<String?>
+
+    /** An artist's albums, one per edition group (its first edition), oldest first. */
     @Query(
         """
-        SELECT a.* FROM album a JOIN album_artist aa ON aa.albumKey = a.key
-        WHERE aa.name = :name AND a.key = a.groupKey ORDER BY a.year, a.sortTitle
+        SELECT g.*, MIN(aa.role) AS role
+        FROM artist_album aa JOIN album a ON a.key = aa.albumKey JOIN album g ON g.key = a.groupKey
+        WHERE aa.artistKey = :key
+        GROUP BY g.key ORDER BY g.year, g.sortTitle
         """
     )
-    fun artistAlbums(name: String): Flow<List<AlbumEntity>>
+    fun artistAlbums(key: String): Flow<List<ArtistAlbumRow>>
+
+    /** An artist's songs on other artists' albums. */
+    @Query(
+        """
+        SELECT t.id, t.title, t.artist, at.albumKey, a.title AS albumTitle, at.disc, t.number,
+               t.durationMs, t.coverKey
+        FROM artist_track art JOIN track t ON t.id = art.trackId
+        LEFT JOIN album_track at ON at.trackId = t.id LEFT JOIN album a ON a.key = at.albumKey
+        WHERE art.artistKey = :key ORDER BY a.year, a.sortTitle, at.position
+        """
+    )
+    fun artistAppearsOn(key: String): Flow<List<TrackRow>>
 
     @Query("SELECT * FROM track WHERE id IN (:ids)")
     suspend fun tracksById(ids: List<Long>): List<TrackEntity>

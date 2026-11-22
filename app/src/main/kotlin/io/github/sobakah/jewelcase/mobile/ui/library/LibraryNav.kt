@@ -1,9 +1,11 @@
 package io.github.sobakah.jewelcase.mobile.ui.library
 
+import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.saveable.Saver
@@ -22,7 +24,7 @@ sealed interface LibraryKey {
 
     data class AlbumPage(val albumKey: String) : LibraryKey
 
-    data class ArtistPage(val name: String) : LibraryKey
+    data class ArtistPage(val artistKey: String) : LibraryKey
 }
 
 private val backStackSaver = Saver<SnapshotStateList<LibraryKey>, List<String>>(
@@ -31,7 +33,7 @@ private val backStackSaver = Saver<SnapshotStateList<LibraryKey>, List<String>>(
             when (it) {
                 LibraryKey.Home -> "home"
                 is LibraryKey.AlbumPage -> "album:${it.albumKey}"
-                is LibraryKey.ArtistPage -> "artist:${it.name}"
+                is LibraryKey.ArtistPage -> "artist:${it.artistKey}"
             }
         }
     },
@@ -60,19 +62,40 @@ fun LibraryNav(modifier: Modifier = Modifier) {
             rememberSaveableStateHolderNavEntryDecorator(),
             rememberViewModelStoreNavEntryDecorator()
         ),
-        // Pages slide in from the right and back out to it, also under the back gesture
-        // (the owner's choice over Navigation 3's default fade).
-        transitionSpec = { slideInHorizontally(slide) { it } togetherWith slideOutHorizontally(slide) { -it / 4 } },
-        popTransitionSpec = { slideInHorizontally(slide) { -it / 4 } togetherWith slideOutHorizontally(slide) { it } },
+        // Pages slide in from the right and back out to it, also under the back gesture (the
+        // owner's choice over Navigation 3's default fade). Pages are opaque (`Page`), and going
+        // back the leaving page stays on top, so the two never show through each other.
+        transitionSpec = {
+            ContentTransform(slideInHorizontally(slide) { it }, slideOutHorizontally(slide) { -it / 4 })
+        },
+        popTransitionSpec = {
+            ContentTransform(
+                slideInHorizontally(slide) { -it / 4 },
+                slideOutHorizontally(slide) { it },
+                targetContentZIndex = -1f
+            )
+        },
         predictivePopTransitionSpec = {
-            slideInHorizontally(slide) { -it / 4 } togetherWith slideOutHorizontally(slide) { it }
+            ContentTransform(
+                slideInHorizontally(slide) { -it / 4 },
+                slideOutHorizontally(slide) { it },
+                targetContentZIndex = -1f
+            )
         },
         entryProvider = entryProvider {
-            entry<LibraryKey.Home> { LibraryScreen(open = open) }
+            entry<LibraryKey.Home> { Page { LibraryScreen(open = open) } }
             entry<LibraryKey.AlbumPage> {
-                AlbumScreen(it.albumKey, open = open, back = { backStack.removeLastOrNull() })
+                Page { AlbumScreen(it.albumKey, open = open, back = { backStack.removeLastOrNull() }) }
             }
-            entry<LibraryKey.ArtistPage> { ArtistScreen(it.name, open = open, back = { backStack.removeLastOrNull() }) }
+            entry<LibraryKey.ArtistPage> {
+                Page { ArtistScreen(it.artistKey, open = open, back = { backStack.removeLastOrNull() }) }
+            }
         }
     )
+}
+
+/** A page of the Library tab: opaque, so pages sliding over each other don't show through. */
+@Composable
+private fun Page(content: @Composable () -> Unit) {
+    Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxSize()) { content() }
 }

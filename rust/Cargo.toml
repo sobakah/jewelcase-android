@@ -24,6 +24,8 @@ bindgen = ["uniffi/cli"]
 [dependencies]
 lofty = "0.25"
 thiserror = "2"
+# Jewelcase's logging, kept so the copies stay unchanged (no subscriber here: dropped).
+tracing = "0.1"
 uniffi = "0.32"
 
 [profile.release]

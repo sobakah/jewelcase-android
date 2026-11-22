@@ -12,7 +12,7 @@ use lofty::file::FileType;
 pub mod library;
 
 use library::tags::{self, TrackTags};
-use library::{TrackRecord, grouping};
+use library::{TrackRecord, artists, grouping};
 
 uniffi::setup_scaffolding!();
 
@@ -129,10 +129,71 @@ pub struct Album {
     pub added: i64,
 }
 
+/// An album artist (Jewelcase's `ArtistInfo`, CONCEPT.md §3.3).
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct Artist {
+    /// Stable identity: `name:<lowercase name>`, plus `#<mbid>` for homonyms.
+    pub key: String,
+    /// The most frequent spelling.
+    pub name: String,
+    pub sort_name: String,
+    pub albums: Vec<ArtistAlbum>,
+    /// Their songs on other artists' albums ("Appears on").
+    pub appears_on: Vec<i64>,
+}
+
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct ArtistAlbum {
+    pub album_key: String,
+    /// "credit" (an album artist) or "collaboration" (part of a joint credit).
+    pub role: String,
+    /// Position in the album's artist credit.
+    pub position: u32,
+}
+
+/// Albums and album artists of the library, one grouping.
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct LibraryModel {
+    pub albums: Vec<Album>,
+    pub artists: Vec<Artist>,
+}
+
 /// Groups the library's files into albums, by Jewelcase's rules.
 #[uniffi::export]
 pub fn group_albums(tracks: Vec<GroupTrack>) -> Vec<Album> {
-    let records: Vec<TrackRecord> = tracks
+    build_library(tracks).albums
+}
+
+/// Albums and their artists, by Jewelcase's rules (no aliases on the phone: lyrembed's
+/// alias list isn't there).
+#[uniffi::export]
+pub fn build_library(tracks: Vec<GroupTrack>) -> LibraryModel {
+    let records = to_records(tracks);
+    let infos = grouping::group_albums(&records);
+    let artists = artists::build_artists(&infos, &records, &artists::Aliases::default())
+        .into_iter()
+        .map(|a| Artist {
+            key: a.key,
+            name: a.name,
+            sort_name: a.sort_name,
+            albums: a
+                .albums
+                .into_iter()
+                .map(|(album_key, role, position)| ArtistAlbum {
+                    album_key,
+                    role: role.as_str().to_owned(),
+                    position: u32::try_from(position).unwrap_or(u32::MAX),
+                })
+                .collect(),
+            appears_on: a.appears_on,
+        })
+        .collect();
+    let albums = infos.into_iter().map(to_album).collect();
+    LibraryModel { albums, artists }
+}
+
+fn to_records(tracks: Vec<GroupTrack>) -> Vec<TrackRecord> {
+    tracks
         .into_iter()
         .map(|t| TrackRecord {
             id: t.id,
@@ -141,30 +202,30 @@ pub fn group_albums(tracks: Vec<GroupTrack>) -> Vec<Album> {
             cover_key: t.cover_key,
             added: t.added,
         })
-        .collect();
-    grouping::group_albums(&records)
-        .into_iter()
-        .map(|a| Album {
-            key: a.key,
-            group_key: a.group_key,
-            title: a.title,
-            sort_title: a.sort_title,
-            edition: a.edition,
-            artist_credit: a.artist_credit,
-            artist_sort: a.artist_sort,
-            album_artists: a.album_artists,
-            year: a.year,
-            release_type: a.release_type.as_str().to_owned(),
-            soundtrack: a.soundtrack,
-            compilation: a.compilation,
-            mb_album_id: a.mb_album_id,
-            track_ids: a.track_ids,
-            track_discs: a.track_discs,
-            duration_ms: a.duration_ms,
-            cover_key: a.cover_key,
-            added: a.added,
-        })
         .collect()
+}
+
+fn to_album(a: grouping::AlbumInfo) -> Album {
+    Album {
+        key: a.key,
+        group_key: a.group_key,
+        title: a.title,
+        sort_title: a.sort_title,
+        edition: a.edition,
+        artist_credit: a.artist_credit,
+        artist_sort: a.artist_sort,
+        album_artists: a.album_artists,
+        year: a.year,
+        release_type: a.release_type.as_str().to_owned(),
+        soundtrack: a.soundtrack,
+        compilation: a.compilation,
+        mb_album_id: a.mb_album_id,
+        track_ids: a.track_ids,
+        track_discs: a.track_discs,
+        duration_ms: a.duration_ms,
+        cover_key: a.cover_key,
+        added: a.added,
+    }
 }
 
 /// The folder a file's album lives in, below the music folder: its folder, or the parent of a
@@ -304,6 +365,37 @@ mod tests {
         };
         let gain = from_track_tags(r128_only, false).gain_track_db.unwrap();
         assert!((gain - -11.79).abs() < 1e-9, "{gain}");
+    }
+
+    #[test]
+    fn artists_with_their_songs_on_other_albums() {
+        let track = |id, path: &str, album: &str, album_artist: &str, artist: &str| GroupTrack {
+            id,
+            relative_path: path.into(),
+            tags: Tags {
+                title: Some(format!("Song {id}")),
+                album: Some(album.into()),
+                album_artist: Some(album_artist.into()),
+                artist: Some(artist.into()),
+                number: Some(u32::try_from(id).unwrap()),
+                duration_ms: 200_000,
+                ..Tags::default()
+            },
+            cover_key: None,
+            added: 0,
+        };
+        let library = build_library(vec![
+            track(1, "BTS/Album/01.flac", "Album", "BTS", "BTS"),
+            track(2, "BTS/Album/02.flac", "Album", "BTS", "RM (feat. eAeon)"),
+            track(3, "RM/Solo/01.flac", "Solo", "RM", "RM"),
+            track(4, "VA/Mix/01.flac", "Mix", "Various Artists", "BTS"),
+        ]);
+        let names: Vec<&str> = library.artists.iter().map(|a| a.name.as_str()).collect();
+        assert_eq!(names, ["BTS", "RM"]);
+        let rm = library.artists.iter().find(|a| a.name == "RM").unwrap();
+        assert_eq!(rm.appears_on, [2]);
+        assert_eq!(rm.albums.len(), 1);
+        assert_eq!(rm.albums[0].role, "credit");
     }
 
     #[test]

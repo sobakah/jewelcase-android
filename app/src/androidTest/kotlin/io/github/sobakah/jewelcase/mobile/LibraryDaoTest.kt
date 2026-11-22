@@ -6,6 +6,9 @@ import androidx.test.platform.app.InstrumentationRegistry
 import io.github.sobakah.jewelcase.mobile.library.db.AlbumArtistEntity
 import io.github.sobakah.jewelcase.mobile.library.db.AlbumEntity
 import io.github.sobakah.jewelcase.mobile.library.db.AlbumTrackEntity
+import io.github.sobakah.jewelcase.mobile.library.db.ArtistAlbumEntity
+import io.github.sobakah.jewelcase.mobile.library.db.ArtistEntity
+import io.github.sobakah.jewelcase.mobile.library.db.ArtistTrackEntity
 import io.github.sobakah.jewelcase.mobile.library.db.LibraryDatabase
 import io.github.sobakah.jewelcase.mobile.library.db.TrackEntity
 import kotlinx.coroutines.flow.first
@@ -47,7 +50,7 @@ class LibraryDaoTest {
     fun albumsAndArtists() = runBlocking {
         dao.upsertTracks(listOf(track(1, "b song"), track(2, "A song"), track(3, "c song")))
         assertEquals(listOf("K-Pop", "Pop"), dao.allTracks().first { it.id == 1L }.genres)
-        dao.replaceAlbums(
+        dao.replaceLibrary(
             listOf(
                 album("one", artist = "TXT"),
                 album("one-ver2", group = "one", artist = "TXT"),
@@ -64,7 +67,15 @@ class LibraryDaoTest {
                 AlbumArtistEntity("one-ver2", 0, "TXT"),
                 AlbumArtistEntity("two", 0, "txt"),
                 AlbumArtistEntity("mix", 0, "Various Artists")
-            )
+            ),
+            // As build_library makes them: one artist for both spellings, no compilation entry.
+            listOf(ArtistEntity("name:txt", "TXT", "txt")),
+            listOf(
+                ArtistAlbumEntity("name:txt", "one", "credit", 0),
+                ArtistAlbumEntity("name:txt", "one-ver2", "credit", 0),
+                ArtistAlbumEntity("name:txt", "two", "credit", 0)
+            ),
+            listOf(ArtistTrackEntity("name:txt", 3))
         )
         // Editions show once; the grid is by artist, then title.
         assertEquals(listOf("one", "two", "mix"), dao.albums().first().map { it.key })
@@ -72,7 +83,10 @@ class LibraryDaoTest {
         val artists = dao.artists().first()
         assertEquals(1, artists.size)
         assertEquals(2, artists.single().albumCount)
-        assertEquals(listOf("one", "two"), dao.artistAlbums("TXT").first().map { it.key }.sorted())
+        // Editions show once on the artist page too.
+        assertEquals(listOf("one", "two"), dao.artistAlbums("name:txt").first().map { it.album.key }.sorted())
+        assertEquals(listOf(3L), dao.artistAppearsOn("name:txt").first().map { it.id })
+        assertEquals("name:txt", dao.albumArtistKey("one").first())
         assertEquals("one", dao.albumTracks("one").first().single().albumKey)
     }
 }

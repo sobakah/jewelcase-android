@@ -53,6 +53,7 @@ class ScannerTest {
     private class FakeStore : LibraryStore {
         val tracks = mutableMapOf<Long, TrackEntity>()
         var albums: List<AlbumRows> = emptyList()
+        var library: LibraryRows? = null
         var regroups = 0
         private var nextId = 1L
 
@@ -80,8 +81,9 @@ class ScannerTest {
 
         override suspend fun allTracks() = tracks.values.toList()
 
-        override suspend fun replaceAlbums(albums: List<AlbumRows>) {
-            this.albums = albums
+        override suspend fun replaceLibrary(library: LibraryRows) {
+            this.library = library
+            albums = library.albums
             regroups++
         }
 
@@ -107,6 +109,9 @@ class ScannerTest {
         val album = store.albums.single { it.album.title == "Album" }
         assertEquals(listOf(1, 2), album.tracks.map { it.disc })
         assertEquals(listOf("Artist"), album.artists.map { it.name })
+        // Artists by Jewelcase's model: "Artist" and "B", each with their album.
+        assertEquals(listOf("Artist", "B"), store.library!!.artists.map { it.name })
+        assertEquals(2, store.library!!.artistAlbums.size)
     }
 
     @Test

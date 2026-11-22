@@ -44,7 +44,24 @@ class MigrationTest {
         }
     }
 
+    @Test
+    fun version2To3AddsTheArtists() {
+        helper.createDatabase(DB3, 2).use { db ->
+            db.execSQL("INSERT INTO queue_entry VALUES (0, 'local', 7, NULL, 'album:x')")
+        }
+        helper.runMigrationsAndValidate(DB3, 3, true).use { db ->
+            db.query("SELECT localTrackId FROM queue_entry").use {
+                it.moveToFirst()
+                assertEquals(7L, it.getLong(0))
+            }
+            db.execSQL("INSERT INTO artist VALUES ('name:a', 'A', 'a')")
+            db.execSQL("INSERT INTO artist_album VALUES ('name:a', 'k', 'credit', 0)")
+            db.execSQL("INSERT INTO artist_track VALUES ('name:a', 7)")
+        }
+    }
+
     private companion object {
         const val DB = "migration-test"
+        const val DB3 = "migration-test-3"
     }
 }

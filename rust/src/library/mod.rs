@@ -2,6 +2,7 @@
 
 use std::path::PathBuf;
 
+pub mod artists;
 pub mod flac;
 pub mod grouping;
 pub mod tags;
