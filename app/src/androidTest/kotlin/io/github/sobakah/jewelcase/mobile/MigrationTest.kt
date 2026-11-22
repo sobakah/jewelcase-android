@@ -158,6 +158,20 @@ class MigrationTest {
         }
     }
 
+    @Test
+    fun version7To8KeepsLrclibsAnswersAndAddsTheRomanization() {
+        helper.createDatabase(DB8, 7).use { db ->
+            db.execSQL("INSERT INTO online_lyrics VALUES ('spotify:track:x', 1, 1, '[00:01.00]夜', NULL, 0)")
+        }
+        helper.runMigrationsAndValidate(DB8, 8, true).use { db ->
+            db.query("SELECT synced, romanized, romanizationChecked FROM online_lyrics").use {
+                it.moveToFirst()
+                assertEquals("[00:01.00]夜", it.getString(0))
+                assertEquals(true, it.isNull(1) && it.isNull(2))
+            }
+        }
+    }
+
     private companion object {
         const val DB = "migration-test"
         const val DB3 = "migration-test-3"
@@ -165,5 +179,6 @@ class MigrationTest {
         const val DB5 = "migration-test-5"
         const val DB6 = "migration-test-6"
         const val DB7 = "migration-test-7"
+        const val DB8 = "migration-test-8"
     }
 }

@@ -20,7 +20,8 @@ matching in Rust, MusicBrainz ISRCs, the Playlists tab and playlist page with ba
 App Remote in `SpotifyRemote`), the hand-overs, the Spotify app's choices, Connect (one
 `/me/player` request; scope added, so older logins *Connect Again*), the Search tab. Phase 4:
 lyrics (Jewelcase's lyrics crate in `rust/src/lyrics/`, sidecars through SAF, LRCLIB with its
-cache, the player's lyrics view, Settings → Lyrics). DESIGN.md §9 has what's built and what's
+cache and a romanization from its other versions (`rust/src/romanization.rs`, the phone's own),
+the player's lyrics view, Settings → Lyrics). DESIGN.md §9 has what's built and what's
 open.
 
 Jewelcase's repository (`../jewelcase`) is the reference for behaviour: `CONCEPT.md` §5

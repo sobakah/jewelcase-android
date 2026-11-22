@@ -32,7 +32,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         MbIsrcEntity::class,
         OnlineLyricsEntity::class
     ],
-    version = 7,
+    version = 8,
     exportSchema = true,
     autoMigrations = [
         // 2: the play queue (new tables only).
@@ -46,7 +46,9 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         // 6: Spotify songs in the saved queue, with their details (new columns only).
         AutoMigration(from = 5, to = 6),
         // 7: LRCLIB's answers for Spotify songs (a new table only).
-        AutoMigration(from = 6, to = 7)
+        AutoMigration(from = 6, to = 7),
+        // 8: a romanization from LRCLIB's other versions (new columns only).
+        AutoMigration(from = 7, to = 8)
     ]
 )
 @TypeConverters(Converters::class)

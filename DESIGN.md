@@ -760,6 +760,18 @@ in the tags with romanization lines, a `.lrc` with a `.ja-Latn.lrc`) and a stand
 not yet on the phone. No romanization of its own (above). Not built: word-level highlighting
 (enhanced LRC; the word stamps are removed), a loading indicator.
 
+*As built (2026-11-22), romanizations from LRCLIB* *(the owner's wish: there's no lyrembed on
+the phone)*: when LRCLIB's lyrics for a Spotify song are in a non-Latin script without a
+romanization, one more request, once: `/api/search` (track and artist; LRCLIB holds every
+upload, at most 20 answers), 300 ms after the first, under the same pauses. Rust
+(`rust/src/romanization.rs`, the phone's own) picks the version that romanizes most lines,
+of a length within 3 s: a two-line version holding most of the same original lines replaces
+them; a romanized one is paired line by line (by order when both have as many lines, else by
+time within a second); at least 60 % of the lines needing one must get one. The chosen text is
+kept with the lyrics (`online_lyrics.romanized`, version 8); nothing found is asked again after
+30 days. Uploads under a romanized title ("Yoru ni Kakeru") aren't found by the original's
+title. Tried on the emulator with a stand-in.
+
 ## 9. Phases
 
 Each phase ends with something the owner can try on the phone, and a commit. These are

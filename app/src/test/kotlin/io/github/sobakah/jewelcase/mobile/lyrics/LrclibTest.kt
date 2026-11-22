@@ -6,6 +6,8 @@ import io.github.sobakah.jewelcase.mobile.library.db.OnlineLyricsEntity
 import java.net.InetSocketAddress
 import java.net.URLDecoder
 import kotlinx.coroutines.runBlocking
+import org.json.JSONArray
+import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -19,6 +21,11 @@ class LrclibTest {
     private val asked = mutableListOf<Map<String, String>>()
     private var userAgent: String? = null
     private var busy: Pair<Int, String?>? = null
+
+    /** `/api/search`'s answer (a JSON array), and what was searched for. */
+    private var versions = "[]"
+    private var searchBusy = false
+    private val searched = mutableListOf<Map<String, String>>()
 
     private val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
         createContext("/api/get") { exchange ->
@@ -34,6 +41,15 @@ class LrclibTest {
             interrupt?.second?.let { exchange.responseHeaders.add("Retry-After", it) }
             val bytes = (body ?: """{"code":404,"name":"TrackNotFound"}""").toByteArray()
             exchange.sendResponseHeaders(status, bytes.size.toLong())
+            exchange.responseBody.use { it.write(bytes) }
+        }
+        createContext("/api/search") { exchange ->
+            searched += exchange.requestURI.rawQuery.split('&').associate {
+                val (k, v) = it.split('=', limit = 2)
+                k to URLDecoder.decode(v, "UTF-8")
+            }
+            val bytes = versions.toByteArray()
+            exchange.sendResponseHeaders(if (searchBusy) 429 else 200, bytes.size.toLong())
             exchange.responseBody.use { it.write(bytes) }
         }
         start()
@@ -116,6 +132,65 @@ class LrclibTest {
         now += SpotifyLyrics.BUSY_PAUSE_MS - 1
         assertNull(ask("Other"))
         assertEquals(1, asked.size)
+    }
+
+    private fun record(synced: String, duration: Double = 273.5) =
+        JSONObject().put("syncedLyrics", synced).put("plainLyrics", "x").put("duration", duration)
+            .put("instrumental", false)
+
+    private fun lyricsJson(synced: String) =
+        JSONObject().put("syncedLyrics", synced).put("instrumental", false).toString()
+
+    private val korean = "[00:01.00]밤하늘의 별\n[00:04.00]작은 노래\n[00:08.00]다시 만나요"
+
+    @Test
+    fun nonLatinLyricsGetARomanizationFromAnotherVersionOnce() {
+        known["Wildflower|Indigo"] = lyricsJson(korean)
+        versions = JSONArray()
+            .put(record(korean))
+            .put(record("[00:01.20]bamhaneurui byeol\n[00:04.20]jageun norae\n[00:08.20]dasi mannayo"))
+            .toString()
+        val result = ask()
+        assertTrue(result.toString(), result is LyricsResult.Lyrics && result.lyrics.dual)
+        val lines = (result as LyricsResult.Lyrics).lyrics.lines
+        assertEquals("jageun norae", lines[1].secondary)
+        assertEquals(mapOf("track_name" to "Wildflower", "artist_name" to "RM"), searched.single())
+        // Kept with the lyrics: neither asked again.
+        assertEquals(result, ask())
+        assertEquals(1, asked.size)
+        assertEquals(1, searched.size)
+    }
+
+    @Test
+    fun noSearchForLatinLyricsAndNoFittingVersionIsKept() {
+        known["Wildflower|Indigo"] = lyricsJson("[00:01.00]Hello")
+        ask()
+        assertEquals(0, searched.size)
+
+        known["Other|Indigo"] = lyricsJson(korean)
+        versions = JSONArray().put(record("[00:01.00]another song entirely")).toString()
+        val result = ask("Other")
+        assertTrue(result is LyricsResult.Lyrics && !result.lyrics.dual)
+        ask("Other")
+        assertEquals(1, searched.size)
+        now += SpotifyLyrics.MISS_AGAIN_MS
+        ask("Other")
+        assertEquals(2, searched.size)
+    }
+
+    @Test
+    fun aBusySearchStillShowsTheLyrics() {
+        known["Wildflower|Indigo"] = lyricsJson(korean)
+        searchBusy = true
+        val result = ask()
+        assertTrue(result is LyricsResult.Lyrics && !result.lyrics.dual)
+        // Paused: the search isn't repeated at once, the lyrics still show.
+        assertTrue(ask() is LyricsResult.Lyrics)
+        assertEquals(1, searched.size)
+        searchBusy = false
+        now += SpotifyLyrics.BUSY_PAUSE_MS + 1
+        ask()
+        assertEquals(2, searched.size)
     }
 
     @Test

@@ -106,5 +106,9 @@ data class OnlineLyricsEntity(
     val found: Boolean,
     val synced: String?,
     val plain: String?,
-    val instrumental: Boolean
+    val instrumental: Boolean,
+    /** Another LRCLIB version's text that romanizes these lyrics (version 8). */
+    val romanized: String? = null,
+    /** When LRCLIB's other versions were looked through for a romanization (Unix ms). */
+    val romanizationChecked: Long? = null
 )

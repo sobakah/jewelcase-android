@@ -13,6 +13,7 @@ use lofty::file::FileType;
 pub mod library;
 pub mod lyrics;
 pub mod matching;
+pub mod romanization;
 
 use library::tags::{self, TrackTags};
 use library::{TrackRecord, artists, grouping};
@@ -445,6 +446,74 @@ pub fn online_lyrics(
     instrumental: bool,
 ) -> LyricsResult {
     lyrics::from_online(synced.as_deref(), plain.as_deref(), instrumental).into()
+}
+
+/// An LRCLIB record (`/api/search`), for [`pick_romanization`].
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct LrclibRecord {
+    pub synced: Option<String>,
+    pub plain: Option<String>,
+    pub duration_s: f64,
+    pub instrumental: bool,
+}
+
+fn online(synced: Option<&str>, plain: Option<&str>, instrumental: bool) -> Option<lyrics::Lyrics> {
+    match lyrics::from_online(synced, plain, instrumental) {
+        lyrics::LyricsState::Lyrics(l) => Some(l),
+        _ => None,
+    }
+}
+
+/// LRCLIB's lyrics are in a non-Latin script without a romanization: worth looking for one.
+#[uniffi::export]
+pub fn online_needs_romanization(
+    synced: Option<String>,
+    plain: Option<String>,
+    instrumental: bool,
+) -> bool {
+    online(synced.as_deref(), plain.as_deref(), instrumental)
+        .is_some_and(|l| l.needs_romanization())
+}
+
+/// Among other LRCLIB versions of the song, the text that romanizes these lyrics best, if any
+/// fits ([`romanization::pick`]).
+#[uniffi::export]
+pub fn pick_romanization(
+    synced: Option<String>,
+    plain: Option<String>,
+    instrumental: bool,
+    duration_s: f64,
+    records: Vec<LrclibRecord>,
+) -> Option<String> {
+    let lyrics = online(synced.as_deref(), plain.as_deref(), instrumental)?;
+    let records: Vec<romanization::Record> = records
+        .into_iter()
+        .map(|r| romanization::Record {
+            synced: r.synced,
+            plain: r.plain,
+            duration_s: r.duration_s,
+            instrumental: r.instrumental,
+        })
+        .collect();
+    romanization::pick(&lyrics, duration_s, &records)
+}
+
+/// LRCLIB's lyrics ([`online_lyrics`]) with the romanization [`pick_romanization`] found.
+#[uniffi::export]
+pub fn online_lyrics_romanized(
+    synced: Option<String>,
+    plain: Option<String>,
+    instrumental: bool,
+    romanized: Option<String>,
+) -> LyricsResult {
+    let state = lyrics::from_online(synced.as_deref(), plain.as_deref(), instrumental);
+    match (state, romanized) {
+        (lyrics::LyricsState::Lyrics(l), Some(other)) => {
+            let paired = romanization::with_romanization(&l, &other).unwrap_or(l);
+            lyrics::LyricsState::Lyrics(paired).into()
+        }
+        (state, _) => state.into(),
+    }
 }
 
 /// The folder a file's album lives in, below the music folder: its folder, or the parent of a
