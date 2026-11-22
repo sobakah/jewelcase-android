@@ -38,8 +38,8 @@ Spotify playlists with your own files. That gap is what this app is for.
   only.
 - Syncing music to the phone. How the files get there is the owner's business (§4.1); the app
   reads one folder.
-- Syncing state with the desktop app. Both read the same Spotify account, and each keeps its
-  own database.
+- Syncing state with the desktop app, for now. Both read the same Spotify account, and each
+  keeps its own database (a sync is in §11).
 - Other streaming services, the Play Store, tablets and foldables (it must not *break* on
   them, §7.8, but it isn't designed for them).
 
@@ -618,7 +618,18 @@ error states, accessibility pass, release signing, the first release (§10).
 - Crossfade between local songs.
 - A home screen widget, and Android Auto (Media3 makes the library browsable there).
 - Romanization with ICU (§8).
-- MusicBrainz ISRCs for better matching.
+- MusicBrainz ISRCs for better matching (phase 0: only 35 of 410 songs on the phone carry an
+  ISRC). Jewelcase already has them in its database (`mb_isrc`, CONCEPT.md §9.5), never in the
+  files. Two ways *(the owner's idea, 2026-11-22; undecided)*:
+  - **Into the files**, by a family program that writes files (lyrembed, which already embeds
+    into existing files, or cdport for new rips; Jewelcase itself never writes music files).
+    Every player then has them, and the phone only reads. A change in those repositories.
+  - **Looked up here**, as Jewelcase does: one MusicBrainz request per album, by the
+    `MUSICBRAINZ_ALBUMID` the rips carry (the copied `tags.rs` reads it).
+- **Syncing with the desktop Jewelcase** *(the owner's idea, 2026-11-22)*: bring both to the
+  same state: match decisions, MusicBrainz ISRCs, play counts, LRCLIB lyrics, perhaps the
+  queue. Not designed. Note for any design: Android 17 blocks local network access for apps
+  targeting 37 unless permitted (§2), and nothing may be written into the music folder.
 - A shared Rust crate with Jewelcase instead of copies (§3.2).
 
 ## 12. Risks and open questions
