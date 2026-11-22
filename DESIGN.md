@@ -973,6 +973,10 @@ ms after typing stops, each query once while the app runs, Jewelcase's rule), ma
 the library: a sure match plays from the file and isn't listed twice. Albums and artists open
 in the Search tab's own pages. The playlist page queues the songs shown, library and Spotify;
 a tap plays from that row. Tried on the owner's phone (2026-11-22), as described in §6.1.
+Later the same day, as on the desktop: **Recent Searches** for an empty field (the last five,
+newest first, once each, at least two characters; a search counts once a result is played or
+opened, or Search is pressed on the keyboard; *Clear*), and the player's lyrics view stays open
+or closed across restarts (Jewelcase's `lyrics-pane-open`).
 
 **Phase 4: lyrics**: local sources, dual-line, the layout setting, LRCLIB, synced following
 for both players, tap to seek.

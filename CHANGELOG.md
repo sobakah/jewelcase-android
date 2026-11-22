@@ -8,6 +8,8 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
 
 ### Added
 
+- **Recent Searches**: an empty search field lists your last five searches.
+- The player remembers whether the lyrics were open, also after a restart.
 - **Shuffle Whole Albums** (Settings → Playback): shuffle plays albums in random order, each
   from start to end, as on the desktop.
 - **App Icon** (Settings → Appearance): the nine discs of the desktop's app icons, as on the

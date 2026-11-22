@@ -26,6 +26,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SearchBarDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -74,6 +75,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
+import kotlinx.coroutines.launch
 
 /** Spotify's part of a search. */
 sealed interface SpotifyResults {
@@ -94,6 +96,18 @@ class SearchViewModel(application: Application) : AndroidViewModel(application) 
     private val dao = container.library.dao
 
     val query = MutableStateFlow("")
+    val recent: StateFlow<List<String>> =
+        container.settings.recentSearches.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    /** The query was used (a result opened or played, or Search pressed): a recent search. */
+    fun used() {
+        val q = query.value
+        viewModelScope.launch { container.settings.rememberSearch(q) }
+    }
+
+    fun clearRecent() {
+        viewModelScope.launch { container.settings.clearRecentSearches() }
+    }
     private val trimmed = query.map { it.trim() }.distinctUntilChanged()
 
     val songs: StateFlow<List<SongChoiceRow>> = trimmed
@@ -152,6 +166,7 @@ fun SearchScreen(open: (PageKey) -> Unit) {
     val albums by viewModel.albums.collectAsStateWithLifecycle()
     val artists by viewModel.artists.collectAsStateWithLifecycle()
     val spotify by viewModel.spotify.collectAsStateWithLifecycle()
+    val recent by viewModel.recent.collectAsStateWithLifecycle()
     val player = LocalPlayer.current
     val context = LocalContext.current
     val focus = LocalFocusManager.current
@@ -165,7 +180,10 @@ fun SearchScreen(open: (PageKey) -> Unit) {
             SearchBarDefaults.InputField(
                 query = query,
                 onQueryChange = { viewModel.query.value = it },
-                onSearch = { focus.clearFocus() },
+                onSearch = {
+                    focus.clearFocus()
+                    viewModel.used()
+                },
                 expanded = false,
                 onExpandedChange = {},
                 placeholder = { Text(stringResource(R.string.search_hint)) },
@@ -181,6 +199,10 @@ fun SearchScreen(open: (PageKey) -> Unit) {
                 }
             )
         }
+        if (query.isBlank() && recent.isNotEmpty()) {
+            RecentSearches(recent, onChoose = { viewModel.query.value = it }, onClear = viewModel::clearRecent)
+            return@Column
+        }
         if (query.isBlank()) {
             EmptyState(
                 icon = painterResource(R.drawable.ic_search),
@@ -190,6 +212,10 @@ fun SearchScreen(open: (PageKey) -> Unit) {
             return@Column
         }
         val origin = "search"
+        val openUsed: (PageKey) -> Unit = { page ->
+            viewModel.used()
+            open(page)
+        }
         LazyColumn(Modifier.fillMaxSize()) {
             if (songs.isNotEmpty()) {
                 item { Heading(R.string.search_songs) }
@@ -201,7 +227,10 @@ fun SearchScreen(open: (PageKey) -> Unit) {
                         imageUrl = null,
                         durationMs = song.durationMs,
                         stream = false,
-                        onClick = { player.play(listOf(song.id), origin = origin) },
+                        onClick = {
+                            viewModel.used()
+                            player.play(listOf(song.id), origin = origin)
+                        },
                         menu = {
                             SongMenu(
                                 SongRef(song.title.orEmpty(), trackId = song.id, artist = song.artist),
@@ -220,14 +249,14 @@ fun SearchScreen(open: (PageKey) -> Unit) {
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         items(albums, key = { it.key }) { album ->
-                            Box(Modifier.width(140.dp)) { AlbumTile(album, open) }
+                            Box(Modifier.width(140.dp)) { AlbumTile(album, openUsed) }
                         }
                     }
                 }
             }
             if (artists.isNotEmpty()) {
                 item { Heading(R.string.search_artists) }
-                items(artists, key = { "artist:${it.key}" }) { ArtistItem(it, open) }
+                items(artists, key = { "artist:${it.key}" }) { ArtistItem(it, openUsed) }
             }
             if (songs.isEmpty() && albums.isEmpty() && artists.isEmpty()) {
                 item { Note(stringResource(R.string.search_nothing)) }
@@ -274,7 +303,12 @@ fun SearchScreen(open: (PageKey) -> Unit) {
                             imageUrl = song.imageUrl,
                             durationMs = song.durationMs,
                             stream = result.libraryTrackId == null,
-                            onClick = { queueSong?.let { player.playSongs(listOf(it), origin = origin) } },
+                            onClick = {
+                                queueSong?.let {
+                                    viewModel.used()
+                                    player.playSongs(listOf(it), origin = origin)
+                                }
+                            },
                             menu = {
                                 SongMenu(
                                     SongRef(
@@ -339,4 +373,30 @@ private fun ResultRow(
             }
         }
     ) { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+}
+
+/** An empty field: the last searches (Jewelcase's *Recent Searches*), tap to search again. */
+@Composable
+private fun RecentSearches(recent: List<String>, onChoose: (String) -> Unit, onClear: () -> Unit) {
+    LazyColumn(Modifier.fillMaxSize()) {
+        item {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp)
+            ) {
+                Text(
+                    stringResource(R.string.search_recent),
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.weight(1f)
+                )
+                TextButton(onClick = onClear) { Text(stringResource(R.string.search_recent_clear)) }
+            }
+        }
+        items(recent, key = { it }) { query ->
+            ListItem(
+                leadingContent = { Icon(painterResource(R.drawable.ic_search), contentDescription = null) },
+                modifier = Modifier.clickable { onChoose(query) }
+            ) { Text(query, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        }
+    }
 }

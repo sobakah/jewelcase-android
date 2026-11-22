@@ -42,6 +42,7 @@ import io.github.sobakah.jewelcase.mobile.ui.player.LocalPlayer
 import io.github.sobakah.jewelcase.mobile.ui.player.MiniPlayer
 import io.github.sobakah.jewelcase.mobile.ui.settings.SettingsScreen
 import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.launch
 
 /** The navigation bar's destinations (DESIGN.md §7.2). */
 enum class Destination(
@@ -82,7 +83,8 @@ fun JewelcaseApp() {
     val playerState by player.state.collectAsStateWithLifecycle()
     var current by rememberSaveable { mutableStateOf(Destination.Playlists) }
     var playerOpen by rememberSaveable { mutableStateOf(false) }
-    var lyricsOpen by rememberSaveable { mutableStateOf(false) }
+    // Kept across restarts (Jewelcase's lyrics-pane-open).
+    val lyricsOpen by container.settings.lyricsOpen.collectAsStateWithLifecycle(false)
     var settingsOpen by rememberSaveable { mutableStateOf(false) }
     // A page asked for from outside the tab (the player's menu): the tab's PageNav opens it.
     var pageAsked by remember { mutableStateOf<PageKey?>(null) }
@@ -205,7 +207,7 @@ fun JewelcaseApp() {
                         player,
                         onClose = { playerOpen = false },
                         lyricsOpen = lyricsOpen,
-                        onLyricsOpen = { lyricsOpen = it }
+                        onLyricsOpen = { open -> scope.launch { container.settings.setLyricsOpen(open) } }
                     )
                 }
             }

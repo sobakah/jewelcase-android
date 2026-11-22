@@ -49,6 +49,31 @@ class Settings(private val context: Context) {
         context.dataStore.edit { it[SHUFFLE_ALBUMS] = on }
     }
 
+    /** The last searches used, newest first (Jewelcase's `recent-searches`). */
+    val recentSearches: Flow<List<String>> =
+        context.dataStore.data.map { prefs ->
+            prefs[RECENT_SEARCHES]?.split('\n')?.filter { it.isNotEmpty() }.orEmpty()
+        }
+
+    /** A search that was used (a result opened or played, or Search pressed): first in the list. */
+    suspend fun rememberSearch(query: String) {
+        context.dataStore.edit { prefs ->
+            val recent = prefs[RECENT_SEARCHES]?.split('\n')?.filter { it.isNotEmpty() }.orEmpty()
+            prefs[RECENT_SEARCHES] = withRecentSearch(recent, query).joinToString("\n")
+        }
+    }
+
+    suspend fun clearRecentSearches() {
+        context.dataStore.edit { it.remove(RECENT_SEARCHES) }
+    }
+
+    /** Whether the player shows the lyrics, kept across restarts (Jewelcase's `lyrics-pane-open`). */
+    val lyricsOpen: Flow<Boolean> = context.dataStore.data.map { it[LYRICS_OPEN] ?: false }
+
+    suspend fun setLyricsOpen(open: Boolean) {
+        context.dataStore.edit { it[LYRICS_OPEN] = open }
+    }
+
     /** Restore the queue at start, paused where it was (on by default). */
     val restoreQueue: Flow<Boolean> = context.dataStore.data.map { it[RESTORE_QUEUE] ?: true }
 
@@ -220,6 +245,8 @@ class Settings(private val context: Context) {
         val REPLAY_GAIN = stringPreferencesKey("replay_gain")
         val RESTORE_QUEUE = booleanPreferencesKey("restore_queue")
         val SHUFFLE_ALBUMS = booleanPreferencesKey("shuffle_albums")
+        val RECENT_SEARCHES = stringPreferencesKey("recent_searches")
+        val LYRICS_OPEN = booleanPreferencesKey("lyrics_open")
         val SPOTIFY_USER_ID = stringPreferencesKey("spotify_user_id")
         val SPOTIFY_USER_NAME = stringPreferencesKey("spotify_user_name")
         val SPOTIFY_LAST_SYNC = longPreferencesKey("spotify_last_sync")
@@ -240,4 +267,17 @@ enum class LyricsLayout(val key: String) {
     companion object {
         fun fromKey(key: String?) = entries.firstOrNull { it.key == key } ?: OriginalTop
     }
+}
+
+/** How many searches *Recent Searches* keeps (Jewelcase's). */
+const val RECENT_SEARCHES = 5
+
+/**
+ * [recent] with [query] first: trimmed, once (case aside), at most [RECENT_SEARCHES]; a query
+ * shorter than two characters isn't kept (Jewelcase's `remember`).
+ */
+fun withRecentSearch(recent: List<String>, query: String): List<String> {
+    val q = query.trim().replace('\n', ' ')
+    if (q.codePointCount(0, q.length) < 2) return recent
+    return (listOf(q) + recent.filter { !it.equals(q, ignoreCase = true) }).take(RECENT_SEARCHES)
 }

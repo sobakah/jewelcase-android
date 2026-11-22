@@ -322,10 +322,10 @@ release.
 ## Open items
 
 - Now (the owner, 2026-11-22): desktop features 1–9. Done: Spotify's saved albums and
-  followed artists, sorting, more in the menus, others' playlists folded, the app icons, shuffle whole albums.
-  Open: artist pictures, search and sort in a playlist,
-  recent searches and the lyrics kept open; then the mini player expanding into the full
-  player, with the shape-morphing play button. Later: DESIGN.md §11.
+  followed artists, sorting, more in the menus, others' playlists folded, the app icons,
+  shuffle whole albums, recent searches and the lyrics kept open. Open: artist pictures,
+  search and sort in a playlist; then the mini player expanding into the full player, with
+  the shape-morphing play button. Later: DESIGN.md §11.
 - Phase 5 (DESIGN.md §9): the rest of the polish (DESIGN.md §7.1, *As built*, Not built). No
   GitHub repository or release until the owner asks; a signed release build is the owner's
   call (DESIGN.md §10). Not tried in phase 3: the gaps in milliseconds (they sounded clean).
