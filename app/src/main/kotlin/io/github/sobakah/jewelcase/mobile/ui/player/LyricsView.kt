@@ -46,6 +46,7 @@ import io.github.sobakah.jewelcase.mobile.lyrics.LyricsRequest
 import io.github.sobakah.jewelcase.mobile.lyrics.activeLine
 import io.github.sobakah.jewelcase.mobile.playback.PlayerConnection
 import io.github.sobakah.jewelcase.mobile.settings.LyricsLayout
+import io.github.sobakah.jewelcase.mobile.ui.components.DelayedLoadingIndicator
 import kotlinx.coroutines.delay
 
 /** What the lyrics view knows: still looking, or the answer (`null`: nothing to show). */
@@ -75,7 +76,7 @@ fun LyricsView(song: PlayerConnection.Song, positionMs: Long, onSeek: (Long) -> 
     }
     Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         when (val state = loaded) {
-            Loaded.Looking -> Unit
+            Loaded.Looking -> DelayedLoadingIndicator()
 
             is Loaded.Done -> when (val result = state.found?.result) {
                 is LyricsResult.Lyrics -> Lines(result.lyrics, state.found.autoRomanized, positionMs, layout, onSeek)

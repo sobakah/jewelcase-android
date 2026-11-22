@@ -8,6 +8,10 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
 
 ### Added
 
+- **The player takes its colours from the cover**, changing smoothly from song to song.
+- The seek bar waves while a song plays; a floating toolbar holds Lyrics, the queue and
+  **Output** (Android's switcher for headphones, speakers and casting).
+- Settings → About → **Licences**.
 - **Lyrics** in the player: synced lines that follow the song, the current one large; tap a
   line to go there. Lyrics come from your files (tags, `.lrc` and `.txt` files), with the
   romanization line under (or over) the original where the lyrics have one. Spotify songs get

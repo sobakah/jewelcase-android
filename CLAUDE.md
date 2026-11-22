@@ -8,8 +8,9 @@ decision). Kotlin, Jetpack Compose with Material 3 Expressive, Media3, Room; a R
 (UniFFI) with code copied from Jewelcase for tags, matching and lyrics. User docs:
 [README.md](README.md); the design and its reasons: [DESIGN.md](DESIGN.md).
 
-**State (2026-11-22): phases 0 to 4 done and tried on the phone. Next: phase 5 (polish,
-release).** Phase 0: the toolchain and three
+**State (2026-11-22): phases 0 to 4 done and tried on the phone; phase 5's polish under way
+(cover colours, wavy seek bar, toolbar, licences). No public release: the app stays an APK
+(the owner, 2026-11-22).** Phase 0: the toolchain and three
 spikes (tags through UniFFI, the PKCE login, App Remote; the App Remote spike's code is in git
 history, its `EndDetector` stays for phase 3). Phase 1: the library (kept folder, incremental
 scan into Room, Jewelcase's album and artist model in Rust), its screens, Settings, and the
@@ -317,8 +318,9 @@ release.
 
 ## Open items
 
-- Phase 5 (DESIGN.md §9): polish and the first release. Not tried in phase 3: the gaps in
-  milliseconds (they sounded clean).
+- Phase 5 (DESIGN.md §9): the rest of the polish (DESIGN.md §7.1, *As built*, Not built). No
+  GitHub repository or release until the owner asks; a signed release build is the owner's
+  call (DESIGN.md §10). Not tried in phase 3: the gaps in milliseconds (they sounded clean).
 - No artist aliases on the phone (lyrembed's list): spelling differences make matches
   *Likely* only. A desktop sync (DESIGN.md §11) could bring the list.
 - The hand-over on Spotify's "speed 0" (1 s before the stated end) sounded clean with one

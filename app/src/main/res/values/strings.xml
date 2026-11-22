@@ -28,6 +28,7 @@
     <string name="player_playing_on">Playing on %1$s</string>
     <string name="player_play_on_this_phone">Play on This Phone</string>
     <string name="player_lyrics">Lyrics</string>
+    <string name="player_output">Output</string>
 
     <!-- Lyrics (DESIGN.md §8); the source labels are Jewelcase's -->
     <string name="lyrics_source_in_the_file">In the File</string>
@@ -63,6 +64,24 @@
     <string name="settings_restore_queue_body">Paused where it was</string>
     <string name="settings_about">About</string>
     <string name="settings_version">Version</string>
+    <string name="settings_licences">Licences</string>
+    <string name="settings_licences_body">Jewelcase Mobile and what it\'s built from</string>
+    <!-- Names and licences (DESIGN.md §7.3, About; §7.6, the Spotify SDK's terms). -->
+    <string-array name="licences" translatable="false">
+        <item>Jewelcase Mobile, with code from Jewelcase — GPL-3.0-or-later</item>
+        <item>Spotify App Remote SDK — Apache-2.0; its use is subject to the Spotify Developer Terms</item>
+        <item>Android Jetpack: Compose, Material 3, Media3, Room, DataStore, Navigation — Apache-2.0</item>
+        <item>Kotlin and kotlinx.coroutines — Apache-2.0</item>
+        <item>Coil — Apache-2.0</item>
+        <item>MaterialKolor (Material Color Utilities) — Apache-2.0</item>
+        <item>Gson, OkHttp — Apache-2.0</item>
+        <item>JNA — Apache-2.0 or LGPL-2.1-or-later</item>
+        <item>UniFFI — MPL-2.0</item>
+        <item>lofty, thiserror, unicode-script — MIT or Apache-2.0; tracing — MIT</item>
+        <item>Material Symbols — Apache-2.0</item>
+        <item>The Spotify icon (Simple Icons) — CC0-1.0, Spotify\'s trademark</item>
+        <item>ISRCs from MusicBrainz — CC0-1.0; lyrics from LRCLIB (lrclib.net)</item>
+    </string-array>
     <string name="settings_close">Close</string>
 
     <!-- Navigation bar -->

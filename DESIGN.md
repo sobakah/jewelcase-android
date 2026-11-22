@@ -585,6 +585,22 @@ without an opt-in. Still experimental per the 1.5.0 notes: `LoadingIndicator` an
 `MaterialShapes`. Icons are Material Symbols (Rounded) as vector drawables in `res/drawable`,
 not the old `material-icons-extended`.
 
+*As built (phase 5, 2026-11-22):* the **player's colours from the cover**: MaterialKolor
+5.0.1 (Material Color Utilities in Kotlin, Apache 2.0), `PaletteStyle.Content` seeded with the
+cover's theme colour from a 112 px copy loaded through Coil, in `DynamicMaterialExpressiveTheme`
+(animated between songs; the last colour stays until the next is known; `@OptIn` expressive);
+`SchemeExpressive` not tried, Content looked right on the demo covers. The **seek bar** is a
+`Slider` with its own track: a wave for the played part while playing (3 dp high, 30 dp long,
+a 2 s period), flattening when paused, standing still with *Remove animations*; Material3
+1.5's `LinearWavyProgressIndicator` can't be dragged. A **floating toolbar**
+(`HorizontalFloatingToolbar`, `@OptIn` expressive) with Lyrics, Queue and the system's output
+switcher (`MediaRouter2.showSystemOutputSwitcher`), each with a tooltip. Haptics on play/pause
+(`ToggleOn`/`ToggleOff`). The loading indicator shows only after 0.4 s (`DelayedLoadingIndicator`:
+lyrics, Search, Playlists). The adaptive icon already had its monochrome layer. Checked at 200 %
+font size on the emulator (Library, album page, player, Settings): everything wraps or ends in
+an ellipsis. Not built: the container transform from the mini player, `MaterialShapes` for the
+play button, a tick when the seek bar crosses lyric lines, ⋮ in the player; TalkBack not tried.
+
 Follow m3.material.io and the Compose Material3 components as they are when building.
 Component names below describe the *role*; if a newer component fills it better, use that.
 
@@ -926,6 +942,11 @@ error states, accessibility pass, release signing, the first release (§10).
   outside the repository (path in `CLAUDE.local.md`); its SHA-1 is registered with Spotify
   (§5.2). An update check like Jewelcase's banner could come later (tags on GitHub releases);
   sideloaded updates install over the old APK when signed with the same key.
+
+*Decided (the owner, 2026-11-22):* **no public release for now**; the app stays an APK built
+here and installed on the phone over adb: no GitHub repository, tags or GitHub releases until
+the owner asks. A signed release build (the key in `CLAUDE.local.md`'s place, its SHA-1 with
+Spotify) is the owner's call too; until then the phone runs the debug build.
 
 ## 11. Later, perhaps
 

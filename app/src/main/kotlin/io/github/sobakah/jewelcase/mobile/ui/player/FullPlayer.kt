@@ -1,5 +1,6 @@
 package io.github.sobakah.jewelcase.mobile.ui.player
 
+import android.media.MediaRouter2
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -14,19 +15,24 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledIconButton
-import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalFloatingToolbar
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
+import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.ToggleButton
+import androidx.compose.material3.TooltipAnchorPosition
+import androidx.compose.material3.TooltipBox
+import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.rememberSliderState
+import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -36,6 +42,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -67,84 +76,125 @@ fun FullPlayer(
     // While the thumb is dragged, the bar shows where it is, not where the song is.
     var dragging by remember { mutableStateOf<Float?>(null) }
 
-    Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxSize().testTag("full_player")) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 24.dp)
-        ) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onClose) {
-                    Icon(painterResource(R.drawable.ic_keyboard_arrow_down), stringResource(R.string.player_close))
-                }
-                Text(
-                    stringResource(R.string.player_now_playing),
-                    style = MaterialTheme.typography.labelLarge,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.weight(1f)
-                )
-                Spacer(Modifier.size(48.dp))
-            }
-            if (lyricsOpen) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)
-                ) {
-                    Cover(song.coverKey, RoundedCornerShape(12.dp), Modifier.size(64.dp), imageUrl = song.imageUrl)
-                    Column(Modifier.weight(1f)) { TitleAndArtist(song) }
-                }
-                LyricsView(song, state.positionMs, onSeek = player::seekTo, modifier = Modifier.weight(1f))
-            } else {
-                Spacer(Modifier.weight(1f))
-                Cover(
-                    song.coverKey,
-                    RoundedCornerShape(28.dp),
-                    Modifier.widthIn(max = 400.dp).fillMaxWidth().aspectRatio(1f),
-                    imageUrl = song.imageUrl
-                )
-                Spacer(Modifier.weight(1f))
-                TitleAndArtist(song)
-            }
-            PlayerNotes(state, song, onPlayOnThisPhone = player::playOnThisPhone)
-            val duration = state.durationMs.coerceAtLeast(1)
-            val fraction = dragging ?: (state.positionMs.toFloat() / duration).coerceIn(0f, 1f)
-            val slider = rememberSliderState()
-            if (dragging == null) slider.value = fraction
-            Slider(
-                state = slider,
-                onValueChange = {
-                    dragging = it
-                    slider.value = it
-                },
-                onValueChangeFinished = {
-                    dragging?.let { player.seekTo((it * duration).toLong()) }
-                    dragging = null
-                },
-                modifier = Modifier.fillMaxWidth().padding(top = 16.dp)
-            )
-            Row(Modifier.fillMaxWidth()) {
-                val shownMs = (fraction * duration).toLong()
-                Text(formatDuration(shownMs), style = MaterialTheme.typography.labelMedium)
-                Spacer(Modifier.weight(1f))
-                Text("−" + formatDuration(state.durationMs - shownMs), style = MaterialTheme.typography.labelMedium)
-            }
-            Controls(state, player)
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.padding(vertical = 16.dp)
+    CoverTheme(song.coverKey, song.imageUrl) {
+        Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxSize().testTag("full_player")) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 24.dp)
             ) {
-                ToggleButton(checked = lyricsOpen, onCheckedChange = onLyricsOpen) {
-                    Icon(painterResource(R.drawable.ic_lyrics), contentDescription = null)
-                    Text(stringResource(R.string.player_lyrics), modifier = Modifier.padding(start = 8.dp))
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = onClose) {
+                        Icon(painterResource(R.drawable.ic_keyboard_arrow_down), stringResource(R.string.player_close))
+                    }
+                    Text(
+                        stringResource(R.string.player_now_playing),
+                        style = MaterialTheme.typography.labelLarge,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Spacer(Modifier.size(48.dp))
                 }
-                FilledTonalButton(onClick = { queueOpen = true }) {
-                    Icon(painterResource(R.drawable.ic_queue_music), contentDescription = null)
-                    Text(stringResource(R.string.player_queue), modifier = Modifier.padding(start = 8.dp))
+                if (lyricsOpen) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)
+                    ) {
+                        Cover(song.coverKey, RoundedCornerShape(12.dp), Modifier.size(64.dp), imageUrl = song.imageUrl)
+                        Column(Modifier.weight(1f)) { TitleAndArtist(song) }
+                    }
+                    LyricsView(song, state.positionMs, onSeek = player::seekTo, modifier = Modifier.weight(1f))
+                } else {
+                    Spacer(Modifier.weight(1f))
+                    Cover(
+                        song.coverKey,
+                        RoundedCornerShape(28.dp),
+                        Modifier.widthIn(max = 400.dp).fillMaxWidth().aspectRatio(1f),
+                        imageUrl = song.imageUrl
+                    )
+                    Spacer(Modifier.weight(1f))
+                    TitleAndArtist(song)
                 }
+                PlayerNotes(state, song, onPlayOnThisPhone = player::playOnThisPhone)
+                val duration = state.durationMs.coerceAtLeast(1)
+                val fraction = dragging ?: (state.positionMs.toFloat() / duration).coerceIn(0f, 1f)
+                val slider = rememberSliderState()
+                if (dragging == null) slider.value = fraction
+                WavySeekBar(
+                    state = slider,
+                    playing = state.isPlaying,
+                    onValueChange = {
+                        dragging = it
+                        slider.value = it
+                    },
+                    onValueChangeFinished = {
+                        dragging?.let { player.seekTo((it * duration).toLong()) }
+                        dragging = null
+                    },
+                    modifier = Modifier.fillMaxWidth().padding(top = 16.dp)
+                )
+                Row(Modifier.fillMaxWidth()) {
+                    val shownMs = (fraction * duration).toLong()
+                    Text(formatDuration(shownMs), style = MaterialTheme.typography.labelMedium)
+                    Spacer(Modifier.weight(1f))
+                    Text("−" + formatDuration(state.durationMs - shownMs), style = MaterialTheme.typography.labelMedium)
+                }
+                Controls(state, player)
+                PlayerToolbar(
+                    lyricsOpen = lyricsOpen,
+                    onLyricsOpen = onLyricsOpen,
+                    onQueue = { queueOpen = true },
+                    modifier = Modifier.padding(vertical = 16.dp)
+                )
+            }
+        }
+        if (queueOpen) QueueSheet(state, player, onDismiss = { queueOpen = false })
+    }
+}
+
+/**
+ * The player's floating toolbar (DESIGN.md §7.3): Lyrics (on or off), the queue, and the
+ * system's output switcher (`MediaRouter2.showSystemOutputSwitcher`, API 34). Icons with
+ * tooltips: none of the three is a common symbol. `HorizontalFloatingToolbar` is
+ * `ExperimentalMaterial3ExpressiveApi` in Material3 1.5.
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalMaterial3Api::class)
+@Composable
+private fun PlayerToolbar(
+    lyricsOpen: Boolean,
+    onLyricsOpen: (Boolean) -> Unit,
+    onQueue: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    HorizontalFloatingToolbar(expanded = true, modifier = modifier) {
+        WithTooltip(R.string.player_lyrics) {
+            IconToggleButton(checked = lyricsOpen, onCheckedChange = onLyricsOpen) {
+                Icon(painterResource(R.drawable.ic_lyrics), stringResource(R.string.player_lyrics))
+            }
+        }
+        WithTooltip(R.string.player_queue) {
+            IconButton(onClick = onQueue) {
+                Icon(painterResource(R.drawable.ic_queue_music), stringResource(R.string.player_queue))
+            }
+        }
+        WithTooltip(R.string.player_output) {
+            IconButton(onClick = { MediaRouter2.getInstance(context).showSystemOutputSwitcher() }) {
+                Icon(painterResource(R.drawable.ic_media_output), stringResource(R.string.player_output))
             }
         }
     }
-    if (queueOpen) QueueSheet(state, player, onDismiss = { queueOpen = false })
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun WithTooltip(label: Int, content: @Composable () -> Unit) {
+    TooltipBox(
+        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
+        tooltip = { PlainTooltip { Text(stringResource(label)) } },
+        state = rememberTooltipState(),
+        content = content
+    )
 }
 
 @Composable
@@ -224,8 +274,14 @@ private fun Controls(state: PlayerConnection.State, player: PlayerConnection) {
         IconButton(onClick = { player.previous() }, modifier = Modifier.size(56.dp)) {
             Icon(painterResource(R.drawable.ic_skip_previous), stringResource(R.string.player_previous))
         }
+        val haptics = LocalHapticFeedback.current
         FilledIconButton(
-            onClick = player::playPause,
+            onClick = {
+                haptics.performHapticFeedback(
+                    if (state.showsPause) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn
+                )
+                player.playPause()
+            },
             shapes = IconButtonDefaults.shapes(),
             modifier = Modifier.size(80.dp)
         ) {

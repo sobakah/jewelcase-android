@@ -7,6 +7,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -39,6 +40,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
@@ -119,6 +121,7 @@ fun SettingsScreen(onClose: () -> Unit, viewModel: SettingsViewModel = viewModel
     val scope = rememberCoroutineScope()
     var choosingGain by rememberSaveable { mutableStateOf(false) }
     var choosingLayout by rememberSaveable { mutableStateOf(false) }
+    var showingLicences by rememberSaveable { mutableStateOf(false) }
     val lyricsLayout by viewModel.lyricsLayout.collectAsStateWithLifecycle()
     val lyricsLrclib by viewModel.lyricsLrclib.collectAsStateWithLifecycle()
     val lyricsRomanize by viewModel.lyricsRomanize.collectAsStateWithLifecycle()
@@ -239,6 +242,10 @@ fun SettingsScreen(onClose: () -> Unit, viewModel: SettingsViewModel = viewModel
 
                 Section(R.string.settings_about)
                 ListItem(supportingContent = { Text(version) }) { Text(stringResource(R.string.settings_version)) }
+                ListItem(
+                    supportingContent = { Text(stringResource(R.string.settings_licences_body)) },
+                    modifier = Modifier.clickable { showingLicences = true }
+                ) { Text(stringResource(R.string.settings_licences)) }
             }
         }
     }
@@ -266,6 +273,26 @@ fun SettingsScreen(onClose: () -> Unit, viewModel: SettingsViewModel = viewModel
                 choosingGain = false
             },
             onDismiss = { choosingGain = false }
+        )
+    }
+
+    if (showingLicences) {
+        AlertDialog(
+            onDismissRequest = { showingLicences = false },
+            title = { Text(stringResource(R.string.settings_licences)) },
+            text = {
+                Column(
+                    Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    stringArrayResource(R.array.licences).forEach {
+                        Text(it, style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showingLicences = false }) { Text(stringResource(R.string.settings_close)) }
+            }
         )
     }
 
