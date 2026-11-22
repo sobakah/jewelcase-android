@@ -1,0 +1,6 @@
+[bindings.kotlin]
+package_name = "io.github.sobakah.jewelcase.mobile.core"
+cdylib_name = "jewelcase_mobile_core"
+# The Android cleaner (API 33+); minSdk is 35.
+android = true
+android_cleaner = true

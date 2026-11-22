@@ -1,7 +1,7 @@
 # Jewelcase Mobile: Design
 
-Status: **planning** (2026-11-22). Nothing is built yet. This document is the plan a session
-starts from; decisions marked *(decided)* were made with the owner, the others are proposals
+Status: **phase 0** (2026-11-22): the toolchain, an empty app and the tag spike are built;
+the App Remote and login spikes are open (§9). This document is the plan a session starts from; decisions marked *(decided)* were made with the owner, the others are proposals
 and can still change. When something is built, the matching section gets an *As built* note,
 the way Jewelcase's CONCEPT.md does.
 
@@ -66,6 +66,11 @@ release notes for which expressive components are stable. Some were promoted in 
 anything still marked `@ExperimentalMaterial3ExpressiveApi` is fine to use but should be noted.
 Also read the Media3 release notes and the Spotify `android-sdk` releases. Use current stable
 versions. Don't copy version numbers from this document; it names none on purpose.
+
+*As built (2026-11-22):* AGP 9.5.2 on Gradle 9.9.2 (run on Java 25), Kotlin 2.4.21 (AGP 9's
+built-in Kotlin; only the Compose compiler plugin is applied), Compose BOM 2026.11.01 with
+Material3 1.5.0. **compileSdk is 37.2**: Compose 1.13 refuses anything below 37.1. targetSdk
+stays 37. The versions live in `gradle/libs.versions.toml`, read from the Maven repositories.
 
 Android 17 behaviour for apps targeting 37 that matters here: local network access is blocked
 by default (irrelevant; nothing local is used except a debug stand-in server on 127.0.0.1, see
@@ -138,6 +143,16 @@ fn parse_online_lyrics(synced: Option<String>, plain: Option<String>) -> LyricsS
 
 The sidecar files are read in Kotlin (they come through the Storage Access Framework) and
 passed in as strings, so the Rust side never needs paths.
+
+*As built (phase 0, 2026-11-22):* the crate is `rust/` (`jewelcase-mobile-core`, UniFFI
+0.32, lofty 0.25 as in Jewelcase). Gradle builds it: `cargoNdk<Variant>` runs cargo-ndk
+(NDK r30) for arm64-v8a and, in debug builds, x86_64, and `uniffiBindings` generates the Kotlin
+bindings (package `io.github.sobakah.jewelcase.mobile.core`) from a host build in UniFFI's
+library mode. Both land in `app/build/generated/`, nothing generated is committed. JNA comes as
+its `.aar`. So far only `read_tags` exists: `tags.rs` and `flac.rs` are copied, changed only to
+read a `File` instead of a path (`rust/UPSTREAM.md`). The descriptor is `dup`ed, so the caller
+keeps and closes its own. UniFFI note: an error variant can't have a field called `message`
+(it collides with the Kotlin exception's).
 
 **Cost:** the build needs rustup with the Android targets (`aarch64-linux-android`, and
 `x86_64-linux-android` for the emulator), the NDK, `cargo-ndk` and `uniffi-bindgen`. Fedora's
@@ -366,6 +381,12 @@ cost requests from the account's allowance, so they're a fallback only.
   following the back gesture). A themed (monochrome) app icon layer.
 - Haptics: a tick on play/pause, on the seek bar crossing lyric lines, and on reordering.
 
+*As built (phase 0):* in Material3 1.5.0, `MaterialExpressiveTheme`, `MotionScheme.expressive()`,
+`ShortNavigationBar`, the emphasized type styles and `LinearWavyProgressIndicator` compile
+without an opt-in. Still experimental per the 1.5.0 notes: `LoadingIndicator` and
+`MaterialShapes`. Icons are Material Symbols (Rounded) as vector drawables in `res/drawable`,
+not the old `material-icons-extended`.
+
 Follow m3.material.io and the Compose Material3 components as they are when building.
 Component names below describe the *role*; if a newer component fills it better, use that.
 
@@ -518,6 +539,24 @@ anything (CLAUDE.md, Working rules).
 5. **Login spike**: PKCE in a Custom Tab against the owner's client ID with the custom-scheme
    redirect.
 
+*As built (2026-11-22):*
+1. Done, except an API 35 emulator image (not now, the owner's choice): platform 37.2, NDK r30
+   and build tools from Android Studio; rustup's toolchain apart from Fedora's (`tools/env.sh`).
+2. Done on the emulator (API 37): `MaterialExpressiveTheme` with dynamic colour, edge to edge,
+   the short navigation bar with the three destinations and their empty states. Not yet on the
+   phone.
+3. Open: needs the phone and the owner.
+4. Done. `read_tags` through UniFFI reads the ISRC from FLAC `ISRC`, the M4A `xid ` atom and MP3
+   `TSRC`, and the lyrics from `LYRICS`, `©lyr` and `USLT`, on the emulator too
+   (`ReadTagsTest`). The Library tab holds the spike for now: *Choose Music Folder* (the picker
+   opens in Music), then a walk with `DocumentsContract` and `read_tags` on every file. **700
+   generated songs** (`tools/make-test-media.py --copies 700`, in 70 album folders) on the API
+   37 emulator: listing 0.7 s, reading the tags 2.8 s (4 ms a file; how that splits between
+   opening the document and lofty is unmeasured). Unoptimized Rust took 6.7 s, so the Rust
+   dependencies are optimized in debug builds too. The phone is untested; the incremental scan
+   (§4.2) reads only new and changed files anyway.
+5. Open: needs the owner's client ID and the Spotify dashboard (R3).
+
 **Phase 1: local library and player**: folder choice, scan, Room, Library tab (albums,
 artists, songs), album and artist screens, `PlaybackService` with ExoPlayer, mini and full
 player, queue, ReplayGain, queue restore, the media notification.
@@ -578,7 +617,7 @@ error states, accessibility pass, release signing, the first release (§10).
 | R1 | Does App Remote still work, for this client ID, in Development Mode, in 2026? Can a song's end be told reliably? | Phase 0 spike. If not: the Web API player fallback (§6.1), or Spotify songs open in the Spotify app |
 | R2 | Gaps at hand-over, two media notifications, audio focus races | Spike, then measure in phase 3 |
 | R3 | Does Spotify still accept a custom-scheme redirect, and an Android package on an existing (desktop) client ID? | Spotify dashboard, phase 0 |
-| R4 | Rust toolchain for Android on Fedora (rustup isn't installed) | Phase 0; fallback Kotlin (§3.2) |
+| R4 | Rust toolchain for Android on Fedora | **Settled**: rustup apart from Fedora's rust, cargo-ndk and the NDK build the library from Gradle; it runs on the emulator (§3.2, §9) |
 | R5 | The account's request allowance shared with the desktop | Few requests by design (§5.1); count them in the log as Jewelcase does |
 | Q1 | How does the music get onto the phone? | **Answered**: copied into the phone's Music folder (§4.1) |
 | Q2 | German translation from the start? | **Answered**: not at first (§7.7) |

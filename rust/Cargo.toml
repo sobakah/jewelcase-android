@@ -1,0 +1,37 @@
+[package]
+name = "jewelcase-mobile-core"
+description = "Jewelcase Mobile's shared core: tags, matching and lyrics, copied from Jewelcase (UPSTREAM.md)"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+license = "GPL-3.0-or-later"
+publish = false
+
+[lib]
+# cdylib for the app (through cargo-ndk), lib for the tests and uniffi-bindgen.
+crate-type = ["cdylib", "lib"]
+name = "jewelcase_mobile_core"
+
+[[bin]]
+# Generates the Kotlin bindings from the built library: cargo run --features bindgen --bin uniffi-bindgen
+name = "uniffi-bindgen"
+path = "src/bin/uniffi-bindgen.rs"
+required-features = ["bindgen"]
+
+[features]
+bindgen = ["uniffi/cli"]
+
+[dependencies]
+lofty = "0.25"
+thiserror = "2"
+uniffi = "0.32"
+
+[profile.release]
+lto = "thin"
+# Smaller .so: the panic message machinery is all a panic leaves behind.
+strip = "debuginfo"
+
+# Tag reading in unoptimized lofty takes over twice as long (700 files on the emulator:
+# 6.7 s against 2.8 s); keep debug builds usable.
+[profile.dev.package."*"]
+opt-level = 3

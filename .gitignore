@@ -17,9 +17,5 @@ rust/target/
 *.keystore
 keystore.properties
 
-# Generated bindings and native libraries
-app/src/main/jniLibs/
-app/src/main/java/uniffi/
-
 # The owner's setup
 CLAUDE.local.md

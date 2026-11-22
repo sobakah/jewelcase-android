@@ -7,7 +7,7 @@ romanized lines included.
 It is the phone counterpart of [Jewelcase](https://github.com/sobakah/jewelcase), the GNOME
 music player, made for Android in Google's Material design. It is not a copy of the desktop app.
 
-**Status:** in planning. There is nothing to install yet. The design is in
+**Status:** early development. There is nothing to install yet. The design is in
 [DESIGN.md](DESIGN.md).
 
 ## What it will do

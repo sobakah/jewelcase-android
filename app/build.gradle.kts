@@ -1,0 +1,207 @@
+import com.android.build.api.variant.Variant
+import javax.inject.Inject
+
+plugins {
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.ktlint)
+}
+
+// The version lives here and only here. versionCode is derived from it: 1.2.3 → 10203.
+val appVersion = "0.1.0"
+val appVersionCode = appVersion.split(".").map(String::toInt).let { (major, minor, patch) ->
+    major * 10_000 + minor * 100 + patch
+}
+
+android {
+    namespace = "io.github.sobakah.jewelcase.mobile"
+    // 37.2: Compose 1.13 needs at least 37.1.
+    compileSdk {
+        version = release(37) { minorApiLevel = 2 }
+    }
+    // The NDK cargo-ndk builds the Rust library with, and AGP strips it with.
+    ndkVersion = "30.0.16248370"
+
+    defaultConfig {
+        applicationId = "io.github.sobakah.jewelcase.mobile"
+        minSdk = 35
+        targetSdk = 37
+        versionCode = appVersionCode
+        versionName = appVersion
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    buildTypes {
+        debug {
+            // Its own data, so it can sit next to a release build.
+            applicationIdSuffix = ".debug"
+            versionNameSuffix = "-debug"
+            // The phone and the emulator (matches the ABIs cargoNdk builds).
+            ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
+        }
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            ndk { abiFilters += listOf("arm64-v8a") }
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+        }
+    }
+
+    lint {
+        // Release builds are arm64 only: the app is for the owner's phone, not ChromeOS (DESIGN.md §1.2).
+        disable += "ChromeOsAbiSupport"
+    }
+
+    buildFeatures {
+        compose = true
+    }
+
+    sourceSets {
+        // The Rust tests' generated media, for ReadTagsTest.
+        getByName("androidTest").assets.directories.add("../rust/tests/data")
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+}
+
+ktlint {
+    version = libs.versions.ktlint.get()
+    filter {
+        exclude { it.file.path.contains("/build/generated/") }
+    }
+}
+
+// The Rust library (rust/, DESIGN.md §3.2). cargo comes from rustup's toolchain: source
+// tools/env.sh first (Fedora's cargo has no Android targets and no cargo-ndk).
+
+/** The crate's sources, as task inputs (not its target/ folder). */
+val rustSources = rootProject.fileTree("rust") {
+    include("Cargo.toml", "Cargo.lock", "uniffi.toml", "rust-toolchain.toml", "src/**")
+}
+
+/** Builds the crate for Android with cargo-ndk: <outputDir>/<abi>/libjewelcase_mobile_core.so. */
+abstract class CargoNdkTask : DefaultTask() {
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val sources: ConfigurableFileCollection
+
+    @get:Internal
+    abstract val crateDir: DirectoryProperty
+
+    @get:Internal
+    abstract val ndkDir: DirectoryProperty
+
+    @get:Input
+    abstract val abis: ListProperty<String>
+
+    @get:Input
+    abstract val release: Property<Boolean>
+
+    @get:OutputDirectory
+    abstract val outputDir: DirectoryProperty
+
+    @get:Inject
+    abstract val exec: ExecOperations
+
+    @TaskAction
+    fun build() {
+        val out = outputDir.get().asFile
+        out.deleteRecursively()
+        exec.exec {
+            workingDir = crateDir.get().asFile
+            environment("ANDROID_NDK_HOME", ndkDir.get().asFile.path)
+            commandLine(
+                buildList {
+                    addAll(listOf("cargo", "ndk", "--platform", "35", "-o", out.path))
+                    abis.get().forEach { addAll(listOf("-t", it)) }
+                    addAll(listOf("build", "--lib", "--locked"))
+                    if (release.get()) add("--release")
+                }
+            )
+        }
+    }
+}
+
+/** Generates the Kotlin bindings from a host build of the crate (UniFFI's library mode). */
+abstract class UniffiBindingsTask : DefaultTask() {
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val sources: ConfigurableFileCollection
+
+    @get:Internal
+    abstract val crateDir: DirectoryProperty
+
+    @get:OutputDirectory
+    abstract val outputDir: DirectoryProperty
+
+    @get:Inject
+    abstract val exec: ExecOperations
+
+    @TaskAction
+    fun generate() {
+        val crate = crateDir.get().asFile
+        val out = outputDir.get().asFile
+        out.deleteRecursively()
+        exec.exec {
+            workingDir = crate
+            commandLine("cargo", "build", "--lib", "--locked")
+        }
+        exec.exec {
+            workingDir = crate
+            commandLine(
+                "cargo", "run", "--quiet", "--locked", "--features", "bindgen", "--bin", "uniffi-bindgen", "--",
+                "generate", "--library", "target/debug/libjewelcase_mobile_core.so",
+                "--language", "kotlin", "--no-format", "--out-dir", out.path
+            )
+        }
+    }
+}
+
+val uniffiBindings = tasks.register<UniffiBindingsTask>("uniffiBindings") {
+    sources.from(rustSources)
+    crateDir = rootProject.layout.projectDirectory.dir("rust")
+    outputDir = layout.buildDirectory.dir("generated/uniffi")
+}
+
+androidComponents {
+    onVariants { variant: Variant ->
+        val release = variant.buildType == "release"
+        val name = variant.name.replaceFirstChar(Char::uppercase)
+        val cargoNdk = tasks.register<CargoNdkTask>("cargoNdk$name") {
+            sources.from(rustSources)
+            crateDir = rootProject.layout.projectDirectory.dir("rust")
+            ndkDir = androidComponents.sdkComponents.ndkDirectory
+            // The phone is arm64; debug builds also run on the x86_64 emulator.
+            abis = if (release) listOf("arm64-v8a") else listOf("arm64-v8a", "x86_64")
+            this.release = release
+            outputDir = layout.buildDirectory.dir("generated/rustJniLibs/${variant.name}")
+        }
+        variant.sources.jniLibs?.addGeneratedSourceDirectory(cargoNdk, CargoNdkTask::outputDir)
+        variant.sources.kotlin?.addGeneratedSourceDirectory(uniffiBindings, UniffiBindingsTask::outputDir)
+    }
+}
+
+dependencies {
+    implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.lifecycle.runtime.compose)
+    implementation(libs.androidx.lifecycle.viewmodel.compose)
+    implementation(platform(libs.compose.bom))
+    implementation(libs.compose.ui)
+    implementation(libs.compose.material3)
+    implementation(libs.compose.ui.tooling.preview)
+    // UniFFI's Kotlin bindings call the Rust library through JNA (its Android build: the .aar).
+    implementation(libs.jna) { artifact { type = "aar" } }
+    debugImplementation(libs.compose.ui.tooling)
+
+    testImplementation(libs.junit)
+
+    androidTestImplementation(platform(libs.compose.bom))
+    androidTestImplementation(libs.compose.ui.test.junit4)
+    androidTestImplementation(libs.androidx.test.ext.junit)
+    androidTestImplementation(libs.androidx.test.runner)
+    debugImplementation(libs.compose.ui.test.manifest)
+}

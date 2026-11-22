@@ -8,9 +8,11 @@ decision). Kotlin, Jetpack Compose with Material 3 Expressive, Media3, Room; a R
 (UniFFI) with code copied from Jewelcase for tags, matching and lyrics. User docs:
 [README.md](README.md); the design and its reasons: [DESIGN.md](DESIGN.md).
 
-**State (2026-11-22): planning only.** Nothing is built; Android Studio, the SDK and the Rust
-toolchain are installed, the NDK not yet (`CLAUDE.local.md`). Start at
-DESIGN.md §9, phase 0.
+**State (2026-11-22): phase 0 under way.** Built: the toolchain, an empty Compose app (theme,
+navigation bar, empty states) and the tag spike (Rust `read_tags` through UniFFI; the Library
+tab scans a chosen folder and shows counts and times). Open in phase 0: the App Remote spike
+and the login spike, both with the owner (phone, Spotify dashboard). DESIGN.md §9 has the
+results so far.
 
 Jewelcase's repository (`../jewelcase`) is the reference for behaviour: `CONCEPT.md` §5
 (lyrics), §9.5–9.7 (Spotify playlists, matching, Soloist hand-over), and the code named in
@@ -116,15 +118,19 @@ Terms used in all seven:
 
 ## Layout
 
-Planned (DESIGN.md §3); bring this up to date when it exists:
-
 ```
-app/        the Android app (Kotlin): ui/, playback/, library/, spotify/, matching/, lyrics/,
-            settings/; app/libs/ holds the Spotify App Remote .aar (not on Maven)
-rust/       jewelcase-mobile-core: tags (lofty), matching, lyrics; UniFFI bindings;
-            UPSTREAM.md names the Jewelcase commit each copied file came from
-docs/       spike notes and measurements
-tools/      env.sh and env.fish: the build environment (rustup's toolchain, SDK, Java 25)
+app/        the Android app (Kotlin, src/main/kotlin/io/github/sobakah/jewelcase/mobile/):
+            ui/ (theme/, components/, library/), library/ (MusicFolder: the SAF walk and
+            read_tags); planned: playback/, spotify/, matching/, lyrics/, settings/;
+            app/libs/ will hold the Spotify App Remote .aar (not on Maven)
+            build.gradle.kts also builds the Rust part: cargoNdk<Variant> (.so files) and
+            uniffiBindings (Kotlin), both into app/build/generated/, nothing committed
+rust/       jewelcase-mobile-core: so far tags (lofty, copied tags.rs and flac.rs); planned:
+            matching, lyrics. lib.rs is the UniFFI front; UPSTREAM.md names the Jewelcase commit
+            each copied file came from and the differences. tests/data: generated media
+docs/       research notes
+tools/      env.sh and env.fish: the build environment (rustup's toolchain, SDK, Java 25);
+            make-test-media.py: generated test media (ffmpeg, mutagen)
 gradle/     version catalogue (libs.versions.toml), wrapper
 ```
 
@@ -137,19 +143,27 @@ gradle/     version catalogue (libs.versions.toml), wrapper
 
 ## Commands
 
-None work yet. Every build shell first sources the environment (rustup's toolchain is not on the
-login PATH, so the other projects keep Fedora's cargo):
+Every build shell first sources the environment (rustup's toolchain is not on the login PATH,
+so the other projects keep Fedora's cargo; without it Gradle's Rust tasks fail):
 
 ```sh
 . tools/env.sh                   # fish: source tools/env.fish
 ./gradlew assembleDebug          # debug APK (builds the Rust library through cargo-ndk)
-./gradlew test                   # JVM unit tests
-./gradlew connectedDebugAndroidTest   # instrumented tests on a running emulator
-./gradlew lint ktlintCheck       # Android lint, Kotlin style
+./gradlew test                   # JVM unit tests (none yet)
+./gradlew lint ktlintCheck       # Android lint, Kotlin style (ktlintFormat fixes the style)
 (cd rust && cargo test && cargo fmt --check && cargo clippy --all-targets -- -D warnings)
+
+# The emulator (headless; the AVD is Medium_Phone_API_37.0), then the instrumented tests:
+~/Android/Sdk/emulator/emulator -avd Medium_Phone_API_37.0 -no-window -no-audio -no-snapshot-save &
+ANDROID_SERIAL=emulator-5554 ./gradlew connectedDebugAndroidTest
+adb -s emulator-5554 install -r app/build/outputs/apk/debug/app-debug.apk
+
+tools/make-test-media.py rust/tests/data          # regenerate the test files
+tools/make-test-media.py --copies 700 <scratchpad>/lib   # a library for timing scans
 ```
 
-Write the real ones here once phase 0 has set them up, with what to run before committing.
+**Before committing:** the Rust line, `./gradlew assembleDebug test lint ktlintCheck`, and
+`connectedDebugAndroidTest` when the app's code changed.
 
 ## Rules that must not break
 
@@ -226,10 +240,25 @@ release.
   (`tools/env.sh`; details in `CLAUDE.local.md`). Don't add rustup's cargo to the login PATH.
 - Fedora's default Java is 27; Gradle and the Android Gradle Plugin may not run on it.
   `tools/env.sh` sets `JAVA_HOME` to Java 25; check the AGP compatibility table.
+- **compileSdk is 37.2** (`compileSdk { version = release(37) { minorApiLevel = 2 } }`):
+  Compose 1.13 refuses 37.0. A newer Compose BOM may ask for a newer minor platform: the
+  owner installs it in Android Studio (SDK Manager).
+- In the version catalogue a name that is a prefix of another (`ktlint`, `ktlint-gradle`)
+  turns into a group, and `libs.versions.ktlint` stops being a value: hence `ktlintPlugin`.
+- UniFFI: an error variant's field can't be called `message` (the Kotlin exception has one).
+  Bindings are generated from a host build (library mode); the Android `.so` files are built
+  separately by cargo-ndk, for arm64-v8a and (debug) x86_64.
+- The Rust dependencies are optimized in debug builds too (`rust/Cargo.toml`): lofty
+  unoptimized more than doubles the scan.
 - R128 gain tags are ignored when ReplayGain tags exist (some of the owner's cyanrip rips have
   R128 tags 10 dB too high). Some M4A files stop decoding partway on the desktop too: check the
   file before calling it a bug here.
 
 ## Open items
 
-- Everything: DESIGN.md §9 (phases) and §12 (risks and questions for the owner).
+- Phase 0: the App Remote spike (phone, owner), the login spike (client ID, dashboard: R3),
+  and installing the empty app on the phone (with the owner). DESIGN.md §9.
+- The Library tab's spike screen is replaced by the real library in phase 1.
+- A release build has not run yet (R8 with JNA's keep rules is untested at runtime: the
+  emulator is x86_64 and release builds are arm64 only).
+- DESIGN.md §12 (risks and questions for the owner).
