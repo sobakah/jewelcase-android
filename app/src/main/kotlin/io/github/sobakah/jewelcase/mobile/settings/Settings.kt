@@ -143,7 +143,37 @@ class Settings(private val context: Context) {
         context.dataStore.edit { it[LYRICS_ROMANIZE] = on }
     }
 
+    /** The saved albums' first page when they were last read ([io.github.sobakah.jewelcase.mobile.spotify.SpotifyShelves]). */
+    val savedAlbumsSignature: Flow<String?> = context.dataStore.data.map { it[SAVED_ALBUMS_SIGNATURE] }
+
+    suspend fun setSavedAlbumsSignature(signature: String?) {
+        context.dataStore.edit {
+            if (signature ==
+                null
+            ) {
+                it.remove(SAVED_ALBUMS_SIGNATURE)
+            } else {
+                it[SAVED_ALBUMS_SIGNATURE] = signature
+            }
+        }
+    }
+
+    /** The shelves at the end of Albums and Artists are open (Jewelcase's `show-spotify-albums`, `-artists`: closed). */
+    val showSpotifyAlbums: Flow<Boolean> = context.dataStore.data.map { it[SHOW_SPOTIFY_ALBUMS] ?: false }
+    val showSpotifyArtists: Flow<Boolean> = context.dataStore.data.map { it[SHOW_SPOTIFY_ARTISTS] ?: false }
+
+    suspend fun setShowSpotifyAlbums(on: Boolean) {
+        context.dataStore.edit { it[SHOW_SPOTIFY_ALBUMS] = on }
+    }
+
+    suspend fun setShowSpotifyArtists(on: Boolean) {
+        context.dataStore.edit { it[SHOW_SPOTIFY_ARTISTS] = on }
+    }
+
     private companion object {
+        val SAVED_ALBUMS_SIGNATURE = stringPreferencesKey("saved_albums_signature")
+        val SHOW_SPOTIFY_ALBUMS = booleanPreferencesKey("show_spotify_albums")
+        val SHOW_SPOTIFY_ARTISTS = booleanPreferencesKey("show_spotify_artists")
         val LYRICS_ROMANIZE = booleanPreferencesKey("lyrics_romanize")
         val LYRICS_LAYOUT = stringPreferencesKey("lyrics_layout")
         val LYRICS_LRCLIB = booleanPreferencesKey("lyrics_lrclib")

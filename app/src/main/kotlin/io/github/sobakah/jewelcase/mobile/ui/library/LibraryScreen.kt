@@ -16,7 +16,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
@@ -63,6 +65,8 @@ import io.github.sobakah.jewelcase.mobile.ui.components.EmptyState
 import io.github.sobakah.jewelcase.mobile.ui.components.formatDuration
 import io.github.sobakah.jewelcase.mobile.ui.covers.Cover
 import io.github.sobakah.jewelcase.mobile.ui.player.LocalPlayer
+import io.github.sobakah.jewelcase.mobile.ui.spotify.followedArtistsShelf
+import io.github.sobakah.jewelcase.mobile.ui.spotify.savedAlbumsShelf
 
 /** The phone's shared Music folder, where the picker opens (DESIGN.md §4.1). */
 private val musicFolderUri = DocumentsContract.buildDocumentUri(
@@ -119,8 +123,22 @@ fun LibraryScreen(open: (PageKey) -> Unit, openSettings: () -> Unit, viewModel: 
         }
         Box(Modifier.weight(1f)) {
             when (view) {
-                0 -> AlbumGrid(viewModel.albums.collectAsStateWithLifecycle().value, open)
-                else -> ArtistList(viewModel.artists.collectAsStateWithLifecycle().value, open)
+                0 -> {
+                    val saved by viewModel.savedAlbums.collectAsStateWithLifecycle()
+                    val shown by viewModel.showSpotifyAlbums.collectAsStateWithLifecycle()
+                    AlbumGrid(viewModel.albums.collectAsStateWithLifecycle().value, open) {
+                        savedAlbumsShelf(saved, shown, viewModel::toggleSpotifyAlbums, open)
+                    }
+                }
+
+                else -> {
+                    val followed by viewModel.followedArtists.collectAsStateWithLifecycle()
+                    val shown by viewModel.showSpotifyArtists.collectAsStateWithLifecycle()
+                    val needsPermission by viewModel.needsFollowPermission.collectAsStateWithLifecycle()
+                    ArtistList(viewModel.artists.collectAsStateWithLifecycle().value, open) {
+                        followedArtistsShelf(followed, needsPermission, shown, viewModel::toggleSpotifyArtists, open)
+                    }
+                }
             }
         }
         // At the bottom, above the player, where the thumb is (the owner's choice).
@@ -185,7 +203,13 @@ private fun ViewSwitcher(selected: Int, onSelect: (Int) -> Unit) {
 }
 
 @Composable
-fun AlbumGrid(albums: List<AlbumEntity>?, open: (PageKey) -> Unit, modifier: Modifier = Modifier) {
+fun AlbumGrid(
+    albums: List<AlbumEntity>?,
+    open: (PageKey) -> Unit,
+    modifier: Modifier = Modifier,
+    /** What follows the library's albums (Spotify's saved albums, CONCEPT.md §9.8). */
+    after: LazyGridScope.() -> Unit = {}
+) {
     if (albums == null) return
     if (albums.isEmpty()) {
         EmptyHint(stringResource(R.string.library_no_albums))
@@ -199,23 +223,29 @@ fun AlbumGrid(albums: List<AlbumEntity>?, open: (PageKey) -> Unit, modifier: Mod
         modifier = modifier.fillMaxSize()
     ) {
         items(albums, key = { it.key }) { album -> AlbumTile(album, open) }
+        after()
     }
 }
 
 /** An album in a grid: cover, title, artist; opens the album page. */
 @Composable
-fun AlbumTile(album: AlbumEntity, open: (PageKey) -> Unit) {
-    Column(Modifier.clickable { open(PageKey.AlbumPage(album.key)) }) {
-        Cover(album.coverKey, CoverShape, Modifier.fillMaxWidth().aspectRatio(1f))
+fun AlbumTile(album: AlbumEntity, open: (PageKey) -> Unit) =
+    AlbumTile(album.coverKey, null, album.title, album.artistCredit) { open(PageKey.AlbumPage(album.key)) }
+
+/** The album tile's look, the same for the library's albums and Spotify's. */
+@Composable
+fun AlbumTile(coverKey: String?, imageUrl: String?, title: String, subtitle: String, onClick: () -> Unit) {
+    Column(Modifier.clickable(onClick = onClick)) {
+        Cover(coverKey, CoverShape, Modifier.fillMaxWidth().aspectRatio(1f), imageUrl = imageUrl)
         Text(
-            album.title,
+            title,
             style = MaterialTheme.typography.titleSmall,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(top = 8.dp)
         )
         Text(
-            album.artistCredit,
+            subtitle,
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
@@ -225,7 +255,7 @@ fun AlbumTile(album: AlbumEntity, open: (PageKey) -> Unit) {
 }
 
 @Composable
-private fun ArtistList(artists: List<ArtistRow>?, open: (PageKey) -> Unit) {
+private fun ArtistList(artists: List<ArtistRow>?, open: (PageKey) -> Unit, after: LazyListScope.() -> Unit = {}) {
     if (artists == null) return
     if (artists.isEmpty()) {
         EmptyHint(stringResource(R.string.library_no_artists))
@@ -233,26 +263,33 @@ private fun ArtistList(artists: List<ArtistRow>?, open: (PageKey) -> Unit) {
     }
     LazyColumn(Modifier.fillMaxSize()) {
         items(artists, key = { it.key }) { artist -> ArtistItem(artist, open) }
+        after()
     }
 }
 
 /** An artist in a list: the name and how many albums; opens the artist page. */
 @Composable
-fun ArtistItem(artist: ArtistRow, open: (PageKey) -> Unit) {
+fun ArtistItem(artist: ArtistRow, open: (PageKey) -> Unit) = ArtistItem(
+    artist.name,
+    pluralStringResource(R.plurals.library_album_count, artist.albumCount, artist.albumCount),
+    imageUrl = null
+) { open(PageKey.ArtistPage(artist.key)) }
+
+/** The artist row's look, the same for the library's artists and Spotify's. */
+@Composable
+fun ArtistItem(name: String, details: String?, imageUrl: String?, onClick: () -> Unit) {
     ListItem(
-        supportingContent = {
-            Text(pluralStringResource(R.plurals.library_album_count, artist.albumCount, artist.albumCount))
-        },
+        supportingContent = details?.let { { Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis) } },
         leadingContent = {
             Box(
                 Modifier.size(48.dp),
                 contentAlignment = Alignment.Center
             ) {
-                Cover(null, CircleShape, Modifier.size(48.dp))
+                Cover(null, CircleShape, Modifier.size(48.dp), imageUrl = imageUrl, placeholder = R.drawable.ic_person)
             }
         },
-        modifier = Modifier.clickable { open(PageKey.ArtistPage(artist.key)) }
-    ) { Text(artist.name) }
+        modifier = Modifier.clickable(onClick = onClick)
+    ) { Text(name) }
 }
 
 @Composable

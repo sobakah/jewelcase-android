@@ -126,13 +126,20 @@ class SpotifyAuth(
         /** Which device Spotify plays on (DESIGN.md §6.1); added in phase 3, so older logins lack it. */
         const val PLAYBACK_STATE = "user-read-playback-state"
 
+        /** The followed artists (CONCEPT.md §9.8); added after phase 5. */
+        const val FOLLOW_READ = "user-follow-read"
+
+        /** Scopes added since the first logins: a login without one of them offers *Connect Again*. */
+        val ADDED = listOf(PLAYBACK_STATE, FOLLOW_READ)
+
         /** Read only until playlist editing is designed (DESIGN.md §11); App Remote's own. */
         val SCOPES = listOf(
             "playlist-read-private",
             "playlist-read-collaborative",
             "user-library-read",
             "app-remote-control",
-            PLAYBACK_STATE
+            PLAYBACK_STATE,
+            FOLLOW_READ
         )
 
         private fun form(vararg pairs: Pair<String, String>) =

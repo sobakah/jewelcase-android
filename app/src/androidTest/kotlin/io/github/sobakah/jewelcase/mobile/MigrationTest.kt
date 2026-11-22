@@ -172,6 +172,27 @@ class MigrationTest {
         }
     }
 
+    @Test
+    fun version8To9AddsSpotifysAlbumsAndArtists() {
+        helper.createDatabase(DB9, 8).use { db ->
+            db.execSQL("INSERT INTO online_lyrics VALUES ('spotify:track:x', 1, 1, NULL, 'Hi', 0, NULL, NULL)")
+        }
+        helper.runMigrationsAndValidate(DB9, 9, true).use { db ->
+            db.execSQL(
+                "INSERT INTO spotify_album (id, name, artists, artistIds, year, albumType, trackCount, imageUrl, " +
+                    "largeImageUrl, upc, savedPosition) VALUES ('a', 'A', 'X', 'x', 2024, 'album', 10, NULL, NULL, NULL, 0)"
+            )
+            db.query("SELECT inLibrary FROM spotify_album").use {
+                it.moveToFirst()
+                assertEquals(0, it.getInt(0))
+            }
+            db.execSQL(
+                "INSERT INTO spotify_artist (id, name, imageUrl, genres, followedPosition) VALUES ('x', 'X', NULL, '', 0)"
+            )
+            db.execSQL("INSERT INTO spotify_artist_release VALUES ('x', 0, 'a')")
+        }
+    }
+
     private companion object {
         const val DB = "migration-test"
         const val DB3 = "migration-test-3"
@@ -180,5 +201,6 @@ class MigrationTest {
         const val DB6 = "migration-test-6"
         const val DB7 = "migration-test-7"
         const val DB8 = "migration-test-8"
+        const val DB9 = "migration-test-9"
     }
 }

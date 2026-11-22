@@ -34,7 +34,7 @@ Spotify playlists with your own files. That gap is what this app is for.
 
 ### 1.2 Not in scope (for now)
 
-- Rebuilding the desktop: no artist pages with discographies, no new-releases feed, no smart
+- Rebuilding the desktop: no new-releases feed (later, low priority), no smart
   shuffle or song analysis, no visualizer, no companion tools (cdport, lyrembed, tag editors).
 - **Writing music files**: never, as in the whole family. Lyrics, tags and covers are read
   only.
@@ -276,7 +276,8 @@ From Spotify's February and March 2026 changes for Development Mode apps (blog p
 - Saving moved to `PUT`/`DELETE /me/library` with URIs.
 - **The request allowance is the account's, not the client ID's** (Jewelcase measured this
   on 2026-11-20). The phone and the desktop draw on the same allowance, so keep requests few:
-  re-read a playlist only when its `snapshot_id` changed, and never fetch discographies.
+  re-read a playlist only when its `snapshot_id` changed, and an artist's releases only as the
+  desktop does (§5.3, *As built*: one page when the page opens, kept a week).
 
 Nothing found says App Remote changed in 2026. It is the most important thing to verify
 (§9, phase 0).
@@ -339,6 +340,24 @@ by kind in the log after every sync (`JcSpotify`). A rate limit, the network or 
 ends a sync; what was read stays. Both 2026 shapes (`items`/`item` and `tracks`/`track`) are
 read, relinked songs keep the playlist's URI. Matching runs after the sync (the matcher takes
 tens of milliseconds for the stand-in's songs against 707 files).
+
+*As built (2026-11-22), Spotify's albums and artists* *(the owner's choice: as on the desktop,
+CONCEPT.md §9.8, discographies included)*: `spotify/SpotifyShelves`. With each sync, after the
+playlists: the saved albums (`/me/albums`) only when their first page changed (the total, the
+newest), the followed artists (`/me/following`, by cursor; scope `user-follow-read`, added, so
+older logins get *Connect Again*; a 403 is no error). Saved albums the library has are left
+out (Jewelcase's `same_album` in Rust: barcode, else artists and title, else artists, year,
+song count and a word of the title), again after each scan; followed artists whose name is a
+library artist's too. Room version 9: `spotify_album`, `spotify_artist`,
+`spotify_artist_release`. In the Library: *Saved on Spotify (N)* after the albums and
+*Followed on Spotify (N)* after the artists, folded by default and remembered. A Spotify album
+opens as an album page (`/albums/{id}` once while the app runs; songs the matcher is sure of
+play from the files, the rest stream); a Spotify artist page shows picture, genres, Albums and
+EPs & Singles: the first 10 releases when it opens (`/artists/{id}/albums`, one request, kept a
+week), *Show All N Releases* for the rest, "Read from Spotify …" with *Ask Spotify Again*. A
+library artist followed under the same name gets "On Spotify" with the releases the library
+lacks. Read only: saving albums and following artists aren't built. Tried on the emulator
+against a stand-in.
 
 ### 5.4 Matching
 
@@ -641,7 +660,7 @@ transform from the mini player. Swiping down or the back gesture closes it.
 
 **Artist** (library artists only): their albums as a grid, then their songs on other albums
 (as Jewelcase's artist page does: a band member's solo track on the band's album is listed on
-the member's page). No Spotify discography (the allowance, §5.1).
+the member's page). For a followed artist of the same name, "On Spotify" below (§5.3).
 
 **Player** (full screen, the cover's colour scheme):
 - A large cover (rounded), the title and artist (marquee for long ones), the source badge.

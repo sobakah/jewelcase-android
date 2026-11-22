@@ -29,6 +29,7 @@ import io.github.sobakah.jewelcase.mobile.playback.PlayerConnection
 import io.github.sobakah.jewelcase.mobile.settings.Settings
 import io.github.sobakah.jewelcase.mobile.spotify.KeystoreTokenStore
 import io.github.sobakah.jewelcase.mobile.spotify.RoomSpotifyStore
+import io.github.sobakah.jewelcase.mobile.spotify.ShelfMemory
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifyAccount
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifyApi
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifyAuth
@@ -36,6 +37,7 @@ import io.github.sobakah.jewelcase.mobile.spotify.SpotifyDevice
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifyPlaylists
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifyRemote
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifySearch
+import io.github.sobakah.jewelcase.mobile.spotify.SpotifyShelves
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifySync
 import io.github.sobakah.jewelcase.mobile.ui.covers.CoverFetcher
 import java.io.IOException
@@ -99,6 +101,17 @@ class AppContainer(private val application: Application) {
         log = { Log.w("JcSpotify", it) }
     )
     val spotifyAccount = SpotifyAccount(spotifyAuth, tokens, settings, scope)
+    val shelfDao = db.shelfDao()
+    val shelves = SpotifyShelves(
+        spotifyApi,
+        shelfDao,
+        object : ShelfMemory {
+            override suspend fun savedAlbumsSignature() = settings.savedAlbumsSignature.first()
+
+            override suspend fun setSavedAlbumsSignature(signature: String?) =
+                settings.setSavedAlbumsSignature(signature)
+        }
+    )
     private val musicBrainz = MusicBrainz(userAgent())
     private val lrclib = Lrclib(userAgent())
     val lyrics = LyricsFinder(
@@ -120,7 +133,8 @@ class AppContainer(private val application: Application) {
         spotifyDao,
         SpotifySync(spotifyApi, RoomSpotifyStore(spotifyDao)),
         IsrcLookup(RoomIsrcStore(spotifyDao), musicBrainz),
-        Matcher(RoomMatchStore(spotifyDao))
+        Matcher(RoomMatchStore(spotifyDao)),
+        shelves
     )
 
     private companion object {

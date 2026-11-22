@@ -21,6 +21,14 @@ class FakeSpotify : AutoCloseable {
     var pageSize = 2
     var validToken = "AT"
 
+    /** Saved albums (`/me/albums`, newest first), followed artists (`/me/following`, by cursor). */
+    val savedAlbums = mutableListOf<JSONObject>()
+    val followed = mutableListOf<JSONObject>()
+
+    /** `GET /albums/{id}`: the album and its songs; `/artists/{id}/albums`: the releases. */
+    val albums = mutableMapOf<String, Pair<JSONObject, List<JSONObject>>>()
+    val releases = mutableMapOf<String, List<JSONObject>>()
+
     /** `GET /me/player`: the device Spotify plays on; `null` answers 204 (nothing plays). */
     var device: JSONObject? = null
 
@@ -101,6 +109,62 @@ class FakeSpotify : AutoCloseable {
 
             path == "/v1/me/tracks" -> send(exchange, 200, page(path, liked, offset))
 
+            path == "/v1/me/albums" -> send(
+                exchange,
+                200,
+                page(
+                    path,
+                    savedAlbums.map {
+                        JSONObject().put("album", it)
+                    },
+                    offset
+                )
+            )
+
+            path == "/v1/me/following" -> {
+                // A cursor: the index of the next artist.
+                val after = query["after"]?.toInt() ?: 0
+                val slice = followed.drop(after).take(pageSize)
+                val next = if (after + pageSize <
+                    followed.size
+                ) {
+                    "$base$path?type=artist&after=${after + pageSize}"
+                } else {
+                    null
+                }
+                val artists = JSONObject().put("items", JSONArray(slice)).put("total", followed.size)
+                    .put("next", next ?: JSONObject.NULL)
+                send(exchange, 200, JSONObject().put("artists", artists).toString())
+            }
+
+            path.startsWith("/v1/albums/") && path.count { it == '/' } == 3 -> {
+                val id = path.removePrefix("/v1/albums/")
+                val (album, tracks) = albums[id] ?: return send(exchange, 404, "{}")
+                send(
+                    exchange,
+                    200,
+                    JSONObject(
+                        album.toString()
+                    ).put("tracks", JSONObject(page("/v1/albums/$id/tracks", tracks, 0))).toString()
+                )
+            }
+
+            path.startsWith("/v1/albums/") && path.endsWith("/tracks") -> {
+                val id = path.removePrefix("/v1/albums/").removeSuffix("/tracks")
+                send(exchange, 200, page(path, albums.getValue(id).second, offset))
+            }
+
+            path.startsWith("/v1/artists/") && path.endsWith("/albums") -> {
+                val id = path.removePrefix("/v1/artists/").removeSuffix("/albums")
+                send(exchange, 200, page(path, releases[id].orEmpty(), offset))
+            }
+
+            path.startsWith("/v1/artists/") -> {
+                val id = path.removePrefix("/v1/artists/")
+                followed.firstOrNull { it.getString("id") == id }?.let { send(exchange, 200, it.toString()) }
+                    ?: send(exchange, 200, artist(id, "Artist $id").toString())
+            }
+
             path.startsWith("/v1/playlists/") && path.endsWith("/items") -> {
                 val id = path.removePrefix("/v1/playlists/").removeSuffix("/items")
                 when {
@@ -139,6 +203,39 @@ class FakeSpotify : AutoCloseable {
             .put("snapshot_id", snapshot)
             .put("items", JSONObject().apply { total?.let { put("total", it) } })
             .put("images", JSONArray().put(JSONObject().put("url", "https://i.scdn.co/$id").put("width", 640)))
+
+        fun album(
+            id: String,
+            name: String = "Album $id",
+            artist: String = "Artist",
+            year: Int = 2024,
+            tracks: Int = 10,
+            upc: String? = null
+        ) = JSONObject()
+            .put("id", id)
+            .put("name", name)
+            .put("album_type", "album")
+            .put("release_date", "$year-01-02")
+            .put("total_tracks", tracks)
+            .put("artists", JSONArray().put(JSONObject().put("id", "a-$artist").put("name", artist)))
+            .put("images", JSONArray().put(JSONObject().put("url", "https://i.scdn.co/$id").put("width", 640)))
+            .put("external_ids", JSONObject().apply { upc?.let { put("upc", it) } })
+
+        fun artist(id: String, name: String) = JSONObject()
+            .put("id", id)
+            .put("name", name)
+            .put("genres", JSONArray().put("k-pop"))
+            .put("images", JSONArray().put(JSONObject().put("url", "https://i.scdn.co/$id").put("width", 320)))
+
+        /** An album's song (simplified: no ISRC, no album). */
+        fun albumTrack(id: String, title: String, number: Int, disc: Int = 1) = JSONObject()
+            .put("type", "track")
+            .put("uri", "spotify:track:$id")
+            .put("name", title)
+            .put("duration_ms", 200_000)
+            .put("disc_number", disc)
+            .put("track_number", number)
+            .put("artists", JSONArray().put(JSONObject().put("name", "Artist")))
 
         /** A playlist row in 2026's shape ("item"), or the old one ("track") when [oldShape]. */
         fun song(

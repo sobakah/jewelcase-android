@@ -331,6 +331,43 @@ impl LibraryIndex {
     }
 }
 
+/// An album as far as telling the same release goes (Jewelcase's `AlbumFacts`).
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct AlbumFacts {
+    pub title: String,
+    pub artists: Vec<String>,
+    pub year: Option<i32>,
+    pub tracks: u32,
+    pub barcode: Option<String>,
+}
+
+/// For each of `spotify`'s albums, whether `library` has the same release (Jewelcase's
+/// `same_album`, CONCEPT.md §9.8: the barcode, else artists and title, else artists, year,
+/// song count and a word of the title). No aliases on the phone.
+#[uniffi::export]
+pub fn albums_in_library(library: Vec<AlbumFacts>, spotify: Vec<AlbumFacts>) -> Vec<bool> {
+    fn facts(a: &AlbumFacts) -> matching::AlbumFacts<'_> {
+        matching::AlbumFacts {
+            title: &a.title,
+            artists: &a.artists,
+            year: a.year,
+            tracks: a.tracks,
+            barcode: a.barcode.as_deref(),
+        }
+    }
+    let aliases = artists::Aliases::default();
+    let library: Vec<matching::AlbumFacts> = library.iter().map(facts).collect();
+    spotify
+        .iter()
+        .map(|album| {
+            let remote = facts(album);
+            library
+                .iter()
+                .any(|local| matching::same_album(local, &remote, &aliases))
+        })
+        .collect()
+}
+
 /// A title for searching: without brackets, " - …" suffixes and featured artists
 /// ("Wildflower (with youjeen)" → "Wildflower").
 #[uniffi::export]
@@ -662,6 +699,36 @@ mod tests {
         };
         let gain = from_track_tags(r128_only, false).gain_track_db.unwrap();
         assert!((gain - -11.79).abs() < 1e-9, "{gain}");
+    }
+
+    #[test]
+    fn saved_albums_in_the_library() {
+        let album = |title: &str, artist: &str, year, tracks, barcode: Option<&str>| AlbumFacts {
+            title: title.into(),
+            artists: vec![artist.into()],
+            year,
+            tracks,
+            barcode: barcode.map(Into::into),
+        };
+        let library = vec![
+            album("I've IVE", "IVE", Some(2023), 11, Some("8804775253576")),
+            album("Love Yourself 結 'Answer'", "BTS", Some(2018), 25, None),
+        ];
+        let spotify = vec![
+            // The same barcode, whatever the title says.
+            album(
+                "I've IVE (Deluxe)",
+                "Someone",
+                Some(2023),
+                12,
+                Some("8804775253576"),
+            ),
+            // The same title (an edition note in brackets doesn't matter) and about as many songs.
+            album("Love Yourself 結 'Answer'", "BTS", Some(2018), 26, None),
+            // Not in the library.
+            album("MAP OF THE SOUL : 7", "BTS", Some(2020), 20, None),
+        ];
+        assert_eq!(albums_in_library(library, spotify), [true, true, false]);
     }
 
     #[test]

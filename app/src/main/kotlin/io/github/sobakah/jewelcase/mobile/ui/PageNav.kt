@@ -23,6 +23,8 @@ import io.github.sobakah.jewelcase.mobile.ui.library.LibraryScreen
 import io.github.sobakah.jewelcase.mobile.ui.playlists.PlaylistScreen
 import io.github.sobakah.jewelcase.mobile.ui.playlists.PlaylistsScreen
 import io.github.sobakah.jewelcase.mobile.ui.search.SearchScreen
+import io.github.sobakah.jewelcase.mobile.ui.spotify.SpotifyAlbumScreen
+import io.github.sobakah.jewelcase.mobile.ui.spotify.SpotifyArtistScreen
 
 /** Where a tab can be: its home, and the pages opened from it. */
 sealed interface PageKey {
@@ -38,6 +40,10 @@ sealed interface PageKey {
     data class AlbumPage(val albumKey: String) : PageKey
 
     data class ArtistPage(val artistKey: String) : PageKey
+
+    data class SpotifyAlbumPage(val albumId: String) : PageKey
+
+    data class SpotifyArtistPage(val artistId: String) : PageKey
 }
 
 private val backStackSaver = Saver<SnapshotStateList<PageKey>, List<String>>(
@@ -50,12 +56,16 @@ private val backStackSaver = Saver<SnapshotStateList<PageKey>, List<String>>(
                 is PageKey.PlaylistPage -> "playlist:${it.playlistId}"
                 is PageKey.AlbumPage -> "album:${it.albumKey}"
                 is PageKey.ArtistPage -> "artist:${it.artistKey}"
+                is PageKey.SpotifyAlbumPage -> "spotify-album:${it.albumId}"
+                is PageKey.SpotifyArtistPage -> "spotify-artist:${it.artistId}"
             }
         }
     },
     restore = { saved ->
         saved.mapTo(mutableStateListOf()) {
             when {
+                it.startsWith("spotify-album:") -> PageKey.SpotifyAlbumPage(it.removePrefix("spotify-album:"))
+                it.startsWith("spotify-artist:") -> PageKey.SpotifyArtistPage(it.removePrefix("spotify-artist:"))
                 it.startsWith("album:") -> PageKey.AlbumPage(it.removePrefix("album:"))
                 it.startsWith("artist:") -> PageKey.ArtistPage(it.removePrefix("artist:"))
                 it.startsWith("playlist:") -> PageKey.PlaylistPage(it.removePrefix("playlist:"))
@@ -113,6 +123,8 @@ fun PageNav(home: PageKey, openSettings: () -> Unit, modifier: Modifier = Modifi
             entry<PageKey.PlaylistPage> { Page { PlaylistScreen(it.playlistId, open = open, back = back) } }
             entry<PageKey.AlbumPage> { Page { AlbumScreen(it.albumKey, open = open, back = back) } }
             entry<PageKey.ArtistPage> { Page { ArtistScreen(it.artistKey, open = open, back = back) } }
+            entry<PageKey.SpotifyAlbumPage> { Page { SpotifyAlbumScreen(it.albumId, open = open, back = back) } }
+            entry<PageKey.SpotifyArtistPage> { Page { SpotifyArtistScreen(it.artistId, open = open, back = back) } }
         }
     )
 }

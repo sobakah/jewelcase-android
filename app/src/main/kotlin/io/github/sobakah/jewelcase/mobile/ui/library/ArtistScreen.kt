@@ -39,19 +39,65 @@ import io.github.sobakah.jewelcase.mobile.JewelcaseApplication
 import io.github.sobakah.jewelcase.mobile.R
 import io.github.sobakah.jewelcase.mobile.library.db.ArtistAlbumRow
 import io.github.sobakah.jewelcase.mobile.library.db.ArtistEntity
+import io.github.sobakah.jewelcase.mobile.library.db.SpotifyAlbumEntity
+import io.github.sobakah.jewelcase.mobile.library.db.SpotifyArtistEntity
 import io.github.sobakah.jewelcase.mobile.library.db.TrackRow
 import io.github.sobakah.jewelcase.mobile.ui.PageKey
 import io.github.sobakah.jewelcase.mobile.ui.components.ItemMenu
 import io.github.sobakah.jewelcase.mobile.ui.components.formatDuration
 import io.github.sobakah.jewelcase.mobile.ui.covers.Cover
 import io.github.sobakah.jewelcase.mobile.ui.player.LocalPlayer
+import io.github.sobakah.jewelcase.mobile.ui.spotify.Asked
+import io.github.sobakah.jewelcase.mobile.ui.spotify.spotifyReleases
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class ArtistViewModel(application: Application, key: String) : AndroidViewModel(application) {
-    private val dao = (application as JewelcaseApplication).container.library.dao
+    private val container = (application as JewelcaseApplication).container
+    private val dao = container.library.dao
     val artist: StateFlow<ArtistEntity?> = dao.artist(key).stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /** The followed Spotify artist of this name (the library's artists have no Spotify ID on the phone). */
+    val followed: StateFlow<SpotifyArtistEntity?> = artist
+        .flatMapLatest { a -> if (a == null) flowOf(null) else container.shelfDao.followedNamed(a.name) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    val spotifyReleases: StateFlow<List<SpotifyAlbumEntity>> = followed
+        .flatMapLatest { f -> if (f == null) flowOf(emptyList()) else container.shelfDao.releases(f.id) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    private val _asked = MutableStateFlow<Asked>(Asked.Asking)
+    val asked: StateFlow<Asked> = _asked.asStateFlow()
+
+    init {
+        viewModelScope.launch { readFor(followed.filterNotNull().first().id, all = false, force = false) }
+    }
+
+    /** "On Spotify": every release ([all]), or as many again ([force]). */
+    fun read(all: Boolean = false, force: Boolean = false) {
+        readFor(followed.value?.id ?: return, all, force)
+    }
+
+    /** The first page when the page opens (kept a week), or as [read] asks. */
+    private fun readFor(id: String, all: Boolean, force: Boolean) {
+        _asked.value = Asked.Asking
+        viewModelScope.launch {
+            _asked.value = try {
+                container.shelves.releases(id, all, force)
+                Asked.Done
+            } catch (e: java.io.IOException) {
+                Asked.Failed(e.message ?: e.javaClass.simpleName)
+            }
+        }
+    }
     val albums: StateFlow<List<ArtistAlbumRow>?> =
         dao.artistAlbums(key).stateIn(viewModelScope, SharingStarted.Eagerly, null)
     val appearsOn: StateFlow<List<TrackRow>> =
@@ -69,6 +115,9 @@ fun ArtistScreen(key: String, open: (PageKey) -> Unit, back: () -> Unit) {
     val artist by viewModel.artist.collectAsStateWithLifecycle()
     val albums by viewModel.albums.collectAsStateWithLifecycle()
     val appearsOn by viewModel.appearsOn.collectAsStateWithLifecycle()
+    val followed by viewModel.followed.collectAsStateWithLifecycle()
+    val spotify by viewModel.spotifyReleases.collectAsStateWithLifecycle()
+    val asked by viewModel.asked.collectAsStateWithLifecycle()
     val player = LocalPlayer.current
     val own = albums.orEmpty().filter { it.role == "credit" }
     val joint = albums.orEmpty().filter { it.role != "credit" }
@@ -120,6 +169,19 @@ fun ArtistScreen(key: String, open: (PageKey) -> Unit, back: () -> Unit) {
                         modifier = Modifier.clickable { player.play(ids, start = i, origin = origin) }
                     ) { Text(t.title.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis) }
                 }
+            }
+            // Releases on Spotify that aren't in the library (CONCEPT.md §9.8), for followed artists.
+            if (followed != null) {
+                header(R.string.artist_on_spotify)
+                spotifyReleases(
+                    spotify,
+                    followed,
+                    asked,
+                    open,
+                    inLibraryToo = false,
+                    onShowAll = { viewModel.read(all = true) },
+                    onAskAgain = { viewModel.read(force = true) }
+                )
             }
         }
     }

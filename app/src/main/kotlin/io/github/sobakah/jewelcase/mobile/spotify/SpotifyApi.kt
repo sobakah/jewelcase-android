@@ -40,6 +40,29 @@ data class SpotifySong(
 /** A position in a playlist; [song] is `null` for episodes and other non-songs. */
 data class PlaylistEntry(val position: Int, val song: SpotifySong?, val addedAt: Long?)
 
+/** An album on Spotify (saved, or an artist's release; CONCEPT.md §9.8). */
+data class SpotifyAlbum(
+    val id: String,
+    val name: String,
+    val artists: List<String>,
+    val artistIds: List<String>,
+    val year: Int?,
+    /** "album", "single" or "compilation". */
+    val albumType: String,
+    val trackCount: Int,
+    /** About 300 px, for tiles. */
+    val imageUrl: String?,
+    /** About 640 px, for the album page. */
+    val largeImageUrl: String?,
+    val upc: String?
+)
+
+/** An artist on Spotify (followed, or opened from a Spotify album). */
+data class SpotifyArtist(val id: String, val name: String, val imageUrl: String?, val genres: List<String>)
+
+/** One of an album's songs (`GET /albums/{id}`: no ISRC in these). */
+data class SpotifyAlbumSong(val song: SpotifySong, val disc: Int, val number: Int)
+
 /** The device Spotify plays on (`GET /me/player`): "Pixel 11 Pro", "Smartphone". */
 data class SpotifyDevice(val name: String, val type: String)
 
@@ -136,6 +159,93 @@ class SpotifyApi(
         val json = get("$apiBase/v1/search?type=track&limit=10&q=${encode(query)}")
         return json.optJSONObject("tracks")?.optJSONArray("items").objects().mapNotNull { parseSong(it, false) }
     }
+
+    /** Saved albums' first page (the newest): enough to tell whether anything changed. */
+    fun savedAlbumsFirstPage(): Page<SpotifyAlbum> = albumPage(get("$apiBase/v1/me/albums?limit=50"))
+
+    /** The rest of the saved albums after [first]. */
+    fun savedAlbumsRest(first: Page<SpotifyAlbum>): List<SpotifyAlbum> {
+        val rest = mutableListOf<SpotifyAlbum>()
+        var next = first.next
+        while (!next.isNullOrEmpty()) {
+            sleep(PAGE_PAUSE_MS)
+            val page = albumPage(get(next))
+            rest += page.items
+            next = page.next
+        }
+        return rest
+    }
+
+    private fun albumPage(json: JSONObject): Page<SpotifyAlbum> {
+        val items = json.optJSONArray("items").objects().mapNotNull { row ->
+            row.optJSONObject("album")?.let(::parseAlbum)
+        }
+        return Page(
+            items,
+            json.optInt("total", items.size),
+            json.optString("next").takeIf {
+                it.isNotEmpty() &&
+                    it != "null"
+            }
+        )
+    }
+
+    /**
+     * The followed artists (`GET /me/following`, paged by a cursor) and their number; needs
+     * `user-follow-read` (older logins answer 403).
+     */
+    fun followedArtists(): Pair<Int, List<SpotifyArtist>> {
+        val artists = mutableListOf<SpotifyArtist>()
+        var page = get("$apiBase/v1/me/following?type=artist&limit=50").optJSONObject("artists") ?: return 0 to artists
+        val total = page.optInt("total")
+        while (true) {
+            artists += page.optJSONArray("items").objects().mapNotNull(::parseArtist)
+            val next = page.optString("next").takeIf { it.isNotEmpty() && it != "null" } ?: return total to artists
+            sleep(PAGE_PAUSE_MS)
+            page = get(next).optJSONObject("artists") ?: return total to artists
+        }
+    }
+
+    /** An album and its songs (`GET /albums/{id}`, more pages for albums of over 50 songs). */
+    fun album(id: String): Pair<SpotifyAlbum, List<SpotifyAlbumSong>> {
+        val json = get("$apiBase/v1/albums/${encode(id)}")
+        val album = parseAlbum(json) ?: throw SpotifyException.Status(404, "no album")
+        val songs = mutableListOf<SpotifyAlbumSong>()
+        var tracks = json.optJSONObject("tracks")
+        while (tracks != null) {
+            songs += tracks.optJSONArray("items").objects().mapNotNull { track ->
+                val song =
+                    parseSong(track, false)?.copy(album = album.name, imageUrl = album.imageUrl)
+                        ?: return@mapNotNull null
+                SpotifyAlbumSong(song, track.optInt("disc_number", 1), track.optInt("track_number"))
+            }
+            val next = tracks.optString("next").takeIf { it.isNotEmpty() && it != "null" } ?: break
+            sleep(PAGE_PAUSE_MS)
+            tracks = get(next)
+        }
+        return album to songs
+    }
+
+    /**
+     * An artist's albums, EPs and singles from [offset], 10 at a time (Development Mode's most;
+     * Spotify lists albums first). Each page is a request against the account's allowance:
+     * Jewelcase's rule, one page when a page opens (CONCEPT.md §9.8).
+     */
+    fun artistReleases(id: String, offset: Int): Page<SpotifyAlbum> {
+        val json = get("$apiBase/v1/artists/${encode(id)}/albums?include_groups=album,single&limit=10&offset=$offset")
+        val items = json.optJSONArray("items").objects().mapNotNull(::parseAlbum)
+        return Page(
+            items,
+            json.optInt("total", items.size),
+            json.optString("next").takeIf {
+                it.isNotEmpty() &&
+                    it != "null"
+            }
+        )
+    }
+
+    fun artist(id: String): SpotifyArtist =
+        parseArtist(get("$apiBase/v1/artists/${encode(id)}")) ?: throw SpotifyException.Status(404, "no artist")
 
     /** Liked Songs' first page (the newest songs): enough to tell whether anything changed. */
     fun likedFirstPage(): Page<PlaylistEntry> = page(get("$apiBase/v1/me/tracks?limit=50"), 0)
@@ -311,7 +421,7 @@ class SpotifyApi(
             return PlaylistEntry(position, obj?.let { parseSong(it, row.optBoolean("is_local")) }, addedAt)
         }
 
-        private fun parseSong(obj: JSONObject, rowIsLocal: Boolean): SpotifySong? {
+        fun parseSong(obj: JSONObject, rowIsLocal: Boolean): SpotifySong? {
             if (obj.optString("type", "track") != "track") return null
             val uri = obj.optJSONObject("linked_from")?.optString("uri")?.ifEmpty { null }
                 ?: obj.optString("uri").ifEmpty { return null }
@@ -329,10 +439,38 @@ class SpotifyApi(
             )
         }
 
-        /** The image closest to 300 px wide (rows are about 130 px; the header uses it too). */
-        private fun image(images: JSONArray?): String? = images.objects()
-            .minByOrNull { kotlin.math.abs(it.optInt("width", 300) - 300) }
+        /** The image closest to [width] px wide (300: rows are about 130 px; the header uses it too). */
+        private fun image(images: JSONArray?, width: Int = 300): String? = images.objects()
+            .minByOrNull { kotlin.math.abs(it.optInt("width", width) - width) }
             ?.optString("url")?.ifEmpty { null }
+
+        fun parseAlbum(json: JSONObject): SpotifyAlbum? {
+            val id = json.optString("id").ifEmpty { return null }
+            val artists = json.optJSONArray("artists").objects()
+            return SpotifyAlbum(
+                id = id,
+                name = json.optString("name"),
+                artists = artists.mapNotNull { it.optString("name").ifEmpty { null } },
+                artistIds = artists.mapNotNull { it.optString("id").ifEmpty { null } },
+                year = json.optString("release_date").take(4).toIntOrNull(),
+                albumType = json.optString("album_type", "album").lowercase(),
+                trackCount = json.optInt("total_tracks"),
+                imageUrl = image(json.optJSONArray("images")),
+                largeImageUrl = image(json.optJSONArray("images"), 640),
+                upc = json.optJSONObject("external_ids")?.optString("upc")?.ifEmpty { null }
+            )
+        }
+
+        fun parseArtist(json: JSONObject): SpotifyArtist? {
+            val id = json.optString("id").ifEmpty { return null }
+            val genres = json.optJSONArray("genres")
+            return SpotifyArtist(
+                id = id,
+                name = json.optString("name"),
+                imageUrl = image(json.optJSONArray("images"), 320),
+                genres = if (genres == null) emptyList() else (0 until genres.length()).map { genres.optString(it) }
+            )
+        }
 
         private fun JSONArray?.objects(): List<JSONObject> =
             if (this == null) emptyList() else (0 until length()).mapNotNull { optJSONObject(it) }

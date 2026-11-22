@@ -8,6 +8,10 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
 
 ### Added
 
+- **Spotify's saved albums and followed artists** at the end of Albums and Artists, apart from
+  your library (albums you have are left out). Spotify albums open like your own, playing your
+  files where you have the songs; artist pages show their albums, EPs and singles. Settings →
+  Spotify offers **Connect Again** once to allow this.
 - **The player takes its colours from the cover**, changing smoothly from song to song.
 - The seek bar waves while a song plays; a floating toolbar holds Lyrics, the queue and
   **Output** (Android's switcher for headphones, speakers and casting).

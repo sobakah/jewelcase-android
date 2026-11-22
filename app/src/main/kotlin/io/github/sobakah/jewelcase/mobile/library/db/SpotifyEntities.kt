@@ -1,5 +1,6 @@
 package io.github.sobakah.jewelcase.mobile.library.db
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -112,3 +113,45 @@ data class OnlineLyricsEntity(
     /** When LRCLIB's other versions were looked through for a romanization (Unix ms). */
     val romanizationChecked: Long? = null
 )
+
+/**
+ * A Spotify album (CONCEPT.md §9.8): saved ([savedPosition], Spotify's order, newest first), or
+ * a release on an artist's page. [inLibrary]: the library has the same release (Rust
+ * `albums_in_library`), so the shelf leaves it out.
+ */
+@Entity(tableName = "spotify_album")
+data class SpotifyAlbumEntity(
+    @PrimaryKey val id: String,
+    val name: String,
+    val artists: List<String>,
+    val artistIds: List<String>,
+    val year: Int?,
+    /** "album", "single" or "compilation". */
+    val albumType: String,
+    val trackCount: Int,
+    val imageUrl: String?,
+    val largeImageUrl: String?,
+    val upc: String?,
+    val savedPosition: Int?,
+    @ColumnInfo(defaultValue = "0") val inLibrary: Boolean = false
+)
+
+/**
+ * A Spotify artist: followed ([followedPosition]), or opened from a Spotify album. Their
+ * releases are read a page at a time and kept a week ([releasesReadAt], Unix ms; [releasesTotal]
+ * is Spotify's count while only some are kept).
+ */
+@Entity(tableName = "spotify_artist")
+data class SpotifyArtistEntity(
+    @PrimaryKey val id: String,
+    val name: String,
+    val imageUrl: String?,
+    val genres: List<String>,
+    val followedPosition: Int?,
+    val releasesReadAt: Long? = null,
+    val releasesTotal: Int? = null
+)
+
+/** An artist's releases in Spotify's order (albums first), as far as read. */
+@Entity(tableName = "spotify_artist_release", primaryKeys = ["artistId", "position"])
+data class SpotifyArtistReleaseEntity(val artistId: String, val position: Int, val albumId: String)

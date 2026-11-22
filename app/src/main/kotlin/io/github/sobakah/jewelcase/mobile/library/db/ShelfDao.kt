@@ -1,0 +1,142 @@
+package io.github.sobakah.jewelcase.mobile.library.db
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import androidx.room.Transaction
+import androidx.room.Upsert
+import kotlinx.coroutines.flow.Flow
+
+/** A library album as far as telling the same release goes (Rust `AlbumFacts`). */
+data class LibraryAlbumFactsRow(
+    val key: String,
+    val title: String,
+    val year: Int?,
+    val trackCount: Int,
+    val barcode: String?
+)
+
+/**
+ * Spotify's saved albums, followed artists and artists' releases (CONCEPT.md §9.8), shown
+ * apart from the library: the shelves at the end of Albums and Artists, and Spotify's album and
+ * artist pages.
+ */
+@Dao
+interface ShelfDao {
+    // Saved albums -------------------------------------------------------------------------
+
+    /** The shelf: saved albums that aren't in the library, newest saved first. */
+    @Query("SELECT * FROM spotify_album WHERE savedPosition IS NOT NULL AND inLibrary = 0 ORDER BY savedPosition")
+    fun savedAlbums(): Flow<List<SpotifyAlbumEntity>>
+
+    @Query("SELECT * FROM spotify_album")
+    suspend fun allAlbums(): List<SpotifyAlbumEntity>
+
+    @Query("SELECT * FROM spotify_album WHERE id = :id")
+    fun album(id: String): Flow<SpotifyAlbumEntity?>
+
+    @Query("SELECT * FROM spotify_album WHERE id = :id")
+    suspend fun albumNow(id: String): SpotifyAlbumEntity?
+
+    @Upsert
+    suspend fun upsertAlbums(albums: List<SpotifyAlbumEntity>)
+
+    @Query("UPDATE spotify_album SET savedPosition = NULL")
+    suspend fun clearSaved()
+
+    @Transaction
+    suspend fun replaceSaved(albums: List<SpotifyAlbumEntity>) {
+        clearSaved()
+        upsertAlbums(albums)
+    }
+
+    @Query("UPDATE spotify_album SET inLibrary = :inLibrary WHERE id = :id")
+    suspend fun setInLibrary(id: String, inLibrary: Boolean)
+
+    // Artists --------------------------------------------------------------------------------
+
+    /** Followed artists in Spotify's order. */
+    @Query("SELECT * FROM spotify_artist WHERE followedPosition IS NOT NULL ORDER BY followedPosition")
+    fun followedArtists(): Flow<List<SpotifyArtistEntity>>
+
+    @Query("SELECT * FROM spotify_artist")
+    suspend fun allArtists(): List<SpotifyArtistEntity>
+
+    @Query("SELECT * FROM spotify_artist WHERE id = :id")
+    fun artist(id: String): Flow<SpotifyArtistEntity?>
+
+    @Query("SELECT * FROM spotify_artist WHERE id = :id")
+    suspend fun artistNow(id: String): SpotifyArtistEntity?
+
+    /** A followed artist of this name (the library's artists have no Spotify ID on the phone). */
+    @Query("SELECT * FROM spotify_artist WHERE followedPosition IS NOT NULL AND name = :name COLLATE NOCASE LIMIT 1")
+    fun followedNamed(name: String): Flow<SpotifyArtistEntity?>
+
+    @Upsert
+    suspend fun upsertArtists(artists: List<SpotifyArtistEntity>)
+
+    @Query("UPDATE spotify_artist SET followedPosition = NULL")
+    suspend fun clearFollowed()
+
+    @Transaction
+    suspend fun replaceFollowed(artists: List<SpotifyArtistEntity>) {
+        clearFollowed()
+        upsertArtists(artists)
+    }
+
+    @Query("UPDATE spotify_artist SET releasesReadAt = :readAt, releasesTotal = :total WHERE id = :id")
+    suspend fun setReleasesRead(id: String, readAt: Long, total: Int)
+
+    // Releases ------------------------------------------------------------------------------
+
+    @Query(
+        """
+        SELECT a.* FROM spotify_artist_release r JOIN spotify_album a ON a.id = r.albumId
+        WHERE r.artistId = :artistId ORDER BY r.position
+        """
+    )
+    fun releases(artistId: String): Flow<List<SpotifyAlbumEntity>>
+
+    @Query("SELECT COUNT(*) FROM spotify_artist_release WHERE artistId = :artistId")
+    suspend fun releaseCount(artistId: String): Int
+
+    @Query("DELETE FROM spotify_artist_release WHERE artistId = :artistId")
+    suspend fun clearReleases(artistId: String)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertReleases(releases: List<SpotifyArtistReleaseEntity>)
+
+    // The library, for the same release -------------------------------------------------------
+
+    @Query(
+        """
+        SELECT al.key, al.title, al.year, al.trackCount,
+               (SELECT MIN(t.barcode) FROM album_track at JOIN track t ON t.id = at.trackId
+                WHERE at.albumKey = al.key AND t.barcode IS NOT NULL AND t.barcode != '') AS barcode
+        FROM album al
+        """
+    )
+    suspend fun libraryAlbumFacts(): List<LibraryAlbumFactsRow>
+
+    @Query("SELECT * FROM album_artist ORDER BY albumKey, position")
+    suspend fun libraryAlbumArtists(): List<AlbumArtistEntity>
+
+    // The account ---------------------------------------------------------------------------
+
+    @Query("DELETE FROM spotify_album")
+    suspend fun deleteAlbums()
+
+    @Query("DELETE FROM spotify_artist")
+    suspend fun deleteArtists()
+
+    @Query("DELETE FROM spotify_artist_release")
+    suspend fun deleteReleases()
+
+    @Transaction
+    suspend fun forgetAccount() {
+        deleteReleases()
+        deleteAlbums()
+        deleteArtists()
+    }
+}

@@ -218,6 +218,27 @@
     <string name="release_album">Album</string>
     <string name="release_ep">EP</string>
     <string name="release_single">Single</string>
+    <string name="release_compilation">Compilation</string>
+    <string name="artist_eps_singles">EPs &amp; Singles</string>
+
+    <!-- Spotify's albums and artists, apart from the library (CONCEPT.md §9.8) -->
+    <string name="shelf_saved_albums">Saved on Spotify (%1$d)</string>
+    <string name="shelf_followed_artists">Followed on Spotify (%1$d)</string>
+    <string name="shelf_fold">Fold</string>
+    <string name="shelf_unfold">Unfold</string>
+    <string name="shelf_followed_connect_again">Connect Again in Settings → Spotify to see the artists you follow.</string>
+    <string name="spotify_page_failed">Spotify can\'t be asked right now: %1$s</string>
+    <string name="spotify_wait_minutes">Spotify asks to wait %1$d min</string>
+    <string name="spotify_read_ago">Read from Spotify %1$s</string>
+    <string name="spotify_read_now">Read from Spotify just now</string>
+    <string name="spotify_ask_again">Ask Spotify Again</string>
+    <string name="spotify_no_releases">No albums, EPs or singles on Spotify.</string>
+    <string name="spotify_all_in_library">Everything shown here from Spotify is in your library.</string>
+    <plurals name="spotify_show_all_releases">
+        <item quantity="one">Show the Release</item>
+        <item quantity="other">Show All %1$d Releases</item>
+    </plurals>
+    <string name="artist_on_spotify">On Spotify</string>
 
     <string name="search_empty_title">Search</string>
     <string name="search_empty_body">Songs, albums and artists from your library and Spotify.</string>

@@ -1,0 +1,506 @@
+package io.github.sobakah.jewelcase.mobile.ui.spotify
+
+import android.app.Application
+import android.content.Context
+import android.text.format.DateUtils
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridScope
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.compose.viewModel
+import io.github.sobakah.jewelcase.mobile.JewelcaseApplication
+import io.github.sobakah.jewelcase.mobile.R
+import io.github.sobakah.jewelcase.mobile.core.MatchConfidence
+import io.github.sobakah.jewelcase.mobile.core.RemoteSong
+import io.github.sobakah.jewelcase.mobile.library.db.SpotifyAlbumEntity
+import io.github.sobakah.jewelcase.mobile.library.db.SpotifyArtistEntity
+import io.github.sobakah.jewelcase.mobile.matching.Source
+import io.github.sobakah.jewelcase.mobile.playback.QueueSong
+import io.github.sobakah.jewelcase.mobile.spotify.SpotifyAlbumSong
+import io.github.sobakah.jewelcase.mobile.spotify.SpotifyException
+import io.github.sobakah.jewelcase.mobile.spotify.SpotifyUris
+import io.github.sobakah.jewelcase.mobile.ui.PageKey
+import io.github.sobakah.jewelcase.mobile.ui.components.DelayedLoadingIndicator
+import io.github.sobakah.jewelcase.mobile.ui.components.ItemMenu
+import io.github.sobakah.jewelcase.mobile.ui.components.SourceBadge
+import io.github.sobakah.jewelcase.mobile.ui.components.formatDuration
+import io.github.sobakah.jewelcase.mobile.ui.covers.Cover
+import io.github.sobakah.jewelcase.mobile.ui.library.AlbumTile
+import io.github.sobakah.jewelcase.mobile.ui.player.LocalPlayer
+import java.io.IOException
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+/** What asking Spotify for a page's contents came to. */
+sealed interface Asked {
+    data object Asking : Asked
+
+    data object Done : Asked
+
+    data class Failed(val reason: String) : Asked
+}
+
+/** Why Spotify couldn't be asked, in words for the page. */
+private fun reason(context: Context, e: IOException): String = when (e) {
+    is SpotifyException.RateLimited -> context.getString(R.string.spotify_wait_minutes, e.waitSeconds / 60 + 1)
+    else -> e.message ?: e.javaClass.simpleName
+}
+
+/** A song of a Spotify album, with the library song it surely is (it then plays from the file). */
+data class AlbumSongRow(val song: SpotifyAlbumSong, val libraryTrackId: Long?) {
+    val queueSong: QueueSong?
+        get() = when {
+            libraryTrackId != null -> QueueSong.Library(libraryTrackId)
+
+            song.song.isPlayable && !song.song.isLocal -> with(song.song) {
+                QueueSong.Stream(uri, title, artists, album, durationMs, imageUrl)
+            }
+
+            else -> null
+        }
+}
+
+class SpotifyAlbumViewModel(application: Application, private val albumId: String) : AndroidViewModel(application) {
+    private val container = (application as JewelcaseApplication).container
+    val album: StateFlow<SpotifyAlbumEntity?> =
+        container.shelfDao.album(albumId).stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    private val _songs = MutableStateFlow<List<AlbumSongRow>>(emptyList())
+    val songs: StateFlow<List<AlbumSongRow>> = _songs.asStateFlow()
+    private val _asked = MutableStateFlow<Asked>(Asked.Asking)
+    val asked: StateFlow<Asked> = _asked.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            try {
+                val list = container.shelves.albumSongs(albumId)
+                val matches = container.matcher.find(
+                    list.map {
+                        RemoteSong(
+                            it.song.title,
+                            it.song.artists,
+                            it.song.album,
+                            it.song.durationMs.coerceAtLeast(0).toULong(),
+                            it.song.isrc
+                        )
+                    }
+                )
+                _songs.value = list.zip(matches) { song, match ->
+                    AlbumSongRow(song, match?.takeIf { it.confidence == MatchConfidence.SURE }?.trackId)
+                }
+                _asked.value = Asked.Done
+            } catch (e: IOException) {
+                _asked.value = Asked.Failed(reason(getApplication(), e))
+            }
+        }
+    }
+}
+
+/**
+ * A Spotify album (CONCEPT.md §9.8): as the library's album page, its songs read when it opens
+ * (one request, kept while the app runs); songs the library surely has play from the files,
+ * the rest from Spotify.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SpotifyAlbumScreen(albumId: String, open: (PageKey) -> Unit, back: () -> Unit) {
+    val app = LocalContext.current.applicationContext as Application
+    val viewModel = viewModel(key = "spotify-album-$albumId") { SpotifyAlbumViewModel(app, albumId) }
+    val album by viewModel.album.collectAsStateWithLifecycle()
+    val songs by viewModel.songs.collectAsStateWithLifecycle()
+    val asked by viewModel.asked.collectAsStateWithLifecycle()
+    val player = LocalPlayer.current
+    val context = LocalContext.current
+    val origin = "spotify-album:$albumId"
+    val playable = songs.mapNotNull { it.queueSong }
+    val multiDisc = songs.map { it.song.disc }.distinct().size > 1
+
+    Column(Modifier.fillMaxSize()) {
+        TopAppBar(
+            title = {},
+            navigationIcon = {
+                IconButton(onClick = back) {
+                    Icon(painterResource(R.drawable.ic_arrow_back), stringResource(R.string.back))
+                }
+            },
+            actions = {
+                ItemMenu(
+                    onPlayNext = { player.playNextSongs(playable, origin) }.takeIf { playable.isNotEmpty() },
+                    onAddToQueue = { player.addSongsToQueue(playable, origin) }.takeIf { playable.isNotEmpty() },
+                    onOpenInSpotify = { SpotifyUris.open(context, "spotify:album:$albumId") }
+                )
+            }
+        )
+        val a = album ?: return@Column
+        LazyColumn(Modifier.fillMaxSize()) {
+            item {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp)
+                ) {
+                    Cover(
+                        null,
+                        RoundedCornerShape(28.dp),
+                        Modifier.widthIn(max = 320.dp).fillMaxWidth().aspectRatio(1f),
+                        imageUrl = a.largeImageUrl ?: a.imageUrl
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 16.dp)) {
+                        Text(
+                            a.name,
+                            style = MaterialTheme.typography.headlineSmallEmphasized,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                    Text(
+                        a.artists.joinToString(", "),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.clickable(enabled = a.artistIds.isNotEmpty()) {
+                            open(PageKey.SpotifyArtistPage(a.artistIds.first()))
+                        }
+                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        SourceBadge(Source.Spotify(pinned = false))
+                        Text(
+                            albumFacts(a),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.padding(top = 12.dp, bottom = 16.dp)
+                    ) {
+                        Button(onClick = {
+                            player.playSongs(playable, origin = origin)
+                        }, enabled = playable.isNotEmpty()) {
+                            Icon(painterResource(R.drawable.ic_play_arrow), contentDescription = null)
+                            Text(stringResource(R.string.album_play), modifier = Modifier.padding(start = 8.dp))
+                        }
+                        FilledTonalButton(
+                            onClick = { player.playSongs(playable, origin = origin, shuffle = true) },
+                            enabled = playable.isNotEmpty()
+                        ) {
+                            Icon(painterResource(R.drawable.ic_shuffle), contentDescription = null)
+                            Text(stringResource(R.string.album_shuffle), modifier = Modifier.padding(start = 8.dp))
+                        }
+                    }
+                }
+            }
+            when (val s = asked) {
+                Asked.Asking -> item {
+                    Box(Modifier.fillMaxWidth().padding(24.dp), Alignment.Center) { DelayedLoadingIndicator() }
+                }
+
+                is Asked.Failed -> item { Note(stringResource(R.string.spotify_page_failed, s.reason)) }
+
+                Asked.Done -> Unit
+            }
+            var lastDisc: Int? = null
+            songs.forEachIndexed { index, row ->
+                if (multiDisc && row.song.disc != lastDisc) {
+                    item(key = "disc-${row.song.disc}") {
+                        Text(
+                            stringResource(R.string.album_disc, row.song.disc),
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 4.dp)
+                        )
+                    }
+                }
+                lastDisc = row.song.disc
+                item(key = "song-$index") {
+                    val queueSong = row.queueSong
+                    val start = songs.take(index).count { it.queueSong != null }
+                    ListItem(
+                        modifier = Modifier.clickable(enabled = queueSong != null) {
+                            player.playSongs(playable, start = start, origin = origin)
+                        },
+                        leadingContent = {
+                            Text(
+                                row.song.number.toString(),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.widthIn(min = 24.dp),
+                                textAlign = TextAlign.End
+                            )
+                        },
+                        supportingContent = row.song.song.artists.takeIf { it != a.artists }?.let {
+                            { Text(it.joinToString(", "), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                        },
+                        trailingContent = {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                if (row.libraryTrackId == null) SourceBadge(Source.Spotify(pinned = false))
+                                Text(formatDuration(row.song.song.durationMs))
+                                ItemMenu(
+                                    onPlayNext = queueSong?.let { { player.playNextSongs(listOf(it), origin) } },
+                                    onAddToQueue = queueSong?.let { { player.addSongsToQueue(listOf(it), origin) } },
+                                    onOpenInSpotify = { SpotifyUris.open(context, row.song.song.uri) }
+                                )
+                            }
+                        }
+                    ) { Text(row.song.song.title, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun albumFacts(album: SpotifyAlbumEntity): String {
+    val type = when (album.albumType) {
+        "single" -> stringResource(R.string.release_single)
+        "compilation" -> stringResource(R.string.release_compilation)
+        else -> stringResource(R.string.release_album)
+    }
+    val songs = pluralStringResource(R.plurals.library_songs, album.trackCount, album.trackCount)
+    return listOfNotNull(album.year?.toString(), type, songs).joinToString(" · ")
+}
+
+class SpotifyArtistViewModel(application: Application, private val artistId: String) : AndroidViewModel(application) {
+    private val container = (application as JewelcaseApplication).container
+    val artist: StateFlow<SpotifyArtistEntity?> =
+        container.shelfDao.artist(artistId).stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    val releases: StateFlow<List<SpotifyAlbumEntity>> =
+        container.shelfDao.releases(artistId).stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    private val _asked = MutableStateFlow<Asked>(Asked.Asking)
+    val asked: StateFlow<Asked> = _asked.asStateFlow()
+
+    init {
+        read()
+    }
+
+    /** The first page (when not read within a week), every release ([all]), or again ([force]). */
+    fun read(all: Boolean = false, force: Boolean = false) {
+        _asked.value = Asked.Asking
+        viewModelScope.launch {
+            _asked.value = try {
+                container.shelves.releases(artistId, all, force)
+                Asked.Done
+            } catch (e: IOException) {
+                Asked.Failed(reason(getApplication(), e))
+            }
+        }
+    }
+}
+
+/**
+ * A Spotify artist (CONCEPT.md §9.8, the owner's choice: as on the desktop): picture, genres,
+ * Open in Spotify; their releases as Albums and EPs & Singles, the first 10 read when the page
+ * opens (kept a week), *Show All Releases* for the rest, and when they were read with *Ask
+ * Spotify Again*. No Play All: Spotify's top tracks are gone for apps.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SpotifyArtistScreen(artistId: String, open: (PageKey) -> Unit, back: () -> Unit) {
+    val app = LocalContext.current.applicationContext as Application
+    val viewModel = viewModel(key = "spotify-artist-$artistId") { SpotifyArtistViewModel(app, artistId) }
+    val artist by viewModel.artist.collectAsStateWithLifecycle()
+    val releases by viewModel.releases.collectAsStateWithLifecycle()
+    val asked by viewModel.asked.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+
+    Column(Modifier.fillMaxSize()) {
+        TopAppBar(
+            title = {},
+            navigationIcon = {
+                IconButton(onClick = back) {
+                    Icon(painterResource(R.drawable.ic_arrow_back), stringResource(R.string.back))
+                }
+            },
+            actions = {
+                ItemMenu(
+                    onPlayNext = null,
+                    onAddToQueue = null,
+                    onOpenInSpotify = { SpotifyUris.open(context, "spotify:artist:$artistId") }
+                )
+            }
+        )
+        LazyVerticalGrid(
+            columns = GridCells.Adaptive(minSize = 140.dp),
+            contentPadding = PaddingValues(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+            modifier = Modifier.fillMaxSize()
+        ) {
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+                    Cover(
+                        null,
+                        CircleShape,
+                        Modifier.size(160.dp),
+                        imageUrl = artist?.imageUrl,
+                        placeholder = R.drawable.ic_person
+                    )
+                    Text(
+                        artist?.name.orEmpty(),
+                        style = MaterialTheme.typography.headlineSmallEmphasized,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(top = 16.dp)
+                    )
+                    artist?.genres?.takeIf { it.isNotEmpty() }?.let {
+                        Text(
+                            it.joinToString(", "),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                }
+            }
+            spotifyReleases(releases, artist, asked, open, onShowAll = { viewModel.read(all = true) }) {
+                viewModel.read(force = true)
+            }
+        }
+    }
+}
+
+/**
+ * An artist's releases on Spotify as sections (Albums, EPs & Singles), with when they were read
+ * and the buttons to read more or again; on Spotify artist pages, and on library artists' pages
+ * under "On Spotify" ([inLibraryToo] off: the library's own are left out).
+ */
+fun LazyGridScope.spotifyReleases(
+    releases: List<SpotifyAlbumEntity>,
+    artist: SpotifyArtistEntity?,
+    asked: Asked,
+    open: (PageKey) -> Unit,
+    inLibraryToo: Boolean = true,
+    onShowAll: () -> Unit,
+    onAskAgain: () -> Unit
+) {
+    val shown = if (inLibraryToo) releases else releases.filterNot { it.inLibrary }
+    val (albums, singles) = shown.partition { it.albumType != "single" }
+    item(span = { GridItemSpan(maxLineSpan) }) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+            val read = artist?.releasesReadAt
+            Text(
+                when {
+                    asked is Asked.Failed -> stringResource(R.string.spotify_page_failed, asked.reason)
+
+                    read != null && System.currentTimeMillis() - read < DateUtils.MINUTE_IN_MILLIS ->
+                        stringResource(R.string.spotify_read_now)
+
+                    read != null -> stringResource(
+                        R.string.spotify_read_ago,
+                        DateUtils.getRelativeTimeSpanString(read).toString()
+                    )
+
+                    else -> ""
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = if (asked is Asked.Failed) {
+                    MaterialTheme.colorScheme.error
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+                modifier = Modifier.weight(1f)
+            )
+            if (asked is Asked.Asking) {
+                DelayedLoadingIndicator(Modifier.size(32.dp))
+            } else {
+                TextButton(onClick = onAskAgain) { Text(stringResource(R.string.spotify_ask_again)) }
+            }
+        }
+    }
+    section(R.string.artist_albums, albums, open)
+    section(R.string.artist_eps_singles, singles, open)
+    if (asked is Asked.Done && shown.isEmpty()) {
+        item(span = { GridItemSpan(maxLineSpan) }) {
+            Text(
+                stringResource(
+                    if (releases.isEmpty()) R.string.spotify_no_releases else R.string.spotify_all_in_library
+                ),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+    val total = artist?.releasesTotal ?: 0
+    if (total > releases.size && asked !is Asked.Asking) {
+        item(span = { GridItemSpan(maxLineSpan) }) {
+            TextButton(onClick = onShowAll) {
+                Text(pluralStringResource(R.plurals.spotify_show_all_releases, total, total))
+            }
+        }
+    }
+}
+
+private fun LazyGridScope.section(title: Int, albums: List<SpotifyAlbumEntity>, open: (PageKey) -> Unit) {
+    if (albums.isEmpty()) return
+    item(span = { GridItemSpan(maxLineSpan) }) {
+        Text(
+            stringResource(title),
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.padding(top = 8.dp)
+        )
+    }
+    items(albums, key = { "release:${it.id}" }) { album ->
+        AlbumTile(null, album.imageUrl, album.name, album.year?.toString().orEmpty()) {
+            open(PageKey.SpotifyAlbumPage(album.id))
+        }
+    }
+}
+
+@Composable
+private fun Note(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+    )
+}

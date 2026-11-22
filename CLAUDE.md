@@ -211,8 +211,9 @@ tools/make-test-media.py --copies 700 <scratchpad>/lib   # a library for timing 
   needs none), the release keystore and its passwords. The client ID is entered in Settings and
   never committed.
 - **The Spotify request allowance is the account's** and shared with the desktop Jewelcase:
-  re-read playlists only on a changed `snapshot_id`, no discographies, no polling the Web API
-  for playback. A block on the phone blocks the desktop too.
+  re-read playlists only on a changed `snapshot_id`, an artist's releases only as the desktop
+  reads them (one page of 10 when the page opens, kept a week; the owner's choice, 2026-11-22),
+  no polling the Web API for playback. A block on the phone blocks the desktop too.
 - **Never edit a Room migration** once a build has run it (emulator and phone included): add a
   new one.
 - **Copied Jewelcase code stays close to Jewelcase**: change it here only for the mobile

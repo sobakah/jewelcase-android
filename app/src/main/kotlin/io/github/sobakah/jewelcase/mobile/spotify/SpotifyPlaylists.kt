@@ -30,7 +30,8 @@ class SpotifyPlaylists(
     private val dao: SpotifyDao,
     private val sync: SpotifySync,
     private val isrcs: IsrcLookup,
-    private val matcher: Matcher
+    private val matcher: Matcher,
+    private val shelves: SpotifyShelves
 ) {
     sealed interface State {
         data object Idle : State
@@ -56,7 +57,10 @@ class SpotifyPlaylists(
 
     init {
         account.onConnected = { refresh() }
-        account.onForget = { dao.forgetAccount() }
+        account.onForget = {
+            dao.forgetAccount()
+            shelves.forget()
+        }
     }
 
     /** At start and when the app comes back: read Spotify if the last read is an hour ago. */
@@ -74,7 +78,10 @@ class SpotifyPlaylists(
 
     /** A scan changed the library: ISRCs for new albums, then match again. */
     fun libraryChanged() {
-        scope.launch { work.withLock { lookUpAndMatch() } }
+        scope.launch {
+            work.withLock { lookUpAndMatch() }
+            shelves.markInLibrary()
+        }
     }
 
     /** *Online* was turned on: look up what's missing. */
@@ -111,11 +118,14 @@ class SpotifyPlaylists(
             val started = System.currentTimeMillis()
             try {
                 val result = sync.sync(user.userId)
+                val shelf = shelves.sync()
                 settings.setSpotifyLastSync(System.currentTimeMillis())
                 Log.i(
                     TAG,
                     "sync: ${result.playlists} playlists, ${result.read} read, ${result.hidden} hidden, " +
-                        "Liked Songs ${if (result.likedRead) "read" else "unchanged"} " +
+                        "Liked Songs ${if (result.likedRead) "read" else "unchanged"}, " +
+                        "${shelf.savedAlbums} saved albums ${if (shelf.albumsRead) "read" else "unchanged"}, " +
+                        "${shelf.followedArtists ?: "no permission for the"} followed artists " +
                         "in ${System.currentTimeMillis() - started} ms; requests: ${api.takeRequestCounts()}"
                 )
                 _state.value = State.Idle
