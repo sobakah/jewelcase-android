@@ -1,127 +1,217 @@
 package io.github.sobakah.jewelcase.mobile.ui.playlists
 
-import androidx.browser.customtabs.CustomTabsIntent
+import android.app.Application
+import android.text.format.DateFormat
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
-import androidx.compose.material3.LinearWavyProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.core.net.toUri
+import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
+import io.github.sobakah.jewelcase.mobile.JewelcaseApplication
 import io.github.sobakah.jewelcase.mobile.R
-import io.github.sobakah.jewelcase.mobile.spotify.SpotifyLogin
+import io.github.sobakah.jewelcase.mobile.library.db.PlaylistRow
+import io.github.sobakah.jewelcase.mobile.library.db.SpotifyPlaylistEntity
+import io.github.sobakah.jewelcase.mobile.spotify.SpotifyAccount
+import io.github.sobakah.jewelcase.mobile.spotify.SpotifyPlaylists
+import io.github.sobakah.jewelcase.mobile.ui.PageKey
 import io.github.sobakah.jewelcase.mobile.ui.components.EmptyState
+import io.github.sobakah.jewelcase.mobile.ui.covers.Cover
+import java.util.Date
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 
-/** Phase 0: the login spike. Phase 2 moves the client ID and Connect to Settings → Spotify. */
+class PlaylistsViewModel(application: Application) : AndroidViewModel(application) {
+    private val container = (application as JewelcaseApplication).container
+    val account: StateFlow<SpotifyAccount.State> = container.spotifyAccount.state
+    val sync: StateFlow<SpotifyPlaylists.State> = container.playlists.state
+    val rows: StateFlow<List<PlaylistRow>> =
+        container.spotifyDao.playlistRows().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    /** `null`: not asked yet. Starts as `false` so the question doesn't flash while loading. */
+    val online: StateFlow<Boolean?> =
+        container.settings.onlineLookups.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    fun refresh() = container.playlists.refresh()
+
+    fun answerOnline(on: Boolean) {
+        viewModelScope.launch {
+            container.settings.setOnlineLookups(on)
+            if (on) container.playlists.onlineTurnedOn()
+        }
+    }
+}
+
+/**
+ * The Playlists tab (DESIGN.md §7.2): Liked Songs, then the playlists in Spotify's order; pull
+ * to read Spotify again. `LoadingIndicator` is still `ExperimentalMaterial3ExpressiveApi` in
+ * Material3 1.5 (`PullToRefreshBox` is stable).
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun PlaylistsScreen(modifier: Modifier = Modifier, viewModel: PlaylistsViewModel = viewModel()) {
-    val clientId by viewModel.clientId.collectAsStateWithLifecycle()
-    val login by viewModel.login.collectAsStateWithLifecycle()
-    val context = LocalContext.current
-    val connect = {
-        viewModel.connect()?.let { CustomTabsIntent.Builder().build().launchUrl(context, it.toUri()) }
-    }
+fun PlaylistsScreen(open: (PageKey) -> Unit, openSettings: () -> Unit, viewModel: PlaylistsViewModel = viewModel()) {
+    val account by viewModel.account.collectAsStateWithLifecycle()
+    val sync by viewModel.sync.collectAsStateWithLifecycle()
+    val rows by viewModel.rows.collectAsStateWithLifecycle()
+    val online by viewModel.online.collectAsStateWithLifecycle()
 
-    if (clientId == null) {
-        ClientIdForm(onSave = viewModel::saveClientId, modifier = modifier)
-        return
-    }
-    when (val state = login) {
-        is SpotifyLogin.State.Connected -> Column(
-            modifier = modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Text(
-                stringResource(R.string.spotify_connected_as, state.displayName),
-                style = MaterialTheme.typography.titleLargeEmphasized,
-                textAlign = TextAlign.Center
-            )
-            Text(
-                stringResource(R.string.spotify_granted_scopes, state.scope),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center
-            )
-            OutlinedButton(onClick = viewModel::disconnect) { Text(stringResource(R.string.spotify_disconnect)) }
-            AppRemotePanel(viewModel, Modifier.weight(1f))
-        }
-
-        SpotifyLogin.State.Finishing -> Column(
-            modifier = modifier.fillMaxSize().padding(32.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Text(stringResource(R.string.spotify_finishing), style = MaterialTheme.typography.titleMedium)
-            LinearWavyProgressIndicator()
-        }
-
-        else -> EmptyState(
-            icon = painterResource(R.drawable.ic_queue_music),
-            title = stringResource(R.string.spotify_connect_title),
-            body = (state as? SpotifyLogin.State.Failed)?.let { stringResource(R.string.spotify_failed, it.reason) }
-                ?: stringResource(R.string.spotify_connect_body),
-            modifier = modifier,
-            action = {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Button(onClick = { connect() }) { Text(stringResource(R.string.spotify_connect)) }
-                    TextButton(onClick = viewModel::forgetClientId) {
-                        Text(stringResource(R.string.spotify_change_client_id))
-                    }
+    Column(Modifier.fillMaxSize()) {
+        TopAppBar(
+            title = { Text(stringResource(R.string.nav_playlists)) },
+            actions = {
+                IconButton(onClick = openSettings) {
+                    Icon(painterResource(R.drawable.ic_account_circle), stringResource(R.string.settings_title))
                 }
             }
         )
+        when (val state = account) {
+            SpotifyAccount.State.Starting -> Unit
+
+            is SpotifyAccount.State.Connected -> PullToRefreshBox(
+                isRefreshing = sync is SpotifyPlaylists.State.Syncing,
+                onRefresh = viewModel::refresh,
+                modifier = Modifier.fillMaxSize()
+            ) {
+                LazyColumn(Modifier.fillMaxSize()) {
+                    if (online == null) item { OnlineQuestion(viewModel::answerOnline) }
+                    (sync as? SpotifyPlaylists.State.Failed)?.let { item { SyncProblem(it.problem) } }
+                    items(rows, key = { it.playlist.id }) { row ->
+                        PlaylistListRow(row) { open(PageKey.PlaylistPage(row.playlist.id)) }
+                    }
+                    if (rows.isEmpty() && sync !is SpotifyPlaylists.State.Syncing) {
+                        item {
+                            Text(
+                                stringResource(R.string.playlists_none),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(16.dp)
+                            )
+                        }
+                    }
+                }
+                if (rows.isEmpty() && sync is SpotifyPlaylists.State.Syncing) {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { LoadingIndicator() }
+                }
+            }
+
+            else -> EmptyState(
+                icon = painterResource(R.drawable.ic_queue_music),
+                title = stringResource(R.string.spotify_connect_title),
+                body = stringResource(
+                    if (state ==
+                        SpotifyAccount.State.LoggedOut
+                    ) {
+                        R.string.spotify_logged_out
+                    } else {
+                        R.string.playlists_connect_body
+                    }
+                ),
+                action = { Button(onClick = openSettings) { Text(stringResource(R.string.playlists_set_up)) } }
+            )
+        }
     }
 }
 
 @Composable
-private fun ClientIdForm(onSave: (String) -> Unit, modifier: Modifier = Modifier) {
-    var text by rememberSaveable { mutableStateOf("") }
-    val valid = text.trim().matches(Regex("[0-9a-fA-F]{32}"))
-    Column(
-        modifier = modifier.fillMaxSize().padding(32.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
-        horizontalAlignment = Alignment.CenterHorizontally
+private fun PlaylistListRow(row: PlaylistRow, onClick: () -> Unit) {
+    val liked = row.playlist.id == SpotifyPlaylistEntity.LIKED_SONGS
+    ListItem(
+        leadingContent = {
+            Cover(
+                null,
+                RoundedCornerShape(8.dp),
+                Modifier.size(56.dp),
+                imageUrl = row.playlist.imageUrl,
+                placeholder = if (liked) R.drawable.ic_favorite else R.drawable.ic_queue_music
+            )
+        },
+        supportingContent = { Text(playlistSummary(row), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        modifier = Modifier.clickable(onClick = onClick)
     ) {
-        Text(
-            stringResource(R.string.spotify_client_id_title),
-            style = MaterialTheme.typography.headlineSmallEmphasized
-        )
-        Text(
-            stringResource(R.string.spotify_client_id_body),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center
-        )
-        OutlinedTextField(
-            value = text,
-            onValueChange = { text = it },
-            label = { Text(stringResource(R.string.spotify_client_id_label)) },
-            singleLine = true,
-            isError = text.isNotBlank() && !valid,
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-            modifier = Modifier.fillMaxWidth()
-        )
-        Button(onClick = { onSave(text) }, enabled = valid) { Text(stringResource(R.string.spotify_save)) }
+        Text(playlistName(row.playlist), maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
+}
+
+@Composable
+fun playlistName(playlist: SpotifyPlaylistEntity) =
+    if (playlist.id == SpotifyPlaylistEntity.LIKED_SONGS) stringResource(R.string.liked_songs) else playlist.name
+
+/** "38 of 50 from your library", or why there's nothing to count. */
+@Composable
+private fun playlistSummary(row: PlaylistRow) = when {
+    row.playlist.itemsHidden -> stringResource(R.string.playlist_hidden_short)
+    row.playlist.readSnapshotId == null -> stringResource(R.string.playlist_not_read)
+    row.songCount == 0 -> stringResource(R.string.playlist_empty)
+    else -> stringResource(R.string.playlist_from_library_short, row.librarySongs, row.songCount)
+}
+
+/** Asked once (DESIGN.md §7.3: *Online* is off until the user answered). */
+@Composable
+private fun OnlineQuestion(answer: (Boolean) -> Unit) {
+    OutlinedCard(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(R.string.online_question_title), style = MaterialTheme.typography.titleMedium)
+            Text(
+                stringResource(R.string.online_question_body),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Row(Modifier.align(Alignment.End), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton(onClick = { answer(false) }) { Text(stringResource(R.string.online_not_now)) }
+                FilledTonalButton(onClick = { answer(true) }) { Text(stringResource(R.string.online_turn_on)) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SyncProblem(problem: SpotifyPlaylists.Problem) {
+    val context = LocalContext.current
+    val text = when (problem) {
+        SpotifyPlaylists.Problem.Offline -> stringResource(R.string.sync_offline)
+
+        is SpotifyPlaylists.Problem.RateLimited ->
+            stringResource(R.string.sync_rate_limited, DateFormat.getTimeFormat(context).format(Date(problem.until)))
+
+        is SpotifyPlaylists.Problem.Other -> stringResource(R.string.sync_failed, problem.reason)
+    }
+    Text(
+        text,
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.error,
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+    )
 }

@@ -1,0 +1,246 @@
+package io.github.sobakah.jewelcase.mobile.library.db
+
+import androidx.room.Dao
+import androidx.room.Embedded
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import androidx.room.Transaction
+import androidx.room.Upsert
+import kotlinx.coroutines.flow.Flow
+
+/** A playlist on the Playlists tab: how many of its songs play from the library. */
+data class PlaylistRow(
+    @Embedded val playlist: SpotifyPlaylistEntity,
+    /** Songs stored (what Spotify shared). */
+    val songCount: Int,
+    val librarySongs: Int,
+    /** *Likely* matches not answered yet. */
+    val likelySongs: Int
+)
+
+/**
+ * A playlist song with what decides where it plays from ([io.github.sobakah.jewelcase.mobile.matching.Source]):
+ * the user's decision, the match, and the library song they point to (`track*`, `null` when none).
+ */
+data class PlaylistItemRow(
+    val position: Int,
+    val uri: String,
+    val title: String,
+    val artists: List<String>,
+    val album: String?,
+    val durationMs: Long,
+    val imageUrl: String?,
+    val isLocal: Boolean,
+    val isPlayable: Boolean,
+    val decision: String?,
+    val matchSure: Boolean?,
+    val trackId: Long?,
+    val trackTitle: String?,
+    val trackArtist: String?,
+    val trackAlbum: String?,
+    val trackDurationMs: Long?,
+    val trackCoverKey: String?,
+    val trackFormat: String?,
+    val albumKey: String?
+)
+
+/** A library song for matching (Rust `LocalSong`): the file's ISRC, else MusicBrainz's. */
+data class MatchSongRow(
+    val id: Long,
+    val title: String?,
+    val artist: String?,
+    val albumArtist: String?,
+    val album: String?,
+    val durationMs: Long,
+    val isrc: String?,
+    val format: String
+)
+
+/** A Spotify song for matching (Rust `RemoteSong`), once per URI. */
+data class RemoteSongRow(
+    val uri: String,
+    val title: String,
+    val artists: List<String>,
+    val album: String?,
+    val durationMs: Long,
+    val isrc: String?
+)
+
+/** A library song offered by *Use Library File…*. */
+data class SongChoiceRow(
+    val id: Long,
+    val title: String?,
+    val artist: String?,
+    val albumTitle: String?,
+    val durationMs: Long,
+    val coverKey: String?,
+    val format: String
+)
+
+private const val LOCAL_TRACK =
+    "CASE WHEN d.decision = 'library' THEN d.trackId WHEN d.decision IS NULL THEN m.trackId END"
+
+@Dao
+interface SpotifyDao {
+    // Playlists ---------------------------------------------------------------------------
+
+    @Query("SELECT * FROM spotify_playlist")
+    suspend fun playlists(): List<SpotifyPlaylistEntity>
+
+    @Upsert
+    suspend fun upsertPlaylists(playlists: List<SpotifyPlaylistEntity>)
+
+    @Query("DELETE FROM spotify_playlist WHERE id IN (:ids)")
+    suspend fun deletePlaylistRows(ids: List<String>)
+
+    @Query("DELETE FROM playlist_item WHERE playlistId IN (:ids)")
+    suspend fun deleteItemsOf(ids: List<String>)
+
+    @Transaction
+    suspend fun deletePlaylists(ids: List<String>) {
+        deleteItemsOf(ids)
+        deletePlaylistRows(ids)
+    }
+
+    @Insert
+    suspend fun insertItems(items: List<PlaylistItemEntity>)
+
+    /** A playlist's songs as read, and the snapshot they belong to. */
+    @Transaction
+    suspend fun replaceItems(playlist: SpotifyPlaylistEntity, items: List<PlaylistItemEntity>) {
+        deleteItemsOf(listOf(playlist.id))
+        insertItems(items)
+        upsertPlaylists(listOf(playlist))
+    }
+
+    /** Everything Spotify's, when the account is disconnected (decisions stay: they're about songs). */
+    @Transaction
+    suspend fun forgetAccount() {
+        clearItems()
+        clearPlaylists()
+        clearMatches()
+    }
+
+    @Query("DELETE FROM playlist_item")
+    suspend fun clearItems()
+
+    @Query("DELETE FROM spotify_playlist")
+    suspend fun clearPlaylists()
+
+    @Query(
+        """
+        SELECT p.*,
+          (SELECT COUNT(*) FROM playlist_item i WHERE i.playlistId = p.id) AS songCount,
+          (SELECT COUNT(*) FROM playlist_item i
+             LEFT JOIN match_decision d ON d.uri = i.uri LEFT JOIN spotify_match m ON m.uri = i.uri
+             JOIN track t ON t.id = $LOCAL_TRACK
+           WHERE i.playlistId = p.id AND (d.decision = 'library' OR m.sure)) AS librarySongs,
+          (SELECT COUNT(*) FROM playlist_item i
+             LEFT JOIN match_decision d ON d.uri = i.uri LEFT JOIN spotify_match m ON m.uri = i.uri
+             JOIN track t ON t.id = $LOCAL_TRACK
+           WHERE i.playlistId = p.id AND d.decision IS NULL AND NOT m.sure) AS likelySongs
+        FROM spotify_playlist p ORDER BY p.position
+        """
+    )
+    fun playlistRows(): Flow<List<PlaylistRow>>
+
+    @Query("SELECT * FROM spotify_playlist WHERE id = :id")
+    fun playlist(id: String): Flow<SpotifyPlaylistEntity?>
+
+    @Query(
+        """
+        SELECT i.position, i.uri, i.title, i.artists, i.album, i.durationMs, i.imageUrl, i.isLocal,
+               i.isPlayable, d.decision, m.sure AS matchSure, t.id AS trackId, t.title AS trackTitle,
+               t.artist AS trackArtist, t.album AS trackAlbum, t.durationMs AS trackDurationMs,
+               t.coverKey AS trackCoverKey, t.format AS trackFormat,
+               (SELECT at.albumKey FROM album_track at WHERE at.trackId = t.id LIMIT 1) AS albumKey
+        FROM playlist_item i
+        LEFT JOIN match_decision d ON d.uri = i.uri
+        LEFT JOIN spotify_match m ON m.uri = i.uri
+        LEFT JOIN track t ON t.id = $LOCAL_TRACK
+        WHERE i.playlistId = :id ORDER BY i.position
+        """
+    )
+    fun items(id: String): Flow<List<PlaylistItemRow>>
+
+    // Matching ----------------------------------------------------------------------------
+
+    @Query(
+        """
+        SELECT t.id, t.title, t.artist, t.albumArtist, t.album, t.durationMs,
+               COALESCE(t.isrc, mi.isrc) AS isrc, t.format
+        FROM track t
+        LEFT JOIN mb_isrc mi
+          ON mi.releaseId = t.mbAlbumId AND mi.disc = COALESCE(t.disc, 1) AND mi.number = t.number
+        """
+    )
+    suspend fun matchSongs(): List<MatchSongRow>
+
+    @Query("SELECT uri, title, artists, album, durationMs, isrc FROM playlist_item GROUP BY uri")
+    suspend fun remoteSongs(): List<RemoteSongRow>
+
+    @Query("DELETE FROM spotify_match")
+    suspend fun clearMatches()
+
+    @Insert
+    suspend fun insertMatches(matches: List<SpotifyMatchEntity>)
+
+    /** A decision for a file that's gone (moved, deleted) is dropped: the song is matched anew. */
+    @Query("DELETE FROM match_decision WHERE decision = 'library' AND trackId NOT IN (SELECT id FROM track)")
+    suspend fun dropDanglingDecisions()
+
+    @Transaction
+    suspend fun replaceMatches(matches: List<SpotifyMatchEntity>) {
+        dropDanglingDecisions()
+        clearMatches()
+        insertMatches(matches)
+    }
+
+    @Upsert
+    suspend fun setDecision(decision: MatchDecisionEntity)
+
+    @Query("DELETE FROM match_decision WHERE uri = :uri")
+    suspend fun clearDecision(uri: String)
+
+    /** For *Use Library File…*: songs whose title, artist or album contain [query]. */
+    @Query(
+        """
+        SELECT t.id, t.title, t.artist, a.title AS albumTitle, t.durationMs, t.coverKey, t.format
+        FROM track t LEFT JOIN album_track at ON at.trackId = t.id LEFT JOIN album a ON a.key = at.albumKey
+        WHERE t.title LIKE '%' || :query || '%' OR t.artist LIKE '%' || :query || '%'
+           OR t.album LIKE '%' || :query || '%'
+        GROUP BY t.id ORDER BY t.title LIMIT 50
+        """
+    )
+    fun searchSongs(query: String): Flow<List<SongChoiceRow>>
+
+    // MusicBrainz ISRCs (DESIGN.md §5.4) --------------------------------------------------
+
+    /** Releases with songs lacking an ISRC, not looked up since [since] (Unix ms). */
+    @Query(
+        """
+        SELECT DISTINCT t.mbAlbumId FROM track t
+        WHERE t.mbAlbumId IS NOT NULL AND t.mbAlbumId != '' AND t.isrc IS NULL
+          AND t.mbAlbumId NOT IN (SELECT releaseId FROM mb_release WHERE fetchedAt > :since)
+        ORDER BY t.mbAlbumId
+        """
+    )
+    suspend fun releasesToLookUp(since: Long): List<String>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertIsrcs(isrcs: List<MbIsrcEntity>)
+
+    @Upsert
+    suspend fun upsertRelease(release: MbReleaseEntity)
+
+    @Query("DELETE FROM mb_isrc WHERE releaseId = :releaseId")
+    suspend fun deleteIsrcsOf(releaseId: String)
+
+    @Transaction
+    suspend fun saveRelease(release: MbReleaseEntity, isrcs: List<MbIsrcEntity>) {
+        deleteIsrcsOf(release.releaseId)
+        insertIsrcs(isrcs)
+        upsertRelease(release)
+    }
+}

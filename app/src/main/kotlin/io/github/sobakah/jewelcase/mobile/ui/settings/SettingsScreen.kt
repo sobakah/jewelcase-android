@@ -5,6 +5,7 @@ import android.os.Environment
 import android.provider.DocumentsContract
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -64,6 +65,23 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         settings.replayGain.stateIn(viewModelScope, SharingStarted.Eagerly, ReplayGainMode.Auto)
     val restoreQueue: StateFlow<Boolean> = settings.restoreQueue.stateIn(viewModelScope, SharingStarted.Eagerly, true)
     val songs: StateFlow<Int> = library.dao.trackCount().stateIn(viewModelScope, SharingStarted.Eagerly, 0)
+    val account = container.spotifyAccount
+    val clientId: StateFlow<String?> = settings.spotifyClientId.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    val online: StateFlow<Boolean?> = settings.onlineLookups.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    fun setOnline(on: Boolean) {
+        viewModelScope.launch {
+            settings.setOnlineLookups(on)
+            if (on) container.playlists.onlineTurnedOn()
+        }
+    }
+
+    fun setClientId(id: String?) {
+        viewModelScope.launch {
+            if (id != clientId.value) account.disconnect()
+            settings.setSpotifyClientId(id)
+        }
+    }
 }
 
 /** "Music" for the tree of the phone's Music folder: the folder's path after the volume. */
@@ -73,7 +91,7 @@ private fun folderName(treeUri: String?, internal: String): String? {
     return id.substringAfter(':').ifEmpty { internal }
 }
 
-/** Settings (DESIGN.md §7.3): Library, Playback, About. Spotify and Lyrics come with their phases. */
+/** Settings (DESIGN.md §7.3): Library, Spotify, Playback, Online, About. Lyrics come with phase 4. */
 @Composable
 fun SettingsScreen(onClose: () -> Unit, viewModel: SettingsViewModel = viewModel()) {
     val folder by viewModel.folder.collectAsStateWithLifecycle()
@@ -81,8 +99,12 @@ fun SettingsScreen(onClose: () -> Unit, viewModel: SettingsViewModel = viewModel
     val restoreQueue by viewModel.restoreQueue.collectAsStateWithLifecycle()
     val songs by viewModel.songs.collectAsStateWithLifecycle()
     val scan by viewModel.library.state.collectAsStateWithLifecycle()
+    val account by viewModel.account.state.collectAsStateWithLifecycle()
+    val clientId by viewModel.clientId.collectAsStateWithLifecycle()
+    val online by viewModel.online.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     var choosingGain by rememberSaveable { mutableStateOf(false) }
+    var editingClientId by rememberSaveable { mutableStateOf(false) }
     val chooseFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) viewModel.library.folderChosen(uri)
     }
@@ -132,6 +154,19 @@ fun SettingsScreen(onClose: () -> Unit, viewModel: SettingsViewModel = viewModel
                     modifier = Modifier.clickable(enabled = folder != null) { viewModel.library.rescan() }
                 ) { Text(stringResource(R.string.library_rescan)) }
 
+                Section(R.string.settings_spotify)
+                SpotifySettings(
+                    account = account,
+                    clientId = clientId,
+                    onEditClientId = { editingClientId = true },
+                    onConnect = {
+                        clientId?.let { id ->
+                            CustomTabsIntent.Builder().build().launchUrl(context, viewModel.account.begin(id).toUri())
+                        }
+                    },
+                    onDisconnect = viewModel.account::disconnect
+                )
+
                 Section(R.string.settings_playback)
                 ListItem(
                     supportingContent = { Text(stringResource(replayGain.label())) },
@@ -148,10 +183,28 @@ fun SettingsScreen(onClose: () -> Unit, viewModel: SettingsViewModel = viewModel
                     modifier = Modifier.clickable { scope.launch { viewModel.settings.setRestoreQueue(!restoreQueue) } }
                 ) { Text(stringResource(R.string.settings_restore_queue)) }
 
+                Section(R.string.settings_online)
+                ListItem(
+                    supportingContent = { Text(stringResource(R.string.settings_online_body)) },
+                    trailingContent = { Switch(checked = online == true, onCheckedChange = viewModel::setOnline) },
+                    modifier = Modifier.clickable { viewModel.setOnline(online != true) }
+                ) { Text(stringResource(R.string.settings_online_lookups)) }
+
                 Section(R.string.settings_about)
                 ListItem(supportingContent = { Text(version) }) { Text(stringResource(R.string.settings_version)) }
             }
         }
+    }
+
+    if (editingClientId) {
+        ClientIdDialog(
+            current = clientId,
+            onSave = {
+                viewModel.setClientId(it)
+                editingClientId = false
+            },
+            onDismiss = { editingClientId = false }
+        )
     }
 
     if (choosingGain) {

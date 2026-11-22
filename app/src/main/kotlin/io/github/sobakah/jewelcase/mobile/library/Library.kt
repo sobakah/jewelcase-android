@@ -39,6 +39,9 @@ class Library(
         data class Failed(val reason: String) : State
     }
 
+    /** Told after a scan that changed songs or albums (to match Spotify songs again). */
+    var onChanged: () -> Unit = {}
+
     private val _state = MutableStateFlow<State>(State.Starting)
     val state: StateFlow<State> = _state.asStateFlow()
 
@@ -99,6 +102,7 @@ class Library(
             )
             result.unreadable.forEach { Log.w(TAG, "unreadable: $it") }
             _state.value = State.Ready(result)
+            if (result.read > 0 || result.removed > 0 || result.regrouped) onChanged()
         } catch (e: Exception) {
             Log.e(TAG, "scan failed", e)
             _state.value = State.Failed(e.message ?: e.javaClass.simpleName)

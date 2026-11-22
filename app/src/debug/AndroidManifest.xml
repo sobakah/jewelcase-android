@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Debug builds only, for the stand-in Spotify server on the emulator's host (CLAUDE.md,
+     Testing): plain HTTP to it, and Android 17's local network permission, without which an
+     app targeting API 37 can't reach 10.0.2.2 (grant it with adb). Release builds have neither. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
+
+    <application android:networkSecurityConfig="@xml/network_security_config" />
+</manifest>

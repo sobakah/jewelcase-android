@@ -1,7 +1,8 @@
 //! Jewelcase Mobile's core, called from Kotlin through UniFFI (DESIGN.md §3.2).
 //!
-//! Pure functions only: input in, result out, no database and no threads. `library/` is
-//! copied from Jewelcase (UPSTREAM.md); this file is the mobile front.
+//! Pure functions only: input in, result out, no database and no threads (a match index is
+//! an object, but read only once built). `library/` and `matching.rs` are copied from
+//! Jewelcase (UPSTREAM.md); this file is the mobile front.
 
 use std::fs::File;
 use std::os::fd::{BorrowedFd, RawFd};
@@ -10,6 +11,7 @@ use std::path::PathBuf;
 use lofty::file::FileType;
 
 pub mod library;
+pub mod matching;
 
 use library::tags::{self, TrackTags};
 use library::{TrackRecord, artists, grouping};
@@ -228,6 +230,108 @@ fn to_album(a: grouping::AlbumInfo) -> Album {
     }
 }
 
+/// A library song, as far as matching cares (Jewelcase's `LocalTrack`).
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct LocalSong {
+    pub track_id: i64,
+    pub title: String,
+    /// The track artist ("RM (feat. eAeon)").
+    pub artist: Option<String>,
+    pub album_artist: Option<String>,
+    pub album: Option<String>,
+    pub duration_ms: u64,
+    /// The file's ISRC, else MusicBrainz's (DESIGN.md §5.4).
+    pub isrc: Option<String>,
+    /// "FLAC", "MPEG-4", …: decides between several copies.
+    pub format: String,
+}
+
+/// A Spotify song, as far as matching cares (Jewelcase's `RemoteTrack`).
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct RemoteSong {
+    pub title: String,
+    pub artists: Vec<String>,
+    pub album: Option<String>,
+    pub duration_ms: u64,
+    pub isrc: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum MatchConfidence {
+    /// Offered; the user decides.
+    Likely,
+    /// Plays from the file without asking.
+    Sure,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct SongMatch {
+    pub track_id: i64,
+    pub confidence: MatchConfidence,
+}
+
+/// The library, indexed for matching many Spotify songs at once (Jewelcase's `MatchIndex`,
+/// CONCEPT.md §9.5). No aliases on the phone (lyrembed's list isn't there): an artist
+/// spelt differently makes a match *Likely* at best.
+#[derive(Debug, uniffi::Object)]
+pub struct LibraryIndex(matching::MatchIndex);
+
+#[uniffi::export]
+impl LibraryIndex {
+    #[uniffi::constructor]
+    pub fn new(songs: Vec<LocalSong>) -> Self {
+        let tracks = songs
+            .into_iter()
+            .map(|s| matching::LocalTrack {
+                track_id: s.track_id,
+                title: s.title,
+                artist: s.artist,
+                album_artist: s.album_artist,
+                album: s.album,
+                duration_ms: s.duration_ms,
+                isrc: s.isrc,
+                format: s.format,
+            })
+            .collect();
+        Self(matching::MatchIndex::new(
+            tracks,
+            &artists::Aliases::default(),
+        ))
+    }
+
+    /// The best library copy of `song` and how sure the match is.
+    pub fn find(&self, song: RemoteSong) -> Option<SongMatch> {
+        let remote = matching::RemoteTrack {
+            title: song.title,
+            artists: song.artists,
+            album: song.album,
+            duration_ms: song.duration_ms,
+            isrc: song.isrc,
+        };
+        self.0
+            .find(&remote)
+            .map(|(track_id, confidence)| SongMatch {
+                track_id,
+                confidence: match confidence {
+                    matching::Confidence::Likely => MatchConfidence::Likely,
+                    matching::Confidence::Sure => MatchConfidence::Sure,
+                },
+            })
+    }
+
+    /// [`LibraryIndex::find`] for each of `songs`, in one call.
+    pub fn find_all(&self, songs: Vec<RemoteSong>) -> Vec<Option<SongMatch>> {
+        songs.into_iter().map(|s| self.find(s)).collect()
+    }
+}
+
+/// A title for searching: without brackets, " - …" suffixes and featured artists
+/// ("Wildflower (with youjeen)" → "Wildflower").
+#[uniffi::export]
+pub fn search_title(title: String) -> String {
+    matching::search_title(&title)
+}
+
 /// The folder a file's album lives in, below the music folder: its folder, or the parent of a
 /// disc folder ("CD1", "Disc 2"). Where the album's `cover.jpg` is looked for.
 #[uniffi::export]
@@ -365,6 +469,57 @@ mod tests {
         };
         let gain = from_track_tags(r128_only, false).gain_track_db.unwrap();
         assert!((gain - -11.79).abs() < 1e-9, "{gain}");
+    }
+
+    #[test]
+    fn the_index_finds_by_isrc_and_by_title() {
+        let song = |id, title: &str, format: &str, isrc: Option<&str>| LocalSong {
+            track_id: id,
+            title: title.into(),
+            artist: Some("IVE".into()),
+            album_artist: Some("IVE".into()),
+            album: Some("I've IVE".into()),
+            duration_ms: 180_000,
+            isrc: isrc.map(Into::into),
+            format: format.into(),
+        };
+        let index = LibraryIndex::new(vec![
+            song(1, "Kitsch", "MP3", None),
+            song(2, "Kitsch", "FLAC", None),
+            song(3, "I AM", "FLAC", Some("KRA302300001")),
+        ]);
+        let remote = |title: &str, isrc: Option<&str>, duration_ms| RemoteSong {
+            title: title.into(),
+            artists: vec!["IVE".into()],
+            album: None,
+            duration_ms,
+            isrc: isrc.map(Into::into),
+        };
+        let sure = |track_id| {
+            Some(SongMatch {
+                track_id,
+                confidence: MatchConfidence::Sure,
+            })
+        };
+        assert_eq!(
+            index.find_all(vec![
+                // The better file of two copies.
+                remote("Kitsch", None, 181_000),
+                // The ISRC, whatever the title says.
+                remote("Something Else", Some("kra302300001"), 1),
+                remote("Kitsch", None, 188_000),
+                remote("Kitsch (Inst.)", None, 180_000),
+            ]),
+            [
+                sure(2),
+                sure(3),
+                Some(SongMatch {
+                    track_id: 2,
+                    confidence: MatchConfidence::Likely
+                }),
+                None
+            ]
+        );
     }
 
     #[test]

@@ -1,0 +1,71 @@
+package io.github.sobakah.jewelcase.mobile.matching
+
+import io.github.sobakah.jewelcase.mobile.core.LibraryIndex
+import io.github.sobakah.jewelcase.mobile.core.LocalSong
+import io.github.sobakah.jewelcase.mobile.core.MatchConfidence
+import io.github.sobakah.jewelcase.mobile.core.RemoteSong
+import io.github.sobakah.jewelcase.mobile.library.db.MatchSongRow
+import io.github.sobakah.jewelcase.mobile.library.db.RemoteSongRow
+import io.github.sobakah.jewelcase.mobile.library.db.SpotifyDao
+import io.github.sobakah.jewelcase.mobile.library.db.SpotifyMatchEntity
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+/** What the matcher reads and writes (Room in the app). */
+interface MatchStore {
+    suspend fun matchSongs(): List<MatchSongRow>
+
+    suspend fun remoteSongs(): List<RemoteSongRow>
+
+    suspend fun replaceMatches(matches: List<SpotifyMatchEntity>)
+}
+
+class RoomMatchStore(private val dao: SpotifyDao) : MatchStore {
+    override suspend fun matchSongs() = dao.matchSongs()
+
+    override suspend fun remoteSongs() = dao.remoteSongs()
+
+    override suspend fun replaceMatches(matches: List<SpotifyMatchEntity>) = dao.replaceMatches(matches)
+}
+
+/**
+ * Matches every Spotify song once against the whole library (DESIGN.md §5.4, Rust
+ * `LibraryIndex`: Jewelcase's rules) and keeps the result. Run after a sync, after a scan that
+ * changed something, and after new ISRCs came from MusicBrainz; a few hundred songs against a
+ * few hundred files take milliseconds.
+ */
+class Matcher(private val store: MatchStore) {
+    data class Result(val songs: Int, val sure: Int, val likely: Int)
+
+    suspend fun run(): Result = withContext(Dispatchers.Default) {
+        val remotes = store.remoteSongs()
+        val matches = if (remotes.isEmpty()) {
+            emptyList()
+        } else {
+            val locals = store.matchSongs().map {
+                LocalSong(
+                    trackId = it.id,
+                    title = it.title.orEmpty(),
+                    artist = it.artist,
+                    albumArtist = it.albumArtist,
+                    album = it.album,
+                    durationMs = it.durationMs.coerceAtLeast(0).toULong(),
+                    isrc = it.isrc,
+                    format = it.format
+                )
+            }
+            val found = LibraryIndex(locals).use { index ->
+                index.findAll(
+                    remotes.map {
+                        RemoteSong(it.title, it.artists, it.album, it.durationMs.coerceAtLeast(0).toULong(), it.isrc)
+                    }
+                )
+            }
+            remotes.zip(found).mapNotNull { (remote, match) ->
+                match?.let { SpotifyMatchEntity(remote.uri, it.trackId, it.confidence == MatchConfidence.SURE) }
+            }
+        }
+        store.replaceMatches(matches)
+        Result(remotes.size, matches.count { it.sure }, matches.count { !it.sure })
+    }
+}

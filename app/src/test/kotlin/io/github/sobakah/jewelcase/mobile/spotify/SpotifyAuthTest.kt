@@ -81,8 +81,8 @@ class SpotifyAuthTest {
     }
 
     @Test
-    fun theAccountNameIsAskedWithTheToken() {
-        assertEquals("Some One", auth.displayName("AT"))
+    fun theAccountIsAskedWithTheToken() {
+        assertEquals(SpotifyUser("someone", "Some One"), auth.me("AT"))
         assertEquals("/v1/me" to "Bearer AT", requests.single())
     }
 

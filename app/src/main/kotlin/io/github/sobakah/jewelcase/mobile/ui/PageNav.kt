@@ -1,4 +1,4 @@
-package io.github.sobakah.jewelcase.mobile.ui.library
+package io.github.sobakah.jewelcase.mobile.ui
 
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.slideInHorizontally
@@ -17,42 +17,61 @@ import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDe
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
+import io.github.sobakah.jewelcase.mobile.ui.library.AlbumScreen
+import io.github.sobakah.jewelcase.mobile.ui.library.ArtistScreen
+import io.github.sobakah.jewelcase.mobile.ui.library.LibraryScreen
+import io.github.sobakah.jewelcase.mobile.ui.playlists.PlaylistScreen
+import io.github.sobakah.jewelcase.mobile.ui.playlists.PlaylistsScreen
 
-/** Where the Library tab can be. */
-sealed interface LibraryKey {
-    data object Home : LibraryKey
+/** Where a tab can be: its home, and the pages opened from it. */
+sealed interface PageKey {
+    /** The Library tab's home. */
+    data object Home : PageKey
 
-    data class AlbumPage(val albumKey: String) : LibraryKey
+    data object PlaylistsHome : PageKey
 
-    data class ArtistPage(val artistKey: String) : LibraryKey
+    data class PlaylistPage(val playlistId: String) : PageKey
+
+    data class AlbumPage(val albumKey: String) : PageKey
+
+    data class ArtistPage(val artistKey: String) : PageKey
 }
 
-private val backStackSaver = Saver<SnapshotStateList<LibraryKey>, List<String>>(
+private val backStackSaver = Saver<SnapshotStateList<PageKey>, List<String>>(
     save = { stack ->
         stack.map {
             when (it) {
-                LibraryKey.Home -> "home"
-                is LibraryKey.AlbumPage -> "album:${it.albumKey}"
-                is LibraryKey.ArtistPage -> "artist:${it.artistKey}"
+                PageKey.Home -> "home"
+                PageKey.PlaylistsHome -> "playlists"
+                is PageKey.PlaylistPage -> "playlist:${it.playlistId}"
+                is PageKey.AlbumPage -> "album:${it.albumKey}"
+                is PageKey.ArtistPage -> "artist:${it.artistKey}"
             }
         }
     },
     restore = { saved ->
         saved.mapTo(mutableStateListOf()) {
             when {
-                it.startsWith("album:") -> LibraryKey.AlbumPage(it.removePrefix("album:"))
-                it.startsWith("artist:") -> LibraryKey.ArtistPage(it.removePrefix("artist:"))
-                else -> LibraryKey.Home
+                it.startsWith("album:") -> PageKey.AlbumPage(it.removePrefix("album:"))
+                it.startsWith("artist:") -> PageKey.ArtistPage(it.removePrefix("artist:"))
+                it.startsWith("playlist:") -> PageKey.PlaylistPage(it.removePrefix("playlist:"))
+                it == "playlists" -> PageKey.PlaylistsHome
+                else -> PageKey.Home
             }
         }
     }
 )
 
-/** The Library tab: home (albums, artists, songs), album and artist pages; predictive back. */
+/**
+ * A tab's pages (the Library's albums and artists, the Playlists' playlists, and the albums
+ * opened from them), with the same slide everywhere and predictive back. Each tab keeps its
+ * own back stack, starting at [home].
+ */
 @Composable
-fun LibraryNav(openSettings: () -> Unit, modifier: Modifier = Modifier) {
-    val backStack = rememberSaveable(saver = backStackSaver) { mutableStateListOf<LibraryKey>(LibraryKey.Home) }
-    val open: (LibraryKey) -> Unit = { backStack.add(it) }
+fun PageNav(home: PageKey, openSettings: () -> Unit, modifier: Modifier = Modifier) {
+    val backStack = rememberSaveable(home, saver = backStackSaver) { mutableStateListOf(home) }
+    val back: () -> Unit = { backStack.removeLastOrNull() }
+    val open: (PageKey) -> Unit = { backStack.add(it) }
     val slide = MaterialTheme.motionScheme.defaultSpatialSpec<IntOffset>()
     NavDisplay(
         backStack = backStack,
@@ -83,18 +102,16 @@ fun LibraryNav(openSettings: () -> Unit, modifier: Modifier = Modifier) {
             )
         },
         entryProvider = entryProvider {
-            entry<LibraryKey.Home> { Page { LibraryScreen(open = open, openSettings = openSettings) } }
-            entry<LibraryKey.AlbumPage> {
-                Page { AlbumScreen(it.albumKey, open = open, back = { backStack.removeLastOrNull() }) }
-            }
-            entry<LibraryKey.ArtistPage> {
-                Page { ArtistScreen(it.artistKey, open = open, back = { backStack.removeLastOrNull() }) }
-            }
+            entry<PageKey.Home> { Page { LibraryScreen(open = open, openSettings = openSettings) } }
+            entry<PageKey.PlaylistsHome> { Page { PlaylistsScreen(open = open, openSettings = openSettings) } }
+            entry<PageKey.PlaylistPage> { Page { PlaylistScreen(it.playlistId, open = open, back = back) } }
+            entry<PageKey.AlbumPage> { Page { AlbumScreen(it.albumKey, open = open, back = back) } }
+            entry<PageKey.ArtistPage> { Page { ArtistScreen(it.artistKey, open = open, back = back) } }
         }
     )
 }
 
-/** A page of the Library tab: opaque, so pages sliding over each other don't show through. */
+/** A page: opaque, so pages sliding over each other don't show through. */
 @Composable
 private fun Page(content: @Composable () -> Unit) {
     Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxSize()) { content() }

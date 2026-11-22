@@ -8,13 +8,26 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
 
 ### Added
 
+- **Spotify playlists and Liked Songs** on the Playlists tab. Connect your account in Settings,
+  which walks you through making a client ID. Playlists are read again only when they changed
+  on Spotify; pull down to read them now.
+- **Your own files for Spotify songs**: every playlist shows how many of its songs play from
+  your library. Songs are recognised by ISRC, or by title, artist and length (an instrumental
+  or live version never stands in for the original). Songs that are probably yours are
+  offered to confirm (*Play From Library* or *Keep Streaming*).
+- Per song: **Use Library File…** to pick the file yourself, and **Always Stream From
+  Spotify**. **Only Songs in My Library** shows just the songs you have, remembered per
+  playlist.
+- **Look Up ISRCs Online**: Jewelcase Mobile can ask MusicBrainz for the ISRCs of your albums
+  (once per album, nothing about you is sent), so more songs are recognised for sure.
 - **Your music folder as a library**: choose the folder once; songs are read again only when
   they change. Albums are grouped the way Jewelcase groups them (editions, disc folders,
   singles and EPs), with covers from the files or the album folder.
 - **Library**: Albums and Artists, album pages, and artist pages with their albums, joint
   albums and their songs on other artists' albums.
 - **Play Next** and **Add to Queue** for songs and albums.
-- **Settings**: the music folder, Rescan, ReplayGain, restoring the queue.
+- **Settings**: the music folder, Rescan, Spotify, ReplayGain, restoring the queue, online
+  lookups. Open it from the account symbol on the Playlists tab or the Library's menu.
 - **Playback** in the background with the media notification: a mini player, the full player
   with shuffle and repeat, and the queue (swipe to remove, drag to reorder).
 - **ReplayGain** as in Jewelcase (automatic: album gain for an album played in order), and the

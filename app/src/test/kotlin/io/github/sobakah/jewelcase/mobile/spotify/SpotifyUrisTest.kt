@@ -26,4 +26,11 @@ class SpotifyUrisTest {
         assertNull(SpotifyUris.parse("https://open.spotify.com/user/someone"))
         assertNull(SpotifyUris.parse("https://example.com/track/$id"))
     }
+
+    @Test
+    fun webPagesForOpenInSpotify() {
+        assertEquals("https://open.spotify.com/track/$id", SpotifyUris.webUrl("spotify:track:$id"))
+        assertEquals("https://open.spotify.com/playlist/$id", SpotifyUris.webUrl("spotify:playlist:$id"))
+        assertNull(SpotifyUris.webUrl("spotify:local:Artist:Album:Title:200"))
+    }
 }

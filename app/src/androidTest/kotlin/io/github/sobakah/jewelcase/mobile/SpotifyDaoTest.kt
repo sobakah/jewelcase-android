@@ -1,0 +1,154 @@
+package io.github.sobakah.jewelcase.mobile
+
+import androidx.room.Room
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import io.github.sobakah.jewelcase.mobile.library.db.AlbumEntity
+import io.github.sobakah.jewelcase.mobile.library.db.AlbumTrackEntity
+import io.github.sobakah.jewelcase.mobile.library.db.LibraryDatabase
+import io.github.sobakah.jewelcase.mobile.library.db.MatchDecisionEntity
+import io.github.sobakah.jewelcase.mobile.library.db.MbIsrcEntity
+import io.github.sobakah.jewelcase.mobile.library.db.MbReleaseEntity
+import io.github.sobakah.jewelcase.mobile.library.db.PlaylistItemEntity
+import io.github.sobakah.jewelcase.mobile.library.db.SpotifyMatchEntity
+import io.github.sobakah.jewelcase.mobile.library.db.SpotifyPlaylistEntity
+import io.github.sobakah.jewelcase.mobile.library.db.TrackEntity
+import io.github.sobakah.jewelcase.mobile.matching.Source
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/** The Spotify and matching queries on a real (in-memory) SQLite. */
+@RunWith(AndroidJUnit4::class)
+class SpotifyDaoTest {
+    private val db = Room.inMemoryDatabaseBuilder(
+        InstrumentationRegistry.getInstrumentation().targetContext,
+        LibraryDatabase::class.java
+    ).build()
+    private val dao = db.spotifyDao()
+
+    @After
+    fun close() = db.close()
+
+    private fun track(id: Long, title: String, isrc: String? = null, mbAlbumId: String? = null, disc: Int? = 1) =
+        TrackEntity(
+            id = id, relativePath = "p/$id.flac", documentUri = "doc:$id", lastModified = 1, size = 1, added = 1,
+            coverKey = "e:doc:$id", title = title, artist = "A", album = "X", albumArtist = "A",
+            albumArtists = emptyList(), albumArtistSort = null, disc = disc, number = id.toInt(), year = 2020,
+            genres = emptyList(), mbAlbumId = mbAlbumId, mbReleaseGroupId = null, mbAlbumArtistIds = emptyList(),
+            releaseComment = null, releaseType = null, compilation = false, isrc = isrc, barcode = null,
+            gainTrackDb = null, gainAlbumDb = null, peakTrack = null, peakAlbum = null, hasLyrics = false,
+            lyricsSynced = false, hasCover = true, durationMs = 1000, format = "FLAC", bitrate = null,
+            sampleRate = null, bitDepth = null, channels = null
+        )
+
+    private fun playlist(id: String, position: Int) = SpotifyPlaylistEntity(
+        id = id, name = "P $id", ownerName = "me", owned = true, collaborative = false, snapshotId = "s",
+        readSnapshotId = "s", total = 0, imageUrl = null, itemsHidden = false, position = position
+    )
+
+    private fun item(playlist: String, position: Int, uri: String) = PlaylistItemEntity(
+        playlistId = playlist, position = position, uri = "spotify:track:$uri", title = "Song $uri",
+        artists = listOf("A", "B"), album = "X", durationMs = 1000, isrc = null, imageUrl = null, addedAt = null,
+        isLocal = false, isPlayable = true
+    )
+
+    @Test
+    fun countsAndSourcesFollowMatchesAndDecisions() = runBlocking {
+        db.dao().upsertTracks(listOf(track(1, "One"), track(2, "Two"), track(3, "Three")))
+        db.dao().insertAlbums(
+            listOf(
+                AlbumEntity(
+                    key = "x", groupKey = "x", title = "X", sortTitle = "x", edition = null, artistCredit = "A",
+                    artistSort = "a", year = 2020, releaseType = "album", soundtrack = false, compilation = false,
+                    mbAlbumId = null, durationMs = 1, trackCount = 1, coverKey = null, added = 1
+                )
+            )
+        )
+        db.dao().insertAlbumTracks(listOf(AlbumTrackEntity("x", 0, 1, 1)))
+        dao.replaceItems(playlist("p", 1), (0..4).map { item("p", it, "s$it") })
+        dao.replaceItems(playlist(SpotifyPlaylistEntity.LIKED_SONGS, -1), listOf(item("liked", 0, "s0")))
+        dao.replaceMatches(
+            listOf(
+                SpotifyMatchEntity("spotify:track:s0", 1, sure = true),
+                SpotifyMatchEntity("spotify:track:s1", 2, sure = false),
+                SpotifyMatchEntity("spotify:track:s2", 3, sure = false),
+                SpotifyMatchEntity("spotify:track:s3", 3, sure = true)
+            )
+        )
+        // s2: the user confirmed; s3: the user wants Spotify; s4: picked a file by hand.
+        dao.setDecision(MatchDecisionEntity("spotify:track:s2", 3, MatchDecisionEntity.LIBRARY))
+        dao.setDecision(MatchDecisionEntity("spotify:track:s3", null, MatchDecisionEntity.SPOTIFY))
+        dao.setDecision(MatchDecisionEntity("spotify:track:s4", 2, MatchDecisionEntity.LIBRARY))
+
+        val rows = dao.playlistRows().first()
+        assertEquals(listOf(SpotifyPlaylistEntity.LIKED_SONGS, "p"), rows.map { it.playlist.id })
+        val p = rows[1]
+        assertEquals(5, p.songCount)
+        assertEquals(3, p.librarySongs) // s0, s2, s4
+        assertEquals(1, p.likelySongs) // s1
+
+        val items = dao.items("p").first()
+        assertEquals(
+            listOf(
+                Source.Library(1, chosen = false),
+                Source.Likely(2),
+                Source.Library(3, chosen = true),
+                Source.Spotify(pinned = true),
+                Source.Library(2, chosen = true)
+            ),
+            items.map(Source::of)
+        )
+        assertEquals(listOf("A", "B"), items[0].artists)
+        assertEquals("x", items[0].albumKey)
+        assertEquals("e:doc:1", items[0].trackCoverKey)
+        assertEquals("One", items[0].trackTitle)
+
+        // The file picked for s4 is deleted: its decision goes with the next matching.
+        db.dao().deleteTracks(listOf(2))
+        dao.replaceMatches(emptyList())
+        assertEquals(Source.Spotify(pinned = false), Source.of(dao.items("p").first()[4]))
+        assertEquals(1, dao.playlistRows().first()[1].librarySongs) // s2 only: no matches now
+
+        dao.forgetAccount()
+        assertEquals(emptyList<Any>(), dao.playlistRows().first())
+    }
+
+    @Test
+    fun musicBrainzIsrcsFillInForTheFiles() = runBlocking {
+        val release = "11111111-2222-3333-4444-555555555555"
+        db.dao().upsertTracks(
+            listOf(
+                track(1, "Has one", isrc = "FILE00000001", mbAlbumId = release),
+                track(2, "Gets one", mbAlbumId = release),
+                track(3, "No disc tag", mbAlbumId = release, disc = null),
+                track(4, "No release")
+            )
+        )
+        assertEquals(listOf(release), dao.releasesToLookUp(since = 0))
+        dao.saveRelease(
+            MbReleaseEntity(release, fetchedAt = 1000, ok = true),
+            listOf(
+                MbIsrcEntity(release, 1, 1, "MBZ000000001"),
+                MbIsrcEntity(release, 1, 2, "MBZ000000002"),
+                MbIsrcEntity(release, 1, 3, "MBZ000000003")
+            )
+        )
+        val isrcs = dao.matchSongs().associate { it.id to it.isrc }
+        // The file's own wins; a missing disc number counts as disc 1.
+        assertEquals(mapOf(1L to "FILE00000001", 2L to "MBZ000000002", 3L to "MBZ000000003", 4L to null), isrcs)
+        // Looked up at 1000: not again until half a year later.
+        assertEquals(emptyList<String>(), dao.releasesToLookUp(since = 999))
+        assertEquals(listOf(release), dao.releasesToLookUp(since = 1000))
+    }
+
+    @Test
+    fun searchForUseLibraryFile() = runBlocking {
+        db.dao().upsertTracks(listOf(track(1, "Butterfly"), track(2, "Run"), track(3, "Butterfly (Prologue Mix)")))
+        assertEquals(listOf(1L, 3L), dao.searchSongs("butter").first().map { it.id })
+        assertEquals(3, dao.searchSongs("").first().size)
+    }
+}

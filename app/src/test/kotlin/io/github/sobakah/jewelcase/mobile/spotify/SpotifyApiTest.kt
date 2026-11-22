@@ -1,0 +1,171 @@
+package io.github.sobakah.jewelcase.mobile.spotify
+
+import org.json.JSONObject
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** The Web API client against [FakeSpotify]: paging, the 2026 shapes, tokens, rate limits. */
+class SpotifyApiTest {
+    private val spotify = FakeSpotify()
+    private var now = 1_000_000L
+    private val slept = mutableListOf<Long>()
+    private val blocks = mutableListOf<Pair<String, Long>>()
+
+    private class MemoryTokens(var tokens: StoredTokens?) : TokenStore {
+        override fun load() = tokens
+
+        override fun save(tokens: StoredTokens) {
+            this.tokens = tokens
+        }
+
+        override fun clear() {
+            tokens = null
+        }
+    }
+
+    private val tokens = MemoryTokens(StoredTokens("AT", "RT", expiresAt = now + 3_600_000))
+    private val api = SpotifyApi(
+        tokens,
+        SpotifyAuth(accountsBase = spotify.base, apiBase = spotify.base),
+        apiBase = spotify.base,
+        clock = { now },
+        sleep = { slept += it },
+        onBlock = { kind, until -> blocks += kind to until }
+    ).apply { clientId = "client" }
+
+    @After
+    fun stop() = spotify.close()
+
+    @Test
+    fun allPagesOfThePlaylistsAreRead() {
+        repeat(5) { spotify.playlists += FakeSpotify.playlist("p$it", "s$it") }
+        spotify.playlists += JSONObject().put("name", "no id") // skipped
+        val playlists = api.playlists()
+        assertEquals(listOf("p0", "p1", "p2", "p3", "p4"), playlists.map { it.id })
+        assertEquals(3, spotify.apiRequests().size)
+        assertEquals("https://i.scdn.co/p0", playlists[0].imageUrl)
+        assertEquals("ME", playlists[0].ownerName)
+        // A pause between pages, gently.
+        assertTrue(slept.all { it == SpotifyApi.PAGE_PAUSE_MS })
+    }
+
+    @Test
+    fun itemsInBothShapesWithTheImageNearest300() {
+        spotify.items["p"] = listOf(
+            FakeSpotify.song("a", isrc = "kra302300001"),
+            FakeSpotify.song("b", oldShape = true),
+            // An episode keeps its position but is no song.
+            JSONObject().put("item", JSONObject().put("type", "episode").put("uri", "spotify:episode:x")),
+            // Relinked for the country: the playlist holds the original.
+            FakeSpotify.song("c").apply {
+                getJSONObject("item").put("linked_from", JSONObject().put("uri", "spotify:track:original"))
+            }
+        )
+        val entries = api.playlistItems("p")
+        assertEquals(listOf(0, 1, 2, 3), entries.map { it.position })
+        assertEquals("spotify:track:a", entries[0].song?.uri)
+        assertEquals("KRA302300001", entries[0].song?.isrc)
+        assertEquals("https://i.scdn.co/300", entries[0].song?.imageUrl)
+        assertEquals(1767323045L, entries[0].addedAt)
+        assertEquals("Song b", entries[1].song?.title)
+        assertNull(entries[2].song)
+        assertEquals("spotify:track:original", entries[3].song?.uri)
+    }
+
+    @Test
+    fun othersPlaylistsAnswer403() {
+        spotify.hidden += "theirs"
+        val e = assertThrows(SpotifyException.Status::class.java) { api.playlistItems("theirs") }
+        assertEquals(403, e.status)
+    }
+
+    @Test
+    fun anExpiredTokenIsRefreshedOnceAndKept() {
+        spotify.validToken = "AT-new-on-server" // the stored "AT" no longer works
+        spotify.liked += FakeSpotify.song("x")
+        // The server's refresh hands out AT2 and from then on takes it.
+        assertEquals(1, api.likedFirstPage().total)
+        assertEquals("AT2", tokens.tokens?.accessToken)
+        assertEquals("RT", tokens.tokens?.refreshToken) // Spotify sent none: the old one stays
+        assertEquals(now + 3_600_000, tokens.tokens?.expiresAt)
+    }
+
+    @Test
+    fun aRevokedRefreshTokenLogsOut() {
+        tokens.tokens = StoredTokens("old", "revoked", expiresAt = 0)
+        assertThrows(SpotifyException.LoggedOut::class.java) { api.me() }
+        assertNull(tokens.tokens)
+        assertTrue(spotify.apiRequests().isEmpty())
+    }
+
+    @Test
+    fun aShortRateLimitIsWaitedOutOnce() {
+        spotify.interrupts += 429 to 3L
+        assertEquals("me", api.me().id)
+        assertEquals(listOf(3000L), slept)
+        assertTrue(blocks.isEmpty())
+    }
+
+    @Test
+    fun aLongRateLimitBlocksThatKindWithoutAskingAgain() {
+        spotify.interrupts += 429 to 7200L
+        val e = assertThrows(SpotifyException.RateLimited::class.java) { api.playlists() }
+        assertEquals(7200L, e.waitSeconds)
+        assertEquals(listOf("me/playlists" to now + 7_200_000), blocks)
+        assertEquals(now + 7_200_000, api.blockedUntil())
+
+        val asked = spotify.apiRequests().size
+        now += 3_600_000
+        val again = assertThrows(SpotifyException.RateLimited::class.java) { api.playlists() }
+        assertEquals(3600L, again.waitSeconds)
+        assertEquals(asked, spotify.apiRequests().size)
+        // Other kinds still go.
+        assertEquals("me", api.me().id)
+
+        now += 3_600_001
+        assertTrue(api.playlists().isEmpty())
+        assertNull(api.blockedUntil())
+    }
+
+    @Test
+    fun blocksKeptFromBeforeAreRespected() {
+        api.restoreBlocks(mapOf("me/tracks" to now + 60_000, "playlists" to now - 1))
+        assertThrows(SpotifyException.RateLimited::class.java) { api.likedFirstPage() }
+        assertTrue(spotify.apiRequests().isEmpty())
+    }
+
+    @Test
+    fun requestsAreCountedByKind() {
+        spotify.playlists += FakeSpotify.playlist("a", "s")
+        spotify.items["a"] = emptyList()
+        api.playlists()
+        api.playlistItems("a")
+        api.me()
+        assertEquals("me 1, me/playlists 1, playlists 1", api.takeRequestCounts())
+        assertNull(api.takeRequestCounts())
+    }
+
+    @Test
+    fun requestKinds() {
+        assertEquals("me/playlists", SpotifyApi.requestKind("https://api.spotify.com/v1/me/playlists?limit=50"))
+        assertEquals("me/tracks", SpotifyApi.requestKind("https://api.spotify.com/v1/me/tracks"))
+        assertEquals("playlists", SpotifyApi.requestKind("https://api.spotify.com/v1/playlists/abc/items?offset=50"))
+        assertEquals("me", SpotifyApi.requestKind("https://api.spotify.com/v1/me"))
+    }
+
+    @Test
+    fun likedSongsPageByPage() {
+        repeat(5) { spotify.liked += FakeSpotify.song("l$it") }
+        val first = api.likedFirstPage()
+        assertEquals(5, first.total)
+        assertEquals(2, first.items.size)
+        val rest = api.likedRest(first)
+        assertEquals(listOf(2, 3, 4), rest.map { it.position })
+        assertFalse(rest.any { it.song == null })
+    }
+}

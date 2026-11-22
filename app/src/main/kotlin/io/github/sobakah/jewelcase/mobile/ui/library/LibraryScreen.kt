@@ -58,6 +58,7 @@ import io.github.sobakah.jewelcase.mobile.library.Library
 import io.github.sobakah.jewelcase.mobile.library.db.AlbumEntity
 import io.github.sobakah.jewelcase.mobile.library.db.ArtistRow
 import io.github.sobakah.jewelcase.mobile.library.db.TrackRow
+import io.github.sobakah.jewelcase.mobile.ui.PageKey
 import io.github.sobakah.jewelcase.mobile.ui.components.EmptyState
 import io.github.sobakah.jewelcase.mobile.ui.components.formatDuration
 import io.github.sobakah.jewelcase.mobile.ui.covers.Cover
@@ -74,7 +75,7 @@ val CoverShape = RoundedCornerShape(16.dp)
 
 /** The Library tab's home: Albums or Artists (DESIGN.md §7.2). */
 @Composable
-fun LibraryScreen(open: (LibraryKey) -> Unit, openSettings: () -> Unit, viewModel: LibraryViewModel = viewModel()) {
+fun LibraryScreen(open: (PageKey) -> Unit, openSettings: () -> Unit, viewModel: LibraryViewModel = viewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val chooseFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) viewModel.folderChosen(uri)
@@ -184,7 +185,7 @@ private fun ViewSwitcher(selected: Int, onSelect: (Int) -> Unit) {
 }
 
 @Composable
-fun AlbumGrid(albums: List<AlbumEntity>?, open: (LibraryKey) -> Unit, modifier: Modifier = Modifier) {
+fun AlbumGrid(albums: List<AlbumEntity>?, open: (PageKey) -> Unit, modifier: Modifier = Modifier) {
     if (albums == null) return
     if (albums.isEmpty()) {
         EmptyHint(stringResource(R.string.library_no_albums))
@@ -203,8 +204,8 @@ fun AlbumGrid(albums: List<AlbumEntity>?, open: (LibraryKey) -> Unit, modifier: 
 
 /** An album in a grid: cover, title, artist; opens the album page. */
 @Composable
-fun AlbumTile(album: AlbumEntity, open: (LibraryKey) -> Unit) {
-    Column(Modifier.clickable { open(LibraryKey.AlbumPage(album.key)) }) {
+fun AlbumTile(album: AlbumEntity, open: (PageKey) -> Unit) {
+    Column(Modifier.clickable { open(PageKey.AlbumPage(album.key)) }) {
         Cover(album.coverKey, CoverShape, Modifier.fillMaxWidth().aspectRatio(1f))
         Text(
             album.title,
@@ -224,7 +225,7 @@ fun AlbumTile(album: AlbumEntity, open: (LibraryKey) -> Unit) {
 }
 
 @Composable
-private fun ArtistList(artists: List<ArtistRow>?, open: (LibraryKey) -> Unit) {
+private fun ArtistList(artists: List<ArtistRow>?, open: (PageKey) -> Unit) {
     if (artists == null) return
     if (artists.isEmpty()) {
         EmptyHint(stringResource(R.string.library_no_artists))
@@ -244,7 +245,7 @@ private fun ArtistList(artists: List<ArtistRow>?, open: (LibraryKey) -> Unit) {
                         Cover(null, CircleShape, Modifier.size(48.dp))
                     }
                 },
-                modifier = Modifier.clickable { open(LibraryKey.ArtistPage(artist.key)) }
+                modifier = Modifier.clickable { open(PageKey.ArtistPage(artist.key)) }
             ) { Text(artist.name) }
         }
     }

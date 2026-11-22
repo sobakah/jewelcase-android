@@ -1,7 +1,8 @@
 # Jewelcase Mobile: Design
 
-Status: **phase 1 done** (2026-11-22): the toolchain and spikes (phase 0), the local library
-and the player (phase 1), tried on the phone (§9). Phase 2 (Spotify playlists) is next. This
+Status: **phase 2 built** (2026-11-22): the toolchain and spikes (phase 0), the local library
+and the player (phase 1, tried on the phone), Spotify playlists with matching (phase 2, tried
+on the emulator against a stand-in; the phone is next). Phase 3 (the mixed queue) follows. This
 document is the plan a session starts from; decisions marked *(decided)* were made with the
 owner, the others are proposals and can still change. When something is built, the matching section gets an *As built* note,
 the way Jewelcase's CONCEPT.md does.
@@ -227,6 +228,16 @@ index, position, shuffle, repeat), by Room's automatic migration. The schemas ar
 `app/schemas/`; `MigrationTest` checks every step. Not built yet: `artist_alias`, the Spotify
 tables, `lyrics_cache`.
 
+*As built (phase 2):* version 4 (automatic migration, new tables only): `spotify_playlist`
+(with `readSnapshotId`, the snapshot whose songs are stored, and `itemsHidden`),
+`playlist_item` (songs only; episodes are left out, so positions may have gaps),
+`spotify_match` (the best library copy per Spotify URI, redone after every change),
+`match_decision` (`library` with a track, or `spotify`), `mb_release`, `mb_isrc`. **Liked
+Songs is a row of `spotify_playlist`** (id `liked`, position −1) with its songs in
+`playlist_item`, not a table of its own: one code path for both. Where a song plays from is
+worked out when shown (`matching/Source`): the user's decision, then the match; a decision
+for a file that's gone is dropped at the next matching.
+
 *As built (phase 1), scanning (§4.2):* the folder is kept (DataStore and the persisted read
 permission); `Scanner` walks it, reads only new and changed files (path, modification time,
 size) four at a time, removes gone ones, gives every file its cover key, and groups the albums
@@ -289,6 +300,15 @@ Nothing found says App Remote changed in 2026. It is the most important thing to
 - App Remote connects with the same client ID and redirect URI. The Spotify app must be
   installed and logged in; on first connect it shows its own consent screen.
 
+*As built (phase 2):* Settings → Spotify: the client ID (a dialog with the steps, showing the
+redirect URI, the app's package and its signing certificate's SHA-1, read from the installed
+app), Connect / Disconnect, the account's name, and whether the Spotify app is installed.
+Tokens: `KeystoreTokenStore`, AES-GCM under a key in the Android Keystore, in the no-backup
+folder; a file that no longer decrypts counts as logged out. The access token is refreshed
+before it expires and once on a 401; a refused refresh (400) logs out and Settings says to
+connect again. Changing the client ID disconnects. Disconnect forgets the playlists, not the
+decisions (they're about songs).
+
 ### 5.3 Reading the library
 
 - On start (at most hourly) and on pull-to-refresh: `GET /me/playlists`. Then
@@ -299,6 +319,19 @@ Nothing found says App Remote changed in 2026. It is the most important thing to
   apps") instead of looking empty. Jewelcase does the same.
 - Each entry is matched (§5.4) as it's stored. All entries are matched again after a library
   scan that changed something, so a newly copied album takes over its Spotify entries.
+
+*As built (phase 2):* `spotify/SpotifySync` and `SpotifyApi` (plain Kotlin, tested against a
+stand-in server). At start and when the app comes back, at most hourly (the time is kept),
+after a login, and on pull-to-refresh: the list, then the songs of playlists whose snapshot
+differs from the stored one, then Liked Songs' first page (50), read in full only when its
+snapshot (total, newest song's time and URI) changed. Nothing changed costs two requests.
+Others' playlists are asked once per snapshot; a 403 marks them hidden. Jewelcase's request
+rules: a 401 refreshes once, a 429 up to 10 s is waited out once, a longer one blocks that
+kind of request (`requestKind`) until it's over, kept across restarts; requests are counted
+by kind in the log after every sync (`JcSpotify`). A rate limit, the network or a lost login
+ends a sync; what was read stays. Both 2026 shapes (`items`/`item` and `tracks`/`track`) are
+read, relinked songs keep the playlist's URI. Matching runs after the sync (the matcher takes
+tens of milliseconds for the stand-in's songs against 707 files).
 
 ### 5.4 Matching
 
@@ -332,6 +365,22 @@ that lacked one.
   matching, and all entries are matched again afterwards. Costs nothing from Spotify's
   allowance.
 - `read_tags` passes `MUSICBRAINZ_ALBUMID` (the copied `tags.rs` reads it as `mb_album_id`).
+
+*As built (phase 2):* Jewelcase's `matching.rs` copied unchanged (`rust/UPSTREAM.md`); Rust
+`LibraryIndex` (its `MatchIndex`) is built from every library song with the file's ISRC, else
+MusicBrainz's, and finds the best copy for each Spotify song in one call (`find_all`). **No
+aliases on the phone**: lyrembed's list isn't there, so "TXT" for "TOMORROW X TOGETHER" is
+*Likely* at best (the user confirms once; a desktop sync could bring the list, §11). The
+playlist page has the *Likely* banner and sheet (*Play From Library* / *Keep Streaming*), and
+per song ⋮ *Use Library File…* (a library search starting from the Spotify title; *Use
+Automatic Match* forgets the choice) and *Always Stream From Spotify* (checked while on).
+MusicBrainz: `matching/MusicBrainz` and `IsrcLookup` as described above, after the sync and
+after a scan that changed something, and when *Online* is turned on; only release IDs that are
+MusicBrainz IDs are sent; a 404 counts as looked up (asked again after half a year), a busy
+MusicBrainz (503 three times) or the network ends the round. *Online* is off until answered
+once: a card on the Playlists tab asks, Settings → Online has the switch. Android 17 blocks
+the network for apps in the background, so a round cut short when the app leaves goes on the
+next time.
 
 ## 6. Playback
 
@@ -442,6 +491,11 @@ swipe to remove and drag handles (off while shuffled: the order shown is then no
 and Clear. Not built: *Play Next* / *Add to Queue* menus (the commands exist in
 `PlayerConnection`), badges (phase 2).
 
+*As built (phase 2):* `SourceBadge` (the same in every list): nothing for library songs,
+Spotify's icon (green, unaltered: Simple Icons' path) for streams, greyed rows for
+unavailable songs (a local file in the Spotify app, or not playable in the country). Used on
+the playlist page; the queue holds only library songs until phase 3.
+
 ## 7. Interface
 
 ### 7.1 Design language *(decided: Google's current one)*
@@ -484,6 +538,12 @@ A **navigation bar** (the short, flexible kind) with three destinations:
 | **Search** | One field (`SearchBar` expanding full screen): library songs, albums and artists first, then Spotify songs (10 results; Spotify's limit), each marked by where it plays from |
 
 Settings is reached from the account avatar in the top app bar.
+
+*As built (phase 2):* the Playlists tab and the Library share one page navigation (`ui/PageNav`,
+the same slide and predictive back; each tab its own back stack), so *Show Album* from a
+playlist opens the album inside the Playlists tab. Settings is reached from the account
+symbol in the Playlists bar (a plain symbol, not Spotify's avatar: that would cost a request)
+and from ⋮ in the Library bar.
 
 The **mini player** sits above the navigation bar: cover, title and artist, play/pause, and a
 thin progress line. Tapping it or swiping it up opens the full player, with a container
@@ -550,6 +610,17 @@ account avatar comes (phase 2); it slides in from the right and follows the back
 Library (the folder's name, tap to choose another; Rescan with the song count), Playback
 (ReplayGain in a dialog of radio buttons with one line each; Restore the Queue at Start),
 About (version). The last scan's details, licences and source are not shown yet.
+
+*As built (phase 2):* the **Playlists tab** (Liked Songs with a heart, the playlists with
+Spotify's images, "38 of 50 from your library" or why there's nothing to count, pull to
+refresh, the *Online* question, sync problems such as Spotify's wait until a time) and the
+**playlist page** (as the album page: cover, name, owner for others' playlists, "x of y songs
+play from your library", Play / Shuffle, *Only Songs in My Library* remembered per playlist,
+the *Likely* banner, the songs with their badge, ⋮ in the bar with Play Next / Add to Queue /
+Open in Spotify). Play, Shuffle and tapping a library song play the playlist's library songs;
+tapping a Spotify song opens it in the Spotify app (phase 3 plays it in the queue).
+Settings → Spotify and → Online as above. `LoadingIndicator` is still
+`ExperimentalMaterial3ExpressiveApi` (Material3 1.5); `PullToRefreshBox` is stable.
 
 ### 7.4 Empty and error states
 
@@ -691,6 +762,17 @@ Liked Songs reading with snapshots, MusicBrainz ISRCs (§5.4), matching, the Pla
 playlist screen with badges, the *Likely* sheet and per-song overrides. Spotify songs aren't playable yet (or
 open in the Spotify app).
 
+*As built (2026-11-22):* all of the above (§4.3, §5.2–5.4, §6.3, §7.2, §7.3); the spikes are
+gone from the Playlists tab (`EndDetector` stays for phase 3). Tried on the emulator against a
+stand-in Spotify and MusicBrainz (a throwaway script with fictional playlists, and a demo
+library of two albums): login through the Custom Tab, the first sync (5 requests), the counts
+(sure matches by title and by the M4A's ISRC; "TQH" for "THE QUIET HOURS" *Likely*; an
+instrumental and a live version not taken for the plain song; a song found only through
+MusicBrainz's ISRC once *Online* was on), a refresh with nothing changed (2 requests), the
+*Likely* sheet, *Use Library File…* and back, the filter, *Show Album*, playing from a
+playlist, and the login kept across a restart without asking Spotify again within the hour.
+Not tried yet: the owner's account and phone.
+
 **Phase 3: the mixed queue**: `MixedPlayer` with `SpotifyPlayer`, the hand-over, audio focus,
 the Spotify app's choices, Connect devices, Search with Spotify results.
 
@@ -749,7 +831,7 @@ error states, accessibility pass, release signing, the first release (§10).
 | R2 | Gaps at hand-over, two media notifications, audio focus races | Spotify → Spotify: about 0.2 s (§6.1). Local ↔ Spotify, notifications next to ours, and audio focus: phase 3 |
 | R3 | Does Spotify still accept a custom-scheme redirect, and an Android package on a client ID? | **Settled** for the redirect and the login: `jewelcase-mobile://callback` works on a new client ID (§9). The package entry is App Remote's, tested with it |
 | R4 | Rust toolchain for Android on Fedora | **Settled**: rustup apart from Fedora's rust, cargo-ndk and the NDK build the library from Gradle; it runs on the emulator (§3.2, §9) |
-| R5 | The account's request allowance shared with the desktop | Few requests by design (§5.1); count them in the log as Jewelcase does |
+| R5 | The account's request allowance shared with the desktop | Few requests by design (§5.1); counted by kind in the log after every sync (phase 2: an unchanged library costs two requests) |
 | Q1 | How does the music get onto the phone? | **Answered**: copied into the phone's Music folder (§4.1) |
 | Q2 | German translation from the start? | **Answered**: not at first (§7.7) |
 | Q3 | Release key: where is it kept? | **Answered**: outside the repository, its password in the GNOME keyring (path in `CLAUDE.local.md`); created at the first release. Before the repository goes public, check whether the Spotify SDK's `.aar` may be in it |

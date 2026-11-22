@@ -1,0 +1,323 @@
+package io.github.sobakah.jewelcase.mobile.spotify
+
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
+import java.time.Instant
+import org.json.JSONArray
+import org.json.JSONObject
+
+/** The account (`GET /v1/me`). */
+data class SpotifyUser(val id: String, val displayName: String)
+
+/** One of the account's playlists (`GET /me/playlists`). */
+data class PlaylistSummary(
+    val id: String,
+    val name: String,
+    val ownerId: String?,
+    val ownerName: String?,
+    val collaborative: Boolean,
+    val snapshotId: String,
+    /** `null` when Spotify doesn't say (others' playlists in Development Mode). */
+    val total: Int?,
+    val imageUrl: String?
+)
+
+/** A song as Spotify describes it (from a playlist or Liked Songs). */
+data class SpotifySong(
+    val uri: String,
+    val title: String,
+    val artists: List<String>,
+    val album: String?,
+    val durationMs: Long,
+    val isrc: String?,
+    val imageUrl: String?,
+    val isLocal: Boolean,
+    val isPlayable: Boolean
+)
+
+/** A position in a playlist; [song] is `null` for episodes and other non-songs. */
+data class PlaylistEntry(val position: Int, val song: SpotifySong?, val addedAt: Long?)
+
+/** A page of a list: its entries, the list's length, and the next page's URL. */
+data class Page<T>(val items: List<T>, val total: Int, val next: String?)
+
+/** What went wrong with a request. Network trouble stays a plain [IOException]. */
+sealed class SpotifyException(message: String) : IOException(message) {
+    /** Spotify asks to wait; for longer waits, requests of that kind fail here until then. */
+    class RateLimited(val waitSeconds: Long) : SpotifyException("Spotify asks to wait $waitSeconds s")
+
+    /** The login is gone (revoked, or the refresh token no longer works). */
+    class LoggedOut : SpotifyException("The Spotify login is no longer valid")
+
+    class Status(val status: Int, detail: String?) :
+        SpotifyException("Spotify answered $status" + (detail?.let { ": $it" } ?: ""))
+}
+
+/** The tokens as kept: the access token's end in Unix milliseconds. */
+data class StoredTokens(val accessToken: String, val refreshToken: String, val expiresAt: Long)
+
+/** Where the tokens live ([KeystoreTokenStore] in the app). */
+interface TokenStore {
+    fun load(): StoredTokens?
+
+    fun save(tokens: StoredTokens)
+
+    fun clear()
+}
+
+/**
+ * The Web API (DESIGN.md §5.3), as far as reading playlists goes. Blocking: call it off the
+ * main thread. Follows Jewelcase's `spotify` crate: the token is refreshed once on 401, short
+ * rate limits (up to 10 s) are waited out once, a longer one blocks that kind of request
+ * ([requestKind]) until it's over, so asking again can't make it longer (the allowance is the
+ * account's, shared with the desktop). Requests are counted for the log; tokens never are.
+ */
+class SpotifyApi(
+    private val tokens: TokenStore,
+    private val auth: SpotifyAuth,
+    @Volatile var apiBase: String = SpotifyAuth.API_BASE,
+    private val clock: () -> Long = System::currentTimeMillis,
+    private val sleep: (Long) -> Unit = Thread::sleep,
+    /** Told about each new long block (kind, until in Unix ms), to keep it across restarts. */
+    private val onBlock: (String, Long) -> Unit = { _, _ -> },
+    private val log: (String) -> Unit = {}
+) {
+    /** Needed to refresh the token. */
+    @Volatile
+    var clientId: String? = null
+
+    private val blocked = mutableMapOf<String, Long>()
+    private val counts = sortedMapOf<String, Int>()
+    private val lock = Any()
+
+    /** Blocks kept from before (kind → until, Unix ms). */
+    fun restoreBlocks(blocks: Map<String, Long>) = synchronized(lock) {
+        blocked.putAll(blocks.filterValues { it > clock() })
+    }
+
+    /** The latest end of a block now in force, if any (Unix ms). */
+    fun blockedUntil(): Long? = synchronized(lock) { blocked.values.filter { it > clock() }.maxOrNull() }
+
+    /** "me/playlists 1, playlists 3" since the last call, for the log; `null` if none. */
+    fun takeRequestCounts(): String? = synchronized(lock) {
+        if (counts.isEmpty()) return null
+        counts.entries.joinToString(", ") { "${it.key} ${it.value}" }.also { counts.clear() }
+    }
+
+    fun me(): SpotifyUser {
+        val json = get("$apiBase/v1/me")
+        return SpotifyUser(json.getString("id"), json.optString("display_name").ifEmpty { json.getString("id") })
+    }
+
+    fun playlists(): List<PlaylistSummary> = getAll("$apiBase/v1/me/playlists?limit=50").mapNotNull(::parsePlaylist)
+
+    /** A playlist's songs; [SpotifyException.Status] 403 for others' playlists in Development Mode. */
+    fun playlistItems(id: String): List<PlaylistEntry> =
+        getAll("$apiBase/v1/playlists/${encode(id)}/items?limit=50&market=from_token")
+            .mapIndexed { position, row -> parseEntry(row, position) }
+
+    /** Liked Songs' first page (the newest songs): enough to tell whether anything changed. */
+    fun likedFirstPage(): Page<PlaylistEntry> = page(get("$apiBase/v1/me/tracks?limit=50"), 0)
+
+    /** The rest of Liked Songs after [first]. */
+    fun likedRest(first: Page<PlaylistEntry>): List<PlaylistEntry> {
+        val rest = mutableListOf<PlaylistEntry>()
+        var next = first.next
+        var offset = first.items.size
+        while (!next.isNullOrEmpty()) {
+            sleep(PAGE_PAUSE_MS)
+            val page = page(get(next), offset)
+            rest += page.items
+            offset += page.items.size
+            next = page.next
+        }
+        return rest
+    }
+
+    private fun page(json: JSONObject, offset: Int): Page<PlaylistEntry> {
+        val items = json.optJSONArray("items").objects().mapIndexed { i, row -> parseEntry(row, offset + i) }
+        return Page(
+            items,
+            json.optInt("total", items.size),
+            json.optString("next").takeIf {
+                it.isNotEmpty() &&
+                    it != "null"
+            }
+        )
+    }
+
+    /** All pages of a paged list (`items` and `next`), gently. */
+    private fun getAll(url: String): List<JSONObject> {
+        val items = mutableListOf<JSONObject>()
+        var page = get(url)
+        while (true) {
+            items += page.optJSONArray("items").objects()
+            val next = page.optString("next")
+            if (next.isEmpty() || next == "null") return items
+            sleep(PAGE_PAUSE_MS)
+            page = get(next)
+        }
+    }
+
+    private fun get(url: String): JSONObject {
+        val kind = requestKind(url)
+        synchronized(lock) {
+            val until = blocked[kind]
+            if (until != null && until > clock()) throw SpotifyException.RateLimited((until - clock() + 999) / 1000)
+        }
+        var refreshed = false
+        var waited = false
+        while (true) {
+            val token = accessToken(force = false)
+            synchronized(lock) { counts[kind] = (counts[kind] ?: 0) + 1 }
+            val connection = URL(url).openConnection() as HttpURLConnection
+            try {
+                connection.connectTimeout = TIMEOUT_MS
+                connection.readTimeout = TIMEOUT_MS
+                connection.setRequestProperty("Authorization", "Bearer $token")
+                connection.setRequestProperty("Accept", "application/json")
+                val status = connection.responseCode
+                if (status == 401 && !refreshed) {
+                    refreshed = true
+                    accessToken(force = true)
+                    continue
+                }
+                if (status == 429) {
+                    val wait = connection.getHeaderField("Retry-After")?.trim()?.toLongOrNull() ?: 5
+                    if (!waited && wait <= MAX_RETRY_WAIT_S) {
+                        waited = true
+                        sleep(wait * 1000)
+                        continue
+                    }
+                    if (wait > MAX_RETRY_WAIT_S) {
+                        val until = clock() + wait * 1000
+                        synchronized(lock) { blocked[kind] = until }
+                        log("Spotify asks to wait $wait s before asking for $kind again (requests: ${countsNow()})")
+                        onBlock(kind, until)
+                    }
+                    throw SpotifyException.RateLimited(wait)
+                }
+                val stream = if (status in 200..299) connection.inputStream else connection.errorStream
+                val text = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+                if (status == 401) throw SpotifyException.LoggedOut()
+                if (status !in 200..299) {
+                    val detail = runCatching { JSONObject(text).optJSONObject("error")?.optString("message") }
+                        .getOrNull()?.ifEmpty { null }
+                    throw SpotifyException.Status(status, detail)
+                }
+                return JSONObject(text.ifEmpty { "{}" })
+            } finally {
+                connection.disconnect()
+            }
+        }
+    }
+
+    private fun countsNow() = synchronized(lock) { counts.entries.joinToString(", ") { "${it.key} ${it.value}" } }
+
+    /** The access token, refreshed when it's (nearly) expired or [force]d. */
+    private fun accessToken(force: Boolean): String = synchronized(this) {
+        val current = tokens.load() ?: throw SpotifyException.LoggedOut()
+        if (!force && current.expiresAt - EXPIRY_MARGIN_MS > clock()) return current.accessToken
+        val id = clientId ?: throw SpotifyException.LoggedOut()
+        val fresh = try {
+            auth.refresh(id, current.refreshToken)
+        } catch (e: SpotifyAuth.AuthException) {
+            // 400 invalid_grant: revoked or expired. Anything else may pass.
+            if (e.status == 400 || e.status == 401) {
+                tokens.clear()
+                throw SpotifyException.LoggedOut()
+            }
+            throw e
+        }
+        val stored = StoredTokens(
+            accessToken = fresh.accessToken,
+            refreshToken = fresh.refreshToken ?: current.refreshToken,
+            expiresAt = clock() + fresh.expiresInSeconds * 1000
+        )
+        tokens.save(stored)
+        return stored.accessToken
+    }
+
+    companion object {
+        const val PAGE_PAUSE_MS = 100L
+        const val MAX_RETRY_WAIT_S = 10L
+        private const val TIMEOUT_MS = 20_000
+        private const val EXPIRY_MARGIN_MS = 60_000L
+
+        /**
+         * What a request asks for, as far as Spotify's rate limits go (Jewelcase's
+         * `request_kind`): the first part of its path ("playlists"), two for the account's
+         * ("me/playlists", "me/tracks").
+         */
+        fun requestKind(url: String): String {
+            val path = url.substringBefore('?').substringBefore('#').let { p ->
+                if ("/v1/" in p) p.substringAfter("/v1/") else p
+            }
+            val parts = path.trimStart('/').split('/')
+            return when {
+                parts.size >= 2 && parts[0] == "me" -> "me/${parts[1]}"
+                else -> parts.firstOrNull().orEmpty()
+            }
+        }
+
+        fun parsePlaylist(json: JSONObject): PlaylistSummary? {
+            val id = json.optString("id").ifEmpty { return null }
+            val owner = json.optJSONObject("owner")
+            // Renamed from "tracks" in 2026; both are accepted.
+            val items = json.optJSONObject("items") ?: json.optJSONObject("tracks")
+            return PlaylistSummary(
+                id = id,
+                name = json.optString("name"),
+                ownerId = owner?.optString("id")?.ifEmpty { null },
+                ownerName = owner?.optString("display_name")?.takeIf { it.isNotEmpty() && it != "null" }
+                    ?: owner?.optString("id")?.ifEmpty { null },
+                collaborative = json.optBoolean("collaborative"),
+                snapshotId = json.optString("snapshot_id"),
+                total = items?.takeIf { it.has("total") && !it.isNull("total") }?.optInt("total"),
+                imageUrl = json.optJSONArray("images").objects().firstOrNull()?.optString("url")?.ifEmpty { null }
+            )
+        }
+
+        /**
+         * A playlist row or a saved song. The object moved from "track" to "item" in 2026 (and
+         * "track" may be a boolean then). A song relinked for the account's country comes as
+         * the replacement; the URI kept is the original's, which the playlist holds.
+         */
+        fun parseEntry(row: JSONObject, position: Int): PlaylistEntry {
+            val obj = row.optJSONObject("item") ?: row.optJSONObject("track")
+            val addedAt = row.optString("added_at").ifEmpty { null }
+                ?.let { runCatching { Instant.parse(it).epochSecond }.getOrNull() }
+            return PlaylistEntry(position, obj?.let { parseSong(it, row.optBoolean("is_local")) }, addedAt)
+        }
+
+        private fun parseSong(obj: JSONObject, rowIsLocal: Boolean): SpotifySong? {
+            if (obj.optString("type", "track") != "track") return null
+            val uri = obj.optJSONObject("linked_from")?.optString("uri")?.ifEmpty { null }
+                ?: obj.optString("uri").ifEmpty { return null }
+            val album = obj.optJSONObject("album")
+            return SpotifySong(
+                uri = uri,
+                title = obj.optString("name"),
+                artists = obj.optJSONArray("artists").objects().mapNotNull { it.optString("name").ifEmpty { null } },
+                album = album?.optString("name")?.ifEmpty { null },
+                durationMs = obj.optLong("duration_ms"),
+                isrc = obj.optJSONObject("external_ids")?.optString("isrc")?.ifEmpty { null }?.uppercase(),
+                imageUrl = image(album?.optJSONArray("images")),
+                isLocal = rowIsLocal || obj.optBoolean("is_local"),
+                isPlayable = obj.optBoolean("is_playable", true)
+            )
+        }
+
+        /** The image closest to 300 px wide (rows are about 130 px; the header uses it too). */
+        private fun image(images: JSONArray?): String? = images.objects()
+            .minByOrNull { kotlin.math.abs(it.optInt("width", 300) - 300) }
+            ?.optString("url")?.ifEmpty { null }
+
+        private fun JSONArray?.objects(): List<JSONObject> =
+            if (this == null) emptyList() else (0 until length()).mapNotNull { optJSONObject(it) }
+
+        private fun encode(value: String) = URLEncoder.encode(value, "UTF-8")
+    }
+}

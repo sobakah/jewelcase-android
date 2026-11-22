@@ -60,8 +60,30 @@ class MigrationTest {
         }
     }
 
+    @Test
+    fun version3To4AddsSpotifyAndMusicBrainz() {
+        helper.createDatabase(DB4, 3).use { db ->
+            db.execSQL("INSERT INTO artist VALUES ('name:a', 'A', 'a')")
+        }
+        helper.runMigrationsAndValidate(DB4, 4, true).use { db ->
+            db.query("SELECT name FROM artist").use {
+                it.moveToFirst()
+                assertEquals("A", it.getString(0))
+            }
+            db.execSQL("INSERT INTO spotify_playlist VALUES ('p', 'P', 'me', 1, 0, 's', NULL, 3, NULL, 0, 0)")
+            db.execSQL(
+                "INSERT INTO playlist_item VALUES ('p', 0, 'spotify:track:x', 'T', 'A', 'X', 1000, NULL, NULL, NULL, 0, 1)"
+            )
+            db.execSQL("INSERT INTO spotify_match VALUES ('spotify:track:x', 7, 1)")
+            db.execSQL("INSERT INTO match_decision VALUES ('spotify:track:x', NULL, 'spotify')")
+            db.execSQL("INSERT INTO mb_release VALUES ('r', 1, 1)")
+            db.execSQL("INSERT INTO mb_isrc VALUES ('r', 1, 1, 'ABC000000001')")
+        }
+    }
+
     private companion object {
         const val DB = "migration-test"
         const val DB3 = "migration-test-3"
+        const val DB4 = "migration-test-4"
     }
 }

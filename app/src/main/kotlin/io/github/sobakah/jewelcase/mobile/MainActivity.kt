@@ -13,7 +13,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        if (savedInstanceState == null) handleRedirect(intent)
+        if (savedInstanceState == null) handleIntent(intent)
         setContent {
             JewelcaseTheme {
                 JewelcaseApp()
@@ -27,6 +27,12 @@ class MainActivity : ComponentActivity() {
         (application as JewelcaseApplication).container.player.connect()
     }
 
+    /** Back from the browser without an answer (its tab closed): the login didn't happen. */
+    override fun onResume() {
+        super.onResume()
+        (application as JewelcaseApplication).container.spotifyAccount.cancelIfWaiting()
+    }
+
     override fun onStop() {
         (application as JewelcaseApplication).container.player.disconnect()
         super.onStop()
@@ -35,13 +41,15 @@ class MainActivity : ComponentActivity() {
     /** singleTask: the Spotify redirect comes back here and closes the Custom Tab above. */
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        handleRedirect(intent)
+        handleIntent(intent)
     }
 
-    private fun handleRedirect(intent: Intent?) {
+    private fun handleIntent(intent: Intent?) {
+        // Debug builds: `adb shell am start … --es stand_in <url>`, also while running.
+        intent?.getStringExtra("stand_in")?.let { (application as JewelcaseApplication).container.useStandIn(it) }
         val uri = intent?.data ?: return
         if (uri.toString().startsWith(SpotifyAuth.REDIRECT_URI)) {
-            (application as JewelcaseApplication).container.spotifyLogin.finish(uri.toString())
+            (application as JewelcaseApplication).container.spotifyAccount.finish(uri.toString())
         }
     }
 }

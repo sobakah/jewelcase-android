@@ -14,15 +14,17 @@ import org.json.JSONObject
  * otherwise. Tokens are never logged.
  */
 class SpotifyAuth(
-    private val accountsBase: String = "https://accounts.spotify.com",
-    private val apiBase: String = "https://api.spotify.com"
+    /** Changed only by debug builds, for a stand-in server ([io.github.sobakah.jewelcase.mobile.AppContainer]). */
+    @Volatile var accountsBase: String = ACCOUNTS_BASE,
+    @Volatile var apiBase: String = API_BASE
 ) {
     /** What the app keeps while the browser is open: the verifier and the state it sent. */
     data class Pending(val clientId: String, val verifier: String, val state: String)
 
     data class Tokens(val accessToken: String, val refreshToken: String?, val expiresInSeconds: Long, val scope: String)
 
-    class AuthException(message: String) : IOException(message)
+    /** [status]: the HTTP status, when Spotify answered. */
+    class AuthException(message: String, val status: Int? = null) : IOException(message)
 
     fun start(clientId: String): Pending = Pending(clientId, Pkce.newVerifier(), Pkce.newState())
 
@@ -52,14 +54,22 @@ class SpotifyAuth(
     }
 
     /** Exchanges the code for tokens (`POST /api/token`). Blocking: call it off the main thread. */
-    fun exchange(code: String, pending: Pending): Tokens {
-        val body = form(
+    fun exchange(code: String, pending: Pending): Tokens = tokens(
+        form(
             "grant_type" to "authorization_code",
             "code" to code,
             "redirect_uri" to REDIRECT_URI,
             "client_id" to pending.clientId,
             "code_verifier" to pending.verifier
         )
+    )
+
+    /** A new access token (and perhaps a new refresh token). Blocking. */
+    fun refresh(clientId: String, refreshToken: String): Tokens = tokens(
+        form("grant_type" to "refresh_token", "refresh_token" to refreshToken, "client_id" to clientId)
+    )
+
+    private fun tokens(body: String): Tokens {
         val json = request("$accountsBase/api/token", method = "POST", formBody = body)
         return Tokens(
             accessToken = json.getString("access_token"),
@@ -69,10 +79,10 @@ class SpotifyAuth(
         )
     }
 
-    /** The account's display name (`GET /v1/me`): one request from the account's allowance. */
-    fun displayName(accessToken: String): String {
+    /** The account (`GET /v1/me`): one request from the account's allowance. */
+    fun me(accessToken: String): SpotifyUser {
         val json = request("$apiBase/v1/me", bearer = accessToken)
-        return json.optString("display_name").ifEmpty { json.getString("id") }
+        return SpotifyUser(json.getString("id"), json.optString("display_name").ifEmpty { json.getString("id") })
     }
 
     private fun request(
@@ -100,7 +110,7 @@ class SpotifyAuth(
                 val detail = error?.optString("error_description")?.ifEmpty { null }
                     ?: error?.optJSONObject("error")?.optString("message")?.ifEmpty { null }
                     ?: error?.optString("error")?.ifEmpty { null }
-                throw AuthException("HTTP $status" + (detail?.let { ": $it" } ?: ""))
+                throw AuthException("HTTP $status" + (detail?.let { ": $it" } ?: ""), status)
             }
             return JSONObject(text)
         } finally {
@@ -110,6 +120,8 @@ class SpotifyAuth(
 
     companion object {
         const val REDIRECT_URI = "jewelcase-mobile://callback"
+        const val ACCOUNTS_BASE = "https://accounts.spotify.com"
+        const val API_BASE = "https://api.spotify.com"
 
         /** Read only until playlist editing is designed (DESIGN.md §11); App Remote's own. */
         val SCOPES =

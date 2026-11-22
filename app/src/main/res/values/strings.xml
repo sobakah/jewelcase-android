@@ -53,43 +53,86 @@
     <string name="nav_library">Library</string>
     <string name="nav_search">Search</string>
 
-    <!-- Empty states (phase 0: nothing is there yet) -->
+    <!-- Empty states -->
     <string name="playlists_empty_title">No Playlists Yet</string>
     <string name="playlists_empty_body">Connect Spotify in Settings to see your playlists and Liked Songs here.</string>
-    <!-- Playlists: phase 0's login spike (moves to Settings → Spotify in phase 2) -->
+
+    <!-- Playlists (DESIGN.md §7.2, §7.3) -->
+    <string name="playlists_connect_body">Your Spotify playlists and Liked Songs appear here, played from your own files where you have them.</string>
+    <string name="playlists_set_up">Set Up Spotify</string>
+    <string name="playlists_none">No playlists on Spotify.</string>
+    <string name="liked_songs">Liked Songs</string>
+    <string name="playlist_by">by %1$s</string>
+    <string name="playlist_hidden_short">Spotify doesn\'t share its songs with apps</string>
+    <string name="playlist_hidden">Spotify doesn\'t share the songs of other people\'s playlists with apps like this one.</string>
+    <string name="playlist_not_read">Not read yet</string>
+    <string name="playlist_empty">No songs</string>
+    <!-- No noun after the numbers: nothing to pluralise. -->
+    <string name="playlist_from_library_short" tools:ignore="PluralsCandidate">%1$d of %2$d from your library</string>
+    <plurals name="playlist_from_library">
+        <item quantity="one">%1$d of %2$d song plays from your library</item>
+        <item quantity="other">%1$d of %2$d songs play from your library</item>
+    </plurals>
+    <string name="playlist_library_only">Only Songs in My Library</string>
+    <plurals name="likely_banner">
+        <item quantity="one">%d song may be in your library</item>
+        <item quantity="other">%d songs may be in your library</item>
+    </plurals>
+    <string name="likely_review">Review</string>
+    <string name="likely_title">In Your Library?</string>
+    <string name="likely_body">These Spotify songs look like songs in your library. Play them from your files?</string>
+    <string name="likely_on_spotify">On Spotify</string>
+    <string name="likely_in_library">In your library</string>
+    <string name="likely_play_from_library">Play From Library</string>
+    <string name="likely_keep_streaming">Keep Streaming</string>
+    <string name="choose_file_title">Use Library File</string>
+    <string name="choose_file_for">For %1$s by %2$s</string>
+    <string name="choose_file_search">Search the Library</string>
+    <string name="choose_file_automatic">Use Automatic Match</string>
+    <string name="choose_file_none">No songs found.</string>
+    <string name="choose_file_chosen">Chosen</string>
+    <string name="source_spotify">Plays from Spotify</string>
+    <string name="source_unavailable">Not available</string>
+    <string name="menu_use_library_file">Use Library File…</string>
+    <string name="menu_always_stream">Always Stream From Spotify</string>
+    <string name="menu_open_in_spotify">Open in Spotify</string>
+    <string name="sync_offline">Spotify can\'t be reached. The playlists are from the last time.</string>
+    <string name="sync_rate_limited">Spotify asks to wait until %1$s before reading again.</string>
+    <string name="sync_failed">Reading Spotify failed: %1$s</string>
+    <string name="online_question_title">Find ISRCs Online?</string>
+    <string name="online_question_body">Most of your songs carry no ISRC, the code that matches them to Spotify\'s for sure. Jewelcase can ask MusicBrainz for them, once per album. Nothing about you is sent.</string>
+    <string name="online_not_now">Not Now</string>
+    <string name="online_turn_on">Turn On</string>
+
+    <!-- Settings → Spotify -->
+    <string name="settings_spotify">Spotify</string>
     <string name="spotify_client_id_title">Spotify Client ID</string>
-    <string name="spotify_client_id_body">Paste the client ID of your app from developer.spotify.com. Its redirect URI must be jewelcase-mobile://callback.</string>
+    <string name="spotify_client_id_none">Not set</string>
     <string name="spotify_client_id_label">Client ID</string>
+    <string name="spotify_setup_1">1. Make an app of your own on Spotify\'s developer dashboard (log in, then Create App).</string>
+    <string name="spotify_open_dashboard">Open the Dashboard</string>
+    <string name="spotify_setup_2">2. As its redirect URI, add:</string>
+    <string name="spotify_setup_3">3. Tick Web API and Android. As the Android package, add:</string>
+    <string name="spotify_setup_4">with this fingerprint (SHA-1):</string>
+    <string name="spotify_setup_5">4. Save, then copy the app\'s client ID here.</string>
     <string name="spotify_save">Save</string>
+    <string name="cancel">Cancel</string>
+    <string name="spotify_account">Spotify Account</string>
     <string name="spotify_connect_title">Connect Spotify</string>
-    <string name="spotify_connect_body">Log in to Spotify to see your playlists and Liked Songs here.</string>
+    <string name="spotify_connect_body">Log in to read your playlists and Liked Songs</string>
+    <string name="spotify_connect_needs_id">Enter the client ID first</string>
     <string name="spotify_connect">Connect Spotify</string>
-    <string name="spotify_change_client_id">Change Client ID</string>
     <string name="spotify_finishing">Finishing the login…</string>
     <string name="spotify_failed">The login didn\'t work: %1$s</string>
+    <string name="spotify_logged_out">Spotify no longer accepts the login. Connect again.</string>
     <string name="spotify_connected_as">Connected as %1$s</string>
-    <string name="spotify_granted_scopes">Allowed: %1$s</string>
     <string name="spotify_disconnect">Disconnect</string>
-
-    <!-- Playlists: phase 0's App Remote spike -->
-    <string name="remote_title">App Remote Test</string>
-    <string name="remote_disconnected">Not connected to the Spotify app</string>
-    <string name="remote_connecting">Connecting…</string>
-    <string name="remote_connected">Connected to the Spotify app</string>
-    <string name="remote_failed">Failed: %1$s</string>
-    <string name="remote_connect">Connect</string>
-    <string name="remote_disconnect">Disconnect</string>
-    <string name="remote_songs_label">Songs (Spotify links, one per line)</string>
-    <string name="remote_play_list">Play List</string>
-    <string name="remote_pause">Pause</string>
-    <string name="remote_resume">Resume</string>
-    <string name="remote_near_end">Near End</string>
-    <string name="remote_queue_next">Queue Next</string>
-    <string name="remote_skip">Skip</string>
-    <string name="remote_hand_over">Play the next song when one ends</string>
-    <string name="remote_now_playing">%1$s – %2$s, %3$d/%4$d s</string>
-    <string name="remote_paused">(paused)</string>
-    <string name="remote_ours">(ours)</string>
+    <string name="spotify_app">Spotify App</string>
+    <string name="spotify_app_installed">Installed</string>
+    <string name="spotify_app_missing">Not installed. Songs only on Spotify play through it.</string>
+    <string name="settings_online">Online</string>
+    <string name="settings_online_lookups">Look Up ISRCs Online</string>
+    <string name="settings_online_body">Asks MusicBrainz for the ISRCs of your albums, so more Spotify songs play from your files</string>
 
     <string name="library_empty_title">No Music Folder</string>
     <string name="library_empty_body">Choose the folder your music is in. Jewelcase only reads it.</string>

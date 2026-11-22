@@ -1,0 +1,174 @@
+package io.github.sobakah.jewelcase.mobile.spotify
+
+import io.github.sobakah.jewelcase.mobile.library.db.PlaylistItemEntity
+import io.github.sobakah.jewelcase.mobile.library.db.SpotifyPlaylistEntity
+import io.github.sobakah.jewelcase.mobile.library.db.SpotifyPlaylistEntity.Companion.LIKED_SONGS
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** The sync against [FakeSpotify] and an in-memory store: as few requests as possible (DESIGN.md §5.3). */
+class SpotifySyncTest {
+    private val spotify = FakeSpotify()
+
+    private class MemoryStore : SpotifyStore {
+        val playlists = linkedMapOf<String, SpotifyPlaylistEntity>()
+        val items = mutableMapOf<String, List<PlaylistItemEntity>>()
+
+        override suspend fun playlists() = playlists.values.toList()
+
+        override suspend fun savePlaylists(playlists: List<SpotifyPlaylistEntity>) {
+            playlists.forEach { this.playlists[it.id] = it }
+        }
+
+        override suspend fun deletePlaylists(ids: List<String>) {
+            ids.forEach {
+                playlists.remove(it)
+                items.remove(it)
+            }
+        }
+
+        override suspend fun replaceItems(playlist: SpotifyPlaylistEntity, items: List<PlaylistItemEntity>) {
+            this.items[playlist.id] = items
+            playlists[playlist.id] = playlist
+        }
+    }
+
+    private val store = MemoryStore()
+    private val api = SpotifyApi(
+        object : TokenStore {
+            override fun load() = StoredTokens("AT", "RT", Long.MAX_VALUE)
+
+            override fun save(tokens: StoredTokens) = Unit
+
+            override fun clear() = Unit
+        },
+        SpotifyAuth(accountsBase = spotify.base, apiBase = spotify.base),
+        apiBase = spotify.base,
+        sleep = {}
+    )
+    private val sync = SpotifySync(api, store)
+
+    @After
+    fun stop() = spotify.close()
+
+    private fun requestsDuring(block: () -> Unit): List<String> {
+        val before = spotify.apiRequests().size
+        block()
+        return spotify.apiRequests().drop(before)
+    }
+
+    @Test
+    fun onlyChangedPlaylistsAreReadAgain() = runBlocking {
+        spotify.playlists += FakeSpotify.playlist("a", "a1")
+        spotify.playlists += FakeSpotify.playlist("b", "b1")
+        spotify.items["a"] = listOf(FakeSpotify.song("1"), FakeSpotify.song("2"), FakeSpotify.song("3"))
+        spotify.items["b"] = listOf(FakeSpotify.song("4"))
+        spotify.liked += FakeSpotify.song("9")
+
+        val first = sync.sync("me")
+        assertEquals(2, first.read)
+        assertTrue(first.likedRead)
+        assertEquals(listOf("spotify:track:1", "spotify:track:2", "spotify:track:3"), store.items["a"]?.map { it.uri })
+        assertEquals(listOf(0, 1), store.playlists().filter { it.id != LIKED_SONGS }.map { it.position })
+        assertEquals(3, store.playlists["a"]?.total)
+        assertTrue(store.playlists["a"]!!.owned)
+        assertEquals(-1, store.playlists[LIKED_SONGS]?.position)
+
+        // Nothing changed: the list and Liked Songs' first page only.
+        val unchanged = requestsDuring { runBlocking { assertEquals(0, sync.sync("me").read) } }
+        assertEquals(listOf("GET /v1/me/playlists", "GET /v1/me/tracks"), unchanged)
+
+        // "b" changed: only "b" is read.
+        spotify.playlists[1] = FakeSpotify.playlist("b", "b2")
+        spotify.items["b"] = listOf(FakeSpotify.song("4"), FakeSpotify.song("5"))
+        val changed = requestsDuring { runBlocking { sync.sync("me") } }
+        assertEquals(listOf("GET /v1/me/playlists", "GET /v1/playlists/b/items", "GET /v1/me/tracks"), changed)
+        assertEquals(2, store.items["b"]?.size)
+        assertEquals("b2", store.playlists["b"]?.readSnapshotId)
+    }
+
+    @Test
+    fun othersPlaylistsAreAskedOncePerSnapshot() = runBlocking {
+        spotify.playlists += FakeSpotify.playlist("theirs", "t1", owner = "someone", total = 30)
+        spotify.hidden += "theirs"
+        val result = sync.sync("me")
+        assertEquals(1, result.hidden)
+        val theirs = store.playlists.getValue("theirs")
+        assertTrue(theirs.itemsHidden)
+        assertFalse(theirs.owned)
+        assertEquals(30, theirs.total)
+        assertEquals("SOMEONE", theirs.ownerName)
+
+        val again = requestsDuring { runBlocking { sync.sync("me") } }
+        assertFalse(again.any { "theirs" in it })
+
+        // A new snapshot is asked once more; now Spotify shares it.
+        spotify.playlists[0] = FakeSpotify.playlist("theirs", "t2", owner = "someone")
+        spotify.hidden.clear()
+        spotify.items["theirs"] = listOf(FakeSpotify.song("x"))
+        sync.sync("me")
+        assertFalse(store.playlists.getValue("theirs").itemsHidden)
+        assertEquals(1, store.items["theirs"]?.size)
+    }
+
+    @Test
+    fun aPlaylistGoneFromTheListIsDropped() = runBlocking {
+        spotify.playlists += FakeSpotify.playlist("a", "a1")
+        spotify.playlists += FakeSpotify.playlist("b", "b1")
+        spotify.items["a"] = listOf(FakeSpotify.song("1"))
+        spotify.items["b"] = listOf(FakeSpotify.song("2"))
+        sync.sync("me")
+        spotify.playlists.removeAt(0)
+        sync.sync("me")
+        assertEquals(setOf("b", LIKED_SONGS), store.playlists.keys)
+        assertFalse("a" in store.items)
+        assertEquals(0, store.playlists.getValue("b").position)
+    }
+
+    @Test
+    fun likedSongsAreReadAgainOnlyWhenTheirFirstPageChanged() = runBlocking {
+        repeat(5) { spotify.liked += FakeSpotify.song("l$it") }
+        sync.sync("me")
+        assertEquals(5, store.items[LIKED_SONGS]?.size)
+
+        val unchanged = requestsDuring { runBlocking { assertFalse(sync.sync("me").likedRead) } }
+        assertEquals(1, unchanged.count { "/me/tracks" in it })
+
+        // A song liked: new on top.
+        spotify.liked.add(0, FakeSpotify.song("new", addedAt = "2026-11-22T10:00:00Z"))
+        assertTrue(sync.sync("me").likedRead)
+        assertEquals("spotify:track:new", store.items[LIKED_SONGS]?.first()?.uri)
+        assertEquals(6, store.items[LIKED_SONGS]?.size)
+
+        // One removed further down: the total tells.
+        spotify.liked.removeAt(4)
+        assertTrue(sync.sync("me").likedRead)
+        assertEquals(5, store.items[LIKED_SONGS]?.size)
+    }
+
+    @Test
+    fun aRateLimitEndsTheSyncAndKeepsWhatWasRead() = runBlocking {
+        spotify.playlists += FakeSpotify.playlist("a", "a1")
+        spotify.playlists += FakeSpotify.playlist("b", "b1")
+        spotify.items["a"] = listOf(FakeSpotify.song("1"))
+        spotify.items["b"] = listOf(FakeSpotify.song("2"))
+        sync.sync("me")
+
+        spotify.playlists[0] = FakeSpotify.playlist("a", "a2")
+        spotify.playlists[1] = FakeSpotify.playlist("b", "b2")
+        spotify.items["a"] = listOf(FakeSpotify.song("1"), FakeSpotify.song("3"))
+        spotify.items["b"] = listOf(FakeSpotify.song("2"), FakeSpotify.song("4"))
+        spotify.interruptsFor["/v1/playlists/b/items"] = 429 to 3600L
+        assertThrows(SpotifyException.RateLimited::class.java) { runBlocking { sync.sync("me") } }
+        // "a" was read before the wait; "b" waits for the next sync, which reads it.
+        assertEquals("a2", store.playlists.getValue("a").readSnapshotId)
+        assertEquals(2, store.items["a"]?.size)
+        assertEquals("b1", store.playlists.getValue("b").readSnapshotId)
+        assertEquals(1, store.items["b"]?.size)
+    }
+}

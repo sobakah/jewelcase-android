@@ -1,6 +1,7 @@
 package io.github.sobakah.jewelcase.mobile.ui.covers
 
 import android.content.ContentResolver
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -58,31 +59,41 @@ class CoverFetcher(private val key: CoverKey, private val resolver: ContentResol
     }
 }
 
-/** A cover, or the album symbol on a tinted square while there is none. */
+/**
+ * A cover: the library's ([coverKey]), else Spotify's image ([imageUrl]), else [placeholder]'s
+ * symbol (the album's by default) on a tinted square.
+ */
 @Composable
-fun Cover(coverKey: String?, shape: Shape, modifier: Modifier = Modifier) {
-    val placeholder = @Composable {
+fun Cover(
+    coverKey: String?,
+    shape: Shape,
+    modifier: Modifier = Modifier,
+    imageUrl: String? = null,
+    @DrawableRes placeholder: Int = R.drawable.ic_album
+) {
+    val symbol = @Composable {
         Box(
             Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainerHighest),
             contentAlignment = Alignment.Center
         ) {
             Icon(
-                painterResource(R.drawable.ic_album),
+                painterResource(placeholder),
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
     }
+    val model: Any? = coverKey?.let(::CoverKey) ?: imageUrl
     Box(modifier.clip(shape)) {
-        if (coverKey == null) {
-            placeholder()
+        if (model == null) {
+            symbol()
         } else {
             SubcomposeAsyncImage(
-                model = CoverKey(coverKey),
+                model = model,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
-                loading = { placeholder() },
-                error = { placeholder() },
+                loading = { symbol() },
+                error = { symbol() },
                 modifier = Modifier.fillMaxSize()
             )
         }

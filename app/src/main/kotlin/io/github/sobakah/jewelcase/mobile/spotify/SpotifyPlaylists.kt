@@ -1,0 +1,167 @@
+package io.github.sobakah.jewelcase.mobile.spotify
+
+import android.util.Log
+import io.github.sobakah.jewelcase.mobile.library.db.MatchDecisionEntity
+import io.github.sobakah.jewelcase.mobile.library.db.SpotifyDao
+import io.github.sobakah.jewelcase.mobile.matching.IsrcLookup
+import io.github.sobakah.jewelcase.mobile.matching.Matcher
+import io.github.sobakah.jewelcase.mobile.settings.Settings
+import java.io.IOException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+
+/**
+ * The Playlists tab's data (DESIGN.md §5.3, §5.4): reads Spotify at start (at most hourly) and
+ * on pull-to-refresh, then looks up missing ISRCs on MusicBrainz (with *Online* on) and
+ * matches every song against the library. A library scan that changed something matches
+ * again. One job at a time.
+ */
+class SpotifyPlaylists(
+    private val scope: CoroutineScope,
+    private val settings: Settings,
+    private val account: SpotifyAccount,
+    private val api: SpotifyApi,
+    private val dao: SpotifyDao,
+    private val sync: SpotifySync,
+    private val isrcs: IsrcLookup,
+    private val matcher: Matcher
+) {
+    sealed interface State {
+        data object Idle : State
+        data object Syncing : State
+
+        /** The last sync failed; the playlists shown are from before. */
+        data class Failed(val problem: Problem) : State
+    }
+
+    sealed interface Problem {
+        data object Offline : Problem
+
+        /** Spotify asks to wait until [until] (Unix ms). */
+        data class RateLimited(val until: Long) : Problem
+        data class Other(val reason: String) : Problem
+    }
+
+    private val _state = MutableStateFlow<State>(State.Idle)
+    val state: StateFlow<State> = _state.asStateFlow()
+
+    private val work = Mutex()
+    private var blocksRestored = false
+
+    init {
+        account.onConnected = { refresh() }
+        account.onForget = { dao.forgetAccount() }
+    }
+
+    /** At start and when the app comes back: read Spotify if the last read is an hour ago. */
+    fun syncIfDue() {
+        scope.launch {
+            val last = settings.spotifyLastSync.first()
+            if (System.currentTimeMillis() - last >= SYNC_EVERY_MS) syncNow()
+        }
+    }
+
+    /** Pull-to-refresh, and right after a login. */
+    fun refresh() {
+        scope.launch { syncNow() }
+    }
+
+    /** A scan changed the library: ISRCs for new albums, then match again. */
+    fun libraryChanged() {
+        scope.launch { work.withLock { lookUpAndMatch() } }
+    }
+
+    /** *Online* was turned on: look up what's missing. */
+    fun onlineTurnedOn() = libraryChanged()
+
+    fun playFromLibrary(uri: String, trackId: Long) {
+        scope.launch { dao.setDecision(MatchDecisionEntity(uri, trackId, MatchDecisionEntity.LIBRARY)) }
+    }
+
+    fun keepStreaming(uri: String) {
+        scope.launch { dao.setDecision(MatchDecisionEntity(uri, null, MatchDecisionEntity.SPOTIFY)) }
+    }
+
+    /** Back to the match's own answer. */
+    fun forgetDecision(uri: String) {
+        scope.launch { dao.clearDecision(uri) }
+    }
+
+    private suspend fun syncNow() {
+        if (account.state.value !is SpotifyAccount.State.Connected) {
+            // Starting: the stored login is still being read.
+            if (account.state.value != SpotifyAccount.State.Starting) return
+            val state = account.state.first { it != SpotifyAccount.State.Starting }
+            if (state !is SpotifyAccount.State.Connected) return
+        }
+        val user = account.state.value as? SpotifyAccount.State.Connected ?: return
+        work.withLock {
+            if (!blocksRestored) {
+                api.restoreBlocks(settings.spotifyBlocks.first())
+                blocksRestored = true
+            }
+            api.clientId = settings.spotifyClientId.first()
+            _state.value = State.Syncing
+            val started = System.currentTimeMillis()
+            try {
+                val result = sync.sync(user.userId)
+                settings.setSpotifyLastSync(System.currentTimeMillis())
+                Log.i(
+                    TAG,
+                    "sync: ${result.playlists} playlists, ${result.read} read, ${result.hidden} hidden, " +
+                        "Liked Songs ${if (result.likedRead) "read" else "unchanged"} " +
+                        "in ${System.currentTimeMillis() - started} ms; requests: ${api.takeRequestCounts()}"
+                )
+                _state.value = State.Idle
+            } catch (e: SpotifyException.LoggedOut) {
+                Log.w(TAG, "sync: logged out")
+                account.loggedOut()
+                _state.value = State.Idle
+            } catch (e: SpotifyException.RateLimited) {
+                Log.w(TAG, "sync: ${e.message}; requests: ${api.takeRequestCounts()}")
+                _state.value = State.Failed(Problem.RateLimited(System.currentTimeMillis() + e.waitSeconds * 1000))
+            } catch (e: SpotifyException) {
+                Log.w(TAG, "sync: ${e.message}")
+                _state.value = State.Failed(Problem.Other(e.message ?: e.javaClass.simpleName))
+            } catch (e: IOException) {
+                Log.w(TAG, "sync: offline? ${e.message}")
+                _state.value = State.Failed(Problem.Offline)
+            } catch (e: org.json.JSONException) {
+                Log.w(TAG, "sync: unexpected answer: ${e.message}")
+                _state.value = State.Failed(Problem.Other(e.message ?: "unexpected answer"))
+            }
+            lookUpAndMatch()
+        }
+    }
+
+    private suspend fun lookUpAndMatch() {
+        if (settings.onlineLookups.first() == true) {
+            val found = isrcs.run()
+            if (found.releases > 0 || found.stopped != null) {
+                Log.i(
+                    TAG,
+                    "MusicBrainz: ${found.releases} releases, ${found.isrcs} ISRCs" +
+                        (found.stopped?.let { "; stopped: $it" } ?: "")
+                )
+            }
+        }
+        val started = System.currentTimeMillis()
+        val matched = matcher.run()
+        Log.i(
+            TAG,
+            "match: ${matched.songs} Spotify songs, ${matched.sure} sure, ${matched.likely} likely " +
+                "in ${System.currentTimeMillis() - started} ms"
+        )
+    }
+
+    private companion object {
+        const val TAG = "JcSpotify"
+        const val SYNC_EVERY_MS = 60 * 60 * 1000L
+    }
+}

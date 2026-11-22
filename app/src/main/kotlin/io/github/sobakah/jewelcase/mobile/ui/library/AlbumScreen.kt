@@ -40,6 +40,7 @@ import io.github.sobakah.jewelcase.mobile.R
 import io.github.sobakah.jewelcase.mobile.library.db.AlbumEntity
 import io.github.sobakah.jewelcase.mobile.library.db.TrackRow
 import io.github.sobakah.jewelcase.mobile.playback.MediaIds
+import io.github.sobakah.jewelcase.mobile.ui.PageKey
 import io.github.sobakah.jewelcase.mobile.ui.components.ItemMenu
 import io.github.sobakah.jewelcase.mobile.ui.components.formatDuration
 import io.github.sobakah.jewelcase.mobile.ui.covers.Cover
@@ -59,7 +60,7 @@ class AlbumViewModel(application: Application, albumKey: String) : AndroidViewMo
 
 /** An album: cover, title, artist, then its songs with disc headers (DESIGN.md §7.3). */
 @Composable
-fun AlbumScreen(albumKey: String, open: (LibraryKey) -> Unit, back: () -> Unit) {
+fun AlbumScreen(albumKey: String, open: (PageKey) -> Unit, back: () -> Unit) {
     val app = androidx.compose.ui.platform.LocalContext.current.applicationContext as Application
     val viewModel = viewModel(key = albumKey) { AlbumViewModel(app, albumKey) }
     val album by viewModel.album.collectAsStateWithLifecycle()
@@ -117,7 +118,7 @@ fun AlbumScreen(albumKey: String, open: (LibraryKey) -> Unit, back: () -> Unit) 
                         color = MaterialTheme.colorScheme.primary,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.clickable(enabled = artistKey != null) {
-                            artistKey?.let { open(LibraryKey.ArtistPage(it)) }
+                            artistKey?.let { open(PageKey.ArtistPage(it)) }
                         }
                     )
                     Text(

@@ -15,7 +15,8 @@ music player, made for Android in Google's Material design. It is not a copy of 
 - Show your Spotify playlists and Liked Songs. Each song you have in your music folder plays
   from the file; the others play through the Spotify app.
 - Find your copies by ISRC, or by title, artist and length. When it isn't sure, it asks.
-- Browse your own albums, artists and songs.
+  If your files carry no ISRC, it can ask MusicBrainz for them (only if you allow it).
+- Browse your own albums and artists.
 - Show synced lyrics from your files (`.lrc` files and lyrics in the tags), with the original
   and its romanization on two lines, and lyrics from LRCLIB for Spotify songs.
 

@@ -1,0 +1,92 @@
+package io.github.sobakah.jewelcase.mobile.library.db
+
+import androidx.room.Entity
+import androidx.room.Index
+import androidx.room.PrimaryKey
+
+/**
+ * One of the account's Spotify playlists, or Liked Songs (id [LIKED_SONGS]), as
+ * `GET /me/playlists` lists it (DESIGN.md §4.3, §5.3).
+ */
+@Entity(tableName = "spotify_playlist")
+data class SpotifyPlaylistEntity(
+    @PrimaryKey val id: String,
+    val name: String,
+    val ownerName: String?,
+    /** The account's own (or collaborative): Spotify shares its songs with apps. */
+    val owned: Boolean,
+    val collaborative: Boolean,
+    /** As listed. For Liked Songs: the total, the newest song's time and URI. */
+    val snapshotId: String,
+    /** The snapshot whose songs are stored (or that answered 403); `null`: never read. */
+    val readSnapshotId: String?,
+    /** Songs on Spotify, as listed. */
+    val total: Int,
+    val imageUrl: String?,
+    /** Spotify answered 403 for its songs (others' playlists in Development Mode). */
+    val itemsHidden: Boolean,
+    /** Spotify's order; Liked Songs comes first (−1). */
+    val position: Int
+) {
+    companion object {
+        const val LIKED_SONGS = "liked"
+    }
+}
+
+/** A song in a playlist: what Spotify says about it, for showing and matching. */
+@Entity(
+    tableName = "playlist_item",
+    primaryKeys = ["playlistId", "position"],
+    indices = [Index("uri")]
+)
+data class PlaylistItemEntity(
+    val playlistId: String,
+    /** Spotify's position (episodes and other non-songs are left out, so gaps may occur). */
+    val position: Int,
+    /** `spotify:track:…`, or `spotify:local:…` for a local file in the Spotify app. */
+    val uri: String,
+    val title: String,
+    val artists: List<String>,
+    val album: String?,
+    val durationMs: Long,
+    val isrc: String?,
+    /** The album image closest to 300 px. */
+    val imageUrl: String?,
+    /** When it was added (Unix seconds). */
+    val addedAt: Long?,
+    /** A local file in the user's Spotify app: it can't be streamed. */
+    val isLocal: Boolean,
+    /** `false` when Spotify can't play it in the account's country. */
+    val isPlayable: Boolean
+)
+
+/** The best library copy of a Spotify song (Rust `LibraryIndex`), redone after every change. */
+@Entity(tableName = "spotify_match")
+data class SpotifyMatchEntity(@PrimaryKey val uri: String, val trackId: Long, val sure: Boolean)
+
+/**
+ * The user's answer for a Spotify song (DESIGN.md §5.4), kept across re-reads: [LIBRARY] with
+ * the file to play (a *Likely* match confirmed, or *Use Library File…*), or [SPOTIFY]
+ * (*Keep Streaming*, *Always Stream From Spotify*).
+ */
+@Entity(tableName = "match_decision")
+data class MatchDecisionEntity(@PrimaryKey val uri: String, val trackId: Long?, val decision: String) {
+    companion object {
+        const val LIBRARY = "library"
+        const val SPOTIFY = "spotify"
+    }
+}
+
+/** A MusicBrainz release looked up for its ISRCs (DESIGN.md §5.4): asked again after half a year. */
+@Entity(tableName = "mb_release")
+data class MbReleaseEntity(
+    @PrimaryKey val releaseId: String,
+    /** Unix milliseconds. */
+    val fetchedAt: Long,
+    /** `false`: MusicBrainz doesn't know the release. */
+    val ok: Boolean
+)
+
+/** A song's ISRC by MusicBrainz, joined to `track` by release ID, disc and number. Never written to files. */
+@Entity(tableName = "mb_isrc", primaryKeys = ["releaseId", "disc", "number"])
+data class MbIsrcEntity(val releaseId: String, val disc: Int, val number: Int, val isrc: String)

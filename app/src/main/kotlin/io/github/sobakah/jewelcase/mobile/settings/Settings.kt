@@ -3,7 +3,9 @@ package io.github.sobakah.jewelcase.mobile.settings
 import android.content.Context
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import io.github.sobakah.jewelcase.mobile.playback.ReplayGainMode
 import kotlinx.coroutines.flow.Flow
@@ -44,10 +46,81 @@ class Settings(private val context: Context) {
         context.dataStore.edit { it[RESTORE_QUEUE] = on }
     }
 
+    /** The connected account: Spotify's user ID and display name (not secret; the tokens are elsewhere). */
+    val spotifyUser: Flow<Pair<String, String>?> = context.dataStore.data.map {
+        val id = it[SPOTIFY_USER_ID] ?: return@map null
+        id to (it[SPOTIFY_USER_NAME] ?: id)
+    }
+
+    suspend fun setSpotifyUser(id: String?, name: String?) {
+        context.dataStore.edit {
+            if (id == null) {
+                it.remove(SPOTIFY_USER_ID)
+                it.remove(SPOTIFY_USER_NAME)
+                it.remove(SPOTIFY_LAST_SYNC)
+            } else {
+                it[SPOTIFY_USER_ID] = id
+                it[SPOTIFY_USER_NAME] = name ?: id
+            }
+        }
+    }
+
+    /** When the playlists were last read in full (Unix ms): at most hourly by themselves (DESIGN.md §5.3). */
+    val spotifyLastSync: Flow<Long> = context.dataStore.data.map { it[SPOTIFY_LAST_SYNC] ?: 0L }
+
+    suspend fun setSpotifyLastSync(millis: Long) {
+        context.dataStore.edit { it[SPOTIFY_LAST_SYNC] = millis }
+    }
+
+    /** Kinds of Spotify requests blocked by a long rate limit, and until when (Unix ms). */
+    val spotifyBlocks: Flow<Map<String, Long>> = context.dataStore.data.map { prefs ->
+        prefs[SPOTIFY_BLOCKS].orEmpty().mapNotNull { entry ->
+            val (kind, until) = entry.split('=', limit = 2).takeIf { it.size == 2 } ?: return@mapNotNull null
+            until.toLongOrNull()?.let { kind to it }
+        }.toMap()
+    }
+
+    suspend fun addSpotifyBlock(kind: String, until: Long) {
+        context.dataStore.edit { prefs ->
+            val now = System.currentTimeMillis()
+            val kept = prefs[SPOTIFY_BLOCKS].orEmpty().filter {
+                val (k, u) = it.split('=', limit = 2).takeIf { p -> p.size == 2 } ?: return@filter false
+                k != kind && (u.toLongOrNull() ?: 0) > now
+            }
+            prefs[SPOTIFY_BLOCKS] = kept.toSet() + "$kind=$until"
+        }
+    }
+
+    /**
+     * Look up ISRCs (MusicBrainz) and, from phase 4, lyrics (LRCLIB) online (DESIGN.md §7.3).
+     * `null` until the user answered once: off meanwhile.
+     */
+    val onlineLookups: Flow<Boolean?> = context.dataStore.data.map { it[ONLINE_LOOKUPS] }
+
+    suspend fun setOnlineLookups(on: Boolean) {
+        context.dataStore.edit { it[ONLINE_LOOKUPS] = on }
+    }
+
+    /** Playlists showing *Only Songs in My Library* (remembered per playlist, as in Jewelcase). */
+    val libraryOnlyPlaylists: Flow<Set<String>> = context.dataStore.data.map { it[LIBRARY_ONLY].orEmpty() }
+
+    suspend fun setLibraryOnly(playlistId: String, on: Boolean) {
+        context.dataStore.edit {
+            val now = it[LIBRARY_ONLY].orEmpty()
+            it[LIBRARY_ONLY] = if (on) now + playlistId else now - playlistId
+        }
+    }
+
     private companion object {
         val SPOTIFY_CLIENT_ID = stringPreferencesKey("spotify_client_id")
         val MUSIC_FOLDER = stringPreferencesKey("music_folder")
         val REPLAY_GAIN = stringPreferencesKey("replay_gain")
         val RESTORE_QUEUE = booleanPreferencesKey("restore_queue")
+        val SPOTIFY_USER_ID = stringPreferencesKey("spotify_user_id")
+        val SPOTIFY_USER_NAME = stringPreferencesKey("spotify_user_name")
+        val SPOTIFY_LAST_SYNC = longPreferencesKey("spotify_last_sync")
+        val SPOTIFY_BLOCKS = stringSetPreferencesKey("spotify_blocks")
+        val ONLINE_LOOKUPS = booleanPreferencesKey("online_lookups")
+        val LIBRARY_ONLY = stringSetPreferencesKey("library_only_playlists")
     }
 }

@@ -40,6 +40,7 @@ import io.github.sobakah.jewelcase.mobile.R
 import io.github.sobakah.jewelcase.mobile.library.db.ArtistAlbumRow
 import io.github.sobakah.jewelcase.mobile.library.db.ArtistEntity
 import io.github.sobakah.jewelcase.mobile.library.db.TrackRow
+import io.github.sobakah.jewelcase.mobile.ui.PageKey
 import io.github.sobakah.jewelcase.mobile.ui.components.ItemMenu
 import io.github.sobakah.jewelcase.mobile.ui.components.formatDuration
 import io.github.sobakah.jewelcase.mobile.ui.covers.Cover
@@ -62,7 +63,7 @@ class ArtistViewModel(application: Application, key: String) : AndroidViewModel(
  * artists' albums (Jewelcase's artist page: a member's solo song on the band's album).
  */
 @Composable
-fun ArtistScreen(key: String, open: (LibraryKey) -> Unit, back: () -> Unit) {
+fun ArtistScreen(key: String, open: (PageKey) -> Unit, back: () -> Unit) {
     val app = LocalContext.current.applicationContext as Application
     val viewModel = viewModel(key = key) { ArtistViewModel(app, key) }
     val artist by viewModel.artist.collectAsStateWithLifecycle()
@@ -112,7 +113,7 @@ fun ArtistScreen(key: String, open: (LibraryKey) -> Unit, back: () -> Unit) {
                                 ItemMenu(
                                     onPlayNext = { player.playNext(listOf(t.id), origin) },
                                     onAddToQueue = { player.addToQueue(listOf(t.id), origin) },
-                                    onShowAlbum = t.albumKey?.let { album -> { open(LibraryKey.AlbumPage(album)) } }
+                                    onShowAlbum = t.albumKey?.let { album -> { open(PageKey.AlbumPage(album)) } }
                                 )
                             }
                         },
@@ -138,7 +139,7 @@ private fun LazyGridScope.header(title: Int) {
 private fun LazyGridScope.albumSection(
     title: Int,
     albums: List<ArtistAlbumRow>,
-    open: (LibraryKey) -> Unit,
+    open: (PageKey) -> Unit,
     showHeader: Boolean = true
 ) {
     if (albums.isEmpty()) return

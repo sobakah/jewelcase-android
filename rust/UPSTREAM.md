@@ -12,10 +12,12 @@ Jewelcase too, suggest the fix there (DESIGN.md §3.2).
 | `src/library/titles.rs` | `core/src/library/titles.rs` | `bccc5abd59b6` |
 | `src/library/grouping.rs` | `core/src/library/grouping.rs` | `bccc5abd59b6` |
 | `src/library/artists.rs` | `core/src/library/artists.rs` | `bccc5abd59b6` |
+| `src/matching.rs` | `core/src/matching.rs` | `bccc5abd59b6` |
 
 Not copied: `src/lib.rs` (the UniFFI front, including the gain rule below), `src/library/mod.rs`
 (only `TrackRecord`, as in Jewelcase's `library/mod.rs`), `tests/` (new tests on generated
-media).
+media). `matching.rs` sits at the crate root as in Jewelcase's `core`, so its
+`crate::library::artists` path holds.
 
 ## Differences
 
@@ -40,3 +42,9 @@ media).
 - Unchanged. `artists.rs` runs with empty `Aliases` here (lyrembed's alias list isn't on the
   phone); its `tracing` lines go nowhere. `TrackRecord.path` holds the path below the music
   folder (grouping uses only its folders).
+
+### `src/matching.rs`
+
+- Unchanged. `lib.rs` wraps its `MatchIndex` as `LibraryIndex`, always with empty `Aliases`:
+  an artist spelt another way ("TXT" for "TOMORROW X TOGETHER") makes a match *Likely* at
+  best, and the user decides. The ISRC passed in is the file's, else MusicBrainz's.

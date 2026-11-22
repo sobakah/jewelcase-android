@@ -1,0 +1,119 @@
+package io.github.sobakah.jewelcase.mobile.spotify
+
+import io.github.sobakah.jewelcase.mobile.settings.Settings
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/**
+ * The Spotify account (DESIGN.md §5.2): Connect opens Spotify's login in a Custom Tab, the
+ * redirect comes back to MainActivity, the tokens go into the [TokenStore] (encrypted) and the
+ * account's name into the settings. Connected stays connected across restarts until
+ * Disconnect, or until Spotify no longer takes the refresh token.
+ */
+class SpotifyAccount(
+    private val auth: SpotifyAuth,
+    private val tokens: TokenStore,
+    private val settings: Settings,
+    private val scope: CoroutineScope,
+    private val clock: () -> Long = System::currentTimeMillis
+) {
+    sealed interface State {
+        /** Not known yet (reading the stored login). */
+        data object Starting : State
+        data object Disconnected : State
+        data object InBrowser : State
+        data object Finishing : State
+        data class Connected(val userId: String, val name: String) : State
+        data class Failed(val reason: String) : State
+
+        /** Spotify no longer takes the login (revoked, or expired): connect again. */
+        data object LoggedOut : State
+    }
+
+    private val _state = MutableStateFlow<State>(State.Starting)
+    val state: StateFlow<State> = _state.asStateFlow()
+
+    /** Called once a login finished, to read the playlists. */
+    var onConnected: () -> Unit = {}
+
+    /** Called on Disconnect, to forget the account's playlists. */
+    var onForget: suspend () -> Unit = {}
+
+    private var pending: SpotifyAuth.Pending? = null
+
+    init {
+        scope.launch {
+            val stored = withContext(Dispatchers.IO) { tokens.load() }
+            val user = settings.spotifyUser.first()
+            _state.value =
+                if (stored != null && user != null) State.Connected(user.first, user.second) else State.Disconnected
+        }
+    }
+
+    /** Starts a login and returns the page for the browser. */
+    fun begin(clientId: String): String {
+        val started = auth.start(clientId)
+        pending = started
+        _state.value = State.InBrowser
+        return auth.authorizeUrl(started)
+    }
+
+    /** The redirect arrived (`jewelcase-mobile://callback?…`). */
+    fun finish(redirect: String) {
+        val started = pending ?: run {
+            _state.value = State.Failed("No login was waiting for this answer; connect again")
+            return
+        }
+        pending = null
+        _state.value = State.Finishing
+        scope.launch {
+            _state.value = try {
+                val user = withContext(Dispatchers.IO) {
+                    val code = auth.codeFromRedirect(redirect, started)
+                    val received = auth.exchange(code, started)
+                    val refresh =
+                        received.refreshToken ?: throw SpotifyAuth.AuthException("Spotify sent no refresh token")
+                    tokens.save(StoredTokens(received.accessToken, refresh, clock() + received.expiresInSeconds * 1000))
+                    auth.me(received.accessToken)
+                }
+                settings.setSpotifyUser(user.id, user.displayName)
+                onConnected()
+                State.Connected(user.id, user.displayName)
+            } catch (e: Exception) {
+                State.Failed(e.message ?: e.javaClass.simpleName)
+            }
+        }
+    }
+
+    /** The browser was closed without an answer: back to where it was. */
+    fun cancelIfWaiting() {
+        if (_state.value == State.InBrowser) {
+            pending = null
+            _state.value = State.Disconnected
+        }
+    }
+
+    /** Spotify refused the refresh token (the API cleared it already). */
+    fun loggedOut() {
+        scope.launch {
+            withContext(Dispatchers.IO) { tokens.clear() }
+            _state.value = State.LoggedOut
+        }
+    }
+
+    fun disconnect() {
+        pending = null
+        scope.launch {
+            withContext(Dispatchers.IO) { tokens.clear() }
+            settings.setSpotifyUser(null, null)
+            onForget()
+            _state.value = State.Disconnected
+        }
+    }
+}

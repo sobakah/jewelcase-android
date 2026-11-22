@@ -20,6 +20,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -35,11 +36,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.sobakah.jewelcase.mobile.JewelcaseApplication
 import io.github.sobakah.jewelcase.mobile.R
 import io.github.sobakah.jewelcase.mobile.ui.components.EmptyState
-import io.github.sobakah.jewelcase.mobile.ui.library.LibraryNav
 import io.github.sobakah.jewelcase.mobile.ui.player.FullPlayer
 import io.github.sobakah.jewelcase.mobile.ui.player.LocalPlayer
 import io.github.sobakah.jewelcase.mobile.ui.player.MiniPlayer
-import io.github.sobakah.jewelcase.mobile.ui.playlists.PlaylistsScreen
 import io.github.sobakah.jewelcase.mobile.ui.settings.SettingsScreen
 import kotlin.coroutines.cancellation.CancellationException
 
@@ -114,14 +113,15 @@ fun JewelcaseApp() {
             ) { padding ->
                 val modifier = Modifier.padding(padding).testTag("screen_${current.name}")
                 when (current) {
-                    Destination.Playlists -> PlaylistsScreen(modifier)
-
-                    // Its screens have top app bars, which keep clear of the status bar themselves.
-                    Destination.Library -> LibraryNav(
-                        openSettings = { settingsOpen = true },
-                        modifier = Modifier.padding(bottom = padding.calculateBottomPadding())
-                            .testTag("screen_${current.name}")
-                    )
+                    // Their screens have top app bars, which keep clear of the status bar themselves.
+                    Destination.Playlists, Destination.Library -> key(current) {
+                        PageNav(
+                            home = if (current == Destination.Playlists) PageKey.PlaylistsHome else PageKey.Home,
+                            openSettings = { settingsOpen = true },
+                            modifier = Modifier.padding(bottom = padding.calculateBottomPadding())
+                                .testTag("screen_${current.name}")
+                        )
+                    }
 
                     else -> EmptyState(
                         icon = painterResource(current.selectedIcon),

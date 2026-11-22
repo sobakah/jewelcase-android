@@ -8,13 +8,15 @@ decision). Kotlin, Jetpack Compose with Material 3 Expressive, Media3, Room; a R
 (UniFFI) with code copied from Jewelcase for tags, matching and lyrics. User docs:
 [README.md](README.md); the design and its reasons: [DESIGN.md](DESIGN.md).
 
-**State (2026-11-22): phases 0 and 1 done, tried on the phone; phase 2 is next.** Phase 0:
-the toolchain, and three spikes: tags through UniFFI, the PKCE login and App Remote (still on
-the Playlists tab: the login, then a list of Spotify songs handed over song by song,
-`EndDetector`). Phase 1: the library (kept folder, incremental scan into Room, Jewelcase's
-album and artist model in Rust), its screens, Settings, and the player (Media3 service, mini
-and full player, queue sheet, ReplayGain, queue restore). DESIGN.md §9 has what's built and
-what's open.
+**State (2026-11-22): phases 0 and 1 done and tried on the phone; phase 2 built and tried on
+the emulator against a stand-in, not yet on the phone.** Phase 0: the toolchain and three
+spikes (tags through UniFFI, the PKCE login, App Remote; the App Remote spike's code is in git
+history, its `EndDetector` stays for phase 3). Phase 1: the library (kept folder, incremental
+scan into Room, Jewelcase's album and artist model in Rust), its screens, Settings, and the
+player (Media3 service, mini and full player, queue sheet, ReplayGain, queue restore). Phase 2:
+Settings → Spotify (encrypted tokens), the sync (snapshots, request counts), Jewelcase's
+matching in Rust, MusicBrainz ISRCs, the Playlists tab and playlist page with badges, the
+*Likely* sheet and per-song choices. DESIGN.md §9 has what's built and what's open.
 
 Jewelcase's repository (`../jewelcase`) is the reference for behaviour: `CONCEPT.md` §5
 (lyrics), §9.5–9.7 (Spotify playlists, matching, Soloist hand-over), and the code named in
@@ -122,18 +124,23 @@ Terms used in all seven:
 
 ```
 app/        the Android app (Kotlin, src/main/kotlin/io/github/sobakah/jewelcase/mobile/):
-            ui/ (theme/, components/, covers/ (Coil fetcher), library/ (Navigation 3: home,
-            album, artist), player/ (mini, full, queue sheet), playlists/ (the spikes)),
+            ui/ (theme/, components/ (ItemMenu, SourceBadge), covers/ (Coil fetcher),
+            PageNav (Navigation 3, both tabs), library/ (home, album, artist), playlists/
+            (tab, playlist page, sheets), player/ (mini, full, queue sheet), settings/),
             library/ (MusicFolder: the SAF walk; Scanner; Library: folder and scans; db/: Room),
             playback/ (PlaybackService, PlayerConnection, ReplayGain, MediaIds), spotify/
-            (login, App Remote spike, EndDetector), settings/ (DataStore); planned: matching/,
-            lyrics/; app/schemas/: Room's exported schemas (never edit a migration);
+            (SpotifyAuth, SpotifyApi, KeystoreTokenStore, SpotifyAccount, SpotifySync,
+            SpotifyPlaylists: the coordinator, EndDetector), matching/ (Matcher, Source,
+            MusicBrainz + IsrcLookup), settings/ (DataStore); planned: lyrics/;
+            src/debug/: the stand-in's network config; app/schemas/: Room's exported schemas
+            (never edit a migration);
             app/libs/ holds the Spotify App Remote .aar (not on Maven; README.md there)
             build.gradle.kts also builds the Rust part: cargoNdk<Variant> (.so files) and
             uniffiBindings (Kotlin), both into app/build/generated/, nothing committed
 rust/       jewelcase-mobile-core: src/library/ mirrors Jewelcase's core/src/library/
-            (tags.rs, flac.rs, grouping.rs, titles.rs, copied); planned: matching, lyrics.
-            lib.rs is the UniFFI front (read_tags, read_cover, group_albums, album_folder); UPSTREAM.md names the Jewelcase commit
+            (tags.rs, flac.rs, grouping.rs, titles.rs, artists.rs) and matching.rs, copied;
+            planned: lyrics. lib.rs is the UniFFI front (read_tags, read_cover, build_library,
+            album_folder, LibraryIndex, search_title); UPSTREAM.md names the Jewelcase commit
             each copied file came from and the differences. tests/data: generated media
 docs/       research notes
 tools/      env.sh and env.fish: the build environment (rustup's toolchain, SDK, Java 25);
@@ -156,7 +163,7 @@ so the other projects keep Fedora's cargo; without it Gradle's Rust tasks fail):
 ```sh
 . tools/env.sh                   # fish: source tools/env.fish
 ./gradlew assembleDebug          # debug APK (builds the Rust library through cargo-ndk)
-./gradlew test                   # JVM unit tests (none yet)
+./gradlew test                   # JVM unit tests (Rust through JNA, Spotify against a stand-in)
 ./gradlew lint ktlintCheck       # Android lint, Kotlin style (ktlintFormat fixes the style)
 (cd rust && cargo test && cargo fmt --check && cargo clippy --all-targets -- -D warnings)
 
@@ -164,6 +171,11 @@ so the other projects keep Fedora's cargo; without it Gradle's Rust tasks fail):
 ~/Android/Sdk/emulator/emulator -avd Medium_Phone_API_37.0 -no-window -no-audio -no-snapshot-save &
 ANDROID_SERIAL=emulator-5554 ./gradlew connectedDebugAndroidTest
 adb -s emulator-5554 install -r app/build/outputs/apk/debug/app-debug.apk
+
+# The app against a stand-in Spotify/MusicBrainz on the host (a throwaway script in the
+# scratchpad on port 8975; debug builds only, until the app stops):
+adb -s emulator-5554 shell pm grant io.github.sobakah.jewelcase.mobile.debug android.permission.ACCESS_LOCAL_NETWORK
+adb -s emulator-5554 shell am start -n io.github.sobakah.jewelcase.mobile.debug/io.github.sobakah.jewelcase.mobile.MainActivity --es stand_in http://10.0.2.2:8975
 
 tools/make-test-media.py rust/tests/data          # regenerate the test files
 tools/make-test-media.py --copies 700 <scratchpad>/lib   # a library for timing scans
@@ -273,19 +285,28 @@ release.
   (`jna.library.path` is set by the build); the UniFFI records have no default arguments.
 - Check Gradle's exit status before committing, not filtered output (a commit once went in
   over a failed instrumented test).
+- **Android 17 blocks an app's traffic to private addresses** (10.0.2.2, the emulator's host)
+  without `ACCESS_LOCAL_NETWORK`: debug builds declare it (`src/debug/`), grant it with
+  `pm grant` after every install. Without it requests time out ("failed to connect … after
+  15000ms") while Chrome, which has it, reaches the stand-in fine. Android 17 also blocks the
+  network for apps in the background (`APP_BACKGROUND` in `dumpsys netpolicy`).
+- **Check the stand-in is set before tapping Connect**: the `stand_in` extra lasts until the
+  app's process ends (an install restarts it); without it Connect opens Spotify's real login
+  page. `JcSpotify` logs "using the stand-in server". A fresh emulator's Chrome shows its
+  first-run screen before the Custom Tab.
 - R128 gain tags are ignored when ReplayGain tags exist (some of the owner's cyanrip rips have
   R128 tags 10 dB too high). Some M4A files stop decoding partway on the desktop too: check the
   file before calling it a bug here.
 
 ## Open items
 
-- Phase 2 (DESIGN.md §9): Settings → Spotify, playlists, MusicBrainz ISRCs, matching. The
-  Playlists tab's spikes (login, App Remote Test) are replaced then.
+- Phase 2 on the phone with the owner: the real login, the owner's playlists (how many match,
+  which come out *Likely*, hidden ones), the request counts in the log, MusicBrainz on the
+  cyanrip albums. Then phase 3 (DESIGN.md §9): the mixed queue with App Remote.
+- No artist aliases on the phone (lyrembed's list): spelling differences make matches
+  *Likely* only. A desktop sync (DESIGN.md §11) could bring the list.
 - The hand-over on Spotify's "speed 0" (1 s before the stated end) sounded clean with one
   song; try songs that end loud, without a fade, in phase 3 (DESIGN.md §6.1).
-- The Playlists tab's login spike moves to Settings → Spotify in phase 2 (tokens stored
-  encrypted then; now in memory only).
-- The Library tab's spike screen is replaced by the real library in phase 1.
 - A release build has not run yet (R8 with JNA's keep rules is untested at runtime: the
   emulator is x86_64 and release builds are arm64 only).
 - DESIGN.md §12 (risks and questions for the owner).

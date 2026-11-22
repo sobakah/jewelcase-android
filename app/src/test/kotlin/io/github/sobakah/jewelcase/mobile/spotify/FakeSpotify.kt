@@ -1,0 +1,154 @@
+package io.github.sobakah.jewelcase.mobile.spotify
+
+import com.sun.net.httpserver.HttpExchange
+import com.sun.net.httpserver.HttpServer
+import java.net.InetSocketAddress
+import java.net.URLDecoder
+import org.json.JSONArray
+import org.json.JSONObject
+
+/**
+ * A stand-in for Spotify's accounts and Web API servers (no network): playlists, their items
+ * and Liked Songs, paged by [pageSize]; a token endpoint that refreshes "RT"; 401 for any
+ * other access token than [validToken]; 403 for [hidden] playlists; and answers queued in
+ * [interrupts] (429 with a Retry-After, say) for the next requests.
+ */
+class FakeSpotify : AutoCloseable {
+    val playlists = mutableListOf<JSONObject>()
+    val items = mutableMapOf<String, List<JSONObject>>()
+    val liked = mutableListOf<JSONObject>()
+    val hidden = mutableSetOf<String>()
+    var pageSize = 2
+    var validToken = "AT"
+
+    /** Status and Retry-After for the next requests, first come first served. */
+    val interrupts = ArrayDeque<Pair<Int, Long?>>()
+
+    /** Status and Retry-After for every request to a path. */
+    val interruptsFor = mutableMapOf<String, Pair<Int, Long?>>()
+
+    /** "GET /v1/me/playlists?offset=0", … */
+    val requests = mutableListOf<String>()
+
+    private val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+    val base: String get() = "http://127.0.0.1:${server.address.port}"
+
+    init {
+        server.createContext("/") { exchange -> exchange.use { handle(it) } }
+        server.start()
+    }
+
+    override fun close() = server.stop(0)
+
+    /** Requests to the Web API, not counting the token endpoint. */
+    fun apiRequests() = synchronized(requests) { requests.filter { "/v1/" in it } }
+
+    private fun handle(exchange: HttpExchange) {
+        val path = exchange.requestURI.path
+        val query = exchange.requestURI.rawQuery.orEmpty().split('&').filter { it.contains('=') }.associate {
+            val (k, v) = it.split('=', limit = 2)
+            k to URLDecoder.decode(v, "UTF-8")
+        }
+        synchronized(requests) {
+            requests += "${exchange.requestMethod} $path" + (query["offset"]?.let { "?offset=$it" } ?: "")
+        }
+        if (path == "/api/token") {
+            val form = exchange.requestBody.readBytes().decodeToString().split('&').associate {
+                val (k, v) = it.split('=', limit = 2)
+                k to URLDecoder.decode(v, "UTF-8")
+            }
+            if (form["grant_type"] == "refresh_token" && form["refresh_token"] == "RT") {
+                validToken = "AT2"
+                send(exchange, 200, """{"access_token":"AT2","token_type":"Bearer","expires_in":3600}""")
+            } else {
+                send(exchange, 400, """{"error":"invalid_grant","error_description":"Refresh token revoked"}""")
+            }
+            return
+        }
+        (interruptsFor[path] ?: interrupts.removeFirstOrNull())?.let { (status, retryAfter) ->
+            retryAfter?.let { exchange.responseHeaders.add("Retry-After", it.toString()) }
+            send(exchange, status, """{"error":{"status":$status,"message":"interrupted"}}""")
+            return
+        }
+        if (exchange.requestHeaders.getFirst("Authorization") != "Bearer $validToken") {
+            send(exchange, 401, """{"error":{"status":401,"message":"The access token expired"}}""")
+            return
+        }
+        val offset = query["offset"]?.toInt() ?: 0
+        when {
+            path == "/v1/me" -> send(exchange, 200, """{"id":"me","display_name":"Me"}""")
+
+            path == "/v1/me/playlists" -> send(exchange, 200, page(path, playlists, offset))
+
+            path == "/v1/me/tracks" -> send(exchange, 200, page(path, liked, offset))
+
+            path.startsWith("/v1/playlists/") && path.endsWith("/items") -> {
+                val id = path.removePrefix("/v1/playlists/").removeSuffix("/items")
+                when {
+                    id in hidden -> send(exchange, 403, """{"error":{"status":403,"message":"Forbidden"}}""")
+                    id !in items -> send(exchange, 404, """{"error":{"status":404,"message":"Not found"}}""")
+                    else -> send(exchange, 200, page(path, items.getValue(id), offset))
+                }
+            }
+
+            else -> send(exchange, 404, """{"error":{"status":404,"message":"No such endpoint"}}""")
+        }
+    }
+
+    private fun page(path: String, all: List<JSONObject>, offset: Int): String {
+        val slice = all.drop(offset).take(pageSize)
+        val next = if (offset + pageSize < all.size) "$base$path?offset=${offset + pageSize}&limit=$pageSize" else null
+        return JSONObject()
+            .put("items", JSONArray(slice))
+            .put("total", all.size)
+            .put("next", next ?: JSONObject.NULL)
+            .toString()
+    }
+
+    private fun send(exchange: HttpExchange, status: Int, body: String) {
+        val bytes = body.toByteArray()
+        exchange.sendResponseHeaders(status, bytes.size.toLong())
+        exchange.responseBody.use { it.write(bytes) }
+    }
+
+    companion object {
+        fun playlist(id: String, snapshot: String, owner: String = "me", total: Int? = null) = JSONObject()
+            .put("id", id)
+            .put("name", "Playlist $id")
+            .put("owner", JSONObject().put("id", owner).put("display_name", owner.uppercase()))
+            .put("collaborative", false)
+            .put("snapshot_id", snapshot)
+            .put("items", JSONObject().apply { total?.let { put("total", it) } })
+            .put("images", JSONArray().put(JSONObject().put("url", "https://i.scdn.co/$id").put("width", 640)))
+
+        /** A playlist row in 2026's shape ("item"), or the old one ("track") when [oldShape]. */
+        fun song(
+            id: String,
+            title: String = "Song $id",
+            artist: String = "Artist",
+            durationMs: Long = 200_000,
+            isrc: String? = null,
+            addedAt: String = "2026-01-02T03:04:05Z",
+            oldShape: Boolean = false
+        ): JSONObject {
+            val track = JSONObject()
+                .put("type", "track")
+                .put("uri", "spotify:track:$id")
+                .put("name", title)
+                .put("duration_ms", durationMs)
+                .put("artists", JSONArray().put(JSONObject().put("name", artist)))
+                .put(
+                    "album",
+                    JSONObject().put("name", "Album").put(
+                        "images",
+                        JSONArray()
+                            .put(JSONObject().put("url", "https://i.scdn.co/640").put("width", 640))
+                            .put(JSONObject().put("url", "https://i.scdn.co/300").put("width", 300))
+                            .put(JSONObject().put("url", "https://i.scdn.co/64").put("width", 64))
+                    )
+                )
+                .put("external_ids", JSONObject().apply { isrc?.let { put("isrc", it) } })
+            return JSONObject().put("added_at", addedAt).put(if (oldShape) "track" else "item", track)
+        }
+    }
+}
