@@ -11,28 +11,42 @@ decision). Kotlin, Jetpack Compose with Material 3 Expressive, Media3, Room; a R
 **State (2026-11-22): planning only.** Nothing is built and no toolchain is installed. Start at
 DESIGN.md §9, phase 0.
 
+Jewelcase's repository (`../jewelcase`) is the reference for behaviour: `CONCEPT.md` §5
+(lyrics), §9.5–9.7 (Spotify playlists, matching, Soloist hand-over), and the code named in
+DESIGN.md §3.2. Read it; don't change it from here. `DESIGN.md` plays the part of Jewelcase's
+CONCEPT.md: the plan, with an *As built* note per section once built; spike results go there.
+
 ## The program family
 
-Seven programs by the same owner, each in its own private repository `sobakah/<name>` with its
-own CLAUDE.md. Other sessions work in the other repositories: change one only when the owner asks.
+<!-- This section is the same in all seven repositories. Change it in all of them or none. -->
+
+Seven programs by the same owner, each in its own private repository `sobakah/<name>` with its own
+CLAUDE.md. Other sessions work in the other repositories: change one only when the owner asks.
 
 | Program | What it does | Works with |
 |---|---|---|
 | picktag | Tags and searches pictures, videos and documents (GTK 4, libadwaita) | reads keepbest's and media-optimizer's file journals; starts keepbest for *Find Duplicates* |
-| keepbest | Finds duplicate pictures and videos and keeps the best copy (page in the browser) | hands its tab to media-optimizer; writes a file journal |
+| keepbest | Finds duplicate pictures and videos and keeps the best copy (page in the browser) | hands its tab to media-optimizer; writes a file journal; D-Bus service for picktag |
 | media-optimizer | Converts pictures, GIFs and videos to smaller formats (page in the browser) | started from keepbest; writes a file journal |
 | cdport | Rips CDs, tags them and adds covers and lyrics (page in the browser) | starts lyrembed; D-Bus service for Jewelcase |
 | lyrembed | Finds lyrics, embeds them in music files, romanizes them (page in the browser) | started from cdport; D-Bus service for Jewelcase |
 | Jewelcase | A GNOME music player for an album library, with Spotify (GTK 4, libadwaita) | uses cdport and lyrembed; never writes music files |
-| Jewelcase Mobile | Jewelcase's Spotify-with-your-files idea on Android (Compose, Material 3) | code copied from Jewelcase (`rust/UPSTREAM.md`); never writes music files |
+| Jewelcase Mobile | Jewelcase's idea on Android: Spotify playlists played from your own files, synced lyrics (Compose, Material 3) | code copied from Jewelcase; never writes music files |
 
-The other six CLAUDE.md files don't list Jewelcase Mobile yet; add it to them only when the
-owner asks. The file journal format is specified in picktag's `docs/JOURNAL_SPEC.md` (not used
-here). Setup details of the owner's machine and phone are in `CLAUDE.local.md` (not in git).
+The file journal format is specified in picktag's `docs/JOURNAL_SPEC.md`. The programs with a page
+share its look (libadwaita's design language): `static/base.css` and `static/icons.js` are
+lyrembed's, copied unchanged into cdport, keepbest and media-optimizer; change them in lyrembed and
+copy them back. Setup details of the owner's machine are in `CLAUDE.local.md` (not in git).
 
-Jewelcase's repository (`../jewelcase`) is the reference for behaviour: `CONCEPT.md` §5
-(lyrics), §9.5–9.7 (Spotify playlists, matching, Soloist hand-over), and the code named in
-DESIGN.md §3.2. Read it; don't change it from here.
+On image-based systems (Fedora Silverblue, Bluefin) the programs run on the host where the image
+has what they need (pipx from its zipapp, or layered with `rpm-ostree`); cdport runs in a toolbox,
+where cyanrip can be built, and Jewelcase comes as a Flatpak bundle on its releases. In a toolbox
+or distrobox, what the host starts (app-menu entry, D-Bus service) enters the container, and what
+a program opens in other apps (browser, Flatpaks, file manager) leaves it: `container.py`,
+lyrembed's, copied unchanged into cdport, keepbest and media-optimizer; picktag's
+`core/desktop.py`. The suites of the four make no container unless a test asks (an autouse
+fixture), so they run alike in a toolbox. Each desktop program's README has a section *Fedora
+Silverblue, Bluefin and other image-based systems* under its installation.
 
 ### Working rules
 
@@ -43,15 +57,15 @@ DESIGN.md §3.2. Read it; don't change it from here.
 - **Commit messages**: English; a subject of at most 72 characters saying what changed; a body
   wrapped at 72 saying why and what was verified. Written directly, no draft files.
 - **Before pushing**, check the diff for personal data: the owner's name, home paths, file and
-  folder names or contents from the owner's libraries, details of the owner's machine or phone.
-  Those belong in `CLAUDE.local.md`.
+  folder names or contents from the owner's libraries, details of the owner's machine. Those
+  belong in `CLAUDE.local.md`.
 - **Verify, don't assert.** Run the code before saying something works; say what was tested and
   what wasn't. Outside reviews have been wrong before: check each claim.
 - **Every bug fix comes with a test that fails without it.**
-- **Tests never touch the owner's data** (music, Spotify account, the phone), the network or
-  real hardware; they use temporary folders, generated media and the emulator.
-- **Ask first** before installing system packages *or SDKs* (Android SDK, NDK, rustup, Android
-  Studio), deleting or overwriting the owner's files, or changing a default the owner chose.
+- **Tests never touch the owner's data** (libraries, music, settings, journals, the trash), the
+  network or real hardware; they use temporary folders and generated media.
+- **Ask first** before installing system packages, deleting or overwriting the owner's files, or
+  changing a default the owner chose.
 - Stop processes by PID, never with `pkill -f`. Commands for the owner to paste are written for
   fish; examples in the docs use bash.
 
@@ -59,17 +73,17 @@ DESIGN.md §3.2. Read it; don't change it from here.
 
 - Versions have three parts and tags no `v` (`1.2.0`). New features raise the minor version. A
   release of a few changes that fix bugs is a patch, also when a fix changes behaviour. The
-  version lives in one place (`app/build.gradle.kts`: `versionName`, and `versionCode` derived
-  from it).
+  version lives in one place (see Releasing below).
 - Every user-visible change goes under `## [Unreleased]` at the top of `CHANGELOG.md` when it is
   committed. Don't propose a release after every change: say what is waiting and suggest one when
   a feature or a few fixes have gathered.
 - A release: the version raised, `## [Unreleased]` becomes `## [X.Y.Z] — YYYY-MM-DD`, the full test
-  suite passes, one commit `Jewelcase Mobile X.Y.Z: <what it brings>`, an annotated tag
-  `git tag -a X.Y.Z -m "Jewelcase Mobile X.Y.Z"`, push of the branch and the tag, then a GitHub
-  release titled `Jewelcase Mobile X.Y.Z` whose notes are that version's CHANGELOG section.
-- If an update check is added, a tag above the current version must never exist. The first
-  versions are pre-releases below 1.0.0.
+  suite passes, one commit `<program> X.Y.Z: <what it brings>`, an annotated tag
+  `git tag -a X.Y.Z -m "<program> X.Y.Z"`, push of the branch and the tag, then a GitHub release
+  titled `<program> X.Y.Z` whose notes are that version's CHANGELOG section.
+- Installed copies look for newer releases by their tags, so a tag above the current version must
+  never exist. Pre-releases below 1.0.0 on GitHub are an archive; they are not mentioned in the
+  repository.
 
 ### Documentation
 
@@ -80,19 +94,20 @@ DESIGN.md §3.2. Read it; don't change it from here.
   commit hashes.
 - `CLAUDE.md` is for Claude sessions: the same section order in every repository. Keep a reason
   only where it stops a session from undoing a decision.
-- `DESIGN.md` plays the part of Jewelcase's CONCEPT.md: the plan, and an *As built* note per
-  section once built. Spike results go there.
 - Update README and CHANGELOG in the commit that changes the behaviour.
 
 ### Wording
 
-British spelling (colour, behaviour, analyse); names of code, Android and Material components
-stay as they are. Program names are written as above. Terms used in all seven:
+British spelling (colour, behaviour, analyse); names of code, GTK, GNOME and Android stay as they
+are. Program names are written as above (lower case, except Jewelcase and Jewelcase Mobile).
+Terms used in all seven:
 
 | Use | Not |
 |---|---|
 | folder | directory (except in code and option names) |
-| settings | options, preferences |
+| the page (the program's page in the browser) | web UI, frontend, site |
+| settings | options, preferences (except GNOME's *Preferences* window in the GTK apps) |
+| dry run (`--dry-run`) | simulation, test run |
 | the trash; *move to the trash* | recycle bin, wastebin |
 | the owner (in CLAUDE.md) | the user, the maintainer, a name |
 | you (in README) | the user |
@@ -136,6 +151,9 @@ Write the real ones here once phase 0 has set them up, with what to run before c
 
 - **Jewelcase Mobile never writes music files**, sidecars or covers in the music folder. It reads
   them through the Storage Access Framework.
+- **Ask first** also before installing SDKs and tools outside dnf (Android SDK, NDK, emulator
+  images, rustup targets, Android Studio). The phone counts as the owner's machine: its
+  details belong in `CLAUDE.local.md`.
 - **The owner's data is the owner's**: the music, the Spotify account (playlists are read only
   until editing is designed, DESIGN.md §11), and the phone. Install on the phone, run on it, read
   its `adb logcat` or play on it only when the owner says so; the emulator is the default.
@@ -186,6 +204,7 @@ Write the real ones here once phase 0 has set them up, with what to run before c
 
 ## Releasing
 
+The version lives in `app/build.gradle.kts` (`versionName`; `versionCode` derived from it).
 Nothing released yet. Planned (DESIGN.md §10): signed release APK built locally (the key's path
 in `CLAUDE.local.md`), attached to a GitHub release. Write the exact steps here at the first
 release.
@@ -198,9 +217,11 @@ release.
   restored in March. Details: DESIGN.md §5.1, and Jewelcase's CONCEPT.md §9.1.
 - The Spotify Android SDK (App Remote, auth) comes as `.aar` files from the `spotify/android-sdk`
   GitHub releases, not from Maven; keep it in `app/libs/` with its version noted.
-- Fedora's `rust` package has no Android targets: the Rust part needs rustup (ask first).
-- Fedora's system Java is 27; Gradle and the Android Gradle Plugin may not run on it. Use a
-  Gradle toolchain or Android Studio's bundled JDK (check the AGP compatibility table).
+- Fedora's `rust` package has no Android targets: the Rust part needs rustup (Fedora's `rustup`
+  package; ask first) with `aarch64-linux-android` and `x86_64-linux-android`.
+- Fedora's default Java is 27; Gradle and the Android Gradle Plugin may not run on it. Use
+  `java-25-openjdk-devel` (point `org.gradle.java.home` or `JAVA_HOME` at it) or Android
+  Studio's bundled JDK, and check the AGP compatibility table.
 - R128 gain tags are ignored when ReplayGain tags exist (some of the owner's cyanrip rips have
   R128 tags 10 dB too high). Some M4A files stop decoding partway on the desktop too: check the
   file before calling it a bug here.

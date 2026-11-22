@@ -153,8 +153,13 @@ Media3's `MetadataRetriever`, provided the tag spike shows it finds the ISRCs an
   The app keeps the persisted permission and reads everything below it through
   `DocumentsContract`. That covers sidecar `.lrc`/`.txt` files and cover images, which
   `READ_MEDIA_AUDIO` would not show. No *All files access*.
-- How music gets onto the phone is not the app's concern (copied over USB, a sync app, …).
-  Ask the owner how they do it; it may affect §4.2's change detection.
+- The owner copies the library into the phone's shared **Music** folder (internal storage,
+  `Music/`), so the picker opens there (`EXTRA_INITIAL_URI` for the Music folder) and the first
+  start suggests it. Copied files are rarely changed, so the scan on start (§4.2) is enough;
+  no file watching. Whether the copy carried the sidecar `.lrc` files along is to be checked
+  with the owner. Most lyrics are embedded anyway.
+- Other players on the phone (Oto Music) index the same folder through MediaStore. That
+  doesn't matter: both only read.
 - Formats: whatever ExoPlayer plays. The owner's library is FLAC, M4A (AAC/ALAC) and MP3.
 
 ### 4.2 Scanning
@@ -462,7 +467,7 @@ current guidelines at developer.spotify.com before the first release.
 
 British spelling, title case for buttons and menu items (as in Jewelcase), and the family's
 terms (folder, settings, …; see CLAUDE.md). Strings live in `strings.xml` from the start, in
-English. Add German if the owner wants it.
+English only at first (the owner's choice); `strings.xml` keeps a translation possible later.
 
 ### 7.8 Other screen sizes
 
@@ -575,6 +580,6 @@ error states, accessibility pass, release signing, the first release (§10).
 | R3 | Does Spotify still accept a custom-scheme redirect, and an Android package on an existing (desktop) client ID? | Spotify dashboard, phase 0 |
 | R4 | Rust toolchain for Android on Fedora (rustup isn't installed) | Phase 0; fallback Kotlin (§3.2) |
 | R5 | The account's request allowance shared with the desktop | Few requests by design (§5.1); count them in the log as Jewelcase does |
-| Q1 | How does the music get onto the phone, and does it change often? | Ask the owner |
-| Q2 | German translation from the start? | Ask the owner |
+| Q1 | How does the music get onto the phone? | **Answered**: copied into the phone's Music folder (§4.1) |
+| Q2 | German translation from the start? | **Answered**: not at first (§7.7) |
 | Q3 | Release key: where is it kept, and is the repository public later? | Ask before phase 5. A public repository can't contain the Spotify SDK's `.aar` without checking its licence |
