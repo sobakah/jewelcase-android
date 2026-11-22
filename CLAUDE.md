@@ -326,6 +326,14 @@ release.
   shuffle whole albums, recent searches and the lyrics kept open, search and sort in a
   playlist. Open: artist pictures; then the mini player expanding into the full player, with
   the shape-morphing play button. Later: DESIGN.md §11.
+  Plan for artist pictures (not started): followed artists' Spotify image for a library artist
+  of the same name (free, no request); else Deezer by name with *Online* on, ported to Kotlin
+  from Jewelcase's `metadata/src/lib.rs` (`deezer_artists_named`, `album_overlap`,
+  `pick_deezer`, `album_key`: exact name, several compared by the library's album titles, else
+  only a far better known one); kept in a new Room table (AutoMigration 9→10), found ones for
+  30 days, misses 7; about one request a second, an hour's pause after an error; asked when the
+  artist page opens and for the Artists list once per run; shown in `ArtistItem` and the artist
+  page; a Deezer route on the stand-in.
 - Phase 5 (DESIGN.md §9): the rest of the polish (DESIGN.md §7.1, *As built*, Not built). No
   GitHub repository or release until the owner asks; a signed release build is the owner's
   call (DESIGN.md §10). Not tried in phase 3: the gaps in milliseconds (they sounded clean).
