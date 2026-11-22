@@ -1,0 +1,28 @@
+# Jewelcase Mobile
+
+An Android music player that plays your Spotify playlists from your own music files where you
+have them, and streams the rest through Spotify, all in one queue. With synced lyrics,
+romanized lines included.
+
+It is the phone counterpart of [Jewelcase](https://github.com/sobakah/jewelcase), the GNOME
+music player, made for Android in Google's Material design. It is not a copy of the desktop app.
+
+**Status:** in planning. There is nothing to install yet. The design is in
+[DESIGN.md](DESIGN.md).
+
+## What it will do
+
+- Show your Spotify playlists and Liked Songs. Each song you have in your music folder plays
+  from the file; the others play through the Spotify app.
+- Find your copies by ISRC, or by title, artist and length. When it isn't sure, it asks.
+- Browse your own albums, artists and songs.
+- Show synced lyrics from your files (`.lrc` files and lyrics in the tags), with the original
+  and its romanization on two lines, and lyrics from LRCLIB for Spotify songs.
+
+## What you'll need
+
+- An Android 15 or newer phone (made for the Pixel 11 Pro).
+- Your music in a folder on the phone. Jewelcase Mobile only reads it; it never changes your
+  files.
+- For Spotify: a Spotify Premium account, the Spotify app on the phone, and a client ID of your
+  own from developer.spotify.com (Settings will walk you through it).

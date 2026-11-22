@@ -1,0 +1,25 @@
+# Gradle and Android Studio
+.gradle/
+build/
+local.properties
+.idea/
+*.iml
+.kotlin/
+captures/
+.externalNativeBuild/
+.cxx/
+
+# Rust
+rust/target/
+
+# Signing: the keys live outside the repository
+*.jks
+*.keystore
+keystore.properties
+
+# Generated bindings and native libraries
+app/src/main/jniLibs/
+app/src/main/java/uniffi/
+
+# The owner's setup
+CLAUDE.local.md

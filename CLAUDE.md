@@ -1,0 +1,210 @@
+# Jewelcase Mobile – notes for Claude Code
+
+Jewelcase Mobile is an Android music player for the owner's Pixel 11 Pro (Android 17): Spotify
+playlists and Liked Songs, played from the owner's own files where a local copy matches and
+through the Spotify app (App Remote) otherwise, in one queue; synced, dual-line lyrics as in
+Jewelcase. It is Jewelcase's idea on a phone, **not a port** of the desktop app (the owner's
+decision). Kotlin, Jetpack Compose with Material 3 Expressive, Media3, Room; a Rust library
+(UniFFI) with code copied from Jewelcase for tags, matching and lyrics. User docs:
+[README.md](README.md); the design and its reasons: [DESIGN.md](DESIGN.md).
+
+**State (2026-11-22): planning only.** Nothing is built and no toolchain is installed. Start at
+DESIGN.md §9, phase 0.
+
+## The program family
+
+Seven programs by the same owner, each in its own private repository `sobakah/<name>` with its
+own CLAUDE.md. Other sessions work in the other repositories: change one only when the owner asks.
+
+| Program | What it does | Works with |
+|---|---|---|
+| picktag | Tags and searches pictures, videos and documents (GTK 4, libadwaita) | reads keepbest's and media-optimizer's file journals; starts keepbest for *Find Duplicates* |
+| keepbest | Finds duplicate pictures and videos and keeps the best copy (page in the browser) | hands its tab to media-optimizer; writes a file journal |
+| media-optimizer | Converts pictures, GIFs and videos to smaller formats (page in the browser) | started from keepbest; writes a file journal |
+| cdport | Rips CDs, tags them and adds covers and lyrics (page in the browser) | starts lyrembed; D-Bus service for Jewelcase |
+| lyrembed | Finds lyrics, embeds them in music files, romanizes them (page in the browser) | started from cdport; D-Bus service for Jewelcase |
+| Jewelcase | A GNOME music player for an album library, with Spotify (GTK 4, libadwaita) | uses cdport and lyrembed; never writes music files |
+| Jewelcase Mobile | Jewelcase's Spotify-with-your-files idea on Android (Compose, Material 3) | code copied from Jewelcase (`rust/UPSTREAM.md`); never writes music files |
+
+The other six CLAUDE.md files don't list Jewelcase Mobile yet; add it to them only when the
+owner asks. The file journal format is specified in picktag's `docs/JOURNAL_SPEC.md` (not used
+here). Setup details of the owner's machine and phone are in `CLAUDE.local.md` (not in git).
+
+Jewelcase's repository (`../jewelcase`) is the reference for behaviour: `CONCEPT.md` §5
+(lyrics), §9.5–9.7 (Spotify playlists, matching, Soloist hand-over), and the code named in
+DESIGN.md §3.2. Read it; don't change it from here.
+
+### Working rules
+
+- **Commits**: commit finished work once its tests pass, locally, on the default branch;
+  experiments stay uncommitted. **Push, tags and releases only when the owner says so**; a request
+  to release includes commit, tag and push. Pushed history is never rewritten; a mistake in a
+  release is fixed with a new version.
+- **Commit messages**: English; a subject of at most 72 characters saying what changed; a body
+  wrapped at 72 saying why and what was verified. Written directly, no draft files.
+- **Before pushing**, check the diff for personal data: the owner's name, home paths, file and
+  folder names or contents from the owner's libraries, details of the owner's machine or phone.
+  Those belong in `CLAUDE.local.md`.
+- **Verify, don't assert.** Run the code before saying something works; say what was tested and
+  what wasn't. Outside reviews have been wrong before: check each claim.
+- **Every bug fix comes with a test that fails without it.**
+- **Tests never touch the owner's data** (music, Spotify account, the phone), the network or
+  real hardware; they use temporary folders, generated media and the emulator.
+- **Ask first** before installing system packages *or SDKs* (Android SDK, NDK, rustup, Android
+  Studio), deleting or overwriting the owner's files, or changing a default the owner chose.
+- Stop processes by PID, never with `pkill -f`. Commands for the owner to paste are written for
+  fish; examples in the docs use bash.
+
+### Versions and releases
+
+- Versions have three parts and tags no `v` (`1.2.0`). New features raise the minor version. A
+  release of a few changes that fix bugs is a patch, also when a fix changes behaviour. The
+  version lives in one place (`app/build.gradle.kts`: `versionName`, and `versionCode` derived
+  from it).
+- Every user-visible change goes under `## [Unreleased]` at the top of `CHANGELOG.md` when it is
+  committed. Don't propose a release after every change: say what is waiting and suggest one when
+  a feature or a few fixes have gathered.
+- A release: the version raised, `## [Unreleased]` becomes `## [X.Y.Z] — YYYY-MM-DD`, the full test
+  suite passes, one commit `Jewelcase Mobile X.Y.Z: <what it brings>`, an annotated tag
+  `git tag -a X.Y.Z -m "Jewelcase Mobile X.Y.Z"`, push of the branch and the tag, then a GitHub
+  release titled `Jewelcase Mobile X.Y.Z` whose notes are that version's CHANGELOG section.
+- If an update check is added, a tag above the current version must never exist. The first
+  versions are pre-releases below 1.0.0.
+
+### Documentation
+
+- `README.md` is for people using the program: what it does, installing, using it, settings,
+  working with the other programs, limits. Current state only.
+- `CHANGELOG.md` follows Keep a Changelog, newest first: `### Added`, `### Changed`, `### Fixed`,
+  bullets in the user's terms (a bold lead-in for the important ones), no internal reasons, no
+  commit hashes.
+- `CLAUDE.md` is for Claude sessions: the same section order in every repository. Keep a reason
+  only where it stops a session from undoing a decision.
+- `DESIGN.md` plays the part of Jewelcase's CONCEPT.md: the plan, and an *As built* note per
+  section once built. Spike results go there.
+- Update README and CHANGELOG in the commit that changes the behaviour.
+
+### Wording
+
+British spelling (colour, behaviour, analyse); names of code, Android and Material components
+stay as they are. Program names are written as above. Terms used in all seven:
+
+| Use | Not |
+|---|---|
+| folder | directory (except in code and option names) |
+| settings | options, preferences |
+| the trash; *move to the trash* | recycle bin, wastebin |
+| the owner (in CLAUDE.md) | the user, the maintainer, a name |
+| you (in README) | the user |
+| Enter, Esc, Ctrl+C | ENTER, Return, ^C |
+
+## Layout
+
+Planned (DESIGN.md §3); bring this up to date when it exists:
+
+```
+app/        the Android app (Kotlin): ui/, playback/, library/, spotify/, matching/, lyrics/,
+            settings/; app/libs/ holds the Spotify App Remote .aar (not on Maven)
+rust/       jewelcase-mobile-core: tags (lofty), matching, lyrics; UniFFI bindings;
+            UPSTREAM.md names the Jewelcase commit each copied file came from
+docs/       spike notes and measurements
+gradle/     version catalogue (libs.versions.toml), wrapper
+```
+
+- Package and application ID `io.github.sobakah.jewelcase.mobile`; debug builds
+  `io.github.sobakah.jewelcase.mobile.debug` (own data, can sit next to a release build; its
+  signing key's SHA-1 is registered with Spotify too).
+- Target: the Pixel 11 Pro, Android 17; `minSdk` 35, `targetSdk`/`compileSdk` 37.
+- Repository: `sobakah/jewelcase-android`, not yet on GitHub (create it only when the owner asks;
+  private, like the family's).
+
+## Commands
+
+None work yet. Planned:
+
+```sh
+./gradlew assembleDebug          # debug APK (builds the Rust library through cargo-ndk)
+./gradlew test                   # JVM unit tests
+./gradlew connectedDebugAndroidTest   # instrumented tests on a running emulator
+./gradlew lint ktlintCheck       # Android lint, Kotlin style
+(cd rust && cargo test && cargo fmt --check && cargo clippy --all-targets -- -D warnings)
+```
+
+Write the real ones here once phase 0 has set them up, with what to run before committing.
+
+## Rules that must not break
+
+- **Jewelcase Mobile never writes music files**, sidecars or covers in the music folder. It reads
+  them through the Storage Access Framework.
+- **The owner's data is the owner's**: the music, the Spotify account (playlists are read only
+  until editing is designed, DESIGN.md §11), and the phone. Install on the phone, run on it, read
+  its `adb logcat` or play on it only when the owner says so; the emulator is the default.
+- **Don't read or print secrets**: Spotify tokens, the client secret if one ever appears (PKCE
+  needs none), the release keystore and its passwords. The client ID is entered in Settings and
+  never committed.
+- **The Spotify request allowance is the account's** and shared with the desktop Jewelcase:
+  re-read playlists only on a changed `snapshot_id`, no discographies, no polling the Web API
+  for playback. A block on the phone blocks the desktop too.
+- **Never edit a Room migration** once a build has run it (emulator and phone included): add a
+  new one.
+- **Copied Jewelcase code stays close to Jewelcase**: change it here only for the mobile
+  setting, note the difference in `rust/UPSTREAM.md`, and suggest the fix to Jewelcase (for the
+  owner to decide) when it's a bug there too.
+
+## Conventions
+
+- Commits go directly on `main` (history is linear) and end with
+  `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`. They are authored as
+  `sobakah <88095929+sobakah@users.noreply.github.com>` (the repository's git config; the global
+  config has the owner's personal email, which must not appear in commits).
+- **Change UI elements everywhere they appear**, unasked: the same component, shape and motion
+  for the same role on every screen (source badges, row menus, sheets, the button groups).
+- Material 3 Expressive throughout (DESIGN.md §7): `MaterialExpressiveTheme`, the expressive
+  motion scheme, dynamic colour, the cover's scheme in the player. Check the Compose Material3
+  release notes for what's stable instead of trusting memory; note uses of
+  `@ExperimentalMaterial3ExpressiveApi`.
+- Common symbols (play, pause, next, close, ⋮) have a content description, no tooltip. Shuffle
+  and repeat name the current mode. Title case for buttons and menu items.
+- Strings in `strings.xml` from the first screen on; no hard-coded text in composables.
+- Jewelcase's names for shared ideas: *Only Songs in My Library*, *Use Library File…*, *Always
+  Stream From Spotify*, the lyrics source labels (*In the File*, *LRC File*, *Text File*,
+  *LRCLIB*), the lyrics layouts.
+
+## Testing
+
+- JVM tests for logic (queue and hand-over state machine with a fake `SpotifyPlayer`, Web API
+  client, scanner over a fake document tree, migrations). Rust tests copied with the code.
+- Instrumented and screenshot tests on the emulator with generated media (made with FFmpeg or
+  GStreamer in the scratchpad: FLAC with `ISRC`, M4A with an `xid ` atom and `©lyr`, MP3 with
+  `TSRC`/`USLT`, sidecar `.lrc` files with duplicate timestamps for dual-line).
+- **Spotify without the account**: the Web API client takes a base URL; tests and debug builds
+  point it at a stand-in server (a throwaway Python script in the scratchpad, as Jewelcase does:
+  `POST /api/token`, `GET /v1/me`, `/v1/me/playlists`, `/v1/playlists/<id>/items`,
+  `/v1/me/tracks`, `/v1/search`). From the emulator the host is `10.0.2.2`. App Remote can't be
+  faked: real tests on the phone only with the owner.
+- Screenshots of the emulator: `adb -s emulator-5554 exec-out screencap -p > <scratchpad>/x.png`.
+
+## Releasing
+
+Nothing released yet. Planned (DESIGN.md §10): signed release APK built locally (the key's path
+in `CLAUDE.local.md`), attached to a GitHub release. Write the exact steps here at the first
+release.
+
+## Gotchas
+
+- **Spotify Development Mode (Feb/Mar 2026)**: Premium needed; `/playlists/{id}/items` only for
+  owned or collaborative playlists (others: names only, 403 for items); `/search` at most 10
+  results and no `market=from_token`; batch endpoints and top tracks gone; `external_ids.isrc`
+  restored in March. Details: DESIGN.md §5.1, and Jewelcase's CONCEPT.md §9.1.
+- The Spotify Android SDK (App Remote, auth) comes as `.aar` files from the `spotify/android-sdk`
+  GitHub releases, not from Maven; keep it in `app/libs/` with its version noted.
+- Fedora's `rust` package has no Android targets: the Rust part needs rustup (ask first).
+- Fedora's system Java is 27; Gradle and the Android Gradle Plugin may not run on it. Use a
+  Gradle toolchain or Android Studio's bundled JDK (check the AGP compatibility table).
+- R128 gain tags are ignored when ReplayGain tags exist (some of the owner's cyanrip rips have
+  R128 tags 10 dB too high). Some M4A files stop decoding partway on the desktop too: check the
+  file before calling it a bug here.
+
+## Open items
+
+- Everything: DESIGN.md §9 (phases) and §12 (risks and questions for the owner).

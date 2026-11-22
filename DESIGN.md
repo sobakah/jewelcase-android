@@ -1,0 +1,580 @@
+# Jewelcase Mobile: Design
+
+Status: **planning** (2026-11-22). Nothing is built yet. This document is the plan a session
+starts from; decisions marked *(decided)* were made with the owner, the others are proposals
+and can still change. When something is built, the matching section gets an *As built* note,
+the way Jewelcase's CONCEPT.md does.
+
+## 1. What it is
+
+An Android music player for the owner's Pixel 11 Pro that does on the phone what makes
+Jewelcase worth having on the desktop:
+
+- **Your Spotify playlists, played from your own files where you have them.** A playlist
+  entry whose song is in the local library plays from the file; the rest stream through
+  Spotify, all in one queue.
+- **Lyrics the way Jewelcase shows them**: synced, dual-line (original and romanization), with
+  the same layout setting, and LRCLIB for Spotify songs.
+
+It works *in the spirit of* Jewelcase, not as a copy of it *(decided)*. For local-only
+playback, apps such as Oto Music are already good enough. What none of them do is fill
+Spotify playlists with your own files. That gap is what this app is for.
+
+### 1.1 Goals
+
+1. Spotify playlists (owned and collaborative) and Liked Songs, with each entry played from
+   the library when a local copy matches.
+2. A mixed queue: local files through the app's own player and Spotify songs through the
+   Spotify app, handed over song by song without the user noticing.
+3. Synced and dual-line lyrics from the files (sidecars, tags), LRCLIB for Spotify songs.
+4. A local library to browse (albums, artists, songs), small but done well.
+5. A native Pixel app in Google's current design language (Material 3 Expressive, §7).
+
+### 1.2 Not in scope (for now)
+
+- Rebuilding the desktop: no artist pages with discographies, no new-releases feed, no smart
+  shuffle or song analysis, no visualizer, no companion tools (cdport, lyrembed, tag editors).
+- **Writing music files**: never, as in the whole family. Lyrics, tags and covers are read
+  only.
+- Syncing music to the phone. How the files get there is the owner's business (§4.1); the app
+  reads one folder.
+- Syncing state with the desktop app. Both read the same Spotify account, and each keeps its
+  own database.
+- Other streaming services, the Play Store, tablets and foldables (it must not *break* on
+  them, §7.8, but it isn't designed for them).
+
+Candidates for later are in §11.
+
+## 2. Platform
+
+| | |
+|---|---|
+| Device | Google Pixel 11 Pro: 6.3" LTPO OLED, 1280 × 2856, 1–120 Hz, Tensor G6. About 410 dp wide at the default display size (check with `adb shell wm size` and `wm density`) |
+| OS | Android 17 (API 37), released 2026-06-16 |
+| `minSdk` | 35 (Android 15). It only has to run on the owner's phone; 35 still lets an emulator image run without the newest system image |
+| `targetSdk` / `compileSdk` | 37 |
+| Language | Kotlin (current stable, K2) |
+| UI | Jetpack Compose with Material 3 (`androidx.compose.material3`, the expressive APIs), through the Compose BOM |
+| Playback | AndroidX Media3: ExoPlayer, `MediaSessionService`, `MediaController` |
+| Spotify | Web API (playlists, library, search), and the Spotify Android SDK's **App Remote** for playback (§5) |
+| Storage | Room (SQLite) for the database, DataStore for settings |
+| Shared code | a Rust library (`rust/`) with Jewelcase's matching and lyrics code, called through UniFFI (§3.2) |
+| Build | Gradle (Kotlin DSL, version catalogue), Android Gradle Plugin; `cargo-ndk` for the Rust part |
+
+**Check before building:** library versions move fast. Read the current Compose Material3
+release notes for which expressive components are stable. Some were promoted in 1.4 and 1.5;
+anything still marked `@ExperimentalMaterial3ExpressiveApi` is fine to use but should be noted.
+Also read the Media3 release notes and the Spotify `android-sdk` releases. Use current stable
+versions. Don't copy version numbers from this document; it names none on purpose.
+
+Android 17 behaviour for apps targeting 37 that matters here: local network access is blocked
+by default (irrelevant; nothing local is used except a debug stand-in server on 127.0.0.1, see
+§10), and orientation/resizability can't be opted out of on large screens (§7.8).
+
+## 3. Architecture
+
+```
+┌──────────────────────────── app (Kotlin) ────────────────────────────┐
+│ ui/        Compose screens, theme (Material 3 Expressive)            │
+│ playback/  PlaybackService (MediaSessionService) ── MixedPlayer      │
+│              ├─ LocalPlayer: ExoPlayer (+ ReplayGain processor)      │
+│              └─ SpotifyPlayer: App Remote (Spotify app plays)        │
+│ library/   folder scan (SAF), Room entities and DAOs                 │
+│ spotify/   login (PKCE), Web API client, playlist sync               │
+│ matching/  runs the Rust matcher, keeps decisions                    │
+│ lyrics/    sources, LRCLIB client, cache                             │
+│ settings/  DataStore                                                 │
+└──────────────┬───────────────────────────────────────────────────────┘
+               │ UniFFI (JNA), pure functions, no state
+┌──────────────┴───────── rust/ (jewelcase-mobile-core) ───────────────┐
+│ tags:     read a file descriptor with lofty → title, artists, ISRC,  │
+│           ReplayGain/R128, embedded lyrics, cover presence           │
+│ matching: compare(local, remote) → Sure | Likely | none              │
+│ lyrics:   LRC parse, pairing, romanization merge, instrumental check │
+└──────────────────────────────────────────────────────────────────────┘
+```
+
+### 3.1 Kotlin side
+
+The app is one Gradle module to begin with (`app/`), split only when the build gets slow. It
+uses plain constructor injection and one `AppContainer` built in `Application.onCreate`: no
+DI framework until there's a reason. The UI is ViewModels with `StateFlow`, and one-way data
+flow from Room to the screens.
+
+### 3.2 Why Rust for tags, matching and lyrics *(proposal)*
+
+These parts carry Jewelcase's hard-won rules, and Jewelcase has them in Rust with tests:
+
+- `core/src/matching.rs`: ISRC, then title, artist and duration. Version notes must agree
+  ("Inst.", "Live", "Remix", "Sped Up", "Japanese ver.", "Acoustic"), within ±3 s for a sure
+  match and ±10 s for a likely one.
+- `core/src/library/titles.rs` and `core/src/library/artists.rs`: title cleaning, `feat.`
+  parts, bracketed localized subtitles, splitting joint credits ("A, B & C") and artist
+  aliases (an abbreviation and the full name count as one artist).
+- `lyrics/` (`lrc.rs`, `sources.rs`, `lib.rs`): LRC with duplicate timestamps (±50 ms), the
+  non-Latin line as primary (`unicode-script`), romanized sidecars (`Song.ja-Latn.lrc`,
+  `.romaji.lrc`), `LYRICS-ROMANIZED`, and the instrumental rules.
+- **lofty** reads exactly what the owner's library holds: ISRCs in FLAC `ISRC`, ID3 `TSRC` and
+  the iTunes `xid ` atom (`label:isrc:<ISRC>`), lyrics in `USLT`/`SYLT`/`LYRICS`/`©lyr`,
+  ReplayGain and R128 tags. Android's own MediaStore exposes none of that, and Media3's
+  metadata extraction drops some of it (whether it keeps `xid ` and `©lyr` is unverified).
+
+The plan: **copy** those files into `rust/` (they depend on `jewelcase-core` internals and
+GStreamer, so they can't be used as a dependency as they stand). Keep the differences small,
+and note the Jewelcase commit they came from in `rust/UPSTREAM.md`. Jewelcase's tests come
+along. A later shared crate in the Jewelcase repository, without GTK and GStreamer, would end
+the copying, but that is a change in Jewelcase and only happens when the owner asks.
+
+The Rust side is **pure functions** (input in, result out, no database, no threads), which
+keeps the UniFFI interface small:
+
+```rust
+fn read_tags(fd: i32, file_name: String) -> Result<Tags, TagError>;   // fd from ParcelFileDescriptor
+fn compare(local: LocalTrack, remote: RemoteTrack, aliases: Aliases) -> Option<Confidence>;
+fn load_lyrics(embedded: Option<String>, lrc: Option<String>, romanized_lrc: Option<String>,
+               txt: Option<String>, title: Option<String>) -> LyricsState;
+fn parse_online_lyrics(synced: Option<String>, plain: Option<String>) -> LyricsState;
+```
+
+The sidecar files are read in Kotlin (they come through the Storage Access Framework) and
+passed in as strings, so the Rust side never needs paths.
+
+**Cost:** the build needs rustup with the Android targets (`aarch64-linux-android`, and
+`x86_64-linux-android` for the emulator), the NDK, `cargo-ndk` and `uniffi-bindgen`. Fedora's
+`rust` package has no Android targets. **Fallback:** if the toolchain proves troublesome in the
+first spike (§9, phase 0), port those parts to Kotlin with the same tests, and read tags with
+Media3's `MetadataRetriever`, provided the tag spike shows it finds the ISRCs and lyrics.
+
+## 4. Local library
+
+### 4.1 The music folder
+
+- The user picks **one folder** with the system folder picker (`ACTION_OPEN_DOCUMENT_TREE`).
+  The app keeps the persisted permission and reads everything below it through
+  `DocumentsContract`. That covers sidecar `.lrc`/`.txt` files and cover images, which
+  `READ_MEDIA_AUDIO` would not show. No *All files access*.
+- How music gets onto the phone is not the app's concern (copied over USB, a sync app, …).
+  Ask the owner how they do it; it may affect §4.2's change detection.
+- Formats: whatever ExoPlayer plays. The owner's library is FLAC, M4A (AAC/ALAC) and MP3.
+
+### 4.2 Scanning
+
+- A full walk on first start. After that, a walk on start and when the app comes back to the
+  foreground (at most every few minutes), comparing each document's `last_modified` and size
+  with the database. Only new or changed files are read with `read_tags`. The library is about
+  700 songs, so a full walk should take seconds; measure it.
+- Album grouping follows Jewelcase's album-artist rule (CONCEPT.md §3.3): `ALBUMARTIST` decides,
+  then the folder.
+- Covers: the embedded picture or `cover.jpg`/`folder.jpg` in the album folder, decoded at the
+  size shown (Coil with a custom fetcher for document URIs and embedded pictures).
+- **R128 rule from Jewelcase**: R128 gain tags are ignored when ReplayGain tags exist (some of
+  the owner's cyanrip rips have R128 tags 10 dB too high).
+
+### 4.3 Data model (Room)
+
+```
+track(id, document_uri, relative_path, mtime, size,
+      title, artist, album_artist, album, disc_no, track_no, year, duration_ms,
+      isrc, format, rg_track_db, rg_album_db, rg_track_peak, rg_album_peak,
+      has_embedded_lyrics, cover_key)
+album(id, title, album_artist, year, cover_key)          -- derived during the scan
+artist_alias(name, key)                                   -- for matching, from the tags
+
+spotify_playlist(id, name, owner_id, owned, collaborative, snapshot_id, image_url,
+                 items_hidden,                             -- others' playlists: 403 in Development Mode
+                 position)                                 -- order from /me/playlists
+playlist_item(playlist_id, position, spotify_uri, title, artists, album, duration_ms, isrc,
+              added_at, local_track_id NULL,
+              match_state)   -- local | matched | likely | spotify_only | pinned_spotify | unavailable
+match_decision(spotify_uri, local_track_id NULL, decision) -- the user's yes/no, survives re-reads
+liked_song(...)                                            -- same shape as playlist_item, "Liked Songs"
+
+lyrics_cache(key, source, text, fetched_at)                -- LRCLIB answers, misses included
+queue_entry(position, kind, local_track_id, spotify_uri, origin)   -- restored at start
+```
+
+Every schema change is a new Room migration, tested with Room's `MigrationTestHelper`. **A
+migration is never edited once a build has run it** (Jewelcase's rule, learnt the hard way).
+
+## 5. Spotify
+
+### 5.1 Constraints (checked 2026-11-22)
+
+From Spotify's February and March 2026 changes for Development Mode apps (blog post of
+2026-02-06, the February 2026 migration guide and the March 2026 changelog):
+
+- The app owner needs **Premium**. New Development Mode apps get 5 users, and all
+  restrictions apply from the start. Apps created before 2026-02-11 keep their endpoint access
+  for now (the endpoint changes were postponed for existing integrations).
+- `GET /playlists/{id}/items` replaces `/tracks`, and answers with entries only for playlists
+  the user **owns or collaborates on**. Others' playlists give names only (Jewelcase sees 403).
+- `GET /me/playlists`, `GET /me/tracks` (Liked Songs) and `GET /me/albums` remain.
+- `GET /search` returns at most 10 results, and without `market=from_token` (Jewelcase saw 403
+  with it). `GET /tracks/{id}` remains; the batch `GET /tracks` is gone. `external_ids.isrc`
+  was removed in February and restored in March.
+- `/artists/{id}/top-tracks`, the batch endpoints, `popularity` and others are gone.
+- Saving moved to `PUT`/`DELETE /me/library` with URIs.
+- **The request allowance is the account's, not the client ID's** (Jewelcase measured this
+  on 2026-11-20). The phone and the desktop draw on the same allowance, so keep requests few:
+  re-read a playlist only when its `snapshot_id` changed, and never fetch discographies.
+
+Nothing found says App Remote changed in 2026. It is the most important thing to verify
+(§9, phase 0).
+
+### 5.2 Client ID and login *(proposal)*
+
+- **Use the owner's existing client ID** (the one Jewelcase uses) rather than creating a new
+  one. It may be one of the grandfathered apps, and a new one starts fully restricted. Add to
+  it in the dashboard:
+  - the redirect URI `jewelcase-mobile://callback` (check that Spotify still accepts custom
+    schemes for mobile apps);
+  - the Android package `io.github.sobakah.jewelcase.mobile` with the SHA-1 fingerprints of
+    the debug and release signing keys (App Remote checks them);
+  - **Android** as an API/SDK used by the app.
+- Like Jewelcase, the client ID is entered by the user in Settings, with step-by-step setup
+  instructions (Jewelcase's are in `app/src/spotify/` and Preferences → Spotify). It is never
+  built into the APK.
+- Web API login: Authorization Code with PKCE in a Custom Tab, returning through the redirect
+  URI. Scopes: `playlist-read-private`, `playlist-read-collaborative`, `user-library-read`, and
+  `app-remote-control` (plus `streaming` if App Remote asks for it). Editing playlists comes
+  later (§11), with the `*-modify` scopes.
+- Tokens (access and refresh) are stored encrypted with a key in the Android Keystore
+  (AndroidX `security-crypto` is deprecated; use Tink or a small Keystore AES-GCM wrapper).
+  The app never logs them.
+- App Remote connects with the same client ID and redirect URI. The Spotify app must be
+  installed and logged in; on first connect it shows its own consent screen.
+
+### 5.3 Reading the library
+
+- On start (at most hourly) and on pull-to-refresh: `GET /me/playlists`. Then
+  `/playlists/{id}/items` only for playlists whose `snapshot_id` changed. Liked Songs comes
+  from `GET /me/tracks` (it has no snapshot, so read its first page and compare
+  `added_at`/`total` before reading everything).
+- Others' playlists are listed with a note ("Spotify doesn't share this playlist's songs with
+  apps") instead of looking empty. Jewelcase does the same.
+- Each entry is matched (§5.4) as it's stored. All entries are matched again after a library
+  scan that changed something, so a newly copied album takes over its Spotify entries.
+
+### 5.4 Matching
+
+The same rules as Jewelcase (CONCEPT.md §9.5 and §9.7), run by the Rust `compare`:
+
+1. Same ISRC → **Sure**: plays from the file without asking.
+2. Title (cleaned, version notes agreeing), artist (through aliases) and duration within
+   ±3 s → **Sure**. Within ±10 s, or a weaker title or artist agreement → **Likely**.
+3. Several local copies → the one on the album the Spotify entry names, else the best format
+   (FLAC > M4A > MP3).
+4. **Likely** matches are offered on the playlist screen: one banner per playlist, "3 songs
+   may be in your library", opening a sheet with *Play From Library* / *Keep Streaming* per
+   song. Answers go into `match_decision` and are kept across re-reads.
+5. Per song (long press or ⋮): *Use Library File…* (pick a local song), *Always Stream From
+   Spotify* (`pinned_spotify`), *Show Album*.
+
+Jewelcase's MusicBrainz ISRC lookup (CONCEPT.md §9.7) is left out at first. It could come
+later, with online lookups on.
+
+## 6. Playback
+
+### 6.1 The mixed player
+
+`PlaybackService` is a `MediaSessionService` with **one** `MediaSession`. Its player is a
+`MixedPlayer`, a Media3 `SimpleBasePlayer` that owns the queue and delegates each song:
+
+- **Local song** → `LocalPlayer` (ExoPlayer, playing the document URI).
+- **Spotify song** → `SpotifyPlayer`: App Remote `play(uri)`. Its `PlayerState` subscription
+  gives position, pause and track changes. The position is interpolated between events for the
+  progress bar and the lyrics.
+
+The system media controls, lock screen, Bluetooth buttons and Pixel's *Now Playing* chip all
+see one session, which shows the current song whichever side plays it.
+
+**Handover** (the core of the app, and its biggest risk), modelled on Jewelcase's Soloist
+handling (CONCEPT.md §9.7 and the `soloist/` crate):
+
+- Spotify song → next song: when App Remote reports the track ended, Jewelcase's queue
+  decides what plays next, not Spotify's autoplay. "Ended" can show up as a track change, or a
+  pause near the end. The spike must find out how reliably. Spotify then pauses, and the next
+  song starts on its side.
+- To shorten the gap between two Spotify songs, the next one may be queued in Spotify
+  (`queue(uri)`), as Jewelcase does with Soloist. Its limits too: Spotify's queue can't be
+  cleared, so hand over only one song at a time.
+- Local song → Spotify song: ExoPlayer ends, App Remote plays the URI. Expect a gap of up to a
+  second; measure it. Preparing in advance isn't possible.
+- **Audio focus**: when the Spotify app starts playing, ExoPlayer loses focus. That loss is
+  expected and must not count as a user pause. When a local song starts, the app takes focus
+  and Spotify pauses by itself. Ignore focus loss while the hand-off is in progress, and
+  otherwise treat it normally (calls, navigation prompts).
+- **Choices made in the Spotify app** (the user skips or picks a song there while a Spotify
+  song plays): following Jewelcase's rule, a different song started with more than 15 s of
+  ours left is the user's choice. The app lets go and shows "Playing in Spotify" until its own
+  queue is started again.
+- **Spotify Connect**: if the Spotify app is controlling another device (a speaker, the
+  desktop's Soloist), App Remote plays there. Show that ("Playing on …") rather than hide it.
+  Local songs still play on the phone.
+- The Spotify app shows its own media notification while it plays. Two notifications for a
+  moment are acceptable; look for a way to avoid them in the spike, but don't fight the system.
+
+**Fallback if App Remote proves unusable:** the Web API's `/me/player/*` endpoints, playing on
+the phone's Spotify device. They are slower, need the Spotify app to be an active device, and
+cost requests from the account's allowance, so they're a fallback only.
+
+### 6.2 Local playback details
+
+- **ReplayGain**: the settings match Jewelcase's (`off`, `auto`, `track`, `album`; default
+  `auto`, which uses album gain when the queue plays an album in order and track gain
+  otherwise). It's applied as a Media3 `AudioProcessor`, or through ExoPlayer volume per song
+  with a limiter against clipping (peak tags). Spotify songs keep Spotify's own normalisation.
+  Their loudness differs from ReplayGain's 89 dB reference by about 4 dB (CONCEPT.md §9.4).
+  Offer a "Spotify volume offset" later if it bothers the owner (Jewelcase has
+  `spotify-volume-offset`).
+- **Gapless**: ExoPlayer is gapless between local songs (its playlist API). Crossfade is left out at first.
+- The queue is restored at start, paused at the last position (Jewelcase's `restore-queue`).
+- Background playback: foreground service type `mediaPlayback`; the Media3 notification.
+
+### 6.3 Queue
+
+- Playing a playlist, album or song replaces the queue. *Play Next* and *Add to Queue* add
+  to it. Shuffle and repeat (off/all/one) apply to the whole mixed queue.
+- The queue sheet in the player can be reordered by drag handle and swipe to remove. Each row
+  shows where it plays from: no badge for library songs (the normal case), Spotify's glyph
+  for streams, greyed out when unavailable (no local copy and Spotify unreachable).
+
+## 7. Interface
+
+### 7.1 Design language *(decided: Google's current one)*
+
+**Material 3 Expressive**, as on Pixel's own apps on Android 16 and 17. In practice:
+
+- `MaterialExpressiveTheme` with `MotionScheme.expressive()`: spring motion throughout, and
+  shapes that morph on press (play/pause, selected items).
+- **Colour**: dynamic colour from the wallpaper (`dynamicLightColorScheme`/`dynamicDarkColorScheme`)
+  for the app. The **player takes its scheme from the cover**, like Jewelcase's player tinting
+  from the cover: generated with Material Color Utilities (the scheme family for content,
+  `SchemeContent`, or `SchemeExpressive`; try both on the owner's covers) and animated between
+  songs. Light and dark follow the system.
+- **Typography**: the Material type scale with the *emphasized* styles for titles and the
+  current lyric line. The system font, no bundled one.
+- **Shape**: large rounded corners on cards and covers. `MaterialShapes` (for example the
+  "cookie" or "sunny" shapes) for the play button and the artist portraits' placeholder, used
+  sparingly.
+- **Edge-to-edge** everywhere, with predictive back (the full player and sheets collapse
+  following the back gesture). A themed (monochrome) app icon layer.
+- Haptics: a tick on play/pause, on the seek bar crossing lyric lines, and on reordering.
+
+Follow m3.material.io and the Compose Material3 components as they are when building.
+Component names below describe the *role*; if a newer component fills it better, use that.
+
+### 7.2 Navigation
+
+A **navigation bar** (the short, flexible kind) with three destinations:
+
+| Destination | What it shows |
+|---|---|
+| **Playlists** (start) | Liked Songs first, then the Spotify playlists in Spotify's order. Each shows its cover and "38 of 50 from your library" |
+| **Library** | Albums (cover grid, the default) / Artists / Songs, switched with a connected button group at the top |
+| **Search** | One field (`SearchBar` expanding full screen): library songs, albums and artists first, then Spotify songs (10 results; Spotify's limit), each marked by where it plays from |
+
+Settings is reached from the account avatar in the top app bar.
+
+The **mini player** sits above the navigation bar: cover, title and artist, play/pause, and a
+thin progress line. Tapping it or swiping it up opens the full player, with a container
+transform from the mini player. Swiping down or the back gesture closes it.
+
+### 7.3 Screens
+
+**Playlist** (large flexible top app bar collapsing to the title):
+- Header: cover, name, owner, "38 of 50 songs play from your library", **Play** and
+  **Shuffle** as a button group. A filter chip: *Only Songs in My Library* (Jewelcase's
+  filter of the same name).
+- Rows: cover thumbnail, title, artist, the source badge (§6.3), duration. Tapping plays from
+  that row. ⋮ offers Play Next, Add to Queue, Use Library File…, Always Stream From Spotify,
+  Show Album, Open in Spotify.
+- The *Likely* banner (§5.4) at the top of the list while there are open questions.
+
+**Album**: large cover, title, artist, year, Play/Shuffle, then the songs with disc headers.
+
+**Artist** (library artists only): their albums as a grid, then their songs on other albums
+(as Jewelcase's artist page does: a band member's solo track on the band's album is listed on
+the member's page). No Spotify discography (the allowance, §5.1).
+
+**Player** (full screen, the cover's colour scheme):
+- A large cover (rounded), the title and artist (marquee for long ones), the source badge.
+- A seek bar with a **wavy** active track while playing that flattens when paused, as in
+  Android's own media controls. Use the expressive wavy progress component if a seekable one
+  is stable, else a `Slider` with a custom-drawn track. Elapsed and remaining time.
+- Controls as a button group: shuffle, previous, **play/pause** (larger, shape-morphing),
+  next, repeat. Shuffle and repeat have labels that name the current mode.
+- A floating toolbar at the bottom: **Lyrics**, **Queue**, output device (the system output
+  switcher), ⋮.
+- When a Spotify song plays on another device: "Playing on <device>" under the title.
+
+**Lyrics** (inside the player, the cover shrinks to a small header):
+- Synced lines centred, the current one large in the emphasized style. Upcoming lines
+  dimmed, past lines faded. The current line moves into place with a spring, like Jewelcase's
+  `AdwSpringAnimation`.
+- Dual-line: the romanization under (or over) the original, smaller, following the
+  *Lyrics layout* setting. Lines without a second line stay single.
+- Tapping a line seeks to it (also for Spotify songs, through App Remote). Manual scrolling
+  pauses following for 3 s.
+- A small label says where the lyrics come from: *In the File*, *LRC File*, *Text File*,
+  *LRCLIB* (Jewelcase's wording). Plain lyrics scroll as text; instrumentals say
+  "Instrumental".
+
+**Queue** (a sheet over the player): the current song, then *Next Up* with drag handles and
+swipe to remove, and *Clear*.
+
+**Settings** (Material settings list, grouped):
+- *Library*: the music folder (change, rescan), the number of songs, the last scan.
+- *Spotify*: client ID with step-by-step setup instructions, Connect/Disconnect, the account
+  name, whether the Spotify app is installed and App Remote is allowed (with a check mark per
+  step, like Jewelcase's streaming guide).
+- *Playback*: ReplayGain (Off / Automatic / Track / Album), restore the queue at start.
+- *Lyrics*: **Layout** (Original on Top / Romanization on Top / Original Only; Jewelcase's
+  `lyrics-layout`), **Lyrics from LRCLIB for Spotify songs** (Jewelcase's `lyrics-lrclib`,
+  on).
+- *Online*: Look up lyrics online (the master switch, off until asked once, like Jewelcase's
+  `online-metadata`).
+- *About*: version, licences (including the Spotify SDK's terms), source.
+
+### 7.4 Empty and error states
+
+Every screen has its empty state with one clear action: no folder chosen (*Choose Music
+Folder*), Spotify not connected (*Connect Spotify*), the Spotify app missing (a link to it in
+the Play Store), Spotify blocking requests (the wait, from `Retry-After`), offline. Loading
+uses Material's shape-morphing loading indicator, and only after 0.4 s (Jewelcase's rule
+against flicker).
+
+### 7.5 Accessibility
+
+Touch targets of at least 48 dp. Every icon button has a content description. Common symbols
+(play, pause, next, close, ⋮) need no tooltip. The app must work with TalkBack, with font
+scaling up to 200 % (the lyrics too), and with the system's *Remove animations* (springs
+become instant).
+
+### 7.6 Spotify attribution
+
+Spotify's design guidelines ask apps showing Spotify content to use Spotify's logo or icon
+(unaltered), link back to Spotify, and use Spotify's artwork as given. In practice: the glyph
+as the source badge, *Open in Spotify* in menus, covers as Spotify serves them. Read the
+current guidelines at developer.spotify.com before the first release.
+
+### 7.7 Wording
+
+British spelling, title case for buttons and menu items (as in Jewelcase), and the family's
+terms (folder, settings, …; see CLAUDE.md). Strings live in `strings.xml` from the start, in
+English. Add German if the owner wants it.
+
+### 7.8 Other screen sizes
+
+It is designed for the Pixel 11 Pro in portrait. Landscape must not break: the player puts
+the cover and the controls side by side. With `targetSdk` 37, large screens can't lock the
+orientation, so lay out with window size classes and keep the layouts flexible rather than
+designing a tablet layout.
+
+## 8. Lyrics
+
+- **Local songs**: in Jewelcase's order (CONCEPT.md §5): sidecar `Song.lrc`, the embedded
+  tags (LRC inside `USLT`/`LYRICS`/`©lyr` counts as synced), then `Song.txt` or plain
+  embedded text. Romanization: duplicate timestamps, `Song.ja-Latn.lrc`/`.romaji.lrc`/
+  `.roman.lrc` sidecars, or a second embedded field. The Rust `load_lyrics` does the pairing.
+- **Spotify songs**: LRCLIB `GET /api/get` with title, artist, album and duration, asked again
+  without the album if that finds nothing. Only for the song that plays and only while the
+  lyrics are on screen (Jewelcase's rule). Every answer is cached, misses included (asked again
+  after 30 days); an hour's pause after a 429 or 5xx, one request at a time. A `User-Agent`
+  naming the app and its source URL, no personal details.
+- **Romanization on the phone**: none at first. On the desktop it comes from lyrembed
+  (Python, pykakasi), which can't run here. Lyrics the owner's files already carry in
+  dual-line form (most of the non-Latin ones) show as dual-line. LRCLIB lyrics show the
+  original only. A later option: ICU's transliterators (`android.icu.text.Transliterator`:
+  Hangul-Latin, Katakana/Hiragana-Latin, Han-Latin). They are weaker than lyrembed (Japanese
+  kanji would come out as Chinese pinyin), so if added at all, Hangul and kana only, off by
+  default, and marked "automatic". Ask the owner first.
+
+## 9. Phases
+
+Each phase ends with something the owner can try on the phone, and a commit. These are
+rough sizes in Jewelcase's sense of a phase (several sessions).
+
+**Phase 0: toolchain and spikes** (one or two sessions). Ask the owner before installing
+anything (CLAUDE.md, Working rules).
+1. Android SDK, platform 37, build tools, an emulator image (API 37 and API 35), the NDK,
+   rustup with the Android targets, `cargo-ndk`. Android Studio or not is the owner's choice.
+2. An empty Compose app with `MaterialExpressiveTheme`, edge-to-edge, the navigation bar and
+   dynamic colour, installed on the phone by the owner (`adb install`; ask first, §10).
+3. **App Remote spike** (decides the app's design): connect, `play(uri)`, pause, seek,
+   `queue(uri)`, the `PlayerState` events, and how reliably a song's end can be told apart from
+   a pause or a skip. Also: whether it keeps working while the app is in the background with a
+   media session running, how long the hand-over gap is in both directions, what happens with
+   the two notifications, and Spotify Connect to another device. Write the results into this
+   document (§6.1 *As built*).
+4. **Tag spike**: `read_tags` through UniFFI on a file descriptor from a SAF document, with
+   generated FLAC, M4A (with an `xid ` atom and `©lyr`) and MP3 (`TSRC`, `USLT`) files.
+   Measure a full scan of a folder of 700 generated files.
+5. **Login spike**: PKCE in a Custom Tab against the owner's client ID with the custom-scheme
+   redirect.
+
+**Phase 1: local library and player**: folder choice, scan, Room, Library tab (albums,
+artists, songs), album and artist screens, `PlaybackService` with ExoPlayer, mini and full
+player, queue, ReplayGain, queue restore, the media notification.
+
+**Phase 2: Spotify playlists**: Settings → Spotify (client ID guide, login), playlist and
+Liked Songs reading with snapshots, matching, the Playlists tab and playlist screen with
+badges, the *Likely* sheet and per-song overrides. Spotify songs aren't playable yet (or
+open in the Spotify app).
+
+**Phase 3: the mixed queue**: `MixedPlayer` with `SpotifyPlayer`, the hand-over, audio focus,
+the Spotify app's choices, Connect devices, Search with Spotify results.
+
+**Phase 4: lyrics**: local sources, dual-line, the layout setting, LRCLIB, synced following
+for both players, tap to seek.
+
+**Phase 5: polish and release**: motion and shape details, the cover colour scheme, empty and
+error states, accessibility pass, release signing, the first release (§10).
+
+## 10. Testing and releases
+
+- **JVM unit tests** for everything not tied to Android: the Web API client against a stand-in
+  server (a throwaway script in the scratchpad, as for Jewelcase), the queue and hand-over
+  state machine with a fake `SpotifyPlayer`, the scanner with a fake document tree, and the
+  migrations. **Rust tests** come over from Jewelcase with the copied code.
+- **Instrumented tests and screenshots** on the emulator, with generated media (FFmpeg or
+  GStreamer in the scratchpad; never the owner's music). Compose UI tests for the screens;
+  screenshot tests (Compose Preview screenshot testing or Roborazzi) for the theme in light and
+  dark and at 200 % font size.
+- **Spotify**: App Remote can't be faked end to end. The `SpotifyPlayer` interface has a fake
+  for tests. Real App Remote runs only on the owner's phone, with the owner's say-so (it plays
+  on their account).
+- **The owner's phone is real hardware**: installing on it, reading logs from it
+  (`adb logcat`) and playing on it only when the owner says so. The emulator is the default.
+- Debug builds take `JEWELCASE_MOBILE_SPOTIFY_TEST_SERVER`-style overrides through a debug
+  settings screen or build config, never in release builds.
+- **Releases**: signed APKs attached to GitHub releases of this repository (private), titled
+  "Jewelcase Mobile X.Y.Z", following the family's release rules. The release key lives
+  outside the repository (path in `CLAUDE.local.md`); its SHA-1 is registered with Spotify
+  (§5.2). An update check like Jewelcase's banner could come later (tags on GitHub releases);
+  sideloaded updates install over the old APK when signed with the same key.
+
+## 11. Later, perhaps
+
+- Editing Spotify playlists (add a song from the library or a search, remove, reorder) with
+  Jewelcase's sync model (CONCEPT.md §9.6).
+- Local playlists, and mixed ones.
+- Saved albums and followed artists from Spotify, kept apart from the library as in Jewelcase.
+- Crossfade between local songs.
+- A home screen widget, and Android Auto (Media3 makes the library browsable there).
+- Romanization with ICU (§8).
+- MusicBrainz ISRCs for better matching.
+- A shared Rust crate with Jewelcase instead of copies (§3.2).
+
+## 12. Risks and open questions
+
+| # | Question | How it's settled |
+|---|---|---|
+| R1 | Does App Remote still work, for this client ID, in Development Mode, in 2026? Can a song's end be told reliably? | Phase 0 spike. If not: the Web API player fallback (§6.1), or Spotify songs open in the Spotify app |
+| R2 | Gaps at hand-over, two media notifications, audio focus races | Spike, then measure in phase 3 |
+| R3 | Does Spotify still accept a custom-scheme redirect, and an Android package on an existing (desktop) client ID? | Spotify dashboard, phase 0 |
+| R4 | Rust toolchain for Android on Fedora (rustup isn't installed) | Phase 0; fallback Kotlin (§3.2) |
+| R5 | The account's request allowance shared with the desktop | Few requests by design (§5.1); count them in the log as Jewelcase does |
+| Q1 | How does the music get onto the phone, and does it change often? | Ask the owner |
+| Q2 | German translation from the start? | Ask the owner |
+| Q3 | Release key: where is it kept, and is the repository public later? | Ask before phase 5. A public repository can't contain the Spotify SDK's `.aar` without checking its licence |
