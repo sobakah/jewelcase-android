@@ -1,7 +1,7 @@
 # Jewelcase Mobile: Design
 
-Status: **phase 0** (2026-11-22): the toolchain, an empty app, the tag spike and the login
-spike are done; the App Remote spike is open (§9). This document is the plan a session starts from; decisions marked *(decided)* were made with the owner, the others are proposals
+Status: **phase 0 done** (2026-11-22): the toolchain, an empty app and the tag, login and
+App Remote spikes (§9). Phase 1 is next. This document is the plan a session starts from; decisions marked *(decided)* were made with the owner, the others are proposals
 and can still change. When something is built, the matching section gets an *As built* note,
 the way Jewelcase's CONCEPT.md does.
 
@@ -355,6 +355,32 @@ handling (CONCEPT.md §9.7 and the `soloist/` crate):
 - The Spotify app shows its own media notification while it plays. Two notifications for a
   moment are acceptable; look for a way to avoid them in the spike, but don't fight the system.
 
+*As built (phase 0 spike, 2026-11-22, the owner's phone, Spotify 9.2.0.2053, App Remote
+0.8.0):* App Remote works with a new Development Mode client ID once the dashboard holds the
+debug package and its SHA-1 (the dashboard didn't save the package entry at first, and the
+error was then `UserNotAuthorizedException`, "Explicit user authorization is required", with
+no consent screen: check the dashboard first when that comes). Connecting took 0.4–0.5 s;
+commands are acknowledged in 15–80 ms (pause up to 300 ms); a song plays 140–320 ms after
+`play(uri)`.
+- **How an end looks** (a song started with `play(uri)`, so nothing follows in Spotify's
+  context): about 1 s before the stated duration, a state with speed 0 while not paused; then
+  a state with no track, twice; then the same song again, paused at 0. A skip gives the same
+  sequence mid-song, so what's left of the song tells them apart. With the next song in
+  Spotify's queue (`queue(uri)`), the next song's state comes instead. No autoplay came.
+  `EndDetector` (`spotify/`) holds these rules, with tests replaying the phone's sequences:
+  speed 0 within 2 s of the end, or no track / another song with at most 15 s left → ended;
+  more left → the user's choice, and the app lets go.
+- **Hand-over Spotify → Spotify** by `play(next)` on the detected end: the next song played
+  175–242 ms after the detection, which itself comes about 1 s before the stated end. Whether
+  that cuts the last second off is for the owner's ears (open).
+- Ours paused and resumed: no end detected. Another song chosen in the Spotify app with
+  127 s left: the user's choice. With the app in the background or the phone locked, events
+  kept coming and the hand-over ran (the process was alive; the real app keeps it alive with
+  its media service).
+- Notifications: only Spotify's media notification showed (the spike has no media session).
+- Not tested yet: Spotify Connect to another device, audio focus against a local player, the
+  local ↔ Spotify gap (phase 3, with ExoPlayer).
+
 **Fallback if App Remote proves unusable:** the Web API's `/me/player/*` endpoints, playing on
 the phone's Spotify device. They are slower, need the Spotify app to be an active device, and
 cost requests from the account's allowance, so they're a fallback only.
@@ -567,7 +593,9 @@ anything (CLAUDE.md, Working rules).
    with the three destinations and their empty states. On the emulator (API 37) and, installed
    over adb, on the owner's phone (Android 17, API 37.2): it runs, and the colours follow the
    wallpaper and dark theme.
-3. Open: needs the phone and the owner.
+3. Done (2026-11-22, on the phone with the owner): App Remote works; ends, pauses, skips and
+   the user's choices can be told apart; hand-over in a quarter of a second. Results in §6.1,
+   *As built*. The spike is on the Playlists tab under the login (App Remote Test).
 4. Done. `read_tags` through UniFFI reads the ISRC from FLAC `ISRC`, the M4A `xid ` atom and MP3
    `TSRC`, and the lyrics from `LYRICS`, `©lyr` and `USLT`, on the emulator too
    (`ReadTagsTest`). The Library tab holds the spike for now: *Choose Music Folder* (the picker
@@ -658,8 +686,8 @@ error states, accessibility pass, release signing, the first release (§10).
 
 | # | Question | How it's settled |
 |---|---|---|
-| R1 | Does App Remote still work, for this client ID, in Development Mode, in 2026? Can a song's end be told reliably? | Phase 0 spike. If not: the Web API player fallback (§6.1), or Spotify songs open in the Spotify app |
-| R2 | Gaps at hand-over, two media notifications, audio focus races | Spike, then measure in phase 3 |
+| R1 | Does App Remote still work, for this client ID, in Development Mode, in 2026? Can a song's end be told reliably? | **Settled** (phase 0, §6.1): yes, with Spotify 9.2. The SDK is unmaintained since 2023 (no deprecation notice), so a Spotify update could still break it; the fallbacks stay |
+| R2 | Gaps at hand-over, two media notifications, audio focus races | Spotify → Spotify: about 0.2 s (§6.1). Local ↔ Spotify, notifications next to ours, and audio focus: phase 3 |
 | R3 | Does Spotify still accept a custom-scheme redirect, and an Android package on a client ID? | **Settled** for the redirect and the login: `jewelcase-mobile://callback` works on a new client ID (§9). The package entry is App Remote's, tested with it |
 | R4 | Rust toolchain for Android on Fedora | **Settled**: rustup apart from Fedora's rust, cargo-ndk and the NDK build the library from Gradle; it runs on the emulator (§3.2, §9) |
 | R5 | The account's request allowance shared with the desktop | Few requests by design (§5.1); count them in the log as Jewelcase does |

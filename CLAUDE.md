@@ -8,11 +8,12 @@ decision). Kotlin, Jetpack Compose with Material 3 Expressive, Media3, Room; a R
 (UniFFI) with code copied from Jewelcase for tags, matching and lyrics. User docs:
 [README.md](README.md); the design and its reasons: [DESIGN.md](DESIGN.md).
 
-**State (2026-11-22): phase 0 under way.** Built: the toolchain, an empty Compose app (theme,
+**State (2026-11-22): phase 0 done; phase 1 is next.** Built: the toolchain, an empty Compose app (theme,
 navigation bar, empty states) and the tag spike (Rust `read_tags` through UniFFI; the Library
 tab scans a chosen folder and shows counts and times) and the login spike (the Playlists tab:
-client ID, PKCE login in a Custom Tab, the account's name), both tried on the phone. Open in
-phase 0: the App Remote spike, with the owner. DESIGN.md §9 has the
+client ID, PKCE login in a Custom Tab, the account's name) and the App Remote spike (under
+the login: a list of Spotify songs handed over song by song, `EndDetector`), all tried on the
+phone. DESIGN.md §9 and §6.1 have the results. DESIGN.md §9 has the
 results so far.
 
 Jewelcase's repository (`../jewelcase`) is the reference for behaviour: `CONCEPT.md` §5
@@ -121,9 +122,10 @@ Terms used in all seven:
 
 ```
 app/        the Android app (Kotlin, src/main/kotlin/io/github/sobakah/jewelcase/mobile/):
-            ui/ (theme/, components/, library/), library/ (MusicFolder: the SAF walk and
-            read_tags); planned: playback/, spotify/, matching/, lyrics/, settings/;
-            app/libs/ will hold the Spotify App Remote .aar (not on Maven)
+            ui/ (theme/, components/, library/, playlists/), library/ (MusicFolder: the SAF
+            walk and read_tags), spotify/ (login, App Remote spike, EndDetector), settings/
+            (DataStore); planned: playback/, matching/, lyrics/;
+            app/libs/ holds the Spotify App Remote .aar (not on Maven; README.md there)
             build.gradle.kts also builds the Rust part: cargoNdk<Variant> (.so files) and
             uniffiBindings (Kotlin), both into app/build/generated/, nothing committed
 rust/       jewelcase-mobile-core: so far tags (lofty, copied tags.rs and flac.rs); planned:
@@ -251,13 +253,20 @@ release.
   separately by cargo-ndk, for arm64-v8a and (debug) x86_64.
 - The Rust dependencies are optimized in debug builds too (`rust/Cargo.toml`): lofty
   unoptimized more than doubles the scan.
+- **Spotify dashboard**: App Remote fails with `UserNotAuthorizedException` ("Explicit user
+  authorization is required") and shows no consent screen when the Android package or its
+  SHA-1 is missing or wrong; the dashboard didn't save the package entry at first. Check there
+  before suspecting the code. The App Remote SDK (0.8.0, `app/libs/`) is from 2023, unmaintained.
 - R128 gain tags are ignored when ReplayGain tags exist (some of the owner's cyanrip rips have
   R128 tags 10 dB too high). Some M4A files stop decoding partway on the desktop too: check the
   file before calling it a bug here.
 
 ## Open items
 
-- Phase 0: the App Remote spike (phone, owner). DESIGN.md §9.
+- Phase 1 (DESIGN.md §9). The spikes' screens (Library: scan counts; Playlists: login and
+  App Remote Test) are replaced as the real screens come.
+- Whether the hand-over on Spotify's "speed 0" (1 s before the stated end) cuts the song's
+  last second: the owner listens (DESIGN.md §6.1).
 - The Playlists tab's login spike moves to Settings → Spotify in phase 2 (tokens stored
   encrypted then; now in memory only).
 - The Library tab's spike screen is replaced by the real library in phase 1.

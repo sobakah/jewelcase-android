@@ -31,4 +31,10 @@ class PlaylistsViewModel(application: Application) : AndroidViewModel(applicatio
     fun connect(): String? = clientId.value?.let(container.spotifyLogin::begin)
 
     fun disconnect() = container.spotifyLogin.disconnect()
+
+    val remote = container.appRemoteSpike
+
+    fun connectRemote() {
+        clientId.value?.let(remote::connect)
+    }
 }

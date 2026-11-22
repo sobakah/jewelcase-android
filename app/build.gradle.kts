@@ -199,6 +199,9 @@ dependencies {
 
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.androidx.browser)
+    // Spotify App Remote: not on Maven (app/libs/README.md); it needs Gson.
+    implementation(files("libs/spotify-app-remote-release-0.8.0.aar"))
+    implementation(libs.gson)
 
     testImplementation(libs.junit)
     testImplementation(libs.org.json)

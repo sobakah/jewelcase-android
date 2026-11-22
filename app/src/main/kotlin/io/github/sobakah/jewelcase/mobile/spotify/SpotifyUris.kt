@@ -1,0 +1,23 @@
+package io.github.sobakah.jewelcase.mobile.spotify
+
+/** Spotify URIs from what people paste: `spotify:track:…` or an open.spotify.com link. */
+object SpotifyUris {
+    private val types = setOf("track", "album", "playlist", "artist", "episode", "show")
+    private val idPattern = Regex("[0-9A-Za-z]{22}")
+
+    /** `spotify:<type>:<id>`, or null when [text] is neither a URI nor a link to one. */
+    fun parse(text: String): String? {
+        val trimmed = text.trim()
+        if (trimmed.startsWith("spotify:")) {
+            val parts = trimmed.split(':')
+            return trimmed.takeIf { parts.size == 3 && parts[1] in types && idPattern.matches(parts[2]) }
+        }
+        val path = Regex("^https?://open\\.spotify\\.com/(.*)$").find(trimmed)?.groupValues?.get(1) ?: return null
+        val segments = path.substringBefore('?').substringBefore('#').split('/').filter { it.isNotEmpty() }
+        // Links may start with a locale: open.spotify.com/intl-de/track/<id>
+        val start = if (segments.firstOrNull()?.startsWith("intl-") == true) 1 else 0
+        val type = segments.getOrNull(start) ?: return null
+        val id = segments.getOrNull(start + 1) ?: return null
+        return if (type in types && idPattern.matches(id)) "spotify:$type:$id" else null
+    }
+}

@@ -2,6 +2,7 @@ package io.github.sobakah.jewelcase.mobile
 
 import android.app.Application
 import io.github.sobakah.jewelcase.mobile.settings.Settings
+import io.github.sobakah.jewelcase.mobile.spotify.AppRemoteSpike
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifyAuth
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifyLogin
 import kotlinx.coroutines.CoroutineScope
@@ -24,4 +25,5 @@ class AppContainer(application: Application) {
     val scope = CoroutineScope(SupervisorJob())
     val settings = Settings(application)
     val spotifyLogin = SpotifyLogin(SpotifyAuth(), scope)
+    val appRemoteSpike = AppRemoteSpike(application)
 }

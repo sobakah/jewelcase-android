@@ -25,6 +25,26 @@
     <string name="spotify_granted_scopes">Allowed: %1$s</string>
     <string name="spotify_disconnect">Disconnect</string>
 
+    <!-- Playlists: phase 0's App Remote spike -->
+    <string name="remote_title">App Remote Test</string>
+    <string name="remote_disconnected">Not connected to the Spotify app</string>
+    <string name="remote_connecting">Connecting…</string>
+    <string name="remote_connected">Connected to the Spotify app</string>
+    <string name="remote_failed">Failed: %1$s</string>
+    <string name="remote_connect">Connect</string>
+    <string name="remote_disconnect">Disconnect</string>
+    <string name="remote_songs_label">Songs (Spotify links, one per line)</string>
+    <string name="remote_play_list">Play List</string>
+    <string name="remote_pause">Pause</string>
+    <string name="remote_resume">Resume</string>
+    <string name="remote_near_end">Near End</string>
+    <string name="remote_queue_next">Queue Next</string>
+    <string name="remote_skip">Skip</string>
+    <string name="remote_hand_over">Play the next song when one ends</string>
+    <string name="remote_now_playing">%1$s – %2$s, %3$d/%4$d s</string>
+    <string name="remote_paused">(paused)</string>
+    <string name="remote_ours">(ours)</string>
+
     <string name="library_empty_title">No Music Folder</string>
     <string name="library_empty_body">Choose the folder your music is in. Jewelcase only reads it.</string>
     <string name="library_choose_folder">Choose Music Folder</string>

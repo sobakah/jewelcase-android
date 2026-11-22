@@ -50,13 +50,13 @@ fun PlaylistsScreen(modifier: Modifier = Modifier, viewModel: PlaylistsViewModel
     }
     when (val state = login) {
         is SpotifyLogin.State.Connected -> Column(
-            modifier = modifier.fillMaxSize().padding(32.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
+            modifier = modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
                 stringResource(R.string.spotify_connected_as, state.displayName),
-                style = MaterialTheme.typography.headlineSmallEmphasized,
+                style = MaterialTheme.typography.titleLargeEmphasized,
                 textAlign = TextAlign.Center
             )
             Text(
@@ -65,6 +65,7 @@ fun PlaylistsScreen(modifier: Modifier = Modifier, viewModel: PlaylistsViewModel
                 textAlign = TextAlign.Center
             )
             OutlinedButton(onClick = viewModel::disconnect) { Text(stringResource(R.string.spotify_disconnect)) }
+            AppRemotePanel(viewModel, Modifier.weight(1f))
         }
 
         SpotifyLogin.State.Finishing -> Column(
