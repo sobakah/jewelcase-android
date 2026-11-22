@@ -898,7 +898,8 @@ a tap plays from that row. Tried on the owner's phone (2026-11-22), as described
 **Phase 4: lyrics**: local sources, dual-line, the layout setting, LRCLIB, synced following
 for both players, tap to seek.
 
-*As built (2026-11-22):* all of the above (§8); not yet on the phone.
+*As built (2026-11-22):* all of the above (§8), tried by the owner on the phone: the files'
+lyrics, LRCLIB, and Android's romanization (Growl by EXO, which LRCLIB has only in Hangul).
 
 **Phase 5: polish and release**: motion and shape details, the cover colour scheme, empty and
 error states, accessibility pass, release signing, the first release (§10).
