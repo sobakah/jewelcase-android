@@ -49,7 +49,7 @@ Candidates for later are in §11.
 
 | | |
 |---|---|
-| Device | Google Pixel 11 Pro: 6.3" LTPO OLED, 1280 × 2856, 1–120 Hz, Tensor G6. About 410 dp wide at the default display size (check with `adb shell wm size` and `wm density`) |
+| Device | Google Pixel 11 Pro: 6.3" LTPO OLED, 1280 × 2856, 1–120 Hz, Tensor G6. About 427 dp wide at the default display size (measured: density 480) |
 | OS | Android 17 (API 37), released 2026-06-16 |
 | `minSdk` | 35 (Android 15). It only has to run on the owner's phone; 35 still lets an emulator image run without the newest system image |
 | `targetSdk` / `compileSdk` | 37 |
@@ -210,6 +210,9 @@ match_decision(spotify_uri, local_track_id NULL, decision) -- the user's yes/no,
 liked_song(...)                                            -- same shape as playlist_item, "Liked Songs"
 
 lyrics_cache(key, source, text, fetched_at)                -- LRCLIB answers, misses included
+mb_release(release_id, fetched_at, ok)                     -- MusicBrainz lookups done (§5.4)
+mb_isrc(release_id, disc_no, track_no, isrc)               -- their ISRCs, joined to track by
+                                                           --   mb_album_id, disc_no, track_no
 queue_entry(position, kind, local_track_id, spotify_uri, origin)   -- restored at start
 ```
 
@@ -290,10 +293,23 @@ The same rules as Jewelcase (CONCEPT.md §9.5 and §9.7), run by the Rust `compa
 5. Per song (long press or ⋮): *Use Library File…* (pick a local song), *Always Stream From
    Spotify* (`pinned_spotify`), *Show Album*.
 
-Jewelcase's MusicBrainz ISRC lookup (CONCEPT.md §9.7) is left out at first. It could come
-later, with online lookups on. *Phase 0 finding:* only 35 of the 410 songs on the phone have an
-ISRC (§9), so without it nearly all matches rest on rule 2. On the desktop, MusicBrainz found
-ISRCs for 242 of 273 songs in 30 requests: worth reconsidering (the owner decides).
+**MusicBrainz ISRCs** *(decided, 2026-11-22)*: fewer than one song in ten on the phone carries
+an ISRC (§9, phase 0), so rule 1 would hardly ever apply. As Jewelcase does (CONCEPT.md §9.5,
+*As built*): for library songs without an ISRC whose album has a `MUSICBRAINZ_ALBUMID` (the
+cyanrip rips have one), **one request per album**,
+`https://musicbrainz.org/ws/2/release/<id>?inc=recordings+isrcs&fmt=json`, matched to the
+songs by disc and track number. On the desktop this found ISRCs for nearly nine in ten songs
+that lacked one.
+- Kept in the database (`mb_isrc`, §4.3), **never written to the files**. An ISRC the file
+  carries wins. When lyrembed and cdport write ISRCs into the files one day (their CLAUDE.md,
+  Open items), this simply finds less to do.
+- Each album once; asked again after half a year, and when its release ID changes. At most
+  one request a second (MusicBrainz's rule), a `User-Agent` naming the app and its source URL
+  (no personal details). A 503 waits and tries later.
+- Only with *Online* on (§7.3). It runs after a library scan that found such albums, before
+  matching, and all entries are matched again afterwards. Costs nothing from Spotify's
+  allowance.
+- `read_tags` passes `MUSICBRAINZ_ALBUMID` (the copied `tags.rs` reads it as `mb_album_id`).
 
 ## 6. Playback
 
@@ -460,8 +476,8 @@ swipe to remove, and *Clear*.
 - *Lyrics*: **Layout** (Original on Top / Romanization on Top / Original Only; Jewelcase's
   `lyrics-layout`), **Lyrics from LRCLIB for Spotify songs** (Jewelcase's `lyrics-lrclib`,
   on).
-- *Online*: Look up lyrics online (the master switch, off until asked once, like Jewelcase's
-  `online-metadata`).
+- *Online*: Look up lyrics and ISRCs online (the master switch for LRCLIB and MusicBrainz,
+  off until asked once, like Jewelcase's `online-metadata`).
 - *About*: version, licences (including the Spotify SDK's terms), source.
 
 ### 7.4 Empty and error states
@@ -557,15 +573,16 @@ anything (CLAUDE.md, Working rules).
    37 emulator: listing 0.7 s, reading the tags 2.8 s (4 ms a file; how that splits between
    opening the document and lofty is unmeasured). Unoptimized Rust took 6.7 s, so the Rust
    dependencies are optimized in debug builds too.
-   **On the phone** (the owner's Music folder, 2026-11-22): 410 songs (358 FLAC, 45 M4A, 7 MP3
-   in 73 folders, 8.5 GB), none unreadable; listing 1.4 s, reading the tags **10.5 s (25 ms a
-   file)**. Real files are far larger than the generated ones (embedded covers, which lofty
+   **On the phone** (the owner's Music folder, 2026-11-22; the counts are in
+   `CLAUDE.local.md`): a few hundred songs, none unreadable; listing 1.4 s, reading the tags
+   **25 ms a file**. Real files are far larger than the generated ones (embedded covers, which lofty
    reads in full; `read_release_comment` parses the file a second time); not profiled yet. The
    incremental scan (§4.2) reads only new and changed files, so this is the first start's
    cost; phase 1 should look at it (cover art read only when wanted, one parse per file).
-   **Only 35 songs have an ISRC** (18 FLAC `ISRC`, 17 M4A `xid `; counted independently on
-   the phone, the same numbers): most of the owner's rips carry none. Lyrics: 375 with lyrics,
-   371 synced, all embedded: the copy has **no `.lrc` sidecars** (§4.1).
+   **Fewer than one song in ten has an ISRC** (FLAC `ISRC` and M4A `xid `, counted
+   independently on the phone with the same result): most of the owner's rips carry none.
+   Nearly all songs have synced lyrics, all embedded: the copy has **no `.lrc` sidecars**
+   (§4.1).
 5. Open: needs the owner's client ID and the Spotify dashboard (R3).
 
 **Phase 1: local library and player**: folder choice, scan, Room, Library tab (albums,
@@ -573,8 +590,8 @@ artists, songs), album and artist screens, `PlaybackService` with ExoPlayer, min
 player, queue, ReplayGain, queue restore, the media notification.
 
 **Phase 2: Spotify playlists**: Settings → Spotify (client ID guide, login), playlist and
-Liked Songs reading with snapshots, matching, the Playlists tab and playlist screen with
-badges, the *Likely* sheet and per-song overrides. Spotify songs aren't playable yet (or
+Liked Songs reading with snapshots, MusicBrainz ISRCs (§5.4), matching, the Playlists tab and
+playlist screen with badges, the *Likely* sheet and per-song overrides. Spotify songs aren't playable yet (or
 open in the Spotify app).
 
 **Phase 3: the mixed queue**: `MixedPlayer` with `SpotifyPlayer`, the hand-over, audio focus,
@@ -618,14 +635,9 @@ error states, accessibility pass, release signing, the first release (§10).
 - Crossfade between local songs.
 - A home screen widget, and Android Auto (Media3 makes the library browsable there).
 - Romanization with ICU (§8).
-- MusicBrainz ISRCs for better matching (phase 0: only 35 of 410 songs on the phone carry an
-  ISRC). Jewelcase already has them in its database (`mb_isrc`, CONCEPT.md §9.5), never in the
-  files. Two ways *(the owner's idea, 2026-11-22; undecided)*:
-  - **Into the files**, by a family program that writes files (lyrembed, which already embeds
-    into existing files, or cdport for new rips; Jewelcase itself never writes music files).
-    Every player then has them, and the phone only reads. A change in those repositories.
-  - **Looked up here**, as Jewelcase does: one MusicBrainz request per album, by the
-    `MUSICBRAINZ_ALBUMID` the rips carry (the copied `tags.rs` reads it).
+- ISRCs **in the files** *(the owner's idea, 2026-11-22)*: written by lyrembed (existing files)
+  and cdport (new rips), noted in their CLAUDE.md, Open items. Jewelcase itself never writes
+  music files. This app's own lookup (§5.4) stays useful for files without them.
 - **Syncing with the desktop Jewelcase** *(the owner's idea, 2026-11-22)*: bring both to the
   same state: match decisions, MusicBrainz ISRCs, play counts, LRCLIB lyrics, perhaps the
   queue. Not designed. Note for any design: Android 17 blocks local network access for apps
