@@ -171,8 +171,8 @@ Media3's `MetadataRetriever`, provided the tag spike shows it finds the ISRCs an
 - The owner copies the library into the phone's shared **Music** folder (internal storage,
   `Music/`), so the picker opens there (`EXTRA_INITIAL_URI` for the Music folder) and the first
   start suggests it. Copied files are rarely changed, so the scan on start (§4.2) is enough;
-  no file watching. Whether the copy carried the sidecar `.lrc` files along is to be checked
-  with the owner. Most lyrics are embedded anyway.
+  no file watching. The copy on the phone has no sidecar `.lrc` files
+  (phase 0); the lyrics are embedded. Sidecars are still read when present.
 - Other players on the phone (Oto Music) index the same folder through MediaStore. That
   doesn't matter: both only read.
 - Formats: whatever ExoPlayer plays. The owner's library is FLAC, M4A (AAC/ALAC) and MP3.
@@ -291,7 +291,9 @@ The same rules as Jewelcase (CONCEPT.md §9.5 and §9.7), run by the Rust `compa
    Spotify* (`pinned_spotify`), *Show Album*.
 
 Jewelcase's MusicBrainz ISRC lookup (CONCEPT.md §9.7) is left out at first. It could come
-later, with online lookups on.
+later, with online lookups on. *Phase 0 finding:* only 35 of the 410 songs on the phone have an
+ISRC (§9), so without it nearly all matches rest on rule 2. On the desktop, MusicBrainz found
+ISRCs for 242 of 273 songs in 30 requests: worth reconsidering (the owner decides).
 
 ## 6. Playback
 
@@ -542,9 +544,10 @@ anything (CLAUDE.md, Working rules).
 *As built (2026-11-22):*
 1. Done, except an API 35 emulator image (not now, the owner's choice): platform 37.2, NDK r30
    and build tools from Android Studio; rustup's toolchain apart from Fedora's (`tools/env.sh`).
-2. Done on the emulator (API 37): `MaterialExpressiveTheme` with dynamic colour, edge to edge,
-   the short navigation bar with the three destinations and their empty states. Not yet on the
-   phone.
+2. Done: `MaterialExpressiveTheme` with dynamic colour, edge to edge, the short navigation bar
+   with the three destinations and their empty states. On the emulator (API 37) and, installed
+   over adb, on the owner's phone (Android 17, API 37.2): it runs, and the colours follow the
+   wallpaper and dark theme.
 3. Open: needs the phone and the owner.
 4. Done. `read_tags` through UniFFI reads the ISRC from FLAC `ISRC`, the M4A `xid ` atom and MP3
    `TSRC`, and the lyrics from `LYRICS`, `©lyr` and `USLT`, on the emulator too
@@ -553,8 +556,16 @@ anything (CLAUDE.md, Working rules).
    generated songs** (`tools/make-test-media.py --copies 700`, in 70 album folders) on the API
    37 emulator: listing 0.7 s, reading the tags 2.8 s (4 ms a file; how that splits between
    opening the document and lofty is unmeasured). Unoptimized Rust took 6.7 s, so the Rust
-   dependencies are optimized in debug builds too. The phone is untested; the incremental scan
-   (§4.2) reads only new and changed files anyway.
+   dependencies are optimized in debug builds too.
+   **On the phone** (the owner's Music folder, 2026-11-22): 410 songs (358 FLAC, 45 M4A, 7 MP3
+   in 73 folders, 8.5 GB), none unreadable; listing 1.4 s, reading the tags **10.5 s (25 ms a
+   file)**. Real files are far larger than the generated ones (embedded covers, which lofty
+   reads in full; `read_release_comment` parses the file a second time); not profiled yet. The
+   incremental scan (§4.2) reads only new and changed files, so this is the first start's
+   cost; phase 1 should look at it (cover art read only when wanted, one parse per file).
+   **Only 35 songs have an ISRC** (18 FLAC `ISRC`, 17 M4A `xid `; counted independently on
+   the phone, the same numbers): most of the owner's rips carry none. Lyrics: 375 with lyrics,
+   371 synced, all embedded: the copy has **no `.lrc` sidecars** (§4.1).
 5. Open: needs the owner's client ID and the Spotify dashboard (R3).
 
 **Phase 1: local library and player**: folder choice, scan, Room, Library tab (albums,
