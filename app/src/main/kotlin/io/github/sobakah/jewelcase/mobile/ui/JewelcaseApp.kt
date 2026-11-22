@@ -20,6 +20,7 @@ import androidx.compose.ui.res.stringResource
 import io.github.sobakah.jewelcase.mobile.R
 import io.github.sobakah.jewelcase.mobile.ui.components.EmptyState
 import io.github.sobakah.jewelcase.mobile.ui.library.LibraryScreen
+import io.github.sobakah.jewelcase.mobile.ui.playlists.PlaylistsScreen
 
 /** The navigation bar's destinations (DESIGN.md §7.2). */
 enum class Destination(
@@ -79,6 +80,8 @@ fun JewelcaseApp() {
     ) { padding ->
         val modifier = Modifier.padding(padding).testTag("screen_${current.name}")
         when (current) {
+            Destination.Playlists -> PlaylistsScreen(modifier)
+
             Destination.Library -> LibraryScreen(modifier)
 
             else -> EmptyState(

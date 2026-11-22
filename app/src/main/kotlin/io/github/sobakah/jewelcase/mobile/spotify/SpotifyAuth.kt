@@ -1,0 +1,121 @@
+package io.github.sobakah.jewelcase.mobile.spotify
+
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URI
+import java.net.URL
+import java.net.URLDecoder
+import java.net.URLEncoder
+import org.json.JSONObject
+
+/**
+ * Spotify login with Authorization Code and PKCE (DESIGN.md §5.2), in plain Kotlin so the JVM
+ * tests can run it against a stand-in server. The base URLs are Spotify's unless a test says
+ * otherwise. Tokens are never logged.
+ */
+class SpotifyAuth(
+    private val accountsBase: String = "https://accounts.spotify.com",
+    private val apiBase: String = "https://api.spotify.com"
+) {
+    /** What the app keeps while the browser is open: the verifier and the state it sent. */
+    data class Pending(val clientId: String, val verifier: String, val state: String)
+
+    data class Tokens(val accessToken: String, val refreshToken: String?, val expiresInSeconds: Long, val scope: String)
+
+    class AuthException(message: String) : IOException(message)
+
+    fun start(clientId: String): Pending = Pending(clientId, Pkce.newVerifier(), Pkce.newState())
+
+    /** The page the browser opens. */
+    fun authorizeUrl(pending: Pending): String = "$accountsBase/authorize?" + form(
+        "client_id" to pending.clientId,
+        "response_type" to "code",
+        "redirect_uri" to REDIRECT_URI,
+        "code_challenge_method" to "S256",
+        "code_challenge" to Pkce.challenge(pending.verifier),
+        "scope" to SCOPES.joinToString(" "),
+        "state" to pending.state
+    )
+
+    /**
+     * The code from the redirect (`jewelcase-mobile://callback?code=…&state=…`), checked against
+     * the pending request. Throws [AuthException] with Spotify's error or a mismatched state.
+     */
+    fun codeFromRedirect(redirect: String, pending: Pending): String {
+        val query = URI(redirect).rawQuery.orEmpty().split('&').filter { it.isNotEmpty() }.associate {
+            val (key, value) = it.split('=', limit = 2).let { p -> p[0] to p.getOrElse(1) { "" } }
+            URLDecoder.decode(key, "UTF-8") to URLDecoder.decode(value, "UTF-8")
+        }
+        query["error"]?.let { throw AuthException("Spotify answered: $it") }
+        if (query["state"] != pending.state) throw AuthException("The answer doesn't belong to this login")
+        return query["code"] ?: throw AuthException("Spotify sent no code")
+    }
+
+    /** Exchanges the code for tokens (`POST /api/token`). Blocking: call it off the main thread. */
+    fun exchange(code: String, pending: Pending): Tokens {
+        val body = form(
+            "grant_type" to "authorization_code",
+            "code" to code,
+            "redirect_uri" to REDIRECT_URI,
+            "client_id" to pending.clientId,
+            "code_verifier" to pending.verifier
+        )
+        val json = request("$accountsBase/api/token", method = "POST", formBody = body)
+        return Tokens(
+            accessToken = json.getString("access_token"),
+            refreshToken = json.optString("refresh_token").ifEmpty { null },
+            expiresInSeconds = json.optLong("expires_in", 3600),
+            scope = json.optString("scope")
+        )
+    }
+
+    /** The account's display name (`GET /v1/me`): one request from the account's allowance. */
+    fun displayName(accessToken: String): String {
+        val json = request("$apiBase/v1/me", bearer = accessToken)
+        return json.optString("display_name").ifEmpty { json.getString("id") }
+    }
+
+    private fun request(
+        url: String,
+        method: String = "GET",
+        formBody: String? = null,
+        bearer: String? = null
+    ): JSONObject {
+        val connection = URL(url).openConnection() as HttpURLConnection
+        try {
+            connection.requestMethod = method
+            connection.connectTimeout = 15_000
+            connection.readTimeout = 15_000
+            bearer?.let { connection.setRequestProperty("Authorization", "Bearer $it") }
+            if (formBody != null) {
+                connection.doOutput = true
+                connection.setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
+                connection.outputStream.use { it.write(formBody.toByteArray()) }
+            }
+            val status = connection.responseCode
+            val stream = if (status in 200..299) connection.inputStream else connection.errorStream
+            val text = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+            if (status !in 200..299) {
+                val error = runCatching { JSONObject(text) }.getOrNull()
+                val detail = error?.optString("error_description")?.ifEmpty { null }
+                    ?: error?.optJSONObject("error")?.optString("message")?.ifEmpty { null }
+                    ?: error?.optString("error")?.ifEmpty { null }
+                throw AuthException("HTTP $status" + (detail?.let { ": $it" } ?: ""))
+            }
+            return JSONObject(text)
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    companion object {
+        const val REDIRECT_URI = "jewelcase-mobile://callback"
+
+        /** Read only until playlist editing is designed (DESIGN.md §11); App Remote's own. */
+        val SCOPES =
+            listOf("playlist-read-private", "playlist-read-collaborative", "user-library-read", "app-remote-control")
+
+        private fun form(vararg pairs: Pair<String, String>) =
+            pairs.joinToString("&") { (k, v) -> "${URLEncoder.encode(k, "UTF-8")}=${URLEncoder.encode(v, "UTF-8")}" }
+    }
+}

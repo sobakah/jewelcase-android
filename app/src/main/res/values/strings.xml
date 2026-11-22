@@ -10,6 +10,21 @@
     <!-- Empty states (phase 0: nothing is there yet) -->
     <string name="playlists_empty_title">No Playlists Yet</string>
     <string name="playlists_empty_body">Connect Spotify in Settings to see your playlists and Liked Songs here.</string>
+    <!-- Playlists: phase 0's login spike (moves to Settings → Spotify in phase 2) -->
+    <string name="spotify_client_id_title">Spotify Client ID</string>
+    <string name="spotify_client_id_body">Paste the client ID of your app from developer.spotify.com. Its redirect URI must be jewelcase-mobile://callback.</string>
+    <string name="spotify_client_id_label">Client ID</string>
+    <string name="spotify_save">Save</string>
+    <string name="spotify_connect_title">Connect Spotify</string>
+    <string name="spotify_connect_body">Log in to Spotify to see your playlists and Liked Songs here.</string>
+    <string name="spotify_connect">Connect Spotify</string>
+    <string name="spotify_change_client_id">Change Client ID</string>
+    <string name="spotify_finishing">Finishing the login…</string>
+    <string name="spotify_failed">The login didn\'t work: %1$s</string>
+    <string name="spotify_connected_as">Connected as %1$s</string>
+    <string name="spotify_granted_scopes">Allowed: %1$s</string>
+    <string name="spotify_disconnect">Disconnect</string>
+
     <string name="library_empty_title">No Music Folder</string>
     <string name="library_empty_body">Choose the folder your music is in. Jewelcase only reads it.</string>
     <string name="library_choose_folder">Choose Music Folder</string>

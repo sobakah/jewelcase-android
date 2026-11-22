@@ -197,7 +197,11 @@ dependencies {
     implementation(libs.jna) { artifact { type = "aar" } }
     debugImplementation(libs.compose.ui.tooling)
 
+    implementation(libs.androidx.datastore.preferences)
+    implementation(libs.androidx.browser)
+
     testImplementation(libs.junit)
+    testImplementation(libs.org.json)
 
     androidTestImplementation(platform(libs.compose.bom))
     androidTestImplementation(libs.compose.ui.test.junit4)
