@@ -4,17 +4,23 @@ import android.app.Application
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
+import coil3.ImageLoader
+import coil3.PlatformContext
+import coil3.SingletonImageLoader
 import io.github.sobakah.jewelcase.mobile.library.Library
 import io.github.sobakah.jewelcase.mobile.library.db.LibraryDatabase
 import io.github.sobakah.jewelcase.mobile.settings.Settings
 import io.github.sobakah.jewelcase.mobile.spotify.AppRemoteSpike
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifyAuth
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifyLogin
+import io.github.sobakah.jewelcase.mobile.ui.covers.CoverFetcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 
 /** Holds the [AppContainer]; no DI framework (DESIGN.md §3.1). */
-class JewelcaseApplication : Application() {
+class JewelcaseApplication :
+    Application(),
+    SingletonImageLoader.Factory {
     lateinit var container: AppContainer
         private set
 
@@ -28,6 +34,14 @@ class JewelcaseApplication : Application() {
             }
         )
     }
+
+    /** Coil, with the library's covers (embedded pictures and cover.jpg documents). */
+    override fun newImageLoader(context: PlatformContext): ImageLoader = ImageLoader.Builder(context)
+        .components {
+            add(CoverFetcher.Factory(contentResolver))
+            add(CoverFetcher.CoverKeyer())
+        }
+        .build()
 }
 
 /** Builds the app's long-lived objects by plain constructor injection. */

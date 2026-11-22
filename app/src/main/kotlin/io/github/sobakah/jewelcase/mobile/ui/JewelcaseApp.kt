@@ -19,7 +19,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import io.github.sobakah.jewelcase.mobile.R
 import io.github.sobakah.jewelcase.mobile.ui.components.EmptyState
-import io.github.sobakah.jewelcase.mobile.ui.library.LibraryScreen
+import io.github.sobakah.jewelcase.mobile.ui.library.LibraryNav
 import io.github.sobakah.jewelcase.mobile.ui.playlists.PlaylistsScreen
 
 /** The navigation bar's destinations (DESIGN.md §7.2). */
@@ -82,7 +82,10 @@ fun JewelcaseApp() {
         when (current) {
             Destination.Playlists -> PlaylistsScreen(modifier)
 
-            Destination.Library -> LibraryScreen(modifier)
+            // Its screens have top app bars, which keep clear of the status bar themselves.
+            Destination.Library -> LibraryNav(
+                Modifier.padding(bottom = padding.calculateBottomPadding()).testTag("screen_${current.name}")
+            )
 
             else -> EmptyState(
                 icon = painterResource(current.selectedIcon),

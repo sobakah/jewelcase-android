@@ -1,0 +1,163 @@
+package io.github.sobakah.jewelcase.mobile.ui.library
+
+import android.app.Application
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.compose.viewModel
+import io.github.sobakah.jewelcase.mobile.JewelcaseApplication
+import io.github.sobakah.jewelcase.mobile.R
+import io.github.sobakah.jewelcase.mobile.library.db.AlbumEntity
+import io.github.sobakah.jewelcase.mobile.library.db.TrackRow
+import io.github.sobakah.jewelcase.mobile.ui.components.formatDuration
+import io.github.sobakah.jewelcase.mobile.ui.covers.Cover
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.stateIn
+
+class AlbumViewModel(application: Application, albumKey: String) : AndroidViewModel(application) {
+    private val dao = (application as JewelcaseApplication).container.library.dao
+    val album: StateFlow<AlbumEntity?> = dao.album(albumKey).stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    val tracks: StateFlow<List<TrackRow>> =
+        dao.albumTracks(albumKey).stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+}
+
+/** An album: cover, title, artist, then its songs with disc headers (DESIGN.md §7.3). */
+@Composable
+fun AlbumScreen(albumKey: String, open: (LibraryKey) -> Unit, back: () -> Unit) {
+    val app = androidx.compose.ui.platform.LocalContext.current.applicationContext as Application
+    val viewModel = viewModel(key = albumKey) { AlbumViewModel(app, albumKey) }
+    val album by viewModel.album.collectAsStateWithLifecycle()
+    val tracks by viewModel.tracks.collectAsStateWithLifecycle()
+    val a = album ?: return
+    val multiDisc = tracks.map { it.disc }.distinct().size > 1
+
+    Column(Modifier.fillMaxSize()) {
+        TopAppBar(
+            title = {},
+            navigationIcon = {
+                IconButton(onClick = back) {
+                    Icon(painterResource(R.drawable.ic_arrow_back), stringResource(R.string.back))
+                }
+            }
+        )
+        LazyColumn(Modifier.fillMaxSize()) {
+            item {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp)
+                ) {
+                    Cover(
+                        a.coverKey,
+                        RoundedCornerShape(28.dp),
+                        Modifier.widthIn(max = 320.dp).fillMaxWidth().aspectRatio(1f)
+                    )
+                    Text(
+                        a.title,
+                        style = MaterialTheme.typography.headlineSmallEmphasized,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(top = 16.dp)
+                    )
+                    a.edition?.let {
+                        Text(
+                            it,
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Text(
+                        a.artistCredit,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.clickable(enabled = !a.compilation) {
+                            open(LibraryKey.ArtistPage(a.artistCredit))
+                        }
+                    )
+                    Text(
+                        albumFacts(a),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(bottom = 16.dp)
+                    )
+                }
+            }
+            var lastDisc: Int? = null
+            tracks.forEach { track ->
+                if (multiDisc && track.disc != lastDisc) {
+                    val disc = track.disc ?: 1
+                    item(key = "disc-$disc") {
+                        Text(
+                            stringResource(R.string.album_disc, disc),
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 4.dp)
+                        )
+                    }
+                }
+                lastDisc = track.disc
+                item(key = track.id) { AlbumTrack(track, showArtist = track.artist != a.artistCredit) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun albumFacts(album: AlbumEntity): String {
+    val type = when (album.releaseType) {
+        "single" -> stringResource(R.string.release_single)
+        "ep" -> stringResource(R.string.release_ep)
+        else -> stringResource(R.string.release_album)
+    }
+    val songs = pluralStringResource(R.plurals.library_songs, album.trackCount, album.trackCount)
+    return listOfNotNull(album.year?.toString(), type, songs, formatDuration(album.durationMs)).joinToString(" · ")
+}
+
+@Composable
+private fun AlbumTrack(track: TrackRow, showArtist: Boolean) {
+    ListItem(
+        leadingContent = {
+            Text(
+                track.number?.toString() ?: "",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.widthIn(min = 24.dp),
+                textAlign = TextAlign.End
+            )
+        },
+        supportingContent = if (showArtist && track.artist != null) {
+            { Text(track.artist, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        } else {
+            null
+        },
+        trailingContent = { Text(formatDuration(track.durationMs)) }
+    ) { Text(track.title ?: "", maxLines = 1, overflow = TextOverflow.Ellipsis) }
+}

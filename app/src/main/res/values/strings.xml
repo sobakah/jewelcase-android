@@ -2,6 +2,10 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
     <string name="app_name">Jewelcase</string>
 
+    <!-- Common symbols -->
+    <string name="back">Back</string>
+    <string name="more_options">More Options</string>
+
     <!-- Navigation bar -->
     <string name="nav_playlists">Playlists</string>
     <string name="nav_library">Library</string>
@@ -50,15 +54,26 @@
     <string name="library_choose_folder">Choose Music Folder</string>
 
     <string name="library_folder_lost">Jewelcase may no longer read your music folder. Choose it again.</string>
-    <string name="library_scanning">Reading the music folder…</string>
-    <string name="library_scanning_progress" tools:ignore="PluralsCandidate">%1$d of %2$d new or changed files</string>
     <plurals name="library_songs">
         <item quantity="one">%d song</item>
         <item quantity="other">%d songs</item>
     </plurals>
     <string name="library_scan_failed">The scan failed: %1$s</string>
-    <string name="library_last_scan" tools:ignore="PluralsCandidate">Last scan: %1$d read, %2$d removed, %3$d unreadable, in %4$d ms</string>
     <string name="library_rescan">Rescan</string>
+    <string name="library_albums">Albums</string>
+    <string name="library_artists">Artists</string>
+    <string name="library_songs_view">Songs</string>
+    <string name="library_no_albums">No albums in the music folder.</string>
+    <string name="library_no_artists">No album artists in the music folder.</string>
+    <string name="library_no_songs">No songs in the music folder.</string>
+    <plurals name="library_album_count">
+        <item quantity="one">%d album</item>
+        <item quantity="other">%d albums</item>
+    </plurals>
+    <string name="album_disc">Disc %1$d</string>
+    <string name="release_album">Album</string>
+    <string name="release_ep">EP</string>
+    <string name="release_single">Single</string>
     <string name="library_choose_other_folder">Choose Another Folder</string>
 
     <string name="search_empty_title">Search</string>

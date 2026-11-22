@@ -1,0 +1,90 @@
+package io.github.sobakah.jewelcase.mobile.ui.covers
+
+import android.content.ContentResolver
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import androidx.core.net.toUri
+import coil3.ImageLoader
+import coil3.compose.SubcomposeAsyncImage
+import coil3.decode.DataSource
+import coil3.decode.ImageSource
+import coil3.fetch.FetchResult
+import coil3.fetch.Fetcher
+import coil3.fetch.SourceFetchResult
+import coil3.key.Keyer
+import coil3.request.Options
+import io.github.sobakah.jewelcase.mobile.R
+import io.github.sobakah.jewelcase.mobile.library.embeddedCover
+import okio.Buffer
+import okio.FileSystem
+import okio.buffer
+import okio.source
+
+/**
+ * A cover as the library names it: "e:<audio document>" (its embedded picture, read in Rust)
+ * or "f:<picture document>" (cover.jpg and friends in the album folder).
+ */
+data class CoverKey(val key: String)
+
+/** Loads [CoverKey]s for Coil. Only reads. */
+class CoverFetcher(private val key: CoverKey, private val resolver: ContentResolver) : Fetcher {
+    override suspend fun fetch(): FetchResult? {
+        val (kind, uri) = key.key.split(':', limit = 2).let { it[0] to it.getOrElse(1) { "" } }
+        val source = when (kind) {
+            "e" -> resolver.embeddedCover(uri, uri.substringAfterLast("%2F"))?.let { Buffer().write(it) }
+            "f" -> resolver.openInputStream(uri.toUri())?.source()?.buffer()
+            else -> null
+        } ?: return null
+        return SourceFetchResult(ImageSource(source, FileSystem.SYSTEM), null, DataSource.DISK)
+    }
+
+    class Factory(private val resolver: ContentResolver) : Fetcher.Factory<CoverKey> {
+        override fun create(data: CoverKey, options: Options, imageLoader: ImageLoader) = CoverFetcher(data, resolver)
+    }
+
+    /** The memory cache's key: the cover key itself. */
+    class CoverKeyer : Keyer<CoverKey> {
+        override fun key(data: CoverKey, options: Options) = data.key
+    }
+}
+
+/** A cover, or the album symbol on a tinted square while there is none. */
+@Composable
+fun Cover(coverKey: String?, shape: Shape, modifier: Modifier = Modifier) {
+    val placeholder = @Composable {
+        Box(
+            Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainerHighest),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                painterResource(R.drawable.ic_album),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+    Box(modifier.clip(shape)) {
+        if (coverKey == null) {
+            placeholder()
+        } else {
+            SubcomposeAsyncImage(
+                model = CoverKey(coverKey),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                loading = { placeholder() },
+                error = { placeholder() },
+                modifier = Modifier.fillMaxSize()
+            )
+        }
+    }
+}
