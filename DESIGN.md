@@ -1,8 +1,9 @@
 # Jewelcase Mobile: Design
 
-Status: **phase 0 done** (2026-11-22): the toolchain, an empty app and the tag, login and
-App Remote spikes (§9). Phase 1 is next. This document is the plan a session starts from; decisions marked *(decided)* were made with the owner, the others are proposals
-and can still change. When something is built, the matching section gets an *As built* note,
+Status: **phase 1 under way** (2026-11-22): phase 0 is done (toolchain, spikes); the local
+library and the player are built and tried on the emulator, not yet on the phone (§9). This
+document is the plan a session starts from; decisions marked *(decided)* were made with the
+owner, the others are proposals and can still change. When something is built, the matching section gets an *As built* note,
 the way Jewelcase's CONCEPT.md does.
 
 ## 1. What it is
@@ -219,6 +220,24 @@ queue_entry(position, kind, local_track_id, spotify_uri, origin)   -- restored a
 Every schema change is a new Room migration, tested with Room's `MigrationTestHelper`. **A
 migration is never edited once a build has run it** (Jewelcase's rule, learnt the hard way).
 
+*As built (phase 1):* `library/db/`. Version 1: `track` (every tag the grouping needs, the
+gains and peaks, the document URI, `coverKey`), `album` (with `groupKey` for editions),
+`album_track`, `album_artist`. Version 2: `queue_entry` (as above) and `queue_state` (one row:
+index, position, shuffle, repeat), by Room's automatic migration. The schemas are exported to
+`app/schemas/`; `MigrationTest` checks every step. Not built yet: `artist_alias`, the Spotify
+tables, `lyrics_cache`.
+
+*As built (phase 1), scanning (§4.2):* the folder is kept (DataStore and the persisted read
+permission); `Scanner` walks it, reads only new and changed files (path, modification time,
+size) four at a time, removes gone ones, gives every file its cover key, and groups the albums
+again (Rust `group_albums`, Jewelcase's `grouping.rs` and `titles.rs` unchanged) when anything
+changed. Covers: the embedded picture (`e:<document>`, read in Rust when shown), else
+cover/folder/front.jpg|jpeg|png|webp in the album folder (`f:<document>`), Jewelcase's order.
+Scans run at start and when the app comes back after five minutes (`ProcessLifecycleOwner`).
+700 generated songs on the emulator: first scan 1.8 s, an unchanged folder 0.6–0.8 s (the
+walk). Not built: the 0.4 s rule for the loading indicator, the artist page's songs on other
+albums, aliases.
+
 ## 5. Spotify
 
 ### 5.1 Constraints (checked 2026-11-22)
@@ -399,6 +418,17 @@ cost requests from the account's allowance, so they're a fallback only.
 - The queue is restored at start, paused at the last position (Jewelcase's `restore-queue`).
 - Background playback: foreground service type `mediaPlayback`; the Media3 notification.
 
+*As built (phase 1):* `playback/PlaybackService` (`MediaSessionService`, ExoPlayer, the Media3
+notification, `onPlaybackResumption`); the UI's `PlayerConnection` holds a `MediaController`
+while the app is visible and sends song IDs only (`track:<id>@<origin>`): the service looks up
+the files (`onAddMediaItems`). **ReplayGain** is the player volume per song
+(`playback/ReplayGain`): Jewelcase's modes and +4 dB pre-amp, automatic = album gain while the
+queue is one album unshuffled. A volume only attenuates, so gains above 0 dB play at 0 dB (no
+limiter needed); a positive-gain processor can come if quiet songs bother the owner. The queue
+is saved on every change and every 5 s while playing, and restored paused at start (the
+setting exists, on by default; no Settings screen yet). Gapless between local songs is
+ExoPlayer's.
+
 ### 6.3 Queue
 
 - Playing a playlist, album or song replaces the queue. *Play Next* and *Add to Queue* add
@@ -406,6 +436,11 @@ cost requests from the account's allowance, so they're a fallback only.
 - The queue sheet in the player can be reordered by drag handle and swipe to remove. Each row
   shows where it plays from: no badge for library songs (the normal case), Spotify's glyph
   for streams, greyed out when unavailable (no local copy and Spotify unreachable).
+
+*As built (phase 1):* the queue sheet (`ui/player/QueueSheet`) has Now Playing, Next Up with
+swipe to remove and drag handles (off while shuffled: the order shown is then not the queue's),
+and Clear. Not built: *Play Next* / *Add to Queue* menus (the commands exist in
+`PlayerConnection`), badges (phase 2).
 
 ## 7. Interface
 
@@ -627,6 +662,17 @@ anything (CLAUDE.md, Working rules).
 **Phase 1: local library and player**: folder choice, scan, Room, Library tab (albums,
 artists, songs), album and artist screens, `PlaybackService` with ExoPlayer, mini and full
 player, queue, ReplayGain, queue restore, the media notification.
+
+*As built (2026-11-22, on the emulator):* all of the above in a first form (§4.3, §6.2, §6.3),
+with the Library tab's top bar (Rescan, Choose Another Folder), Albums / Artists / Songs as a
+connected button group, the album page (Play / Shuffle, tap a song), the artist page (albums),
+the mini player, the full player (predictive back follows the gesture; shuffle and repeat name
+their mode) and the queue sheet. Material3 1.5: `ToggleButton`, the connected shapes,
+`FilledIconButton` with `IconButtonDefaults.shapes()` need no opt-in; `ModalBottomSheet` is
+still `ExperimentalMaterial3Api`; Media3's `onPlaybackResumption(…, isForPlayback)` is
+`@UnstableApi`. Open in phase 1: trying it on the phone with the owner's library; a Settings
+screen (ReplayGain, restore queue, the folder); *Play Next* / *Add to Queue*; the artist page's
+songs on other albums; the cover colour scheme waits for phase 5.
 
 **Phase 2: Spotify playlists**: Settings → Spotify (client ID guide, login), playlist and
 Liked Songs reading with snapshots, MusicBrainz ISRCs (§5.4), matching, the Playlists tab and

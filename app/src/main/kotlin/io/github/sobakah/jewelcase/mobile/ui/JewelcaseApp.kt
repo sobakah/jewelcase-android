@@ -1,26 +1,44 @@
 package io.github.sobakah.jewelcase.mobile.ui
 
+import androidx.activity.compose.PredictiveBackHandler
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.ShortNavigationBar
 import androidx.compose.material3.ShortNavigationBarItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.sobakah.jewelcase.mobile.JewelcaseApplication
 import io.github.sobakah.jewelcase.mobile.R
 import io.github.sobakah.jewelcase.mobile.ui.components.EmptyState
 import io.github.sobakah.jewelcase.mobile.ui.library.LibraryNav
+import io.github.sobakah.jewelcase.mobile.ui.player.FullPlayer
+import io.github.sobakah.jewelcase.mobile.ui.player.LocalPlayer
+import io.github.sobakah.jewelcase.mobile.ui.player.MiniPlayer
 import io.github.sobakah.jewelcase.mobile.ui.playlists.PlaylistsScreen
+import kotlin.coroutines.cancellation.CancellationException
 
 /** The navigation bar's destinations (DESIGN.md §7.2). */
 enum class Destination(
@@ -55,44 +73,84 @@ enum class Destination(
 
 @Composable
 fun JewelcaseApp() {
+    val player = (LocalContext.current.applicationContext as JewelcaseApplication).container.player
+    val playerState by player.state.collectAsStateWithLifecycle()
     var current by rememberSaveable { mutableStateOf(Destination.Playlists) }
-    Scaffold(
-        bottomBar = {
-            ShortNavigationBar {
-                Destination.entries.forEach { destination ->
-                    val selected = destination == current
-                    ShortNavigationBarItem(
-                        selected = selected,
-                        onClick = { current = destination },
-                        icon = {
-                            Icon(
-                                painter = painterResource(
-                                    if (selected) destination.selectedIcon else destination.icon
-                                ),
-                                contentDescription = null
-                            )
-                        },
-                        label = { Text(stringResource(destination.label)) }
+    var playerOpen by rememberSaveable { mutableStateOf(false) }
+    // How far the back gesture has pulled the full player down (0 to 1).
+    var backProgress by remember { mutableFloatStateOf(0f) }
+
+    CompositionLocalProvider(LocalPlayer provides player) {
+        Box {
+            Scaffold(
+                bottomBar = {
+                    Column {
+                        MiniPlayer(playerState, onOpen = { playerOpen = true }, onPlayPause = player::playPause)
+                        ShortNavigationBar {
+                            Destination.entries.forEach { destination ->
+                                val selected = destination == current
+                                ShortNavigationBarItem(
+                                    selected = selected,
+                                    onClick = { current = destination },
+                                    icon = {
+                                        Icon(
+                                            painter = painterResource(
+                                                if (selected) destination.selectedIcon else destination.icon
+                                            ),
+                                            contentDescription = null
+                                        )
+                                    },
+                                    label = { Text(stringResource(destination.label)) }
+                                )
+                            }
+                        }
+                    }
+                }
+            ) { padding ->
+                val modifier = Modifier.padding(padding).testTag("screen_${current.name}")
+                when (current) {
+                    Destination.Playlists -> PlaylistsScreen(modifier)
+
+                    // Its screens have top app bars, which keep clear of the status bar themselves.
+                    Destination.Library -> LibraryNav(
+                        Modifier.padding(bottom = padding.calculateBottomPadding()).testTag("screen_${current.name}")
+                    )
+
+                    else -> EmptyState(
+                        icon = painterResource(current.selectedIcon),
+                        title = stringResource(current.emptyTitle),
+                        body = stringResource(current.emptyBody),
+                        modifier = modifier
                     )
                 }
             }
-        }
-    ) { padding ->
-        val modifier = Modifier.padding(padding).testTag("screen_${current.name}")
-        when (current) {
-            Destination.Playlists -> PlaylistsScreen(modifier)
-
-            // Its screens have top app bars, which keep clear of the status bar themselves.
-            Destination.Library -> LibraryNav(
-                Modifier.padding(bottom = padding.calculateBottomPadding()).testTag("screen_${current.name}")
-            )
-
-            else -> EmptyState(
-                icon = painterResource(current.selectedIcon),
-                title = stringResource(current.emptyTitle),
-                body = stringResource(current.emptyBody),
-                modifier = modifier
-            )
+            AnimatedVisibility(
+                visible = playerOpen && playerState.current != null,
+                enter = slideInVertically(MaterialTheme.motionScheme.defaultSpatialSpec()) { it },
+                exit = slideOutVertically(MaterialTheme.motionScheme.defaultSpatialSpec()) { it }
+            ) {
+                // Predictive back: the player follows the gesture down, and closes when it's done.
+                PredictiveBackHandler(enabled = playerOpen) { progress ->
+                    try {
+                        progress.collect { backProgress = it.progress }
+                        playerOpen = false
+                    } catch (e: CancellationException) {
+                        backProgress = 0f
+                        throw e
+                    }
+                }
+                Box(
+                    Modifier.graphicsLayer {
+                        translationY = backProgress * size.height * 0.15f
+                        val scale = 1f - backProgress * 0.1f
+                        scaleX = scale
+                        scaleY = scale
+                    }
+                ) {
+                    FullPlayer(playerState, player, onClose = { playerOpen = false })
+                }
+            }
         }
     }
+    if (!playerOpen) backProgress = 0f
 }

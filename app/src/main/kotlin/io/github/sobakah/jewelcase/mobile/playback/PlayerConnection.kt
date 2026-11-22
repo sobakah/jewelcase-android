@@ -1,0 +1,213 @@
+package io.github.sobakah.jewelcase.mobile.playback
+
+import android.content.ComponentName
+import android.content.Context
+import androidx.core.content.ContextCompat
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
+import androidx.media3.session.MediaController
+import androidx.media3.session.SessionToken
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+
+/**
+ * The screens' side of playback: a [MediaController] on [PlaybackService] while the app is
+ * visible, its state as a [StateFlow], and the commands. The queue holds song IDs only; the
+ * service finds the files.
+ */
+class PlayerConnection(private val context: Context, private val scope: CoroutineScope) {
+
+    data class Song(
+        /** Its index in the player's queue (not the play order when shuffled). */
+        val index: Int,
+        val title: String,
+        val artist: String?,
+        val album: String?,
+        val coverKey: String?,
+        val durationMs: Long
+    )
+
+    data class State(
+        /** In play order: the current song first among what's left, then what comes next. */
+        val queue: List<Song> = emptyList(),
+        val current: Song? = null,
+        val upNext: List<Song> = emptyList(),
+        val isPlaying: Boolean = false,
+        val playWhenReady: Boolean = false,
+        /** What the play/pause button shows ([PlayButton]). */
+        val showsPause: Boolean = false,
+        val positionMs: Long = 0,
+        val durationMs: Long = 0,
+        val shuffle: Boolean = false,
+        val repeatMode: Int = Player.REPEAT_MODE_OFF
+    )
+
+    private val _state = MutableStateFlow(State())
+    val state: StateFlow<State> = _state.asStateFlow()
+
+    private var controller: MediaController? = null
+    private var connecting = false
+    private var ticker: Job? = null
+
+    /** While the app is visible (MainActivity's onStart). Starts the service, which restores the queue. */
+    fun connect() {
+        if (controller != null || connecting) return
+        connecting = true
+        val token = SessionToken(context, ComponentName(context, PlaybackService::class.java))
+        val future = MediaController.Builder(context, token).buildAsync()
+        future.addListener({
+            connecting = false
+            val c = runCatching { future.get() }.getOrNull() ?: return@addListener
+            controller = c
+            c.addListener(listener)
+            update()
+        }, ContextCompat.getMainExecutor(context))
+    }
+
+    /** MainActivity's onStop: let go, so the service can stop when nothing plays. */
+    fun disconnect() {
+        ticker?.cancel()
+        controller?.removeListener(listener)
+        controller?.release()
+        controller = null
+    }
+
+    /** Plays [trackIds] from [start] (a random one when shuffling), replacing the queue. */
+    fun play(trackIds: List<Long>, start: Int = 0, origin: String?, shuffle: Boolean = false) {
+        val c = controller ?: return
+        if (trackIds.isEmpty()) return
+        val first = if (shuffle) trackIds.indices.random() else start.coerceIn(trackIds.indices)
+        c.shuffleModeEnabled = shuffle
+        c.setMediaItems(items(trackIds, origin), first, 0)
+        c.prepare()
+        c.play()
+    }
+
+    fun playNext(trackIds: List<Long>, origin: String?) {
+        val c = controller ?: return
+        val at = if (c.mediaItemCount == 0) 0 else c.currentMediaItemIndex + 1
+        c.addMediaItems(at, items(trackIds, origin))
+    }
+
+    fun addToQueue(trackIds: List<Long>, origin: String?) {
+        controller?.addMediaItems(items(trackIds, origin))
+    }
+
+    fun playPause() {
+        val c = controller ?: return
+        if (c.isPlaying) {
+            c.pause()
+        } else {
+            if (c.playbackState == Player.STATE_ENDED) c.seekToDefaultPosition()
+            c.play()
+        }
+    }
+
+    fun next() = controller?.seekToNext()
+
+    /** Back to the start, or the song before when near the start (Media3's rule, as on the desktop). */
+    fun previous() = controller?.seekToPrevious()
+
+    fun seekTo(positionMs: Long) {
+        controller?.seekTo(positionMs)
+        _state.value = _state.value.copy(positionMs = positionMs)
+    }
+
+    fun skipTo(index: Int) {
+        controller?.seekToDefaultPosition(index)
+        controller?.play()
+    }
+
+    fun toggleShuffle() {
+        controller?.let { it.shuffleModeEnabled = !it.shuffleModeEnabled }
+    }
+
+    /** Off → all → one → off. */
+    fun cycleRepeat() {
+        controller?.let {
+            it.repeatMode = when (it.repeatMode) {
+                Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
+                Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
+                else -> Player.REPEAT_MODE_OFF
+            }
+        }
+    }
+
+    fun remove(index: Int) = controller?.removeMediaItem(index)
+
+    fun move(from: Int, to: Int) = controller?.moveMediaItem(from, to)
+
+    /** Everything after the current song. */
+    fun clearUpNext() {
+        val c = controller ?: return
+        val after = c.currentMediaItemIndex + 1
+        if (after < c.mediaItemCount) c.removeMediaItems(after, c.mediaItemCount)
+        if (c.currentMediaItemIndex > 0) c.removeMediaItems(0, c.currentMediaItemIndex)
+    }
+
+    private fun items(trackIds: List<Long>, origin: String?) =
+        trackIds.map { MediaItem.Builder().setMediaId(MediaIds.track(it, origin)).build() }
+
+    private val listener = object : Player.Listener {
+        override fun onEvents(player: Player, events: Player.Events) = update()
+    }
+
+    private fun update() {
+        val c = controller ?: return
+        val songs = (0 until c.mediaItemCount).map { index ->
+            val metadata = c.getMediaItemAt(index).mediaMetadata
+            Song(
+                index = index,
+                title = metadata.title?.toString().orEmpty(),
+                artist = metadata.artist?.toString(),
+                album = metadata.albumTitle?.toString(),
+                coverKey = metadata.extras?.getString(Extras.COVER_KEY),
+                durationMs = metadata.durationMs ?: 0
+            )
+        }
+        val order = playOrder(c)
+        val currentIndex = c.currentMediaItemIndex
+        val after = order.dropWhile { it != currentIndex }.drop(1)
+        _state.value = State(
+            queue = order.mapNotNull(songs::getOrNull),
+            current = songs.getOrNull(currentIndex),
+            upNext = after.mapNotNull(songs::getOrNull),
+            isPlaying = c.isPlaying,
+            playWhenReady = c.playWhenReady,
+            showsPause = PlayButton.showsPause(c.playWhenReady, c.playbackState),
+            positionMs = c.currentPosition.coerceAtLeast(0),
+            durationMs = c.duration.takeIf { it != C.TIME_UNSET } ?: songs.getOrNull(currentIndex)?.durationMs ?: 0,
+            shuffle = c.shuffleModeEnabled,
+            repeatMode = c.repeatMode
+        )
+        ticker?.cancel()
+        if (c.isPlaying) {
+            ticker = scope.launch {
+                while (isActive) {
+                    delay(250)
+                    _state.value = _state.value.copy(positionMs = c.currentPosition.coerceAtLeast(0))
+                }
+            }
+        }
+    }
+
+    /** The queue's indices in the order they play (the shuffle order when shuffled). */
+    private fun playOrder(c: MediaController): List<Int> {
+        val timeline = c.currentTimeline
+        if (timeline.isEmpty) return emptyList()
+        val order = mutableListOf<Int>()
+        var index = timeline.getFirstWindowIndex(c.shuffleModeEnabled)
+        while (index != C.INDEX_UNSET && order.size < timeline.windowCount) {
+            order += index
+            index = timeline.getNextWindowIndex(index, Player.REPEAT_MODE_OFF, c.shuffleModeEnabled)
+        }
+        return order
+    }
+}

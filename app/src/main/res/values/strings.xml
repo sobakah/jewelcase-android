@@ -6,6 +6,25 @@
     <string name="back">Back</string>
     <string name="more_options">More Options</string>
 
+    <!-- Player -->
+    <string name="player_play">Play</string>
+    <string name="player_pause">Pause</string>
+    <string name="player_next">Next</string>
+    <string name="player_previous">Previous</string>
+    <string name="player_shuffle_off">Shuffle: Off</string>
+    <string name="player_shuffle_on">Shuffle: On</string>
+    <string name="player_repeat_off">Repeat: Off</string>
+    <string name="player_repeat_all">Repeat: All</string>
+    <string name="player_repeat_one">Repeat: One</string>
+    <string name="player_close">Close Player</string>
+    <string name="player_now_playing">Now Playing</string>
+    <string name="player_queue">Queue</string>
+    <string name="player_next_up">Next Up</string>
+    <string name="player_clear">Clear</string>
+    <string name="player_reorder">Reorder</string>
+    <string name="album_play">Play</string>
+    <string name="album_shuffle">Shuffle</string>
+
     <!-- Navigation bar -->
     <string name="nav_playlists">Playlists</string>
     <string name="nav_library">Library</string>

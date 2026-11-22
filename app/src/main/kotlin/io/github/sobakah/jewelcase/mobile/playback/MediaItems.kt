@@ -1,0 +1,52 @@
+package io.github.sobakah.jewelcase.mobile.playback
+
+import android.os.Bundle
+import androidx.core.net.toUri
+import androidx.core.os.bundleOf
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
+import io.github.sobakah.jewelcase.mobile.library.db.TrackEntity
+
+/** What the queue keeps of a song in [MediaMetadata.extras]. */
+object Extras {
+    const val COVER_KEY = "coverKey"
+    const val GAIN_TRACK = "gainTrack"
+    const val GAIN_ALBUM = "gainAlbum"
+}
+
+/** A library song as the player plays it (the file through its document URI). */
+fun TrackEntity.toMediaItem(origin: String?): MediaItem {
+    val extras = Bundle().apply {
+        coverKey?.let { putString(Extras.COVER_KEY, it) }
+        gainTrackDb?.let { putDouble(Extras.GAIN_TRACK, it) }
+        gainAlbumDb?.let { putDouble(Extras.GAIN_ALBUM, it) }
+    }
+    val metadata = MediaMetadata.Builder()
+        .setTitle(title ?: relativePath.substringAfterLast('/').substringBeforeLast('.'))
+        .setArtist(artist)
+        .setAlbumTitle(album)
+        .setAlbumArtist(albumArtist)
+        .setTrackNumber(number)
+        .setDiscNumber(disc)
+        .setDurationMs(durationMs)
+        .setIsPlayable(true)
+        .setIsBrowsable(false)
+        .setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC)
+        .setExtras(extras)
+        // A cover.jpg document; embedded pictures come from the file itself.
+        .apply { coverKey?.takeIf { it.startsWith("f:") }?.let { setArtworkUri(it.removePrefix("f:").toUri()) } }
+        .build()
+    return MediaItem.Builder()
+        .setMediaId(MediaIds.track(id, origin))
+        .setUri(documentUri)
+        .setMediaMetadata(metadata)
+        .build()
+}
+
+/** The gains of a queued song, from its extras. */
+fun MediaMetadata.gains(): Pair<Double?, Double?> {
+    val extras = extras ?: bundleOf()
+    val track = if (extras.containsKey(Extras.GAIN_TRACK)) extras.getDouble(Extras.GAIN_TRACK) else null
+    val album = if (extras.containsKey(Extras.GAIN_ALBUM)) extras.getDouble(Extras.GAIN_ALBUM) else null
+    return track to album
+}

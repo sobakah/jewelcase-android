@@ -135,4 +135,28 @@ interface LibraryDao {
         """
     )
     fun songs(): Flow<List<TrackRow>>
+
+    @Query("SELECT * FROM track WHERE id IN (:ids)")
+    suspend fun tracksById(ids: List<Long>): List<TrackEntity>
+
+    @Query("SELECT * FROM queue_entry ORDER BY position")
+    suspend fun queueEntries(): List<QueueEntryEntity>
+
+    @Query("SELECT * FROM queue_state WHERE id = 0")
+    suspend fun queueState(): QueueStateEntity?
+
+    @Query("DELETE FROM queue_entry")
+    suspend fun clearQueue()
+
+    @Insert
+    suspend fun insertQueue(entries: List<QueueEntryEntity>)
+
+    @Transaction
+    suspend fun replaceQueue(entries: List<QueueEntryEntity>) {
+        clearQueue()
+        insertQueue(entries)
+    }
+
+    @Upsert
+    suspend fun saveQueueState(state: QueueStateEntity)
 }

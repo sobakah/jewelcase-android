@@ -21,6 +21,17 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /** The player is connected while the app is visible. */
+    override fun onStart() {
+        super.onStart()
+        (application as JewelcaseApplication).container.player.connect()
+    }
+
+    override fun onStop() {
+        (application as JewelcaseApplication).container.player.disconnect()
+        super.onStop()
+    }
+
     /** singleTask: the Spotify redirect comes back here and closes the Custom Tab above. */
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)

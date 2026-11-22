@@ -1,0 +1,182 @@
+package io.github.sobakah.jewelcase.mobile.ui.player
+
+import androidx.compose.foundation.basicMarquee
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.IconToggleButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberSliderState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.media3.common.Player
+import io.github.sobakah.jewelcase.mobile.R
+import io.github.sobakah.jewelcase.mobile.playback.PlayerConnection
+import io.github.sobakah.jewelcase.mobile.ui.components.formatDuration
+import io.github.sobakah.jewelcase.mobile.ui.covers.Cover
+
+/** The full player (DESIGN.md §7.3): cover, title, seek bar, the controls, the queue. */
+@Composable
+fun FullPlayer(state: PlayerConnection.State, player: PlayerConnection, onClose: () -> Unit) {
+    val song = state.current ?: return
+    var queueOpen by rememberSaveable { mutableStateOf(false) }
+    // While the thumb is dragged, the bar shows where it is, not where the song is.
+    var dragging by remember { mutableStateOf<Float?>(null) }
+
+    Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxSize().testTag("full_player")) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 24.dp)
+        ) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onClose) {
+                    Icon(painterResource(R.drawable.ic_keyboard_arrow_down), stringResource(R.string.player_close))
+                }
+                Text(
+                    stringResource(R.string.player_now_playing),
+                    style = MaterialTheme.typography.labelLarge,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.weight(1f)
+                )
+                Spacer(Modifier.size(48.dp))
+            }
+            Spacer(Modifier.weight(1f))
+            Cover(
+                song.coverKey,
+                RoundedCornerShape(28.dp),
+                Modifier.widthIn(max = 400.dp).fillMaxWidth().aspectRatio(1f)
+            )
+            Spacer(Modifier.weight(1f))
+            Text(
+                song.title,
+                style = MaterialTheme.typography.headlineSmallEmphasized,
+                maxLines = 1,
+                modifier = Modifier.fillMaxWidth().basicMarquee()
+            )
+            Text(
+                listOfNotNull(song.artist, song.album).joinToString(" · "),
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                modifier = Modifier.fillMaxWidth().basicMarquee()
+            )
+            val duration = state.durationMs.coerceAtLeast(1)
+            val fraction = dragging ?: (state.positionMs.toFloat() / duration).coerceIn(0f, 1f)
+            val slider = rememberSliderState()
+            if (dragging == null) slider.value = fraction
+            Slider(
+                state = slider,
+                onValueChange = {
+                    dragging = it
+                    slider.value = it
+                },
+                onValueChangeFinished = {
+                    dragging?.let { player.seekTo((it * duration).toLong()) }
+                    dragging = null
+                },
+                modifier = Modifier.fillMaxWidth().padding(top = 16.dp)
+            )
+            Row(Modifier.fillMaxWidth()) {
+                val shownMs = (fraction * duration).toLong()
+                Text(formatDuration(shownMs), style = MaterialTheme.typography.labelMedium)
+                Spacer(Modifier.weight(1f))
+                Text("−" + formatDuration(state.durationMs - shownMs), style = MaterialTheme.typography.labelMedium)
+            }
+            Controls(state, player)
+            FilledTonalButton(onClick = { queueOpen = true }, modifier = Modifier.padding(vertical = 16.dp)) {
+                Icon(painterResource(R.drawable.ic_queue_music), contentDescription = null)
+                Text(stringResource(R.string.player_queue), modifier = Modifier.padding(start = 8.dp))
+            }
+        }
+    }
+    if (queueOpen) QueueSheet(state, player, onDismiss = { queueOpen = false })
+}
+
+@Composable
+private fun Controls(state: PlayerConnection.State, player: PlayerConnection) {
+    Row(
+        horizontalArrangement = Arrangement.SpaceEvenly,
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
+    ) {
+        IconToggleButton(checked = state.shuffle, onCheckedChange = { player.toggleShuffle() }) {
+            Icon(
+                painterResource(R.drawable.ic_shuffle),
+                stringResource(if (state.shuffle) R.string.player_shuffle_on else R.string.player_shuffle_off)
+            )
+        }
+        IconButton(onClick = { player.previous() }, modifier = Modifier.size(56.dp)) {
+            Icon(painterResource(R.drawable.ic_skip_previous), stringResource(R.string.player_previous))
+        }
+        FilledIconButton(
+            onClick = player::playPause,
+            shapes = IconButtonDefaults.shapes(),
+            modifier = Modifier.size(80.dp)
+        ) {
+            if (state.showsPause) {
+                Icon(painterResource(R.drawable.ic_pause), stringResource(R.string.player_pause), Modifier.size(36.dp))
+            } else {
+                Icon(
+                    painterResource(R.drawable.ic_play_arrow),
+                    stringResource(R.string.player_play),
+                    Modifier.size(36.dp)
+                )
+            }
+        }
+        IconButton(onClick = { player.next() }, modifier = Modifier.size(56.dp)) {
+            Icon(painterResource(R.drawable.ic_skip_next), stringResource(R.string.player_next))
+        }
+        IconToggleButton(checked = state.repeatMode != Player.REPEAT_MODE_OFF, onCheckedChange = {
+            player.cycleRepeat()
+        }) {
+            Icon(
+                painterResource(
+                    if (state.repeatMode ==
+                        Player.REPEAT_MODE_ONE
+                    ) {
+                        R.drawable.ic_repeat_one
+                    } else {
+                        R.drawable.ic_repeat
+                    }
+                ),
+                stringResource(
+                    when (state.repeatMode) {
+                        Player.REPEAT_MODE_ALL -> R.string.player_repeat_all
+                        Player.REPEAT_MODE_ONE -> R.string.player_repeat_one
+                        else -> R.string.player_repeat_off
+                    }
+                )
+            )
+        }
+    }
+    Spacer(Modifier.height(8.dp))
+}

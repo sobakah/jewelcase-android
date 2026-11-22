@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -12,6 +13,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
@@ -36,8 +39,10 @@ import io.github.sobakah.jewelcase.mobile.JewelcaseApplication
 import io.github.sobakah.jewelcase.mobile.R
 import io.github.sobakah.jewelcase.mobile.library.db.AlbumEntity
 import io.github.sobakah.jewelcase.mobile.library.db.TrackRow
+import io.github.sobakah.jewelcase.mobile.playback.MediaIds
 import io.github.sobakah.jewelcase.mobile.ui.components.formatDuration
 import io.github.sobakah.jewelcase.mobile.ui.covers.Cover
+import io.github.sobakah.jewelcase.mobile.ui.player.LocalPlayer
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
@@ -57,6 +62,9 @@ fun AlbumScreen(albumKey: String, open: (LibraryKey) -> Unit, back: () -> Unit) 
     val album by viewModel.album.collectAsStateWithLifecycle()
     val tracks by viewModel.tracks.collectAsStateWithLifecycle()
     val a = album ?: return
+    val player = LocalPlayer.current
+    val ids = tracks.map { it.id }
+    val origin = MediaIds.album(a.key)
     val multiDisc = tracks.map { it.disc }.distinct().size > 1
 
     Column(Modifier.fillMaxSize()) {
@@ -105,9 +113,24 @@ fun AlbumScreen(albumKey: String, open: (LibraryKey) -> Unit, back: () -> Unit) 
                     Text(
                         albumFacts(a),
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(bottom = 16.dp)
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.padding(top = 12.dp, bottom = 16.dp)
+                    ) {
+                        Button(onClick = { player.play(ids, origin = origin) }, enabled = ids.isNotEmpty()) {
+                            Icon(painterResource(R.drawable.ic_play_arrow), contentDescription = null)
+                            Text(stringResource(R.string.album_play), modifier = Modifier.padding(start = 8.dp))
+                        }
+                        FilledTonalButton(
+                            onClick = { player.play(ids, origin = origin, shuffle = true) },
+                            enabled = ids.isNotEmpty()
+                        ) {
+                            Icon(painterResource(R.drawable.ic_shuffle), contentDescription = null)
+                            Text(stringResource(R.string.album_shuffle), modifier = Modifier.padding(start = 8.dp))
+                        }
+                    }
                 }
             }
             var lastDisc: Int? = null
@@ -124,7 +147,12 @@ fun AlbumScreen(albumKey: String, open: (LibraryKey) -> Unit, back: () -> Unit) 
                     }
                 }
                 lastDisc = track.disc
-                item(key = track.id) { AlbumTrack(track, showArtist = track.artist != a.artistCredit) }
+                val index = tracks.indexOf(track)
+                item(key = track.id) {
+                    AlbumTrack(track, showArtist = track.artist != a.artistCredit) {
+                        player.play(ids, start = index, origin = origin)
+                    }
+                }
             }
         }
     }
@@ -142,8 +170,9 @@ private fun albumFacts(album: AlbumEntity): String {
 }
 
 @Composable
-private fun AlbumTrack(track: TrackRow, showArtist: Boolean) {
+private fun AlbumTrack(track: TrackRow, showArtist: Boolean, onClick: () -> Unit) {
     ListItem(
+        modifier = Modifier.clickable(onClick = onClick),
         leadingContent = {
             Text(
                 track.number?.toString() ?: "",

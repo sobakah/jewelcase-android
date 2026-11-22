@@ -93,3 +93,28 @@ data class AlbumArtistEntity(
     val position: Int,
     @ColumnInfo(collate = ColumnInfo.NOCASE) val name: String
 )
+
+/**
+ * One entry of the play queue, kept so it comes back at start (DESIGN.md §4.3). `kind` is
+ * "local" (a library track) or, from phase 3, "spotify".
+ */
+@Entity(tableName = "queue_entry")
+data class QueueEntryEntity(
+    @PrimaryKey val position: Int,
+    val kind: String,
+    val localTrackId: Long?,
+    val spotifyUri: String?,
+    /** Where it was started from: "album:<key>", "songs", … (for automatic ReplayGain). */
+    val origin: String?
+)
+
+/** Where the queue was: one row. */
+@Entity(tableName = "queue_state")
+data class QueueStateEntity(
+    @PrimaryKey val id: Int = 0,
+    val currentIndex: Int,
+    val positionMs: Long,
+    val shuffle: Boolean,
+    /** Media3's repeat mode: 0 off, 1 one, 2 all. */
+    val repeatMode: Int
+)

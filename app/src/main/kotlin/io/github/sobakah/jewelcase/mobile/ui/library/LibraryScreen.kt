@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
@@ -60,6 +61,7 @@ import io.github.sobakah.jewelcase.mobile.library.db.TrackRow
 import io.github.sobakah.jewelcase.mobile.ui.components.EmptyState
 import io.github.sobakah.jewelcase.mobile.ui.components.formatDuration
 import io.github.sobakah.jewelcase.mobile.ui.covers.Cover
+import io.github.sobakah.jewelcase.mobile.ui.player.LocalPlayer
 
 /** The phone's shared Music folder, where the picker opens (DESIGN.md §4.1). */
 private val musicFolderUri = DocumentsContract.buildDocumentUri(
@@ -249,9 +251,12 @@ private fun SongList(songs: List<TrackRow>?) {
         EmptyHint(stringResource(R.string.library_no_songs))
         return
     }
+    val player = LocalPlayer.current
+    val ids = songs.map { it.id }
     LazyColumn(Modifier.fillMaxSize()) {
-        items(songs, key = { it.id }) { song ->
+        itemsIndexed(songs, key = { _, song -> song.id }) { index, song ->
             ListItem(
+                modifier = Modifier.clickable { player.play(ids, start = index, origin = "songs") },
                 supportingContent = {
                     Text(
                         listOfNotNull(song.artist, song.albumTitle).joinToString(" · "),

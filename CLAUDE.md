@@ -8,13 +8,13 @@ decision). Kotlin, Jetpack Compose with Material 3 Expressive, Media3, Room; a R
 (UniFFI) with code copied from Jewelcase for tags, matching and lyrics. User docs:
 [README.md](README.md); the design and its reasons: [DESIGN.md](DESIGN.md).
 
-**State (2026-11-22): phase 0 done; phase 1 is next.** Built: the toolchain, an empty Compose app (theme,
-navigation bar, empty states) and the tag spike (Rust `read_tags` through UniFFI; the Library
-tab scans a chosen folder and shows counts and times) and the login spike (the Playlists tab:
-client ID, PKCE login in a Custom Tab, the account's name) and the App Remote spike (under
-the login: a list of Spotify songs handed over song by song, `EndDetector`), all tried on the
-phone. DESIGN.md §9 and §6.1 have the results. DESIGN.md §9 has the
-results so far.
+**State (2026-11-22): phase 0 done; phase 1 built and tried on the emulator, not yet on the
+phone.** Phase 0: the toolchain, and three spikes tried on the phone: tags through UniFFI, the
+PKCE login and App Remote (on the Playlists tab: the login, then a list of Spotify songs handed
+over song by song, `EndDetector`). Phase 1: the library (kept folder, incremental scan into
+Room, Jewelcase's album grouping in Rust), its screens, and the player (Media3 service, mini
+and full player, queue sheet, ReplayGain, queue restore). DESIGN.md §9 has what's built and
+what's open.
 
 Jewelcase's repository (`../jewelcase`) is the reference for behaviour: `CONCEPT.md` §5
 (lyrics), §9.5–9.7 (Spotify playlists, matching, Soloist hand-over), and the code named in
@@ -122,14 +122,18 @@ Terms used in all seven:
 
 ```
 app/        the Android app (Kotlin, src/main/kotlin/io/github/sobakah/jewelcase/mobile/):
-            ui/ (theme/, components/, library/, playlists/), library/ (MusicFolder: the SAF
-            walk and read_tags), spotify/ (login, App Remote spike, EndDetector), settings/
-            (DataStore); planned: playback/, matching/, lyrics/;
+            ui/ (theme/, components/, covers/ (Coil fetcher), library/ (Navigation 3: home,
+            album, artist), player/ (mini, full, queue sheet), playlists/ (the spikes)),
+            library/ (MusicFolder: the SAF walk; Scanner; Library: folder and scans; db/: Room),
+            playback/ (PlaybackService, PlayerConnection, ReplayGain, MediaIds), spotify/
+            (login, App Remote spike, EndDetector), settings/ (DataStore); planned: matching/,
+            lyrics/; app/schemas/: Room's exported schemas (never edit a migration);
             app/libs/ holds the Spotify App Remote .aar (not on Maven; README.md there)
             build.gradle.kts also builds the Rust part: cargoNdk<Variant> (.so files) and
             uniffiBindings (Kotlin), both into app/build/generated/, nothing committed
-rust/       jewelcase-mobile-core: so far tags (lofty, copied tags.rs and flac.rs); planned:
-            matching, lyrics. lib.rs is the UniFFI front; UPSTREAM.md names the Jewelcase commit
+rust/       jewelcase-mobile-core: src/library/ mirrors Jewelcase's core/src/library/
+            (tags.rs, flac.rs, grouping.rs, titles.rs, copied); planned: matching, lyrics.
+            lib.rs is the UniFFI front (read_tags, read_cover, group_albums, album_folder); UPSTREAM.md names the Jewelcase commit
             each copied file came from and the differences. tests/data: generated media
 docs/       research notes
 tools/      env.sh and env.fish: the build environment (rustup's toolchain, SDK, Java 25);
@@ -257,6 +261,18 @@ release.
   authorization is required") and shows no consent screen when the Android package or its
   SHA-1 is missing or wrong; the dashboard didn't save the package entry at first. Check there
   before suspecting the code. The App Remote SDK (0.8.0, `app/libs/`) is from 2023, unmaintained.
+- **ktlint (android_studio style) removes trailing commas** and reformats long calls: after
+  `ktlintFormat`, re-read a file before editing it by exact text.
+- **`connectedDebugAndroidTest` uninstalls the app** when it ends: the emulator's folder
+  choice and database are gone afterwards (choose the folder again).
+- **The phone may be connected too**: give every adb and Gradle device command a serial
+  (`adb -s emulator-5554`, `ANDROID_SERIAL=emulator-5554`), or it may run on the phone.
+- kotlinx-serialization-core is named in the catalogue: the libraries bring 1.7.3, and
+  room-testing (the migration test) fails with `AbstractMethodError` below 1.8.1.
+- JVM unit tests call the Rust library built for the host through JNA's jar
+  (`jna.library.path` is set by the build); the UniFFI records have no default arguments.
+- Check Gradle's exit status before committing, not filtered output (a commit once went in
+  over a failed instrumented test).
 - R128 gain tags are ignored when ReplayGain tags exist (some of the owner's cyanrip rips have
   R128 tags 10 dB too high). Some M4A files stop decoding partway on the desktop too: check the
   file before calling it a bug here.
