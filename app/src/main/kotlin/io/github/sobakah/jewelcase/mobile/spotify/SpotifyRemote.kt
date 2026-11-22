@@ -90,7 +90,16 @@ class SpotifyRemote(private val context: Context, private val clientId: () -> St
                     remote = appRemote
                     Log.i(TAG, "connected after ${SystemClock.elapsedRealtime() - asked} ms")
                     appRemote.playerApi.subscribeToPlayerState()
-                        .setEventCallback { state -> onMain { onState(state.toDetectorState()) } }
+                        .setEventCallback { state ->
+                            val s = state.toDetectorState()
+                            // Every state, for telling what Spotify reported (tag JcAppRemote).
+                            Log.d(
+                                TAG,
+                                "state: ${s.uri ?: "no song"} ${s.positionMs / 1000.0}/${s.durationMs / 1000.0} s" +
+                                    "${if (s.paused) " paused" else ""} speed ${s.speed}"
+                            )
+                            onMain { onState(s) }
+                        }
                         .setErrorCallback { Log.w(TAG, "subscription: ${it.message}") }
                     val queued = waiting.toList()
                     waiting.clear()

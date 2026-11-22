@@ -60,6 +60,8 @@ class MixedQueue<T>(
     private val durationOf: (T) -> Long,
     private val clock: () -> Long,
     private val random: Random = Random.Default,
+    /** Runs a block on the queue's thread after a delay (a Handler in the app). */
+    private val schedule: (Long, () -> Unit) -> Unit = { _, _ -> },
     private val log: (String) -> Unit = {}
 ) {
     class Entry<T>(val uid: Long, val item: T)
@@ -465,19 +467,14 @@ class MixedQueue<T>(
                 advanceAfterEnd("Spotify song ended: ${verdict.how}")
             }
 
-            is EndDetector.Verdict.UserChoice -> {
-                log(
-                    "Spotify plays ${verdict.movedTo ?: "nothing"} with ${verdict.leftMs ?: "?"} ms of ours left: letting go"
-                )
-                heldPositionMs = positionMs()
-                stream = Stream.None
-                lastState = null
-                letGo = true
-                playWhenReady = false
-                changed()
-            }
+            is EndDetector.Verdict.UserChoice -> letGoFor(verdict)
 
             EndDetector.Verdict.Nothing -> {
+                if (detector.deciding) {
+                    // A moment without a song: another device, or a skip. Not mirrored meanwhile.
+                    schedule(detector.settleMs) { settleSpotify() }
+                    return
+                }
                 if (stream != Stream.Playing || state.uri != ours) return
                 lastState = state
                 // Paused or resumed in the Spotify app, its notification, or by a call; our
@@ -493,6 +490,22 @@ class MixedQueue<T>(
                 changed()
             }
         }
+    }
+
+    /** A while after a moment without a song: ours didn't come back, so the user skipped it in Spotify. */
+    private fun settleSpotify() {
+        if (stream != Stream.Playing) return
+        (detector.settle(clock()) as? EndDetector.Verdict.UserChoice)?.let(::letGoFor)
+    }
+
+    private fun letGoFor(verdict: EndDetector.Verdict.UserChoice) {
+        log("Spotify plays ${verdict.movedTo ?: "nothing"} with ${verdict.leftMs ?: "?"} ms of ours left: letting go")
+        heldPositionMs = positionMs()
+        stream = Stream.None
+        lastState = null
+        letGo = true
+        playWhenReady = false
+        changed()
     }
 
     /** App Remote couldn't connect or play: shown as the player's error; Play tries again. */

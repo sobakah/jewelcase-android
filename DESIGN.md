@@ -478,7 +478,12 @@ to play, holds commands until then, passes every state to `EndDetector` through 
   state is mirrored into the queue, except within 1.5 s of our own command (its echo).
 - **The user's choice in Spotify** (another song with more than 15 s of ours left): the queue
   lets go, pauses at that position and the player shows *Playing in Spotify*; Play starts ours
-  again there.
+  again there. **Moving Spotify to another device** (the phone, 2026-11-22) reports no song for
+  a moment, then ours at 0:00 paused, then ours where it was within a tenth of a second; a skip
+  in Spotify starts the same way and then reports nothing more. So a moment without a song
+  with more than 15 s left waits up to 2 s (`EndDetector.settle`): ours back where it was is a
+  move and the queue keeps following; another song, or nothing, is the user's choice. Every
+  App Remote state is logged (`JcAppRemote`, debug).
 - **Errors** (no Spotify app, not logged in, App Remote refused, connection lost) stop the
   queue with the reason in the player; Play tries again; Next goes on to the next song.
 - **Spotify Connect** *(the owner's choice, 2026-11-22: ask once, show it)*: App Remote can't

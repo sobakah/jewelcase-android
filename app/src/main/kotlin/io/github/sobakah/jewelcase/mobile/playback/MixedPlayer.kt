@@ -1,5 +1,6 @@
 package io.github.sobakah.jewelcase.mobile.playback
 
+import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import androidx.annotation.OptIn
@@ -92,6 +93,7 @@ class MixedPlayer(private val exo: ExoPlayer, spotify: SpotifySide, log: (String
         streamUri = { MediaIds.streamUri(it.mediaId) },
         durationOf = { it.mediaMetadata.durationMs ?: 0 },
         clock = SystemClock::elapsedRealtime,
+        schedule = { delayMs, block -> Handler(Looper.getMainLooper()).postDelayed(block, delayMs) },
         log = log
     )
 

@@ -61,13 +61,23 @@ class MixedQueueTest {
     }
 
     private var spotifyStarts = 0
+
+    /** Blocks the queue scheduled, with when they're due. */
+    private val scheduled = mutableListOf<Pair<Long, () -> Unit>>()
+
+    private fun runDue() {
+        val due = scheduled.filter { it.first <= now }
+        scheduled.removeAll(due)
+        due.forEach { it.second() }
+    }
     private val queue = MixedQueue(
         local,
         spotify,
         streamUri = { it.takeIf { s -> s.startsWith("spotify:") } },
         durationOf = { DURATION },
         clock = { now },
-        random = Random(7)
+        random = Random(7),
+        schedule = { delay, block -> scheduled += (now + delay) to block }
     ).apply { onSpotifyStarted = { spotifyStarts++ } }
 
     private fun state(uri: String?, positionMs: Long, paused: Boolean = false, speed: Float = 1f) =
@@ -153,6 +163,50 @@ class MixedQueueTest {
         now += 200
         queue.spotifyState(state("spotify:track:x", 0))
         assertEquals("spotify seek 51000", calls.last())
+    }
+
+    @Test
+    fun movingSpotifyToAnotherDeviceKeepsFollowingIt() {
+        // The phone, 2026-11-22: moved to the computer, Spotify reported no song for a moment.
+        start("spotify:track:x", "a")
+        now += 200
+        queue.spotifyState(state("spotify:track:x", 0))
+        now += 37_000
+        queue.spotifyState(state("spotify:track:x", 37_000))
+        now += 100
+        queue.spotifyState(state(null, 0, speed = 0f))
+        now += 60
+        queue.spotifyState(state("spotify:track:x", 0, paused = true))
+        now += 110
+        queue.spotifyState(state("spotify:track:x", 37_160))
+        now += 5_000
+        runDue()
+        assertFalse(queue.letGo)
+        assertTrue(queue.playWhenReady)
+        assertEquals(42_160, queue.positionMs())
+        // The song still ends into the queue's next one.
+        now += DURATION - 1_000 - 42_160
+        queue.spotifyState(state("spotify:track:x", DURATION - 1_000, speed = 0f))
+        assertEquals(1, queue.index)
+    }
+
+    @Test
+    fun skippingInSpotifyLetsGoOnceNothingElseCame() {
+        start("spotify:track:x", "a")
+        now += 200
+        queue.spotifyState(state("spotify:track:x", 0))
+        now += 30_000
+        queue.spotifyState(state(null, 0, speed = 0f))
+        queue.spotifyState(state("spotify:track:x", 0, paused = true))
+        // Not mirrored while deciding: no pause yet.
+        assertTrue(queue.playWhenReady)
+        now += 1_000
+        runDue()
+        assertFalse(queue.letGo)
+        now += 1_000
+        runDue()
+        assertTrue(queue.letGo)
+        assertFalse(queue.playWhenReady)
     }
 
     @Test

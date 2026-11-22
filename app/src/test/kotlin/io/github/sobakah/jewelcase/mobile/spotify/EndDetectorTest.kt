@@ -62,12 +62,31 @@ class EndDetectorTest {
     }
 
     @Test
-    fun aSkipMidSongIsTheUsersChoice() {
+    fun aSkipMidSongIsTheUsersChoiceOnceNothingElseCame() {
         val detector = started()
         detector.observe(ours(5_000, 3_974))
-        val verdict = detector.observe(none(5_100))
-        assertTrue(verdict.toString(), verdict is Verdict.UserChoice && verdict.leftMs!! > 160_000)
+        // No song, then ours paused at its start: a skip, or a move to another device beginning.
+        assertEquals(Verdict.Nothing, detector.observe(none(5_100)))
         assertEquals(Verdict.Nothing, detector.observe(ours(5_200, 0, paused = true)))
+        assertTrue(detector.deciding)
+        assertEquals(Verdict.Nothing, detector.settle(6_000))
+        val verdict = detector.settle(5_100 + detector.settleMs)
+        assertTrue(verdict.toString(), verdict is Verdict.UserChoice && verdict.leftMs!! > 160_000)
+    }
+
+    @Test
+    fun aMoveToAnotherDeviceIsNoChoice() {
+        // The phone, 2026-11-22: playback moved to the computer while paused at 37.3 s.
+        val detector = started()
+        detector.observe(ours(40_000, 37_326, paused = true))
+        assertEquals(Verdict.Nothing, detector.observe(none(49_000)))
+        assertEquals(Verdict.Nothing, detector.observe(ours(49_060, 0, paused = true)))
+        assertEquals(Verdict.Nothing, detector.observe(ours(49_170, 37_326, paused = true)))
+        assertEquals(false, detector.deciding)
+        assertEquals(Verdict.Nothing, detector.settle(60_000))
+        // Still ours: another song later is a choice as before.
+        val verdict = detector.observe(State(next, 0, 200_000, paused = false, speed = 1f, atMs = 70_000))
+        assertTrue(verdict.toString(), verdict is Verdict.UserChoice)
     }
 
     @Test

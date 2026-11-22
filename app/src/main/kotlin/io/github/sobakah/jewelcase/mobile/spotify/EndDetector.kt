@@ -14,7 +14,9 @@ class EndDetector(
     /** Speed 0 this close to the end counts as the end. */
     private val stallWindowMs: Long = 2_000,
     /** Another song (or none) with at most this much of ours left: ours ended. More: the user's choice. */
-    private val choiceThresholdMs: Long = 15_000
+    private val choiceThresholdMs: Long = 15_000,
+    /** How long a moment without a song may last before it counts as a skip ([settle]). */
+    val settleMs: Long = 2_000
 ) {
     data class State(
         val uri: String?,
@@ -43,12 +45,26 @@ class EndDetector(
     private var last: State? = null
     private var weDidntPause = true
 
+    /**
+     * A moment without a song while much of ours was left, and what was left then. Moving
+     * Spotify to another device looks like that, and so does a skip: no song, then ours paused
+     * at 0. On a move, ours comes back where it was within a tenth of a second (the phone,
+     * 2026-11-22); after a skip nothing more comes, so [settle] decides after [settleMs].
+     */
+    private var gapSince: Long? = null
+    private var gapLeft: Long? = null
+
+    /** Waiting to tell a move to another device from a skip; [settle] is due [settleMs] after the gap. */
+    val deciding: Boolean get() = gapSince != null
+
     /** We asked Spotify to play [uri] (or it plays it from its queue). */
     fun expect(uri: String, alreadyPlaying: Boolean = false) {
         expected = uri
         waitingForStart = !alreadyPlaying
         last = null
         weDidntPause = true
+        gapSince = null
+        gapLeft = null
     }
 
     /** Stop watching (the list ended, or we let go). */
@@ -56,6 +72,8 @@ class EndDetector(
         expected = null
         waitingForStart = false
         last = null
+        gapSince = null
+        gapLeft = null
     }
 
     fun wePaused() {
@@ -77,6 +95,28 @@ class EndDetector(
             }
             return Verdict.Nothing
         }
+        if (gapSince != null) {
+            when {
+                state.uri == null -> return Verdict.Nothing
+
+                // Ours at its start, paused: a skip, or the first state of a move. Wait.
+                state.uri == ours && state.paused && state.positionMs <= 1_000 -> return Verdict.Nothing
+
+                // Ours back where it was: Spotify moved to another device (or back).
+                state.uri == ours -> {
+                    gapSince = null
+                    gapLeft = null
+                    last = state
+                    return Verdict.Nothing
+                }
+
+                else -> {
+                    val left = gapLeft
+                    forget()
+                    return Verdict.UserChoice(left, movedTo = state.uri)
+                }
+            }
+        }
         if (state.uri == ours) {
             val toEnd = state.durationMs - state.positionMs
             val verdict = when {
@@ -96,6 +136,11 @@ class EndDetector(
         }
         // Another song, or none: did ours end, or did the user choose?
         val left = remaining(state.atMs)
+        if (state.uri == null && left != null && left > choiceThresholdMs) {
+            gapSince = state.atMs
+            gapLeft = left
+            return Verdict.Nothing
+        }
         forget()
         return if (left != null && left <= choiceThresholdMs) {
             Verdict.Ended(
@@ -109,6 +154,18 @@ class EndDetector(
         } else {
             Verdict.UserChoice(left, movedTo = state.uri)
         }
+    }
+
+    /**
+     * [settleMs] after a moment without a song: if ours didn't come back where it was, the
+     * user skipped it in Spotify, their choice.
+     */
+    fun settle(nowMs: Long): Verdict {
+        val since = gapSince ?: return Verdict.Nothing
+        if (nowMs - since < settleMs) return Verdict.Nothing
+        val left = gapLeft
+        forget()
+        return Verdict.UserChoice(left, movedTo = null)
     }
 
     /** What was left of ours at [atMs], counted on from the last state if it played. */
