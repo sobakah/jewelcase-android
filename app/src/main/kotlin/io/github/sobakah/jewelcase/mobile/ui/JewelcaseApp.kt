@@ -79,7 +79,7 @@ private const val BACK_PULL = 0.2f
 private const val FADE_START = 0.15f
 private const val FADE_LENGTH = 0.5f
 
-/** The navigation bar's destinations (DESIGN.md §7.2); the first is where the app starts (the owner's choice: Library). */
+/** The navigation bar's destinations (DESIGN.md §7.2), in the bar's order. */
 enum class Destination(
     @StringRes val label: Int,
     @DrawableRes val icon: Int,
@@ -87,19 +87,19 @@ enum class Destination(
     @StringRes val emptyTitle: Int,
     @StringRes val emptyBody: Int
 ) {
-    Library(
-        R.string.nav_library,
-        R.drawable.ic_library_music,
-        R.drawable.ic_library_music_filled,
-        R.string.library_empty_title,
-        R.string.library_empty_body
-    ),
     Playlists(
         R.string.nav_playlists,
         R.drawable.ic_queue_music,
         R.drawable.ic_queue_music,
         R.string.playlists_empty_title,
         R.string.playlists_empty_body
+    ),
+    Library(
+        R.string.nav_library,
+        R.drawable.ic_library_music,
+        R.drawable.ic_library_music_filled,
+        R.string.library_empty_title,
+        R.string.library_empty_body
     ),
     Search(
         R.string.nav_search,
@@ -116,7 +116,8 @@ fun JewelcaseApp() {
     val container = (context.applicationContext as JewelcaseApplication).container
     val player = container.player
     val playerState by player.state.collectAsStateWithLifecycle()
-    var current by rememberSaveable { mutableStateOf(Destination.entries.first()) }
+    // The app opens on the Library, in the middle of the bar (the owner's choice, 2026-11-23).
+    var current by rememberSaveable { mutableStateOf(Destination.Library) }
     var playerOpen by rememberSaveable { mutableStateOf(false) }
     // Kept across restarts (Jewelcase's lyrics-pane-open).
     val lyricsOpen by container.settings.lyricsOpen.collectAsStateWithLifecycle(false)
