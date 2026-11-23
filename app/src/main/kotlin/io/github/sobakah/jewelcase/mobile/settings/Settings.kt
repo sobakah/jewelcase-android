@@ -238,6 +238,13 @@ class Settings(private val context: Context) {
         context.dataStore.edit { it[PLAYLISTS_SORT] = sort.key }
     }
 
+    /** Albums as a list instead of the cover grid (the owner's wish, as Artists). */
+    val albumsAsList: Flow<Boolean> = context.dataStore.data.map { it[ALBUMS_AS_LIST] ?: false }
+
+    suspend fun setAlbumsAsList(on: Boolean) {
+        context.dataStore.edit { it[ALBUMS_AS_LIST] = on }
+    }
+
     /** Others' playlists, folded at the end of the Playlists tab (Jewelcase's `show-followed-playlists`: closed). */
     val showFollowedPlaylists: Flow<Boolean> = context.dataStore.data.map { it[SHOW_FOLLOWED_PLAYLISTS] ?: false }
 
@@ -247,6 +254,7 @@ class Settings(private val context: Context) {
 
     private companion object {
         val ALBUM_SORT = stringPreferencesKey("album_sort")
+        val ALBUMS_AS_LIST = booleanPreferencesKey("albums_as_list")
         val ARTIST_SORT = stringPreferencesKey("artist_sort")
         val PLAYLISTS_SORT = stringPreferencesKey("playlists_sort")
         val SHOW_FOLLOWED_PLAYLISTS = booleanPreferencesKey("show_followed_playlists")

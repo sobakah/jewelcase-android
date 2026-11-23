@@ -9,6 +9,8 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
 ### Added
 
 - The app opens on the **Library** tab.
+- **Albums as a list** (a button in the Library's bar), and a **search in Albums and Artists**
+  that looks only in that tab.
 - **The mini player grows into the full player** as you drag it up, and the full player
   shrinks back as you flick it down or use the back gesture.
 - The play button changes shape: a circle while paused, a slowly turning scalloped shape while

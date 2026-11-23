@@ -222,6 +222,13 @@
     <string name="library_artists">Artists</string>
     <string name="library_no_albums">No albums in the music folder.</string>
     <string name="library_no_artists">No album artists in the music folder.</string>
+    <!-- The Library's own search: Albums or Artists only. -->
+    <string name="library_search_albums">Search Albums</string>
+    <string name="library_search_artists">Search Artists</string>
+    <string name="library_search_close">Close Search</string>
+    <string name="library_no_matches">Nothing matches.</string>
+    <string name="library_show_list">Show as List</string>
+    <string name="library_show_grid">Show as Grid</string>
     <plurals name="library_album_count">
         <item quantity="one">%d album</item>
         <item quantity="other">%d albums</item>

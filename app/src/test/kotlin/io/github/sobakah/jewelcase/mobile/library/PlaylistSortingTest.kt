@@ -53,4 +53,12 @@ class PlaylistSortingTest {
         assertFalse(matchesPlaylistSearch(rows[3], "exo poem"))
         assertTrue(matchesPlaylistSearch(rows[1], ""))
     }
+
+    @Test
+    fun theLibrarysSearchNeedsEveryWordSomewhere() {
+        assertEquals(true, matchesWords("dawn north", listOf("Dawn Chorus", "Northern Lights")))
+        assertEquals(false, matchesWords("dawn quiet", listOf("Dawn Chorus", "Northern Lights")))
+        assertEquals(true, matchesWords("  ", listOf("anything")))
+        assertEquals(true, matchesWords("ive", listOf(null, "I've IVE")))
+    }
 }

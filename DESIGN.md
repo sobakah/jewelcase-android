@@ -695,6 +695,13 @@ Settings is reached from the account avatar in the top app bar.
 *(2026-11-23, the owner's choice:)* the app opens on the Library, which stays in the middle of
 the bar.
 
+*As built (2026-11-23, the owner's wish):* Albums can be a **list** (a toggle in the bar, kept
+in the settings: a small cover, title, artist and year, Spotify's saved albums too) as well
+as the cover grid, and the Library has **its own search**: the bar's search button turns the
+title into a field that filters the tab shown (Albums by title and artist, Artists by name,
+Spotify's shelves too; every word somewhere, case aside, as the playlist's search); Back or
+switching the tab closes it.
+
 *As built (phase 2):* the Playlists tab and the Library share one page navigation (`ui/PageNav`,
 the same slide and predictive back; each tab its own back stack), so *Show Album* from a
 playlist opens the album inside the Playlists tab. Settings is reached from the account

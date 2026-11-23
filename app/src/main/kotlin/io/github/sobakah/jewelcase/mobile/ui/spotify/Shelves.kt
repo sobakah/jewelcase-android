@@ -25,6 +25,7 @@ import io.github.sobakah.jewelcase.mobile.R
 import io.github.sobakah.jewelcase.mobile.library.db.SpotifyAlbumEntity
 import io.github.sobakah.jewelcase.mobile.library.db.SpotifyArtistEntity
 import io.github.sobakah.jewelcase.mobile.ui.PageKey
+import io.github.sobakah.jewelcase.mobile.ui.library.AlbumRow
 import io.github.sobakah.jewelcase.mobile.ui.library.AlbumTile
 import io.github.sobakah.jewelcase.mobile.ui.library.ArtistItem
 
@@ -57,7 +58,9 @@ fun LazyGridScope.savedAlbumsShelf(
     albums: List<SpotifyAlbumEntity>,
     expanded: Boolean,
     onToggle: () -> Unit,
-    open: (PageKey) -> Unit
+    open: (PageKey) -> Unit,
+    /** As rows, when the library's albums are a list. */
+    asList: Boolean = false
 ) {
     if (albums.isEmpty()) return
     item(key = "saved-header", span = { GridItemSpan(maxLineSpan) }) {
@@ -65,8 +68,11 @@ fun LazyGridScope.savedAlbumsShelf(
     }
     if (!expanded) return
     items(albums, key = { "spotify:${it.id}" }) { album ->
-        AlbumTile(null, album.imageUrl, album.name, album.artists.joinToString(", ")) {
-            open(PageKey.SpotifyAlbumPage(album.id))
+        val onClick = { open(PageKey.SpotifyAlbumPage(album.id)) }
+        if (asList) {
+            AlbumRow(null, album.imageUrl, album.name, album.artists.joinToString(", "), onClick)
+        } else {
+            AlbumTile(null, album.imageUrl, album.name, album.artists.joinToString(", "), onClick)
         }
     }
 }

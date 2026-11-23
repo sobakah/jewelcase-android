@@ -51,6 +51,14 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         artists.sortedArtists(sort) { ArtistSortKey(it.sortName, it.added) }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
+    /** Albums as a list instead of the cover grid (kept in the settings). */
+    val albumsAsList: StateFlow<Boolean> =
+        settings.albumsAsList.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    fun setAlbumsAsList(on: Boolean) {
+        viewModelScope.launch { settings.setAlbumsAsList(on) }
+    }
+
     fun setAlbumSort(sort: AlbumSort) {
         viewModelScope.launch { settings.setAlbumSort(sort) }
     }

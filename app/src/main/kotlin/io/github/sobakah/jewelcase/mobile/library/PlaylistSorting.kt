@@ -56,12 +56,18 @@ fun sortedPlaylistSongs(rows: List<PlaylistItemRow>, sort: PlaylistSongSort): Li
  * Whether a song matches a playlist's search (Jewelcase's): every word of [query] in its
  * title, artists or album, the file's or Spotify's, case aside.
  */
-fun matchesPlaylistSearch(row: PlaylistItemRow, query: String): Boolean {
+fun matchesPlaylistSearch(row: PlaylistItemRow, query: String): Boolean = matchesWords(
+    query,
+    listOf(row.trackTitle, row.trackArtist, row.trackAlbum, row.title, row.album) + row.artists
+)
+
+/**
+ * Whether every word of [query] is somewhere in [texts], case aside: the playlist's search and
+ * the Library's (Albums by title and artist, Artists by name).
+ */
+fun matchesWords(query: String, texts: List<String?>): Boolean {
     val words = query.lowercase().split(' ', '\t').filter { it.isNotEmpty() }
     if (words.isEmpty()) return true
-    val text = listOfNotNull(row.trackTitle, row.trackArtist, row.trackAlbum, row.title, row.album)
-        .plus(row.artists)
-        .joinToString("\n")
-        .lowercase()
+    val text = texts.filterNotNull().joinToString("\n").lowercase()
     return words.all { it in text }
 }
