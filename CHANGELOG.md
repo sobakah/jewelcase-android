@@ -8,6 +8,10 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
 
 ### Added
 
+- **Syncing with the desktop without going into Settings**: *Sync With the Desktop* in the
+  Library's menu; opening the app syncs at once when the desktop wrote since, and so does
+  unplugging the phone while the app runs.
+
 - **Change your Spotify playlists** (your own and collaborative ones), as on the desktop: add
   songs (also from your files, found on Spotify), remove them, change the order, rename the
   playlist. Changes wait when there's no connection. Settings asks to *Connect Again* once.

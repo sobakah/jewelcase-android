@@ -87,6 +87,22 @@ class SafSyncFolder(private val resolver: ContentResolver, private val tree: Uri
 
     private fun docUri(id: String) = DocumentsContract.buildDocumentUriUsingTree(tree, id)
 
+    override suspend fun dates(): Map<String, Long> = withContext(Dispatchers.IO) {
+        val uri = DocumentsContract.buildChildDocumentsUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
+        val columns = arrayOf(
+            DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+            DocumentsContract.Document.COLUMN_LAST_MODIFIED
+        )
+        val dates = mutableMapOf<String, Long>()
+        resolver.query(uri, columns, null, null, null)?.use { c ->
+            while (c.moveToNext()) {
+                val name = c.getString(0) ?: continue
+                if (name.startsWith(SyncFile.PREFIX) && name.endsWith(SyncFile.SUFFIX)) dates[name] = c.getLong(1)
+            }
+        } ?: throw IOException("The sync folder can't be read")
+        dates
+    }
+
     override suspend fun files(): Map<String, String> = withContext(Dispatchers.IO) {
         children()
             .filter { it.name.startsWith(SyncFile.PREFIX) && it.name.endsWith(SyncFile.SUFFIX) }

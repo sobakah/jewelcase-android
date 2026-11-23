@@ -1283,7 +1283,12 @@ is the format. Settings → *Sync With the Desktop*: a folder (the system's fold
 with its permission); this phone writes `jewelcase-sync-<device>.json` there and reads every
 other one, when it comes to the foreground (at most every five minutes), when it's left, and
 on *Sync Now* (`SyncController`, `DesktopSync`, `SafSyncFolder`: a temporary file renamed into
-place). Merged: song choices and lyrics by the latest time per Spotify song (a forgotten choice
+place). *Later (the owner, 2026-11-23: going into Settings to sync was too much):* the
+Library's ⋮ has *Sync With the Desktop* (a toast says how it went); coming to the foreground
+syncs at once when another device's file changed since the last sync (the folder's dates, one
+query, against those the last sync saw, kept in DataStore; `othersChanged`); and unplugging the
+phone (`ACTION_POWER_DISCONNECTED`, while the app runs) does the same 3 s later, so after the
+desktop's sync over USB nothing is left to do on the phone. Merged: song choices and lyrics by the latest time per Spotify song (a forgotten choice
 syncs too), MusicBrainz ISRCs by release, plays by id (only this phone's are written; *Delete
 Statistics* remembers the others' ids), local playlists by UUID (the latest change wins whole;
 deletions are kept so they hold), and the desktop's lyrembed aliases, which now reach the

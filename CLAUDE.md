@@ -363,8 +363,9 @@ Its launcher name is *Jewelcase*; debug builds are *Jewelcase Dev* with a badge 
 
 - The owner's plan of 2026-11-23 is built. Tried on the phone (the owner, 2026-11-23): the
   twelve notes on 2d2f103, the desktop sync (over USB with the phone's Music folder) and the
-  statistics (the desktop's plays arrived, the phone's own are logged). Not reported on yet:
-  local playlists, crossfade (heard), TalkBack speaking (DESIGN.md §7.5).
+  statistics (the desktop's plays arrived, the phone's own are logged); then local playlists
+  and their sync, and crossfade between local songs (all fine). TalkBack isn't a priority (the
+  owner, 2026-11-23: no accessibility needs, no public release planned); not tried speaking.
 - Next: the first release (signed, R8; DESIGN.md §10, Releasing above), in another session
   with the owner.
 - **The copied Rust code stays copied for now** (the owner, 2026-11-23): no shared crate

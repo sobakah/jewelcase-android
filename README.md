@@ -62,8 +62,10 @@ To sync with the desktop Jewelcase, choose a folder in Settings → *Sync With t
 Each side writes its own sync file there and reads the other's: your choices of which file
 plays a Spotify song, MusicBrainz's ISRCs, LRCLIB's lyrics, the listening statistics and your
 playlists end up the same on both, and the desktop's artist aliases make more matches sure.
-The phone syncs when you open and leave the app, and with *Sync Now*. Nothing goes anywhere
-else.
+The phone syncs when you leave the app, when you open it (at once if the desktop wrote since,
+else at most every five minutes), when you unplug the phone while the app runs (so after the
+desktop's sync over USB, unplugging is all it takes), and with *Sync With the Desktop* in the
+Library's ⋮ menu or *Sync Now* in Settings. Nothing goes anywhere else.
 
 The simplest folder is the phone's own Music, Download or Documents folder, and it needs no
 other app: when you connect the phone to the computer over USB (*File Transfer*), Jewelcase

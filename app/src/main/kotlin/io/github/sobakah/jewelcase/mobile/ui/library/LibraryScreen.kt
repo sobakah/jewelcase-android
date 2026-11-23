@@ -2,6 +2,7 @@ package io.github.sobakah.jewelcase.mobile.ui.library
 
 import android.os.Environment
 import android.provider.DocumentsContract
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -58,6 +59,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -81,6 +83,7 @@ import io.github.sobakah.jewelcase.mobile.library.db.AlbumEntity
 import io.github.sobakah.jewelcase.mobile.library.db.ArtistRow
 import io.github.sobakah.jewelcase.mobile.library.db.TrackRow
 import io.github.sobakah.jewelcase.mobile.library.matchesWords
+import io.github.sobakah.jewelcase.mobile.sync.SyncController
 import io.github.sobakah.jewelcase.mobile.ui.PageKey
 import io.github.sobakah.jewelcase.mobile.ui.components.EmptyState
 import io.github.sobakah.jewelcase.mobile.ui.components.SortMenu
@@ -102,6 +105,11 @@ val CoverShape = RoundedCornerShape(16.dp)
 /** The Library tab's home: Albums or Artists (DESIGN.md §7.2). */
 @Composable
 fun LibraryScreen(open: (PageKey) -> Unit, openSettings: () -> Unit, viewModel: LibraryViewModel = viewModel()) {
+    val desktopSync = (LocalContext.current.applicationContext as JewelcaseApplication).container.desktopSync
+    val syncFolder by (LocalContext.current.applicationContext as JewelcaseApplication).container.settings.syncFolder
+        .collectAsStateWithLifecycle(null)
+    val context = LocalContext.current
+    val resources = LocalResources.current
     val state by viewModel.state.collectAsStateWithLifecycle()
     val chooseFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) viewModel.folderChosen(uri)
@@ -148,7 +156,12 @@ fun LibraryScreen(open: (PageKey) -> Unit, openSettings: () -> Unit, viewModel: 
             ),
             onRescan = viewModel::rescan,
             onSettings = openSettings,
-            onStatistics = { open(PageKey.StatisticsPage) }
+            onStatistics = { open(PageKey.StatisticsPage) },
+            onSync = {
+                desktopSync.syncNow { state ->
+                    Toast.makeText(context, syncSaid(resources, state), Toast.LENGTH_SHORT).show()
+                }
+            }.takeIf { syncFolder != null }
         ) {
             if (view == 0) {
                 IconButton(onClick = { viewModel.setAlbumsAsList(!asList) }) {
@@ -242,6 +255,8 @@ private fun LibraryTopBar(
     onRescan: () -> Unit,
     onSettings: () -> Unit,
     onStatistics: () -> Unit,
+    /** With a sync folder set: the desktop sync now. */
+    onSync: (() -> Unit)?,
     actions: @Composable () -> Unit
 ) {
     var menu by rememberSaveable { mutableStateOf(false) }
@@ -300,6 +315,15 @@ private fun LibraryTopBar(
                             onRescan()
                         }
                     )
+                    onSync?.let { sync ->
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.settings_sync)) },
+                            onClick = {
+                                menu = false
+                                sync()
+                            }
+                        )
+                    }
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.stats_title)) },
                         onClick = {
@@ -533,4 +557,17 @@ fun EmptyHint(text: String) {
     Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
         Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
+}
+
+/** How a sync from the menu went, as a toast says it (Settings' words). */
+private fun syncSaid(resources: android.content.res.Resources, state: SyncController.State): String = when (state) {
+    is SyncController.State.Done -> when {
+        state.devices.isEmpty() -> resources.getString(R.string.settings_sync_alone)
+        state.synced.isEmpty() -> resources.getString(R.string.settings_sync_all_off)
+        else -> resources.getString(R.string.settings_sync_done, state.synced.joinToString(", "))
+    }
+
+    is SyncController.State.Failed -> resources.getString(R.string.settings_sync_failed, state.reason)
+
+    else -> ""
 }

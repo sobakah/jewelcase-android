@@ -23,7 +23,17 @@ interface SyncFolder {
 
     /** Writes [name] whole (a temporary file renamed into place). Throws [IOException]. */
     suspend fun write(name: String, text: String)
+
+    /** The sync files' dates (name to last change, Unix ms), without reading them. Throws [IOException]. */
+    suspend fun dates(): Map<String, Long> = emptyMap()
 }
+
+/**
+ * Whether another device's file changed since the last sync: [seen] its files' dates then,
+ * [now] as they are ([own]: this phone's file, which doesn't count).
+ */
+fun othersChanged(seen: Map<String, Long>, now: Map<String, Long>, own: String): Boolean =
+    now.filterKeys { it != own } != seen.filterKeys { it != own }
 
 /** What the sync reads and changes (Room in the app). */
 interface SyncStore {

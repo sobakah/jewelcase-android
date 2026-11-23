@@ -1,9 +1,14 @@
 package io.github.sobakah.jewelcase.mobile
 
 import android.app.Application
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.ApplicationInfo
 import android.os.Build
 import android.util.Log
+import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
@@ -75,6 +80,16 @@ class JewelcaseApplication :
     override fun onCreate() {
         super.onCreate()
         container = AppContainer(this)
+        // Unplugged (from the computer, maybe, after its sync over USB): the desktop's file read
+        // at once while the app runs (DESIGN.md §10, the desktop sync).
+        ContextCompat.registerReceiver(
+            this,
+            object : BroadcastReceiver() {
+                override fun onReceive(context: Context, intent: Intent) = container.desktopSync.syncAfterUnplugging()
+            },
+            IntentFilter(Intent.ACTION_POWER_DISCONNECTED),
+            ContextCompat.RECEIVER_NOT_EXPORTED
+        )
         // A scan at start and whenever the app comes back to the foreground (DESIGN.md §4.2).
         ProcessLifecycleOwner.get().lifecycle.addObserver(
             object : DefaultLifecycleObserver {

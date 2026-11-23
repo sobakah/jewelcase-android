@@ -267,6 +267,20 @@ class DesktopSyncTest {
     }
 
     @Test
+    fun onlyAnotherDevicesChangedFileCalls() {
+        val own = SyncFile.fileName("phone")
+        val seen = mapOf(own to 1L, "jewelcase-sync-desk.json" to 5L)
+        // This phone's own file doesn't count.
+        assertEquals(false, othersChanged(seen, mapOf(own to 9L, "jewelcase-sync-desk.json" to 5L), own))
+        // The desktop wrote, a new device came, one went: each calls for a sync.
+        assertEquals(true, othersChanged(seen, mapOf(own to 1L, "jewelcase-sync-desk.json" to 6L), own))
+        assertEquals(true, othersChanged(seen, seen + ("jewelcase-sync-dev.json" to 2L), own))
+        assertEquals(true, othersChanged(seen, mapOf(own to 1L), own))
+        // Never synced: any file calls.
+        assertEquals(true, othersChanged(emptyMap(), mapOf("jewelcase-sync-desk.json" to 5L), own))
+    }
+
+    @Test
     fun isrcsLyricsAndAliases() = runBlocking {
         store.releases["r1"] = MbReleaseEntity("r1", 1_000_000, ok = false)
         store.lyrics["spotify:track:l"] =

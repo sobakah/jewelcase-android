@@ -269,6 +269,13 @@ class Settings(private val context: Context) {
         context.dataStore.edit { it[LAST_SYNC] = at }
     }
 
+    /** The sync files' dates as the last sync left them (SyncController's JSON). */
+    val syncSeen: Flow<String?> = context.dataStore.data.map { it[SYNC_SEEN] }
+
+    suspend fun setSyncSeen(json: String) {
+        context.dataStore.edit { it[SYNC_SEEN] = json }
+    }
+
     /** The other devices found at the last sync (SyncController's JSON), and those turned off (IDs). */
     val syncDevices: Flow<String?> = context.dataStore.data.map { it[SYNC_DEVICES] }
     val syncOff: Flow<Set<String>> = context.dataStore.data.map { it[SYNC_OFF].orEmpty() }
@@ -330,6 +337,7 @@ class Settings(private val context: Context) {
         val SYNC_DEVICE = stringPreferencesKey("sync_device")
         val LAST_SYNC = longPreferencesKey("last_sync")
         val SYNC_DEVICES = stringPreferencesKey("sync_devices")
+        val SYNC_SEEN = stringPreferencesKey("sync_seen")
         val SYNC_OFF = stringSetPreferencesKey("sync_off_devices")
         val CROSSFADE_ALBUMS = booleanPreferencesKey("crossfade_albums")
         val ARTIST_SORT = stringPreferencesKey("artist_sort")

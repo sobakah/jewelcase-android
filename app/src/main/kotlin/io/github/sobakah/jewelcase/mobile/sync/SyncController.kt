@@ -10,6 +10,7 @@ import io.github.sobakah.jewelcase.mobile.settings.Settings
 import java.io.IOException
 import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -64,12 +65,39 @@ class SyncController(
         }
     }
 
-    /** The foreground's sync: at most every five minutes. */
+    /**
+     * The foreground's sync: at once when another device's file changed since the last sync (the
+     * desktop wrote over USB, say), else at most every five minutes.
+     */
     fun syncIfDue() {
-        if (clock() - lastRun >= DUE_MS) syncNow()
+        scope.launch {
+            if (clock() - lastRun >= DUE_MS || othersChanged()) syncNow()
+        }
     }
 
-    fun syncNow() {
+    /** After the phone was unplugged (from the computer, maybe): a sync if the desktop wrote meanwhile. */
+    fun syncAfterUnplugging() {
+        scope.launch {
+            delay(UNPLUGGED_SETTLE_MS)
+            if (othersChanged()) syncNow()
+        }
+    }
+
+    /** One look at the folder's dates (nothing read): did another device's file change? */
+    private suspend fun othersChanged(): Boolean {
+        val folder = settings.syncFolder.first()?.toUri() ?: return false
+        val now = try {
+            SafSyncFolder(context.contentResolver, folder).dates()
+        } catch (e: IOException) {
+            return false
+        } catch (e: SecurityException) {
+            return false
+        }
+        return othersChanged(decodeDates(settings.syncSeen.first()), now, SyncFile.fileName(device()))
+    }
+
+    /** [done] gets how it went (the Library's menu says so). */
+    fun syncNow(done: (State) -> Unit = {}) {
         scope.launch {
             val folder = settings.syncFolder.first()?.toUri() ?: return@launch
             running.withLock {
@@ -81,6 +109,8 @@ class SyncController(
                         .sync(SafSyncFolder(context.contentResolver, folder), settings.syncOff.first())
                     settings.setLastSync(clock())
                     settings.setSyncDevices(encode(result.devices))
+                    val sync = SafSyncFolder(context.contentResolver, folder)
+                    runCatching { settings.setSyncSeen(encodeDates(sync.dates())) }
                     // A playlist the sync deleted leaves its cover.
                     covers?.prune(db.localPlaylistDao().coversInUse())
                     State.Done(result.devices, result.skipped)
@@ -91,6 +121,7 @@ class SyncController(
                     State.Failed(e.message ?: e.javaClass.simpleName)
                 }
                 Log.i("JcSync", "sync: ${_state.value}")
+                done(_state.value)
             }
         }
     }
@@ -114,6 +145,16 @@ class SyncController(
 
     private companion object {
         const val DUE_MS = 5 * 60 * 1000L
+        const val UNPLUGGED_SETTLE_MS = 3_000L
+
+        fun encodeDates(dates: Map<String, Long>) = JSONObject(dates as Map<*, *>).toString()
+
+        fun decodeDates(json: String?): Map<String, Long> = try {
+            val o = JSONObject(json ?: return emptyMap())
+            o.keys().asSequence().associateWith { o.getLong(it) }
+        } catch (_: JSONException) {
+            emptyMap()
+        }
 
         fun encode(devices: List<DesktopSync.Device>) = JSONArray(
             devices.map { JSONObject().put("id", it.id).put("name", it.name).put("written", it.written) }
