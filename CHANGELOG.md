@@ -8,7 +8,8 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
 
 ### Added
 
-- The app opens on the **Library** tab.
+- The app opens on the **Library** tab, and Back on another tab returns there before closing
+  the app.
 - The mini player has a **Next** button.
 - **Details** open at their full height, scroll when long, and close with one Back. Scrolling
   to the top of a sheet no longer makes it jump.

@@ -35,4 +35,13 @@ class NavigationTest {
         tab("Search").performClick()
         compose.onNodeWithTag("screen_Search").assertIsDisplayed()
     }
+
+    @Test
+    fun backOnAnotherTabGoesToTheLibrary() {
+        tab("Search").performClick()
+        compose.onNodeWithTag("screen_Search").assertIsDisplayed()
+        compose.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        compose.onNodeWithTag("screen_Library").assertIsDisplayed()
+        tab("Library").assertIsSelected()
+    }
 }

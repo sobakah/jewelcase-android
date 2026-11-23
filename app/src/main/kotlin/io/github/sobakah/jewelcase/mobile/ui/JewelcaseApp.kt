@@ -72,6 +72,9 @@ private val FLING_VELOCITY = 125.dp
 /** A drag this long opens or closes the player too, however slow. */
 private val DRAG_DISTANCE = 56.dp
 
+/** How much a tab shrinks under the back gesture that leads to the Library. */
+private const val TAB_BACK_SHRINK = 0.08f
+
 /** How far the back gesture pulls the full player before letting go (of the way to the mini player). */
 private const val BACK_PULL = 0.2f
 
@@ -174,6 +177,17 @@ fun JewelcaseApp() {
         )
     }
     var settingsBack by remember { mutableFloatStateOf(0f) }
+    // Back on another tab's first page goes to the Library, and only there closes the app (the
+    // owner's wish). Registered before the tabs' pages, so a page's own back comes first.
+    var tabBack by remember { mutableFloatStateOf(0f) }
+    PredictiveBackHandler(enabled = current != Destination.Library) { progress ->
+        try {
+            progress.collect { tabBack = it.progress }
+            current = Destination.Library
+        } finally {
+            tabBack = 0f
+        }
+    }
 
     CompositionLocalProvider(LocalPlayer provides player, LocalSongActions provides songActions) {
         Box(Modifier.onSizeChanged { windowHeight = it.height }) {
@@ -239,6 +253,12 @@ fun JewelcaseApp() {
                             pageAsked = pageAsked,
                             onPageOpened = { pageAsked = null },
                             modifier = Modifier.padding(bottom = padding.calculateBottomPadding())
+                                .graphicsLayer {
+                                    // The tab shrinks a little with the back gesture to the Library.
+                                    val scale = 1f - tabBack * TAB_BACK_SHRINK
+                                    scaleX = scale
+                                    scaleY = scale
+                                }
                                 .testTag("screen_${current.name}")
                         )
                     }

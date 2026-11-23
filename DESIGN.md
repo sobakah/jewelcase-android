@@ -697,7 +697,8 @@ A **navigation bar** (the short, flexible kind) with three destinations:
 Settings is reached from the account avatar in the top app bar.
 
 *(2026-11-23, the owner's choice:)* the app opens on the Library, which stays in the middle of
-the bar.
+the bar. Back on another tab's first page goes to the Library (the tab shrinks a
+little with the gesture); only there does Back close the app. A tab's pages go back first.
 
 *(2026-11-23, the owner's wish:)* the mini player has **Next** beside play/pause.
 
