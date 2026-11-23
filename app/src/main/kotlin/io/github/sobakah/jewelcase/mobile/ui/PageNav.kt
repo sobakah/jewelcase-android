@@ -164,7 +164,7 @@ fun PageNav(
             entry<PageKey.Home> { Page { LibraryScreen(open = open, openSettings = openSettings) } }
             entry<PageKey.PlaylistsHome> { Page { PlaylistsScreen(open = open, openSettings = openSettings) } }
             entry<PageKey.SearchHome> { Page { SearchScreen(open = open) } }
-            entry<PageKey.PlaylistPage> { Page { PlaylistScreen(it.playlistId, back = back) } }
+            entry<PageKey.PlaylistPage> { Page { PlaylistScreen(it.playlistId, open = open, back = back) } }
             entry<PageKey.AlbumPage> { Page { AlbumScreen(it.albumKey, open = open, back = back) } }
             entry<PageKey.ArtistPage> { Page { ArtistScreen(it.artistKey, open = open, back = back) } }
             entry<PageKey.SpotifyAlbumPage> { Page { SpotifyAlbumScreen(it.albumId, open = open, back = back) } }

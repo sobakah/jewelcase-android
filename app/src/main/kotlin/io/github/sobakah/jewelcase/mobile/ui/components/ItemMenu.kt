@@ -34,6 +34,7 @@ fun ItemMenu(
     onDetails: (() -> Unit)? = null,
     onCopyTitle: (() -> Unit)? = null,
     onAddToPlaylist: (() -> Unit)? = null,
+    onDuplicate: (() -> Unit)? = null,
     onMoveUp: (() -> Unit)? = null,
     onMoveDown: (() -> Unit)? = null,
     onRemoveFromPlaylist: (() -> Unit)? = null
@@ -64,6 +65,7 @@ fun ItemMenu(
             Item(R.string.menu_play_next, onPlayNext)
             Item(R.string.menu_add_to_queue, onAddToQueue)
             Item(R.string.menu_add_to_playlist, onAddToPlaylist)
+            Item(R.string.menu_duplicate_local, onDuplicate)
             Item(R.string.player_move_up, onMoveUp)
             Item(R.string.player_move_down, onMoveDown)
             Item(R.string.menu_remove_from_playlist, onRemoveFromPlaylist)

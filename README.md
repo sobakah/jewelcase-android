@@ -40,8 +40,9 @@ Your own playlists live on the phone: *New Playlist…* at the top of the Playli
 *Add to Playlist…* in any song's or album's ⋮ menu. They can mix your files and Spotify songs
 (Spotify songs play from your files where you have them); drag a song by its handle to move
 it (as in the queue), or use its menu to move it up or down or remove it, and the playlist's
-menu renames or deletes it. Your Spotify playlists stay as they
-are on Spotify.
+menu renames or deletes it. A Spotify playlist's menu has *Duplicate as Local Playlist*: a
+copy on the phone you can change (Spotify hides the songs of other people's playlists, so those
+can't be copied). Your Spotify playlists stay as they are on Spotify.
 
 To sync with the desktop Jewelcase, choose a folder in Settings → *Sync With the Desktop*.
 Each side writes its own sync file there and reads the other's: your choices of which file

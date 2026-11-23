@@ -63,6 +63,7 @@ import io.github.sobakah.jewelcase.mobile.library.sortedPlaylistSongs
 import io.github.sobakah.jewelcase.mobile.matching.Source
 import io.github.sobakah.jewelcase.mobile.playback.QueueSong
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifyUris
+import io.github.sobakah.jewelcase.mobile.ui.PageKey
 import io.github.sobakah.jewelcase.mobile.ui.SongMenu
 import io.github.sobakah.jewelcase.mobile.ui.SongRef
 import io.github.sobakah.jewelcase.mobile.ui.components.ItemMenu
@@ -92,6 +93,18 @@ data class PlaylistSong(val row: PlaylistItemRow, val source: Source) {
         }
 }
 
+/**
+ * A Spotify playlist's songs as a local copy takes them: Spotify songs as themselves, Spotify's
+ * "local files" as the library file they match, else left out.
+ */
+fun duplicateSongs(songs: List<PlaylistSong>): List<QueueSong> = songs.mapNotNull { song ->
+    if (song.row.isLocal) {
+        (song.source as? Source.Library)?.let { QueueSong.Library(it.trackId) }
+    } else {
+        with(song.row) { QueueSong.Stream(uri, title, artists, album, durationMs, imageUrl) }
+    }
+}
+
 class PlaylistViewModel(application: Application, private val playlistId: String) : AndroidViewModel(application) {
     private val container = (application as JewelcaseApplication).container
     val playlists = container.playlists
@@ -114,6 +127,17 @@ class PlaylistViewModel(application: Application, private val playlistId: String
     fun setLibraryOnly(on: Boolean) {
         viewModelScope.launch { container.settings.setLibraryOnly(playlistId, on) }
     }
+
+    /**
+     * A local playlist with this one's name and songs in Spotify's order ([done] gets it):
+     * Spotify songs as themselves (they play from a file as in any playlist), Spotify's "local
+     * files" as the library file they match, else left out.
+     */
+    fun duplicate(done: (Long) -> Unit) {
+        val name = playlist.value?.name ?: return
+        val songs = duplicateSongs(this.songs.value)
+        viewModelScope.launch { done(container.localPlaylists.create(name, songs)) }
+    }
 }
 
 /**
@@ -123,7 +147,7 @@ class PlaylistViewModel(application: Application, private val playlistId: String
  * Spotify (DESIGN.md §6.1).
  */
 @Composable
-fun PlaylistScreen(playlistId: String, back: () -> Unit) {
+fun PlaylistScreen(playlistId: String, open: (PageKey) -> Unit, back: () -> Unit) {
     val app = LocalContext.current.applicationContext as Application
     val viewModel = viewModel(key = playlistId) { PlaylistViewModel(app, playlistId) }
     val playlist by viewModel.playlist.collectAsStateWithLifecycle()
@@ -206,7 +230,10 @@ fun PlaylistScreen(playlistId: String, back: () -> Unit) {
                     onAddToQueue = { player.addSongsToQueue(playable, origin) }.takeIf { playable.isNotEmpty() },
                     onOpenInSpotify = { SpotifyUris.open(context, "spotify:playlist:${p.id}") }
                         .takeIf { p.id != SpotifyPlaylistEntity.LIKED_SONGS },
-                    onCopyTitle = { copy(p.name) }
+                    onCopyTitle = { copy(p.name) },
+                    onDuplicate = {
+                        viewModel.duplicate { open(PageKey.LocalPlaylistPage(it)) }
+                    }.takeIf { songs.isNotEmpty() }
                 )
             }
         )
