@@ -1147,7 +1147,7 @@ release build on the emulator (signed with the debug key, by hand): the scan, co
 grouping, tags, lyrics (in the file and LRC, romanized), search, playback, the play log and the
 statistics all ran there with no exception, so UniFFI's JNA calls survive R8. Everything reads
 JSON with `org.json` (no reflection). On the phone (the owner, 2026-11-23; signed with the
-debug key): Spotify songs play through App Remote, after the locator's keep rule below. No
+debug key): Spotify songs play through App Remote, after the locator's keep rule above. No
 signing config yet: the key, its backup and its SHA-1 with Spotify come with the first
 release.
 

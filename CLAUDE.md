@@ -166,6 +166,7 @@ rust/       jewelcase-mobile-core: src/library/ mirrors Jewelcase's core/src/lib
             each copied file came from and the differences. tests/data: generated media
 docs/       research notes; SYNC.md: the sync files' format (both apps)
 tools/      env.sh and env.fish: the build environment (rustup's toolchain, SDK, Java 25);
+            sign-release.sh: the release APK signed with the release key;
             make-test-media.py: generated test media (ffmpeg, mutagen);
             make-app-icons.py: the app icons from Jewelcase's discs (ImageMagick + librsvg)
 gradle/     version catalogue (libs.versions.toml), wrapper
@@ -277,10 +278,11 @@ release.
 What's known (2026-11-23; DESIGN.md §10, *As built*): `./gradlew assembleRelease` builds
 (R8, arm64, unsigned: no `signingConfig` yet) and the R8 output runs on the emulator with
 `-PreleaseOnEmulator` (adds x86_64; sign that copy with the debug key, by hand, and don't hand
-it out). Still to do at the first release: the key and its backup, a `signingConfig` that
-reads the password from the keyring without printing it, the release package's SHA-1 in
-Spotify's dashboard (App Remote refuses otherwise, Gotchas), and a try on the phone with the
-real key. A release build signed with the debug key plays Spotify songs through App Remote
+it out). **Signing**: `tools/sign-release.sh` builds the release and signs it with the
+release key (`jewelcase-mobile-<version>.apk`), the password from the GNOME keyring into
+apksigner's environment only. Not a Gradle `signingConfig`: its password would land in
+Gradle's configuration cache. The key, its keyring entry and fingerprints: `CLAUDE.local.md`;
+never print the password. The key's SHA-1 is in Spotify's dashboard (2026-11-23). A release build signed with the debug key plays Spotify songs through App Remote
 on the phone (the owner, 2026-11-23, after 448c846). The release build's
 package is `io.github.sobakah.jewelcase.mobile`: its own data, so the folder, the Spotify
 login and the sync folder are set up again on the phone. **The release build on the phone
