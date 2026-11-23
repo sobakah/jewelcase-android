@@ -161,7 +161,7 @@ rust/       jewelcase-mobile-core: src/library/ mirrors Jewelcase's core/src/lib
             read_cover, build_library, album_folder, LibraryIndex, search_title, read_lyrics,
             romanized_sidecar_name, online_lyrics); UPSTREAM.md names the Jewelcase commit
             each copied file came from and the differences. tests/data: generated media
-docs/       research notes
+docs/       research notes; SYNC.md: the sync files' format (both apps)
 tools/      env.sh and env.fish: the build environment (rustup's toolchain, SDK, Java 25);
             make-test-media.py: generated test media (ffmpeg, mutagen);
             make-app-icons.py: the app icons from Jewelcase's discs (ImageMagick + librsvg)
@@ -339,8 +339,11 @@ release.
   not yet tried with TalkBack speaking, on the phone); then DESIGN.md §11's first four:
   listening statistics (done 2026-11-23), creating playlists (done 2026-11-23: local ones,
   mixing files and Spotify songs; Spotify stays read-only, the owner's choice), crossfade (done
-  2026-11-23), syncing with the desktop Jewelcase. The release build (signed, R8; DESIGN.md §10)
-  after those, with the owner (key backup, the release package's SHA-1 in Spotify's dashboard).
+  2026-11-23), syncing with the desktop Jewelcase (the owner, 2026-11-23: sync files in a folder
+  both reach, no server; song choices and ISRCs, listening statistics, lyrics and artist
+  aliases, local playlists; both halves, the desktop's in its own repository; the spec is
+  docs/SYNC.md). The release build (signed, R8; DESIGN.md §10) after those, with the owner (key
+  backup, the release package's SHA-1 in Spotify's dashboard).
 - The owner's twelve notes after trying 2d2f103 on the phone (2026-11-23) are all done (the
   commits of 2026-11-23); not yet tried on the phone.
 - Phase 5 (DESIGN.md §9): the polish is built (DESIGN.md §7.1, *As built*); TalkBack not
