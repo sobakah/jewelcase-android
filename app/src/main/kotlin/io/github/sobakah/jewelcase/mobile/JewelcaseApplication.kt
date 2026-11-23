@@ -16,6 +16,7 @@ import io.github.sobakah.jewelcase.mobile.library.Deezer
 import io.github.sobakah.jewelcase.mobile.library.Library
 import io.github.sobakah.jewelcase.mobile.library.LocalPlaylists
 import io.github.sobakah.jewelcase.mobile.library.OwnArtistPictures
+import io.github.sobakah.jewelcase.mobile.library.PlaylistCovers
 import io.github.sobakah.jewelcase.mobile.library.RoomArtistPictureStore
 import io.github.sobakah.jewelcase.mobile.library.db.LibraryDatabase
 import io.github.sobakah.jewelcase.mobile.lyrics.AndroidRomanizer
@@ -143,7 +144,9 @@ class AppContainer(private val application: Application) {
     val ownArtistPictures = OwnArtistPictures(application)
     val statsDao = db.statsDao()
     val localPlaylists = LocalPlaylists(db.localPlaylistDao(), library.dao)
-    val desktopSync = SyncController(application, scope, settings, db)
+    val playlistCovers =
+        PlaylistCovers(java.io.File(application.filesDir, "playlist-covers"), application.contentResolver)
+    val desktopSync = SyncController(application, scope, settings, db, playlistCovers)
     val playLog = PlayLog(
         scope,
         enabled = { settings.listeningStats.first() },

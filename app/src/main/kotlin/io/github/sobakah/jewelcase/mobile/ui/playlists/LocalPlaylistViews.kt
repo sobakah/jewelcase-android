@@ -1,7 +1,12 @@
 package io.github.sobakah.jewelcase.mobile.ui.playlists
 
 import android.app.Application
+import android.net.Uri
+import android.util.Log
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -71,6 +76,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.sobakah.jewelcase.mobile.JewelcaseApplication
 import io.github.sobakah.jewelcase.mobile.R
+import io.github.sobakah.jewelcase.mobile.library.PlaylistCovers
 import io.github.sobakah.jewelcase.mobile.library.db.LocalPlaylistCover
 import io.github.sobakah.jewelcase.mobile.library.db.LocalPlaylistEntity
 import io.github.sobakah.jewelcase.mobile.library.db.LocalPlaylistRow
@@ -86,6 +92,7 @@ import io.github.sobakah.jewelcase.mobile.ui.components.formatDuration
 import io.github.sobakah.jewelcase.mobile.ui.components.rememberDragReorder
 import io.github.sobakah.jewelcase.mobile.ui.covers.Cover
 import io.github.sobakah.jewelcase.mobile.ui.player.LocalPlayer
+import java.io.IOException
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
@@ -110,7 +117,9 @@ fun LazyListScope.localPlaylists(
     }
     items(rows, key = { "local:${it.id}" }) { row ->
         ListItem(
-            leadingContent = { Mosaic(covers[row.id].orEmpty(), 56.dp, RoundedCornerShape(8.dp)) },
+            leadingContent = {
+                Mosaic(covers[row.id].orEmpty(), 56.dp, RoundedCornerShape(8.dp), own = playlistCovers().uri(row.cover))
+            },
             supportingContent = {
                 Text(
                     pluralStringResource(
@@ -137,9 +146,18 @@ fun LazyListScope.localPlaylists(
     }
 }
 
-/** The covers of a playlist's first songs: one, or four in a square. */
+/** A playlist's own cover ([own], a file's address), else its first songs' covers: one, or four in a square. */
 @Composable
-fun Mosaic(covers: List<Pair<String?, String?>>, size: Dp, shape: androidx.compose.ui.graphics.Shape) {
+fun Mosaic(
+    covers: List<Pair<String?, String?>>,
+    size: Dp,
+    shape: androidx.compose.ui.graphics.Shape,
+    own: String? = null
+) {
+    if (own != null) {
+        Cover(null, shape, Modifier.size(size), imageUrl = own, placeholder = R.drawable.ic_queue_music)
+        return
+    }
     val distinct = covers.filter { it.first != null || it.second != null }.distinct()
     if (distinct.size < 4) {
         val first = distinct.firstOrNull()
@@ -261,7 +279,8 @@ fun AddToPlaylistSheet(songs: List<QueueSong>, onDismiss: () -> Unit) {
                         Mosaic(
                             covers.filter { it.playlistId == row.id }.map { it.coverKey to it.imageUrl },
                             48.dp,
-                            RoundedCornerShape(8.dp)
+                            RoundedCornerShape(8.dp),
+                            own = playlistCovers().uri(row.cover)
                         )
                     },
                     supportingContent = {
@@ -356,8 +375,14 @@ data class LocalSong(val row: LocalPlaylistSongRow, val source: Source) {
     }
 }
 
+/** The phone's playlist covers (from a composable). */
+@Composable
+private fun playlistCovers(): PlaylistCovers =
+    (LocalContext.current.applicationContext as JewelcaseApplication).container.playlistCovers
+
 class LocalPlaylistViewModel(application: Application, private val id: Long) : AndroidViewModel(application) {
     private val playlists = (application as JewelcaseApplication).container.localPlaylists
+    private val covers = (application as JewelcaseApplication).container.playlistCovers
     val playlist: StateFlow<LocalPlaylistEntity?> =
         playlists.dao.playlist(id).stateIn(viewModelScope, SharingStarted.Eagerly, null)
     val songs: StateFlow<List<LocalSong>?> = playlists.dao.songs(id).map { rows -> rows.map(LocalSong::of) }
@@ -368,7 +393,30 @@ class LocalPlaylistViewModel(application: Application, private val id: Long) : A
     }
 
     fun delete() {
-        viewModelScope.launch { playlists.delete(id) }
+        viewModelScope.launch {
+            playlists.delete(id)
+            covers.prune(playlists.dao.coversInUse())
+        }
+    }
+
+    /** Its own cover from [picture] (the photo picker's); [failed] when it can't be read. */
+    fun changeCover(picture: Uri, failed: () -> Unit) {
+        viewModelScope.launch {
+            try {
+                playlists.setCover(id, covers.make(id, picture, System.currentTimeMillis()))
+            } catch (e: IOException) {
+                Log.w("JcPlaylists", "cover not made: $e")
+                failed()
+            }
+            covers.prune(playlists.dao.coversInUse())
+        }
+    }
+
+    fun automaticCover() {
+        viewModelScope.launch {
+            playlists.setCover(id, null)
+            covers.prune(playlists.dao.coversInUse())
+        }
     }
 
     /** The songs in this order (their item ids); those left out are removed. */
@@ -394,6 +442,13 @@ fun LocalPlaylistScreen(playlistId: Long, back: () -> Unit) {
     var renaming by rememberSaveable { mutableStateOf(false) }
     var deleting by rememberSaveable { mutableStateOf(false) }
     val origin = "local-playlist:$playlistId"
+    val context = LocalContext.current
+    val notUsable = stringResource(R.string.local_playlist_cover_failed)
+    val pickCover = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { picture ->
+        if (picture != null) {
+            viewModel.changeCover(picture) { Toast.makeText(context, notUsable, Toast.LENGTH_SHORT).show() }
+        }
+    }
 
     Column(Modifier.fillMaxSize()) {
         TopAppBar(
@@ -413,6 +468,21 @@ fun LocalPlaylistScreen(playlistId: Long, back: () -> Unit) {
                             menu = false
                             renaming = true
                         })
+                        DropdownMenuItem(text = {
+                            Text(stringResource(R.string.local_playlist_change_cover))
+                        }, onClick = {
+                            menu = false
+                            pickCover.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                        })
+                        if (playlist?.cover != null) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.local_playlist_automatic_cover)) },
+                                onClick = {
+                                    menu = false
+                                    viewModel.automaticCover()
+                                }
+                            )
+                        }
                         DropdownMenuItem(text = { Text(stringResource(R.string.local_playlist_delete)) }, onClick = {
                             menu = false
                             deleting = true
@@ -440,7 +510,8 @@ fun LocalPlaylistScreen(playlistId: Long, back: () -> Unit) {
                             it.row.coverKey to it.row.imageUrl
                         }.take(MOSAIC),
                         200.dp,
-                        RoundedCornerShape(16.dp)
+                        RoundedCornerShape(16.dp),
+                        own = playlistCovers().uri(shown.cover)
                     )
                     Text(
                         shown.name,

@@ -7,7 +7,15 @@ import androidx.room.Transaction
 import kotlinx.coroutines.flow.Flow
 
 /** A local playlist in the Playlists tab: its songs, length and covers (the mosaic). */
-data class LocalPlaylistRow(val id: Long, val name: String, val modified: Long, val songs: Int, val durationMs: Long)
+data class LocalPlaylistRow(
+    val id: Long,
+    val name: String,
+    val modified: Long,
+    val songs: Int,
+    val durationMs: Long,
+    /** Its own cover's file name, if one was chosen. */
+    val cover: String? = null
+)
 
 /** A cover of a local playlist's song, for the mosaic. */
 data class LocalPlaylistCover(val playlistId: Long, val coverKey: String?, val imageUrl: String?)
@@ -43,7 +51,8 @@ data class LocalPlaylistSongRow(
 interface LocalPlaylistDao {
     @Query(
         """
-        SELECT p.id, p.name, p.modified, COUNT(i.id) AS songs, COALESCE(SUM(i.durationMs), 0) AS durationMs
+        SELECT p.id, p.name, p.modified, COUNT(i.id) AS songs, COALESCE(SUM(i.durationMs), 0) AS durationMs,
+               p.cover
         FROM local_playlist p LEFT JOIN local_playlist_item i ON i.playlistId = p.id
         GROUP BY p.id ORDER BY p.modified DESC
         """
@@ -117,6 +126,13 @@ interface LocalPlaylistDao {
 
     @Query("SELECT * FROM local_playlist")
     suspend fun all(): List<LocalPlaylistEntity>
+
+    /** Not a change for the sync (covers aren't synced): [LocalPlaylistEntity.modified] stays. */
+    @Query("UPDATE local_playlist SET cover = :cover WHERE id = :id")
+    suspend fun setCover(id: Long, cover: String?)
+
+    @Query("SELECT cover FROM local_playlist WHERE cover IS NOT NULL")
+    suspend fun coversInUse(): List<String>
 
     @Query("SELECT * FROM local_playlist_deleted")
     suspend fun deleted(): List<LocalPlaylistDeletedEntity>

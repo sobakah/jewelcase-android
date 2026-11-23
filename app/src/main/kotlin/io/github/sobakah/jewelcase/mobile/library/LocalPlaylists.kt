@@ -64,4 +64,7 @@ class LocalPlaylists(
 
     /** The songs in this order (item ids); songs left out are removed. */
     suspend fun reorder(id: Long, itemIds: List<Long>) = dao.reorder(id, itemIds, clock())
+
+    /** Its own cover ([name], a [PlaylistCovers] file), or the mosaic again (null). */
+    suspend fun setCover(id: Long, name: String?) = dao.setCover(id, name)
 }

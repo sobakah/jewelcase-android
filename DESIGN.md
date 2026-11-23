@@ -1191,7 +1191,11 @@ which the queue uses too: the moved order shows until the saved one comes back).
 playlist's ⋮ has *Duplicate as Local Playlist* (Jewelcase's name), which opens the copy: its
 name and songs in Spotify's order, Spotify songs as themselves (they play from a file as in any
 playlist), Spotify's "local files" as the file they match, else left out; not for others'
-playlists, whose songs Development Mode hides.
+playlists, whose songs Development Mode hides. *Change Cover…* (the photo picker, no
+permission) keeps the picture scaled to at most 640 px as a JPEG in the app's
+`files/playlist-covers` (`PlaylistCovers`; Room version 15, `local_playlist.cover`), shown
+wherever the mosaic is; *Use Automatic Cover* goes back. Covers aren't synced; a cover whose
+playlist went (here or by the sync) is deleted.
 
 *As built (crossfade, 2026-11-23; the owner's third of the four):* Jewelcase's rules (CONCEPT.md
 §6): Settings → Playback → *Crossfade*, 0–12 s (off); near a library song's end the next one
@@ -1233,8 +1237,8 @@ the statistics tried on the phone (the owner, 2026-11-23). What's left:
 - Editing Spotify playlists (add a song from the library or a search, remove, reorder) with
   Jewelcase's sync model (CONCEPT.md §9.6). Local playlists came first; Spotify's stay
   read-only until this is designed.
-- Local playlists: importing and exporting, publishing to Spotify, a cover of one's own (under
-  way, 2026-11-23; dragging and copying a Spotify playlist are built).
+- Local playlists: importing and exporting, publishing to Spotify (under way, 2026-11-23;
+  dragging, copying a Spotify playlist and a cover of one's own are built).
 - **Android Auto** (Media3 makes the library browsable there): later, before the widget (the
   owner, 2026-11-23).
 - A home screen widget: not needed for now (the owner, 2026-11-23).

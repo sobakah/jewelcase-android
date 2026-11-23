@@ -42,7 +42,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         SkippedPlayEntity::class,
         LocalPlaylistDeletedEntity::class
     ],
-    version = 14,
+    version = 15,
     exportSchema = true,
     autoMigrations = [
         // 2: the play queue (new tables only).
@@ -71,7 +71,9 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         AutoMigration(from = 12, to = 13),
         // 14: what the desktop sync needs (choices' times, others' plays, playlists' UUIDs; new
         // columns and tables only).
-        AutoMigration(from = 13, to = 14)
+        AutoMigration(from = 13, to = 14),
+        // 15: a local playlist's own cover (a new column only).
+        AutoMigration(from = 14, to = 15)
     ]
 )
 @TypeConverters(Converters::class)

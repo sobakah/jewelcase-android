@@ -201,7 +201,9 @@ data class LocalPlaylistEntity(
     /** When it last changed (ms): the Playlists tab lists the latest first. */
     val modified: Long,
     /** The same playlist on every device (a UUID; the desktop sync, version 14); empty: not given yet. */
-    @ColumnInfo(defaultValue = "") val syncId: String = ""
+    @ColumnInfo(defaultValue = "") val syncId: String = "",
+    /** A picture chosen for it, a file in the app's `playlist-covers` (version 15); null: the mosaic. */
+    val cover: String? = null
 )
 
 /** A local playlist deleted, when: the desktop sync deletes it there too (version 14). */

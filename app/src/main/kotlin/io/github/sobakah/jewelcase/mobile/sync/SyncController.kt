@@ -32,7 +32,8 @@ class SyncController(
     private val context: Context,
     private val scope: CoroutineScope,
     private val settings: Settings,
-    db: LibraryDatabase,
+    private val db: LibraryDatabase,
+    private val covers: io.github.sobakah.jewelcase.mobile.library.PlaylistCovers? = null,
     private val clock: () -> Long = System::currentTimeMillis
 ) {
     sealed interface State {
@@ -80,6 +81,8 @@ class SyncController(
                         .sync(SafSyncFolder(context.contentResolver, folder), settings.syncOff.first())
                     settings.setLastSync(clock())
                     settings.setSyncDevices(encode(result.devices))
+                    // A playlist the sync deleted leaves its cover.
+                    covers?.prune(db.localPlaylistDao().coversInUse())
                     State.Done(result.devices, result.skipped)
                 } catch (e: IOException) {
                     State.Failed(e.message ?: e.javaClass.simpleName)

@@ -5,6 +5,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.sobakah.jewelcase.mobile.library.db.LibraryDatabase
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -282,6 +283,20 @@ class MigrationTest {
         }
     }
 
+    @Test
+    fun version14To15KeepsPlaylistsWithoutACover() {
+        helper.createDatabase(DB15, 14).use { db ->
+            db.execSQL("INSERT INTO local_playlist (id, name, created, modified, syncId) VALUES (1, 'Mine', 1, 1, 'p')")
+        }
+        helper.runMigrationsAndValidate(DB15, 15, true).use { db ->
+            db.query("SELECT name, cover FROM local_playlist").use {
+                it.moveToFirst()
+                assertEquals("Mine", it.getString(0))
+                assertTrue(it.isNull(1))
+            }
+        }
+    }
+
     private companion object {
         const val DB = "migration-test"
         const val DB3 = "migration-test-3"
@@ -296,5 +311,6 @@ class MigrationTest {
         const val DB12 = "migration-test-12"
         const val DB13 = "migration-test-13"
         const val DB14 = "migration-test-14"
+        const val DB15 = "migration-test-15"
     }
 }
