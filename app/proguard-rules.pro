@@ -12,3 +12,10 @@
 # annotation.
 -dontwarn com.fasterxml.jackson.databind.**
 -dontwarn com.spotify.base.annotations.**
+
+# App Remote finds the Spotify app through ReleaseSpotifyLocator, loaded by name and built with
+# its no-argument constructor (SpotifyLocator, reflection). Its own rules keep only the class's
+# name: R8 dropped the constructor, the method and the interface, and every release build said
+# the Spotify app isn't installed. checkReleaseR8Seeds (app/build.gradle.kts) checks these.
+-keep interface com.spotify.android.appremote.internal.PackageProvider { *; }
+-keep class com.spotify.android.appremote.internal.ReleaseSpotifyLocator { public <init>(); *; }

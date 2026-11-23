@@ -1138,7 +1138,11 @@ error states, accessibility pass, release signing, the first release (§10).
 (`isMinifyEnabled`, `isShrinkResources`) and gives an arm64 APK of 8.6 MB. App Remote's own
 rules miss two classes it refers to but doesn't bring (its unused Jackson mapper, an
 annotation): `app/proguard-rules.pro` has `-dontwarn` for them. R8 keeps the Spotify types'
-names and fields, which App Remote maps with Gson. `-PreleaseOnEmulator` adds x86_64 to try a
+names and fields, which App Remote maps with Gson. They also keep only the name of
+`ReleaseSpotifyLocator`, which App Remote builds by reflection to find the Spotify app: the
+first release build on the phone said the Spotify app isn't installed. A keep rule holds its
+constructor and interface, and `checkReleaseR8Seeds` (in `assembleRelease`) reads R8's seeds
+to fail the build when they're dropped again. `-PreleaseOnEmulator` adds x86_64 to try a
 release build on the emulator (signed with the debug key, by hand): the scan, covers, album
 grouping, tags, lyrics (in the file and LRC, romanized), search, playback, the play log and the
 statistics all ran there with no exception, so UniFFI's JNA calls survive R8. Everything reads

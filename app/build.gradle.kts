@@ -182,6 +182,50 @@ val uniffiBindings = tasks.register<UniffiBindingsTask>("uniffiBindings") {
     outputDir = layout.buildDirectory.dir("generated/uniffi")
 }
 
+/**
+ * Fails a release build when R8 dropped what App Remote loads by reflection: it finds the
+ * Spotify app through `ReleaseSpotifyLocator`, by name and its no-argument constructor. The
+ * `.aar`'s rules keep only the class's name; without app/proguard-rules.pro's rule every
+ * release build said "The Spotify app isn't installed". Read from R8's seeds (what keep rules
+ * held), as the emulator can't run App Remote.
+ */
+abstract class CheckR8SeedsTask : DefaultTask() {
+    @get:InputFile
+    abstract val seeds: RegularFileProperty
+
+    @get:Input
+    abstract val required: ListProperty<String>
+
+    @get:OutputFile
+    abstract val checked: RegularFileProperty
+
+    @TaskAction
+    fun check() {
+        val kept = seeds.get().asFile.readLines().toSet()
+        val missing = required.get().filterNot { it in kept }
+        if (missing.isNotEmpty()) {
+            throw GradleException(
+                "R8 dropped what App Remote loads by reflection (app/proguard-rules.pro):\n" +
+                    missing.joinToString("\n")
+            )
+        }
+        checked.get().asFile.writeText(required.get().joinToString("\n", postfix = "\n"))
+    }
+}
+
+val checkReleaseR8Seeds = tasks.register<CheckR8SeedsTask>("checkReleaseR8Seeds") {
+    dependsOn("minifyReleaseWithR8")
+    seeds = layout.buildDirectory.file("outputs/mapping/release/seeds.txt")
+    val locator = "com.spotify.android.appremote.internal.ReleaseSpotifyLocator"
+    required = listOf(
+        "com.spotify.android.appremote.internal.PackageProvider",
+        "$locator: ReleaseSpotifyLocator()",
+        "$locator: java.lang.String getPackageName(android.content.Context)"
+    )
+    checked = layout.buildDirectory.file("intermediates/checkReleaseR8Seeds/checked.txt")
+}
+tasks.matching { it.name == "assembleRelease" }.configureEach { dependsOn(checkReleaseR8Seeds) }
+
 // JVM unit tests call the Rust library too: the host build that uniffiBindings makes.
 tasks.withType<Test>().configureEach {
     dependsOn(uniffiBindings)

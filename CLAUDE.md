@@ -340,9 +340,12 @@ Its launcher name is *Jewelcase*; debug builds are *Jewelcase Dev* with a badge 
   restores the order (not across a restart). `MixedPlayer` and the service are `@UnstableApi`.
 - The emulator has no Spotify app: Spotify songs stop there with "The Spotify app isn't
   installed." App Remote's paths are tested with fakes (`MixedQueueTest`, `MixedPlayerTest`).
-- **App Remote's `.aar` brings R8 rules that miss two classes** (its unused Jackson mapper,
-  an annotation): `app/proguard-rules.pro` silences them. Leave Gson's types to its own rules
-  (they keep `com.spotify.protocol.types`).
+- **App Remote's `.aar` brings R8 rules that fall short**: they miss two classes (its unused
+  Jackson mapper, an annotation), and they keep `ReleaseSpotifyLocator`'s name but not its
+  constructor, which App Remote loads by reflection: release builds said "The Spotify app
+  isn't installed" (seen on the phone, 2026-11-23). `app/proguard-rules.pro` fixes both;
+  `checkReleaseR8Seeds` fails `assembleRelease` when R8 drops the locator again. Gson's types
+  are kept by the `.aar`'s rules (`com.spotify.protocol.types`).
 - R128 gain tags are ignored when ReplayGain tags exist (some of the owner's cyanrip rips have
   R128 tags 10 dB too high). Some M4A files stop decoding partway on the desktop too: check the
   file before calling it a bug here.
