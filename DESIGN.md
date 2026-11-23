@@ -1238,10 +1238,12 @@ the statistics tried on the phone (the owner, 2026-11-23). What's left:
   music files. This app's own lookup (§5.4) stays useful for files without them.
 - The desktop sync: the queue isn't synced. The owner syncs over USB (docs/SYNC.md) rather
   than install an app that keeps a cloud folder in step on the phone (2026-11-23).
-- **A shared Rust crate with Jewelcase instead of copies** (§3.2), *on the owner's docket for
-  later (2026-11-23)*: the copied parts (tags, grouping, titles and artists, matching, lyrics,
-  the statistics' ranking) move into a crate of their own in Jewelcase's repository, without
-  GTK, GStreamer or the database, and both apps build from it. The copies in `rust/` haven't
+- **A shared Rust crate with Jewelcase instead of copies** (§3.2): *the code stays copied for
+  now (the owner, 2026-11-23).* It would change both repositories: the copied parts (tags,
+  grouping, titles and artists, matching, lyrics, the statistics' ranking) would move into a
+  crate of their own in Jewelcase's repository, without GTK, GStreamer or the database, with
+  the phone's differences (tags from an open file) in it, and both apps would build from it
+  (the phone pinned to a commit). The copies in `rust/` haven't
   drifted (none of the copied files changed in Jewelcase since, checked 2026-11-23).
 
 ## 12. Risks and open questions

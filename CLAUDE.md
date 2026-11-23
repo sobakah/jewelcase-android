@@ -365,9 +365,9 @@ Its launcher name is *Jewelcase*; debug builds are *Jewelcase Dev* with a badge 
   local playlists, crossfade (heard), TalkBack speaking (DESIGN.md §7.5).
 - Next: the first release (signed, R8; DESIGN.md §10, Releasing above), in another session
   with the owner.
-- **On the docket for later (the owner, 2026-11-23): a shared Rust crate** in Jewelcase's
-  repository for the code `rust/` copies (DESIGN.md §3.2, §11), so a fix reaches both apps.
-  Not before the owner says to start; it changes Jewelcase too.
+- **The copied Rust code stays copied for now** (the owner, 2026-11-23): no shared crate
+  (DESIGN.md §3.2, §11). A fix to copied code is made in both repositories and noted in
+  `rust/UPSTREAM.md`, as CLAUDE.md's rules say.
 - Later (DESIGN.md §11): Android Auto (before the widget, which isn't needed for now; the
   owner, 2026-11-23), new releases of followed artists (low priority), editing Spotify
   playlists, more for local playlists.
