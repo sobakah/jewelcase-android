@@ -5,6 +5,7 @@
 
 use crate::lyrics::Lyrics;
 use crate::lyrics::lrc::{self, Line};
+use crate::transliterate::{bigrams, letters, readable, rough_romanization};
 
 /// Another version may differ this much in length (seconds) and still be the same recording.
 const DURATION_TOLERANCE_S: f64 = 3.0;
@@ -12,6 +13,9 @@ const DURATION_TOLERANCE_S: f64 = 3.0;
 const LINE_TOLERANCE_MS: u64 = 1_000;
 /// At least this share of the lines needing one must get a romanization.
 const ENOUGH: f64 = 0.6;
+/// At least this share of the letter pairs of our rough romanization must be in theirs (a
+/// translation shares few; romanizations by other systems most).
+const ALIKE: f64 = 0.5;
 
 /// One LRCLIB record, as far as romanization goes.
 #[derive(Debug, Clone, PartialEq)]
@@ -53,7 +57,30 @@ pub fn with_romanization(lyrics: &Lyrics, other: &str) -> Option<Lyrics> {
             .collect();
         paired(lyrics, &theirs)
     }?;
-    enough(lyrics, &result).then_some(result)
+    (enough(lyrics, &result) && sounds_alike(&result)).then_some(result)
+}
+
+/// Whether the second lines read like the first: of the lines in Hangul or kana, enough of
+/// their rough romanization's letter pairs are in the second line (a translation, into Spanish
+/// or English, isn't). Lines only in Han characters can't be checked and pass.
+fn sounds_alike(lyrics: &Lyrics) -> bool {
+    let (mut found, mut total) = (0usize, 0usize);
+    for line in &lyrics.lines {
+        let Some(secondary) = &line.secondary else {
+            continue;
+        };
+        if !line.primary.chars().any(readable) {
+            continue;
+        }
+        let ours = bigrams(&letters(&rough_romanization(&line.primary)));
+        let theirs = bigrams(&letters(secondary));
+        found += ours
+            .iter()
+            .map(|(pair, n)| (*n).min(theirs.get(pair).copied().unwrap_or(0)))
+            .sum::<usize>();
+        total += ours.values().sum::<usize>();
+    }
+    total == 0 || found as f64 >= total as f64 * ALIKE
 }
 
 /// The best romanization among `records` for `lyrics` (the text to pass to
@@ -274,5 +301,45 @@ mod tests {
         assert_eq!(pick(&ours, 200.0, &records).as_deref(), Some(full));
         assert_eq!(pick(&ours, 200.0, &records[..2]).as_deref(), Some(partial));
         assert_eq!(pick(&ours, 200.0, &records[..1]), None);
+    }
+
+    #[test]
+    fn a_translation_is_no_romanization() {
+        let ours = online(Some(KOREAN), None);
+        // As many lines, Latin letters, but Spanish or English: not taken.
+        let spanish = "[00:01.40]Estrellas del cielo\n[00:04.30]Una pequena cancion\n[00:08.50]Only English here\n[00:12.20]Nos vemos otra vez\n";
+        let english = "[00:01.40]Stars of the night sky\n[00:04.30]A little song\n[00:08.50]Only English here\n[00:12.20]See you again\n";
+        assert!(with_romanization(&ours, spanish).is_none());
+        assert!(with_romanization(&ours, english).is_none());
+        // Other systems of romanization are.
+        let other_system = "[00:01.40]bamhanŭrŭi pyŏl\n[00:04.30]chagŭn norae\n[00:08.50]Only English here\n[00:12.20]tasi mannayo\n";
+        assert!(with_romanization(&ours, other_system).is_some());
+        let records = [
+            Record {
+                synced: Some(spanish.into()),
+                plain: None,
+                duration_s: 200.0,
+                instrumental: false,
+            },
+            Record {
+                synced: Some(other_system.into()),
+                plain: None,
+                duration_s: 200.0,
+                instrumental: false,
+            },
+        ];
+        assert_eq!(pick(&ours, 200.0, &records).as_deref(), Some(other_system));
+    }
+
+    #[test]
+    fn japanese_with_kanji_is_checked_by_its_kana() {
+        let ours = online(
+            Some("[00:01.00]君の声が聞こえる\n[00:05.00]きっと明日も\n"),
+            None,
+        );
+        let romaji = "[00:01.00]kimi no koe ga kikoeru\n[00:05.00]kitto ashita mo\n";
+        let english = "[00:01.00]I can hear your voice\n[00:05.00]Surely tomorrow too\n";
+        assert!(with_romanization(&ours, romaji).is_some());
+        assert!(with_romanization(&ours, english).is_none());
     }
 }

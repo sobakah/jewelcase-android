@@ -14,6 +14,7 @@ pub mod library;
 pub mod lyrics;
 pub mod matching;
 pub mod romanization;
+pub mod transliterate;
 
 use library::tags::{self, TrackTags};
 use library::{TrackRecord, artists, grouping};

@@ -880,7 +880,14 @@ upload, at most 20 answers), 300 ms after the first, under the same pauses. Rust
 (`rust/src/romanization.rs`, the phone's own) picks the version that romanizes most lines,
 of a length within 3 s: a two-line version holding most of the same original lines replaces
 them; a romanized one is paired line by line (by order when both have as many lines, else by
-time within a second); at least 60 % of the lines needing one must get one. The chosen text is
+time within a second); at least 60 % of the lines needing one must get one. *(2026-11-23,
+after a Spanish translation was taken for one:)* the second lines must read like the first:
+lines in Hangul or kana get a rough transliteration (`rust/src/transliterate.rs`: Revised
+Romanization without its sound changes, Hepburn kana; Han characters have no reading), and at
+least half its letter pairs must be in the other version's line, over all such lines
+(romanizations by other systems scored 0.63 to 0.89 in the tests, translations 0.03 and 0.21).
+Lines only in Han characters can't be checked. The check runs when shown too, so a
+translation kept before is dropped. The chosen text is
 kept with the lyrics (`online_lyrics.romanized`, version 8); nothing found is asked again after
 30 days. Uploads under a romanized title ("Yoru ni Kakeru") aren't found by the original's
 title. Tried on the emulator with a stand-in.
