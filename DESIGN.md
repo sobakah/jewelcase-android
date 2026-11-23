@@ -664,6 +664,10 @@ circle (paused) and `MaterialShapes.Cookie9Sided` (playing), turning once in 12 
 synced line's start while the lyrics are shown (the lyrics view hands its line times up). The
 player's ⋮ came with the song menus.
 
+*(Later the same day, the owner's wish:)* the artist and the album under the title open their
+pages (links in the line: *Go to Artist*, *Go to Album*), and a Spotify song's symbol opens it
+in the Spotify app after a dialog saying the app takes over.
+
 *As built (the app icon, the owner's choice: all nine of the desktop's, as a setting):*
 Jewelcase's icon is a jewel case with a disc, and its setting picks the disc. An adaptive icon
 is masked to the launcher's shape, so the phone's icon is the disc alone, at the safe zone's

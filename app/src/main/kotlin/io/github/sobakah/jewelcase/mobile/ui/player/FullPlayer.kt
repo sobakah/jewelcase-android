@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FloatingToolbarDefaults
@@ -47,7 +48,12 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.Player
@@ -57,6 +63,7 @@ import io.github.sobakah.jewelcase.mobile.lyrics.crossesLine
 import io.github.sobakah.jewelcase.mobile.matching.Source
 import io.github.sobakah.jewelcase.mobile.playback.PlayerConnection
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifyUris
+import io.github.sobakah.jewelcase.mobile.ui.LocalSongActions
 import io.github.sobakah.jewelcase.mobile.ui.SongMenu
 import io.github.sobakah.jewelcase.mobile.ui.components.SourceBadge
 import io.github.sobakah.jewelcase.mobile.ui.components.formatDuration
@@ -230,8 +237,16 @@ private fun WithTooltip(label: Int, content: @Composable () -> Unit) {
     )
 }
 
+/**
+ * The title, and the artist and album, which open their pages (*Go to Artist*, *Go to Album*);
+ * a Spotify song's symbol opens it in the Spotify app, after saying so (the owner's wish).
+ */
 @Composable
 private fun TitleAndArtist(song: PlayerConnection.Song) {
+    val actions = LocalSongActions.current
+    val context = LocalContext.current
+    var askSpotify by remember { mutableStateOf(false) }
+    val ref = song.ref()
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
             song.title,
@@ -239,15 +254,44 @@ private fun TitleAndArtist(song: PlayerConnection.Song) {
             maxLines = 1,
             modifier = Modifier.weight(1f).basicMarquee()
         )
-        if (song.isStream) SourceBadge(Source.Spotify(pinned = false), Modifier.size(20.dp))
+        if (song.isStream && ref.spotifyUri != null) {
+            IconButton(onClick = { askSpotify = true }, modifier = Modifier.size(40.dp)) {
+                SourceBadge(Source.Spotify(pinned = false), Modifier.size(20.dp))
+            }
+        }
     }
+    val link = TextLinkStyles(SpanStyle(color = MaterialTheme.colorScheme.onSurfaceVariant))
     Text(
-        listOfNotNull(song.artist, song.album).joinToString(" · "),
+        buildAnnotatedString {
+            song.artist?.let { artist ->
+                withLink(LinkAnnotation.Clickable("artist", link) { actions?.goToArtist(ref) }) { append(artist) }
+            }
+            if (song.artist != null && song.album != null) append(" · ")
+            song.album?.let { album ->
+                withLink(LinkAnnotation.Clickable("album", link) { actions?.goToAlbum(ref) }) { append(album) }
+            }
+        },
         style = MaterialTheme.typography.titleMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         maxLines = 1,
         modifier = Modifier.fillMaxWidth().basicMarquee()
     )
+    if (askSpotify && ref.spotifyUri != null) {
+        AlertDialog(
+            onDismissRequest = { askSpotify = false },
+            title = { Text(stringResource(R.string.player_open_spotify_title)) },
+            text = { Text(stringResource(R.string.player_open_spotify_body)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    askSpotify = false
+                    SpotifyUris.open(context, ref.spotifyUri)
+                }) { Text(stringResource(R.string.player_open_spotify_open)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { askSpotify = false }) { Text(stringResource(R.string.cancel)) }
+            }
+        )
+    }
 }
 
 /**

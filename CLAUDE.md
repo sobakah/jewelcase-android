@@ -332,8 +332,6 @@ release.
   items above:
   - LRCLIB's romanization (the second line) can come out Spanish-like (one song seen, named
     in `CLAUDE.local.md`): check how `rust/src/romanization.rs` picks among the other versions.
-  - Player: the artist and the album name open their pages; the Spotify badge opens the song
-    in the Spotify app, after a note that another app opens.
   - The back animation on the album and artist pages is broken: predictive back everywhere.
   - Search: filter chips (only my files, only Spotify, artists, …).
   - Details: a long sheet can't be scrolled, and it shows glitches.
