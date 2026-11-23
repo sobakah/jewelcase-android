@@ -49,10 +49,16 @@ interface SpotifySide {
  * - Going from Spotify to a library song, ExoPlayer takes the audio focus and Spotify pauses
  *   itself; going the other way, ExoPlayer is stopped first, so it gives the focus up and its
  *   loss is never taken for the user's pause.
- * - Shuffle reorders the list (the current song first, the rest at random) and turning it off
- *   restores the order; the list is always the play order. With [albumOf] set (*Shuffle Whole
- *   Albums*, Jewelcase's `shuffle-albums`) the albums come in random order, each in its order,
- *   the rest of the playing album first.
+ * - Songs added with *Play Next* or *Add to Queue* ([add]) form a *Next Up* block right after
+ *   the current song, as on the desktop (Jewelcase's `Origin::User`).
+ * - Shuffle reorders the list; the list is always the play order. Turned on, it shuffles what
+ *   comes after the Next Up block, leaving the songs played and the block as they are; a new
+ *   queue started shuffled plays its first song, then the rest at random. Turning it off
+ *   restores the order, moves included. With [albumOf] set (*Shuffle Whole Albums*,
+ *   Jewelcase's `shuffle-albums`) the albums come in random order, each in its order, the
+ *   rest of the playing album first.
+ * - A move keeps a song in its part, as on the desktop: Next Up songs within the block, the
+ *   others after it.
  */
 class MixedQueue<T>(
     private val local: LocalSide<T>,
@@ -66,7 +72,8 @@ class MixedQueue<T>(
     private val schedule: (Long, () -> Unit) -> Unit = { _, _ -> },
     private val log: (String) -> Unit = {}
 ) {
-    class Entry<T>(val uid: Long, val item: T)
+    /** [user]: added with *Play Next* or *Add to Queue* (the Next Up block). */
+    class Entry<T>(val uid: Long, val item: T, val user: Boolean = false)
 
     enum class Phase { Idle, Buffering, Ready, Ended }
 
@@ -166,7 +173,7 @@ class MixedQueue<T>(
         entries += items.map { Entry(nextUid++, it) }
         original = null
         index = if (entries.isEmpty()) -1 else start.coerceIn(entries.indices)
-        if (shuffled) shuffleKeepingCurrent()
+        if (shuffled) shuffleKeepingCurrent(fresh = true)
         ended = false
         letGo = false
         error = null
@@ -281,7 +288,7 @@ class MixedQueue<T>(
 
     fun add(at: Int, items: List<T>) {
         if (items.isEmpty()) return
-        val new = items.map { Entry(nextUid++, it) }
+        val new = items.map { Entry(nextUid++, it, user = true) }
         val position = at.coerceIn(0, entries.size)
         val wasEmpty = entries.isEmpty()
         val currentUid = current?.uid
@@ -345,24 +352,48 @@ class MixedQueue<T>(
         }
     }
 
-    /** Media3's move: the songs [from] until [to] go to [newIndex]. */
+    /**
+     * Media3's move: the songs [from] until [to] go to [newIndex] (counted without them). One
+     * upcoming song stays in its part (Jewelcase's `move_item`): a Next Up song within the
+     * block, another after it; the unshuffled order follows the song before its new place.
+     */
     fun move(from: Int, to: Int, newIndex: Int) {
         val end = to.coerceAtMost(entries.size)
         if (from < 0 || from >= end) return
         val currentUid = current?.uid
         val moved = entries.subList(from, end).toList()
         repeat(end - from) { entries.removeAt(from) }
-        entries.addAll(newIndex.coerceIn(0, entries.size), moved)
+        var at = newIndex.coerceIn(0, entries.size)
+        if (moved.size == 1 && from > index && index >= 0) {
+            val firstUpcoming = index + 1
+            val blockEnd = userBlockEnd(firstUpcoming)
+            at = if (moved[0].user) at.coerceIn(firstUpcoming, blockEnd) else at.coerceAtLeast(blockEnd)
+        }
+        entries.addAll(at, moved)
         index = entries.indexOfFirst { it.uid == currentUid }
+        original?.let { order ->
+            val uids = moved.map { it.uid }.toSet()
+            order.removeAll(uids)
+            val before = entries.getOrNull(at - 1)?.uid
+            val place = if (before == null) 0 else order.indexOf(before).let { if (it < 0) order.size else it + 1 }
+            order.addAll(place, moved.map { it.uid })
+        }
         refreshNext()
         changed()
+    }
+
+    /** Where the Next Up block that starts at [start] ends (exclusive). */
+    private fun userBlockEnd(start: Int): Int {
+        var end = start.coerceIn(0, entries.size)
+        while (end < entries.size && entries[end].user) end++
+        return end
     }
 
     fun setShuffle(on: Boolean) {
         if (on == shuffled) return
         shuffled = on
         if (on) {
-            shuffleKeepingCurrent()
+            shuffleKeepingCurrent(fresh = false)
         } else {
             val order = original
             original = null
@@ -613,37 +644,42 @@ class MixedQueue<T>(
         setShuffle(true)
     }
 
-    private fun shuffleKeepingCurrent() {
+    /**
+     * Shuffles: for a [fresh] queue the current song first and every other after it at random;
+     * else only what follows the current song and the Next Up block, the rest staying in place.
+     */
+    private fun shuffleKeepingCurrent(fresh: Boolean) {
         original = entries.mapTo(mutableListOf()) { it.uid }
         val first = current
-        val albumOf = albumOf
-        val rest = if (albumOf == null) {
-            entries.filter { it !== first }.shuffled(random)
+        val (kept, rest) = if (fresh || first == null) {
+            listOfNotNull(first) to entries.filter { it !== first }
         } else {
-            albumsShuffled(first, albumOf)
+            val start = userBlockEnd(index + 1)
+            entries.subList(0, start).toList() to entries.subList(start, entries.size).toList()
         }
+        val albumOf = albumOf
+        val mixed = if (albumOf == null) rest.shuffled(random) else albumsShuffled(rest, first, albumOf)
         entries.clear()
-        first?.let { entries += it }
-        entries += rest
-        index = if (first != null) 0 else -1
+        entries += kept
+        entries += mixed
+        index = if (first != null) entries.indexOf(first) else -1
     }
 
     /**
-     * The entries but [first] as whole albums in random order, each in the list's order: the
-     * playing album's songs after [first] lead, its songs before [first] are an album of their
-     * own. Songs without an album are one each.
+     * [rest] as whole albums in random order, each in the list's order: the songs of [first]'s
+     * album that come after it lead, its songs before it are an album of their own. Songs
+     * without an album are one each.
      */
-    private fun albumsShuffled(first: Entry<T>?, albumOf: (T) -> String?): List<Entry<T>> {
+    private fun albumsShuffled(rest: List<Entry<T>>, first: Entry<T>?, albumOf: (T) -> String?): List<Entry<T>> {
         val playing = first?.let { albumOf(it.item) }
         val firstAt = entries.indexOf(first)
         val groups = linkedMapOf<Any, MutableList<Entry<T>>>()
         val leadKey = Any()
-        entries.forEachIndexed { at, entry ->
-            if (entry === first) return@forEachIndexed
+        for (entry in rest) {
             val album = albumOf(entry.item)
             val key: Any = when {
                 album == null -> entry
-                album == playing && at > firstAt -> leadKey
+                album == playing && entries.indexOf(entry) > firstAt -> leadKey
                 else -> album
             }
             groups.getOrPut(key) { mutableListOf() } += entry

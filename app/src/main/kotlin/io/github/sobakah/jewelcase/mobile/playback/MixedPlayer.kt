@@ -1,5 +1,6 @@
 package io.github.sobakah.jewelcase.mobile.playback
 
+import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -121,6 +122,24 @@ class MixedPlayer(private val exo: ExoPlayer, spotify: SpotifySide, log: (String
         queue.prepare()
     }
 
+    /** Queue items with their entry's identity and part (Next Up) in their extras, made once each. */
+    private val taggedItems = HashMap<Long, MediaItem>()
+
+    private fun tagged(entry: MixedQueue.Entry<MediaItem>): MediaItem {
+        if (taggedItems.size > queue.items.size * 2 + 64) {
+            val live = queue.items.mapTo(HashSet()) { it.uid }
+            taggedItems.keys.retainAll(live)
+        }
+        return taggedItems.getOrPut(entry.uid) {
+            val metadata = entry.item.mediaMetadata
+            val extras = Bundle(metadata.extras ?: Bundle.EMPTY).apply {
+                putLong(Extras.QUEUE_UID, entry.uid)
+                putBoolean(Extras.NEXT_UP, entry.user)
+            }
+            entry.item.buildUpon().setMediaMetadata(metadata.buildUpon().setExtras(extras).build()).build()
+        }
+    }
+
     override fun getState(): State {
         val playlist = queue.items.mapIndexed { i, entry ->
             val item = entry.item
@@ -132,7 +151,7 @@ class MixedPlayer(private val exo: ExoPlayer, spotify: SpotifySide, log: (String
                 item.mediaMetadata
             }
             MediaItemData.Builder(entry.uid)
-                .setMediaItem(item)
+                .setMediaItem(tagged(entry))
                 .setMediaMetadata(metadata)
                 .setDurationUs(Util.msToUs(item.mediaMetadata.durationMs ?: 0).takeIf { it > 0 } ?: C.TIME_UNSET)
                 .setIsSeekable(true)

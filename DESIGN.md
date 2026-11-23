@@ -521,8 +521,13 @@ to play, holds commands until then, passes every state to `EndDetector` through 
   3: older logins get *Connect Again* in Settings and ask nothing). Another device than this
   phone (its type "Smartphone" and its name the phone's device name or model): "Playing on …"
   with *Play on This Phone* (App Remote's `connectSwitchToLocalDevice`).
-- Shuffle reorders the list (the current song first, the rest at random; off restores the
-  order), because `SimpleBasePlayer` has no shuffle order of its own; the list is always the
+- Shuffle reorders the list, because `SimpleBasePlayer` has no shuffle order of its own; as
+  on the desktop *(2026-11-23, the owner's report)*, songs added with *Play Next* or *Add to
+  Queue* form a *Next Up* block after the current song (*Add to Queue* goes to its end, not the
+  queue's), and turning shuffle on shuffles only what follows the block, the songs played
+  staying where they are; a new queue started shuffled plays its first song, then the rest at
+  random. Off restores the order, moves made while shuffled included. A move keeps a song in
+  its part (Jewelcase's `move_item`); the list is always the
   play order, so the queue sheet can be rearranged while shuffled. *Shuffle Whole Albums*
   (Settings → Playback, off; Jewelcase's `shuffle-albums`): the albums in random order, each in
   its order, the rest of the playing album first, songs before the current one of its album as
@@ -589,6 +594,13 @@ the playlist page; the queue holds only library songs until phase 3.
 artists, album, length and image; Room version 6 keeps them in `queue_entry` for the restore).
 The queue sheet, mini and full player show their image and the badge; reordering works while
 shuffled.
+
+*As built (2026-11-23, the owner's report that reordering was buggy):* the sheet's rows are
+keyed by the queue entry (MixedQueue's uid, passed in the items' extras with the Next Up flag),
+no longer by their index, which let a removed or moved row's swipe state pass to the next; it
+shows *Next Up* and *Next From: <album>* (or *Next*) as the desktop does; a drag stays in its
+part, scrolls the list near its edges, and the other rows move aside (`animateItem`). The
+queue is the player toolbar's floating action button, the largest button there.
 
 ## 7. Interface
 

@@ -55,7 +55,11 @@ class PlayerConnection(
         val durationMs: Long,
         /** A Spotify song's image; library songs have [coverKey]. */
         val imageUrl: String? = null,
-        val isStream: Boolean = false
+        val isStream: Boolean = false,
+        /** The same while the song stays in the queue (moves included); for the sheet's rows. */
+        val uid: Long = index.toLong(),
+        /** Added with Play Next or Add to Queue (the Next Up block). */
+        val nextUp: Boolean = false
     )
 
     data class State(
@@ -137,8 +141,17 @@ class PlayerConnection(
 
     fun addToQueue(trackIds: List<Long>, origin: String?) = addSongsToQueue(trackIds.map(QueueSong::Library), origin)
 
+    /** At the end of the Next Up block, before the rest of the queue (as on the desktop). */
     fun addSongsToQueue(songs: List<QueueSong>, origin: String?) {
-        controller?.addMediaItems(items(songs, origin))
+        val c = controller ?: return
+        if (c.mediaItemCount == 0) return c.addMediaItems(items(songs, origin))
+        var at = c.currentMediaItemIndex + 1
+        while (at < c.mediaItemCount &&
+            c.getMediaItemAt(at).mediaMetadata.extras?.getBoolean(Extras.NEXT_UP) == true
+        ) {
+            at++
+        }
+        c.addMediaItems(at, items(songs, origin))
     }
 
     fun playPause() {
@@ -228,7 +241,9 @@ class PlayerConnection(
                 coverKey = metadata.extras?.getString(Extras.COVER_KEY),
                 durationMs = metadata.durationMs ?: 0,
                 imageUrl = metadata.extras?.getString(Extras.IMAGE_URL),
-                isStream = MediaIds.streamUri(item.mediaId) != null
+                isStream = MediaIds.streamUri(item.mediaId) != null,
+                uid = metadata.extras?.getLong(Extras.QUEUE_UID, -1L)?.takeIf { it >= 0 } ?: index.toLong(),
+                nextUp = metadata.extras?.getBoolean(Extras.NEXT_UP) == true
             )
         }
         val order = playOrder(c)

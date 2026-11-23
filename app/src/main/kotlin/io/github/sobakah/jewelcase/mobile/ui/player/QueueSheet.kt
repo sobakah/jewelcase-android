@@ -11,7 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -26,7 +26,6 @@ import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -35,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -52,10 +52,11 @@ import io.github.sobakah.jewelcase.mobile.ui.components.formatDuration
 import io.github.sobakah.jewelcase.mobile.ui.covers.Cover
 
 /**
- * The queue over the player (DESIGN.md §7.3): the current song, then Next Up with drag handles
- * and swipe to remove, and Clear; Spotify songs with Spotify's icon. Shuffle reorders the queue
- * itself (MixedQueue), so dragging works while shuffled too. `ModalBottomSheet` is still
- * experimental in Material3 1.5.
+ * The queue over the player (DESIGN.md §7.3): the current song, then *Next Up* (songs added
+ * with Play Next or Add to Queue) and *Next From: <album>* (the rest), as on the desktop; drag
+ * handles move a song within its part (the list scrolls at its edges), a swipe removes it,
+ * Clear empties both. Rows are keyed by the queue entry, so a removed or moved row's state
+ * never passes to another. `ModalBottomSheet` is still experimental in Material3 1.5.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -70,104 +71,138 @@ fun QueueSheet(state: PlayerConnection.State, player: PlayerConnection, onDismis
             modifier = Modifier.padding(horizontal = 16.dp)
         )
         QueueRow(current)
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 8.dp)
-        ) {
-            Text(
-                stringResource(R.string.player_next_up),
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.weight(1f)
-            )
-            if (state.upNext.isNotEmpty()) {
-                TextButton(onClick = player::clearUpNext) { Text(stringResource(R.string.player_clear)) }
-            }
-        }
 
         // A local copy while dragging, so the rows move under the finger before the player knows.
         var rows by remember(state.upNext) { mutableStateOf(state.upNext) }
-        var dragged by remember { mutableStateOf<Int?>(null) }
-        var draggedFrom by remember { mutableIntStateOf(0) }
+        var dragged by remember { mutableStateOf<Long?>(null) }
         var offset by remember { mutableFloatStateOf(0f) }
         val listState = rememberLazyListState()
-        val firstUpNextIndex = (state.current.index) + 1
+        val edge = with(LocalDensity.current) { EDGE.toPx() }
+        val firstUpNextIndex = current.index + 1
+        val nextUp = rows.takeWhile { it.nextUp }
+        val later = rows.drop(nextUp.size)
+        val laterTitle = later.mapTo(HashSet()) { it.album }.singleOrNull()?.let {
+            stringResource(R.string.player_next_from, it)
+        } ?: stringResource(if (nextUp.isEmpty()) R.string.player_next_up else R.string.player_next_section)
+        val nextUpTitle = stringResource(R.string.player_next_up)
+
+        fun drag(uid: Long, dy: Float) {
+            offset += dy
+            val info = listState.layoutInfo
+            val me = info.visibleItemsInfo.firstOrNull { it.key == uid } ?: return
+            val part = rows.firstOrNull { it.uid == uid }?.nextUp ?: return
+            val center = me.offset + me.size / 2f + offset
+            val target = info.visibleItemsInfo.firstOrNull { item ->
+                val key = item.key as? Long ?: return@firstOrNull false
+                key != uid && center >= item.offset && center <= item.offset + item.size &&
+                    rows.firstOrNull { it.uid == key }?.nextUp == part
+            }
+            if (target != null) {
+                val from = rows.indexOfFirst { it.uid == uid }
+                val to = rows.indexOfFirst { it.uid == target.key }
+                rows = rows.toMutableList().apply { add(to, removeAt(from)) }
+                offset += me.offset - target.offset
+                haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+            }
+            // Near an edge the list scrolls, the row staying under the finger.
+            val top = me.offset + offset
+            val step = when {
+                top + me.size > info.viewportEndOffset - edge -> edge / EDGE_STEPS
+                top < info.viewportStartOffset + edge -> -edge / EDGE_STEPS
+                else -> 0f
+            }
+            if (step != 0f) offset += listState.dispatchRawDelta(step)
+        }
+
+        fun dropped() {
+            val uid = dragged ?: return
+            val from = state.upNext.indexOfFirst { it.uid == uid }
+            val to = rows.indexOfFirst { it.uid == uid }
+            if (from >= 0 && to >= 0 && from != to) player.move(firstUpNextIndex + from, firstUpNextIndex + to)
+            dragged = null
+            offset = 0f
+        }
 
         LazyColumn(state = listState, modifier = Modifier.fillMaxWidth()) {
-            itemsIndexed(rows, key = { _, song -> song.index }) { position, song ->
-                val dismiss = rememberSwipeToDismissBoxState()
-                val isDragged = dragged == position
-                SwipeToDismissBox(
-                    state = dismiss,
-                    backgroundContent = {
-                        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.errorContainer))
-                    },
-                    onDismiss = { player.remove(song.index) },
-                    gesturesEnabled = dragged == null,
-                    modifier = Modifier
-                        .zIndex(if (isDragged) 1f else 0f)
-                        .graphicsLayer { translationY = if (isDragged) offset else 0f }
-                ) {
-                    val handle: Modifier = Modifier.pointerInput(song.index) {
-                        detectDragGestures(
-                            onDragStart = {
-                                dragged = rows.indexOfFirst { it.index == song.index }
-                                draggedFrom = dragged ?: 0
-                                offset = 0f
-                                haptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
-                            },
-                            onDrag = { change, amount ->
-                                change.consume()
-                                offset += amount.y
-                                val at = dragged ?: return@detectDragGestures
-                                val height = listState.layoutInfo.visibleItemsInfo
-                                    .firstOrNull { it.key == song.index }?.size?.toFloat()
-                                    ?: return@detectDragGestures
-                                val target = when {
-                                    offset > height / 2 && at < rows.lastIndex -> at + 1
-                                    offset < -height / 2 && at > 0 -> at - 1
-                                    else -> at
-                                }
-                                if (target != at) {
-                                    rows = rows.toMutableList().apply { add(target, removeAt(at)) }
-                                    offset -= (target - at) * height
-                                    dragged = target
-                                    haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                                }
-                            },
-                            onDragEnd = {
-                                val to = dragged
-                                if (to != null && to != draggedFrom) {
-                                    player.move(firstUpNextIndex + draggedFrom, firstUpNextIndex + to)
-                                }
-                                dragged = null
-                                offset = 0f
-                            },
-                            onDragCancel = {
-                                rows = state.upNext
-                                dragged = null
-                                offset = 0f
+            fun section(key: String, title: String, songs: List<PlayerConnection.Song>, clear: Boolean) {
+                if (songs.isEmpty()) return
+                item(key = key) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 8.dp)
+                    ) {
+                        Text(
+                            title,
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.weight(1f)
+                        )
+                        if (clear) {
+                            TextButton(onClick = player::clearUpNext) {
+                                Text(stringResource(R.string.player_clear))
                             }
-                        )
+                        }
                     }
-                    Box(Modifier.background(MaterialTheme.colorScheme.surfaceContainerLow)) {
-                        QueueRow(
-                            song,
-                            dragHandle = {
-                                Icon(
-                                    painterResource(R.drawable.ic_drag_handle),
-                                    stringResource(R.string.player_reorder),
-                                    modifier = handle.padding(start = 4.dp).size(24.dp)
-                                )
-                            },
-                            onClick = { player.skipTo(song.index) }
-                        )
+                }
+                items(songs, key = { it.uid }) { song ->
+                    val dismiss = rememberSwipeToDismissBoxState()
+                    val isDragged = dragged == song.uid
+                    SwipeToDismissBox(
+                        state = dismiss,
+                        backgroundContent = {
+                            Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.errorContainer))
+                        },
+                        onDismiss = { player.remove(song.index) },
+                        gesturesEnabled = dragged == null,
+                        modifier = Modifier
+                            .then(if (isDragged) Modifier else Modifier.animateItem())
+                            .zIndex(if (isDragged) 1f else 0f)
+                            .graphicsLayer { translationY = if (isDragged) offset else 0f }
+                    ) {
+                        val handle = Modifier.pointerInput(song.uid) {
+                            detectDragGestures(
+                                onDragStart = {
+                                    dragged = song.uid
+                                    offset = 0f
+                                    haptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
+                                },
+                                onDrag = { change, amount ->
+                                    change.consume()
+                                    drag(song.uid, amount.y)
+                                },
+                                onDragEnd = { dropped() },
+                                onDragCancel = {
+                                    rows = state.upNext
+                                    dragged = null
+                                    offset = 0f
+                                }
+                            )
+                        }
+                        Box(Modifier.background(MaterialTheme.colorScheme.surfaceContainerLow)) {
+                            QueueRow(
+                                song,
+                                dragHandle = {
+                                    Icon(
+                                        painterResource(R.drawable.ic_drag_handle),
+                                        stringResource(R.string.player_reorder),
+                                        modifier = handle.padding(start = 4.dp).size(24.dp)
+                                    )
+                                },
+                                onClick = { player.skipTo(song.index) }
+                            )
+                        }
                     }
                 }
             }
+            section("next-up", nextUpTitle, nextUp, clear = true)
+            section("later", laterTitle, later, clear = nextUp.isEmpty())
         }
     }
 }
+
+/** How close to the list's edge a dragged row makes it scroll, and by how much of that a move. */
+private val EDGE = 56.dp
+private const val EDGE_STEPS = 6f
 
 @Composable
 private fun QueueRow(

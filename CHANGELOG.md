@@ -79,7 +79,10 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
   singles and EPs), with covers from the files or the album folder.
 - **Library**: Albums and Artists, album pages, and artist pages with their albums, joint
   albums and their songs on other artists' albums.
-- **Play Next** and **Add to Queue** for songs and albums.
+- **Play Next** and **Add to Queue** for songs and albums: they form *Next Up* after the
+  current song, as on the desktop; shuffle leaves Next Up and the songs played as they are.
+- **The queue**: *Next Up* and *Next From: <album>*, songs dragged within their part (the list
+  scrolls at its edges) and swiped away; the player's queue button is its largest.
 - **Settings**: the music folder, Rescan, Spotify, ReplayGain, restoring the queue, online
   lookups. Open it from the account symbol on the Playlists tab or the Library's menu.
 - **Playback** in the background with the media notification: a mini player, the full player

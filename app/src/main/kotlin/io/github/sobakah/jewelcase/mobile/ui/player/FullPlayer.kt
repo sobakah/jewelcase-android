@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FloatingToolbarDefaults
 import androidx.compose.material3.HorizontalFloatingToolbar
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -179,8 +180,9 @@ fun FullPlayer(
 }
 
 /**
- * The player's floating toolbar (DESIGN.md §7.3): Lyrics (on or off), the queue, and the
- * system's output switcher (`MediaRouter2.showSystemOutputSwitcher`, API 34). Icons with
+ * The player's floating toolbar (DESIGN.md §7.3): Lyrics (on or off) and the system's output
+ * switcher (`MediaRouter2.showSystemOutputSwitcher`, API 34), with the queue as its floating
+ * action button beside it: the largest, as the most used (the owner's wish). Icons with
  * tooltips: none of the three is a common symbol. `HorizontalFloatingToolbar` is
  * `ExperimentalMaterial3ExpressiveApi` in Material3 1.5.
  */
@@ -193,15 +195,20 @@ private fun PlayerToolbar(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    HorizontalFloatingToolbar(expanded = true, modifier = modifier) {
+    HorizontalFloatingToolbar(
+        expanded = true,
+        floatingActionButton = {
+            WithTooltip(R.string.player_queue) {
+                FloatingToolbarDefaults.StandardFloatingActionButton(onClick = onQueue) {
+                    Icon(painterResource(R.drawable.ic_queue_music), stringResource(R.string.player_queue))
+                }
+            }
+        },
+        modifier = modifier
+    ) {
         WithTooltip(R.string.player_lyrics) {
             IconToggleButton(checked = lyricsOpen, onCheckedChange = onLyricsOpen) {
                 Icon(painterResource(R.drawable.ic_lyrics), stringResource(R.string.player_lyrics))
-            }
-        }
-        WithTooltip(R.string.player_queue) {
-            IconButton(onClick = onQueue) {
-                Icon(painterResource(R.drawable.ic_queue_music), stringResource(R.string.player_queue))
             }
         }
         WithTooltip(R.string.player_output) {

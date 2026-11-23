@@ -23,6 +23,9 @@
     <string name="player_now_playing">Now Playing</string>
     <string name="player_queue">Queue</string>
     <string name="player_next_up">Next Up</string>
+    <!-- The queue sheet: the songs after Next Up, all from one album (as on the desktop). -->
+    <string name="player_next_from">Next From: %1$s</string>
+    <string name="player_next_section">Next</string>
     <string name="player_clear">Clear</string>
     <string name="player_reorder">Reorder</string>
     <!-- The queue let go after another song was chosen in the Spotify app (DESIGN.md §6.1). -->

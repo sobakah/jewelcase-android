@@ -260,18 +260,59 @@ class MixedQueueTest {
         assertTrue(queue.playWhenReady)
     }
 
+    private fun names() = queue.items.map { it.item }
+
     @Test
-    fun shuffleKeepsTheCurrentSongFirstAndOffRestoresTheOrder() {
-        queue.setItems(listOf("a", "b", "c", "d", "e"), 2, 0)
-        queue.setShuffle(true)
-        assertEquals("c", queue.items[0].item)
-        assertEquals(0, queue.index)
-        assertEquals(setOf("a", "b", "c", "d", "e"), queue.items.map { it.item }.toSet())
+    fun shuffleLeavesThePlayedSongsAndNextUpAsTheyAreAndOffRestoresTheOrder() {
+        queue.setItems(listOf("a", "b", "c", "d", "e", "f"), 2, 0)
+        // Play Next and Add to Queue: the Next Up block after the current song.
+        queue.add(3, listOf("n1"))
+        queue.add(4, listOf("n2"))
+        repeat(10) {
+            queue.setShuffle(true)
+            assertEquals(listOf("a", "b", "c", "n1", "n2"), names().take(5))
+            assertEquals(setOf("d", "e", "f"), names().drop(5).toSet())
+            assertEquals(2, queue.index)
+            queue.setShuffle(false)
+            assertEquals(listOf("a", "b", "c", "n1", "n2", "d", "e", "f"), names())
+        }
         // Play Next while shuffled: after the current song in both orders.
-        queue.add(1, listOf("n"))
+        queue.setShuffle(true)
+        queue.add(3, listOf("p"))
         queue.setShuffle(false)
-        assertEquals(listOf("a", "b", "c", "n", "d", "e"), queue.items.map { it.item })
+        assertEquals(listOf("a", "b", "c", "p", "n1", "n2", "d", "e", "f"), names())
         assertEquals(2, queue.index)
+    }
+
+    @Test
+    fun aNewQueueStartedShuffledPlaysItsSongFirstThenAllTheRest() {
+        queue.setShuffle(true)
+        queue.setItems(listOf("a", "b", "c", "d", "e"), 2, 0)
+        assertEquals("c", names()[0])
+        assertEquals(0, queue.index)
+        assertEquals(setOf("a", "b", "c", "d", "e"), names().toSet())
+    }
+
+    @Test
+    fun aMoveKeepsASongInItsPartAndTurningShuffleOffKeepsTheMove() {
+        queue.setItems(listOf("a", "b", "c", "d"), 0, 0)
+        queue.add(1, listOf("n1", "n2"))
+        assertEquals(listOf("a", "n1", "n2", "b", "c", "d"), names())
+        // An album song dragged into Next Up lands after the block; a Next Up song below the
+        // album's stays at the block's end.
+        queue.move(5, 6, 1)
+        assertEquals(listOf("a", "n1", "n2", "d", "b", "c"), names())
+        queue.move(1, 2, 4)
+        assertEquals(listOf("a", "n2", "n1", "d", "b", "c"), names())
+        queue.move(4, 5, 3)
+        assertEquals(listOf("a", "n2", "n1", "b", "d", "c"), names())
+
+        queue.setItems(listOf("a", "b", "c", "d", "e"), 0, 0)
+        queue.setShuffle(true)
+        val last = names().last()
+        queue.move(4, 5, 1)
+        queue.setShuffle(false)
+        assertEquals(listOf("a", last) + listOf("b", "c", "d", "e").filter { it != last }, names())
     }
 
     @Test
@@ -281,22 +322,22 @@ class MixedQueueTest {
         repeat(20) {
             queue.setItems(order, 1, 0)
             queue.setShuffle(true)
-            val shuffled = queue.items.map { it.item }
-            assertEquals(listOf("A/2", "A/3"), shuffled.take(2))
+            val shuffled = names()
+            // The song played stays, the playing album finishes first.
+            assertEquals(listOf("A/1", "A/2", "A/3"), shuffled.take(3))
             assertEquals(order.toSet(), shuffled.toSet())
-            // B's songs together and in order; A/1 (before the song that played) on its own.
             val b = shuffled.indexOf("B/1")
             assertEquals(listOf("B/1", "B/2", "B/3"), shuffled.subList(b, b + 3))
             queue.setShuffle(false)
-            assertEquals(order, queue.items.map { it.item })
+            assertEquals(order, names())
         }
-        // Songs ↔ albums while shuffled: shuffled again the new way, the current song first.
+        // Songs ↔ albums while shuffled: shuffled again the new way, the current song where it is.
         queue.setShuffle(true)
         queue.albumOf = null
         queue.reshuffle()
-        assertEquals("A/2", queue.items[0].item)
+        assertEquals(listOf("A/1", "A/2"), names().take(2))
         queue.setShuffle(false)
-        assertEquals(order, queue.items.map { it.item })
+        assertEquals(order, names())
     }
 
     @Test

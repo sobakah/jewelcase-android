@@ -19,6 +19,12 @@ object Extras {
 
     /** A Spotify song's artists, one per entry (the metadata's artist joins them). */
     const val ARTISTS = "artists"
+
+    /** A queue entry's identity, the same while it stays in the queue (MixedQueue's uid). */
+    const val QUEUE_UID = "queueUid"
+
+    /** Added with Play Next or Add to Queue: the Next Up block. */
+    const val NEXT_UP = "nextUp"
 }
 
 /** A library song as the player plays it (the file through its document URI). */
