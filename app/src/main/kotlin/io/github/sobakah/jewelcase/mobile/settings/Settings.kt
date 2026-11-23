@@ -3,6 +3,7 @@ package io.github.sobakah.jewelcase.mobile.settings
 import android.content.Context
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
@@ -239,6 +240,18 @@ class Settings(private val context: Context) {
         context.dataStore.edit { it[PLAYLISTS_SORT] = sort.key }
     }
 
+    /** Crossfade between library songs, in seconds (Jewelcase's `crossfade`: 0, off), and within albums too. */
+    val crossfadeSeconds: Flow<Int> = context.dataStore.data.map { it[CROSSFADE] ?: 0 }
+    val crossfadeAlbums: Flow<Boolean> = context.dataStore.data.map { it[CROSSFADE_ALBUMS] ?: false }
+
+    suspend fun setCrossfadeSeconds(seconds: Int) {
+        context.dataStore.edit { it[CROSSFADE] = seconds }
+    }
+
+    suspend fun setCrossfadeAlbums(on: Boolean) {
+        context.dataStore.edit { it[CROSSFADE_ALBUMS] = on }
+    }
+
     /** The statistics' period (Jewelcase's `statistics-period`: month). */
     val statisticsPeriod: Flow<StatsPeriod> = context.dataStore.data.map { StatsPeriod.fromKey(it[STATISTICS_PERIOD]) }
 
@@ -272,6 +285,8 @@ class Settings(private val context: Context) {
         val ALBUMS_AS_LIST = booleanPreferencesKey("albums_as_list")
         val LISTENING_STATS = booleanPreferencesKey("listening_stats")
         val STATISTICS_PERIOD = stringPreferencesKey("statistics_period")
+        val CROSSFADE = intPreferencesKey("crossfade")
+        val CROSSFADE_ALBUMS = booleanPreferencesKey("crossfade_albums")
         val ARTIST_SORT = stringPreferencesKey("artist_sort")
         val PLAYLISTS_SORT = stringPreferencesKey("playlists_sort")
         val SHOW_FOLLOWED_PLAYLISTS = booleanPreferencesKey("show_followed_playlists")

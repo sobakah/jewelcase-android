@@ -8,6 +8,9 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
 
 ### Added
 
+- **Crossfade** (Settings → Playback, 0–12 seconds, off): the end of a song from your files
+  fades into the next, as on the desktop; albums playing in order stay gapless unless you
+  choose *Crossfade Within Albums*.
 - **Your own playlists** on the phone, mixing your files and Spotify songs: *New Playlist…*
   on the Playlists tab, *Add to Playlist…* in every song's and album's menu; move songs up and
   down, remove them, rename or delete the playlist. Spotify songs play from your files where

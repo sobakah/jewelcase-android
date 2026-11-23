@@ -16,6 +16,16 @@
     <string name="player_shuffle_albums">Shuffle: Albums</string>
     <string name="settings_shuffle_albums">Shuffle Whole Albums</string>
     <string name="settings_shuffle_albums_body">For a queue of several albums (a playlist, albums you queued): shuffle plays the albums in random order, each from start to end. One album is still shuffled song by song</string>
+    <string name="settings_crossfade">Crossfade</string>
+    <string name="settings_crossfade_off">Off: songs follow each other without a gap</string>
+    <plurals name="settings_crossfade_seconds">
+        <item quantity="one">%1$d second</item>
+        <item quantity="other">%1$d seconds</item>
+    </plurals>
+    <string name="settings_crossfade_body">The end of a song fades into the next. Only between songs from your files, not for Spotify\'s, Repeat One or short songs.</string>
+    <string name="settings_crossfade_done">Done</string>
+    <string name="settings_crossfade_albums">Crossfade Within Albums</string>
+    <string name="settings_crossfade_albums_body">An album playing in order fades too, instead of staying gapless</string>
     <string name="settings_listening_stats">Listening Statistics</string>
     <string name="settings_listening_stats_body">Keep a log of what you play, for the statistics in the Library\'s menu; nothing leaves the phone</string>
     <string name="settings_delete_stats">Delete Statistics…</string>

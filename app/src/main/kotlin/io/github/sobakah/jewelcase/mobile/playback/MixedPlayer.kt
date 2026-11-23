@@ -5,6 +5,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import androidx.annotation.OptIn
+import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
@@ -17,65 +18,207 @@ import androidx.media3.exoplayer.ExoPlayer
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 
-/** ExoPlayer as the queue's library side: the current file and the next one, nothing else. */
-class ExoLocal(private val exo: ExoPlayer) : LocalSide<MediaItem> {
+/**
+ * ExoPlayer as the queue's library side: the current file and the next one, nothing else. With a
+ * second player ([fader]) songs can crossfade ([Crossfade]): the next song isn't lined up but
+ * started on the other player near the end, the two fading with an equal-power curve, each at
+ * its own ReplayGain volume; the queue follows the new song when the fade starts, the fading
+ * player's events are ignored, and any transport action ends the fade (Jewelcase's rules).
+ * Audio focus goes with the song: only the playing player holds it.
+ */
+class ExoLocal(
+    first: ExoPlayer,
+    private val fader: ExoPlayer? = null,
+    private val attributes: AudioAttributes = MUSIC,
+    private val log: (String) -> Unit = {}
+) : LocalSide<MediaItem> {
     lateinit var queue: MixedQueue<MediaItem>
 
+    /** How long the change from one song to the next fades (ms; 0: gapless); the service's rules. */
+    var crossfadeFor: (MediaItem, MediaItem) -> Long = { _, _ -> 0 }
+
+    /** The player of the current song. */
+    var active: ExoPlayer = first
+        private set
+
+    /** The player changed (a crossfade started): its metadata is the current song's now. */
+    var onActiveChanged: () -> Unit = {}
+
+    private val players = listOfNotNull(first, fader)
+    private val handler = Handler(Looper.getMainLooper())
+
+    /** The next song, to fade in near the end, and over how long. */
+    private var pending: MediaItem? = null
+    private var pendingFadeMs = 0L
+
+    /** The song fading out, its volume, and the fade. */
+    private var fading: ExoPlayer? = null
+    private var fadingGain = 1f
+    private var fadeStart = 0L
+    private var fadeLength = 0L
+
+    /** The current song's volume (ReplayGain). */
+    private var gain = 1f
+
     init {
-        exo.addListener(
-            object : Player.Listener {
-                override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
-                    if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) queue.localAdvanced()
-                }
-
-                override fun onPlaybackStateChanged(playbackState: Int) {
-                    if (playbackState == Player.STATE_ENDED) queue.localEnded()
-                }
-
-                override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
-                    if (!playWhenReady &&
-                        (
-                            reason == Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS ||
-                                reason == Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_BECOMING_NOISY
-                            )
-                    ) {
-                        queue.localPaused()
-                    }
-                }
-
-                override fun onPlayerError(error: PlaybackException) {
-                    queue.localFailed(error.message ?: error.errorCodeName)
-                }
-            }
-        )
+        players.forEach { it.addListener(listenerFor(it)) }
     }
 
+    private fun listenerFor(player: ExoPlayer) = object : Player.Listener {
+        override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            if (player === active && reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) queue.localAdvanced()
+        }
+
+        override fun onPlaybackStateChanged(playbackState: Int) {
+            if (player === active && playbackState == Player.STATE_ENDED) queue.localEnded()
+        }
+
+        override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+            if (player === active && !playWhenReady &&
+                (
+                    reason == Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS ||
+                        reason == Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_BECOMING_NOISY
+                    )
+            ) {
+                queue.localPaused()
+            }
+        }
+
+        override fun onIsPlayingChanged(isPlaying: Boolean) {
+            if (player === active) watch()
+        }
+
+        override fun onPlayerError(error: PlaybackException) {
+            if (player === active) queue.localFailed(error.message ?: error.errorCodeName) else endFade()
+        }
+    }
+
+    /** The current song's volume (ReplayGain); during a fade it's where the fade ends. */
+    var volume: Float
+        get() = gain
+        set(value) {
+            gain = value
+            if (fading == null) active.volume = value
+        }
+
     override fun load(current: MediaItem, positionMs: Long, play: Boolean, next: MediaItem?) {
-        exo.setMediaItems(listOfNotNull(current, next), 0, positionMs)
-        exo.playWhenReady = play
-        exo.prepare()
+        endFade()
+        val fade = fadeFor(current, next)
+        pending = next.takeIf { fade > 0 }
+        pendingFadeMs = fade
+        active.setMediaItems(listOfNotNull(current, next.takeIf { fade == 0L }), 0, positionMs)
+        active.playWhenReady = play
+        active.prepare()
+        watch()
     }
 
     override fun setNext(next: MediaItem?) {
         // What played before goes, and what follows is replaced.
-        val current = exo.currentMediaItemIndex
-        if (current > 0) exo.removeMediaItems(0, current)
-        if (exo.mediaItemCount > 1) exo.removeMediaItems(1, exo.mediaItemCount)
-        next?.let(exo::addMediaItem)
+        val current = active.currentMediaItemIndex
+        if (current > 0) active.removeMediaItems(0, current)
+        if (active.mediaItemCount > 1) active.removeMediaItems(1, active.mediaItemCount)
+        val fade = active.currentMediaItem?.let { fadeFor(it, next) } ?: 0
+        pending = next.takeIf { fade > 0 }
+        pendingFadeMs = fade
+        if (fade == 0L) next?.let(active::addMediaItem)
+        watch()
     }
 
-    override fun play() = exo.play()
+    private fun fadeFor(current: MediaItem, next: MediaItem?): Long =
+        if (fader == null || next == null) 0 else crossfadeFor(current, next)
 
-    override fun pause() = exo.pause()
+    override fun play() = active.play()
 
-    override fun seekTo(positionMs: Long) = exo.seekTo(positionMs)
+    override fun pause() {
+        endFade()
+        active.pause()
+    }
+
+    override fun seekTo(positionMs: Long) {
+        endFade()
+        active.seekTo(positionMs)
+    }
 
     override fun stop() {
-        exo.stop()
-        exo.clearMediaItems()
+        endFade()
+        pending = null
+        active.stop()
+        active.clearMediaItems()
     }
 
-    override val positionMs: Long get() = exo.currentPosition
+    override val positionMs: Long get() = active.currentPosition
+
+    /** Near the end of the current song, the pending one fades in. */
+    private val check = Runnable {
+        val next = pending ?: return@Runnable
+        val duration = active.duration
+        val left = duration - active.currentPosition
+        when {
+            !active.isPlaying || duration == C.TIME_UNSET || left > pendingFadeMs -> watch()
+            else -> startFade(next, left.coerceIn(MIN_FADE_MS, pendingFadeMs))
+        }
+    }
+
+    private fun watch() {
+        handler.removeCallbacks(check)
+        if (pending != null && active.isPlaying) handler.postDelayed(check, WATCH_MS)
+    }
+
+    private fun startFade(next: MediaItem, lengthMs: Long) {
+        val old = active
+        val new = players.first { it !== old }
+        pending = null
+        // Audio focus goes with the song: the old player lets go of it before the new one asks.
+        old.setAudioAttributes(attributes, false)
+        new.setAudioAttributes(attributes, true)
+        new.volume = 0f
+        new.setMediaItem(next)
+        new.playWhenReady = true
+        new.prepare()
+        log("crossfade over $lengthMs ms")
+        fading = old
+        fadingGain = gain
+        fadeStart = SystemClock.elapsedRealtime()
+        fadeLength = lengthMs
+        active = new
+        onActiveChanged()
+        // The queue follows the new song (and lines up the one after it here).
+        queue.localAdvanced()
+        handler.post(step)
+    }
+
+    private val step = object : Runnable {
+        override fun run() {
+            val old = fading ?: return
+            val t = ((SystemClock.elapsedRealtime() - fadeStart).toFloat() / fadeLength).coerceIn(0f, 1f)
+            val (out, into) = Crossfade.levels(t)
+            old.volume = fadingGain * out
+            active.volume = gain * into
+            if (t >= 1f) endFade() else handler.postDelayed(this, STEP_MS)
+        }
+    }
+
+    /** The fade ends at once: the old song stops, the new one plays at its volume. */
+    private fun endFade() {
+        handler.removeCallbacks(step)
+        val old = fading ?: return
+        fading = null
+        old.stop()
+        old.clearMediaItems()
+        active.volume = gain
+    }
+
+    fun release() {
+        handler.removeCallbacksAndMessages(null)
+    }
+
+    companion object {
+        val MUSIC: AudioAttributes =
+            AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build()
+        private const val WATCH_MS = 200L
+        private const val STEP_MS = 40L
+        private const val MIN_FADE_MS = 500L
+    }
 }
 
 /**
@@ -85,9 +228,14 @@ class ExoLocal(private val exo: ExoPlayer) : LocalSide<MediaItem> {
  * `SimpleBasePlayer` is `@UnstableApi` in Media3 1.11.
  */
 @OptIn(UnstableApi::class)
-class MixedPlayer(private val exo: ExoPlayer, spotify: SpotifySide, log: (String) -> Unit) :
-    SimpleBasePlayer(Looper.getMainLooper()) {
-    private val local = ExoLocal(exo)
+class MixedPlayer(
+    exo: ExoPlayer,
+    spotify: SpotifySide,
+    /** A second player for crossfades (none: always gapless). */
+    fader: ExoPlayer? = null,
+    log: (String) -> Unit
+) : SimpleBasePlayer(Looper.getMainLooper()) {
+    val local = ExoLocal(exo, fader, log = log)
     val queue = MixedQueue(
         local,
         spotify,
@@ -102,18 +250,23 @@ class MixedPlayer(private val exo: ExoPlayer, spotify: SpotifySide, log: (String
         local.queue = queue
         queue.onChange = ::invalidateState
         // The file's own tags and embedded picture, once ExoPlayer has read them.
-        exo.addListener(
-            object : Player.Listener {
-                override fun onMediaMetadataChanged(mediaMetadata: MediaMetadata) = invalidateState()
-            }
-        )
+        listOfNotNull(exo, fader).forEach { player ->
+            player.addListener(
+                object : Player.Listener {
+                    override fun onMediaMetadataChanged(mediaMetadata: MediaMetadata) {
+                        if (player === local.active) invalidateState()
+                    }
+                }
+            )
+        }
+        local.onActiveChanged = ::invalidateState
     }
 
     /** The library song's volume (ReplayGain); Spotify songs keep Spotify's. */
     var localVolume: Float
-        get() = exo.volume
+        get() = local.volume
         set(value) {
-            exo.volume = value
+            local.volume = value
         }
 
     /** The saved queue at start, in its order, paused. */
@@ -144,9 +297,9 @@ class MixedPlayer(private val exo: ExoPlayer, spotify: SpotifySide, log: (String
         val playlist = queue.items.mapIndexed { i, entry ->
             val item = entry.item
             val metadata = if (i == queue.index && !queue.currentIsStream &&
-                exo.currentMediaItem?.mediaId == item.mediaId
+                local.active.currentMediaItem?.mediaId == item.mediaId
             ) {
-                exo.mediaMetadata
+                local.active.mediaMetadata
             } else {
                 item.mediaMetadata
             }
@@ -198,7 +351,10 @@ class MixedPlayer(private val exo: ExoPlayer, spotify: SpotifySide, log: (String
 
     override fun handleStop() = done { queue.stop() }
 
-    override fun handleRelease() = done { queue.release() }
+    override fun handleRelease() = done {
+        queue.release()
+        local.release()
+    }
 
     override fun handleSetMediaItems(mediaItems: List<MediaItem>, startIndex: Int, startPositionMs: Long) = done {
         queue.setItems(

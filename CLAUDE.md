@@ -143,7 +143,8 @@ app/        the Android app (Kotlin, src/main/kotlin/io/github/sobakah/jewelcase
             stats.rs),
             ui/playlists/LocalPlaylistViews + library/LocalPlaylists: playlists on the phone,
             playback/ (PlaybackService, MixedQueue: the queue and hand-over logic, MixedPlayer
-            + ExoLocal: Media3's player over it, PlayerConnection, PlaybackStatus, ReplayGain,
+            + ExoLocal: Media3's player over it (two ExoPlayers for crossfades, Crossfade's
+            rules), PlayerConnection, PlaybackStatus, ReplayGain,
             MediaIds), spotify/ (SpotifyAuth, SpotifyApi, KeystoreTokenStore, SpotifyAccount,
             SpotifySync, SpotifyPlaylists: the coordinator, SpotifyRemote: App Remote,
             EndDetector, SpotifySearch), matching/ (Matcher, Source,
@@ -337,9 +338,9 @@ release.
 - Next (the owner, 2026-11-23), in this order: a TalkBack pass (done 2026-11-23, DESIGN.md §7.5;
   not yet tried with TalkBack speaking, on the phone); then DESIGN.md §11's first four:
   listening statistics (done 2026-11-23), creating playlists (done 2026-11-23: local ones,
-  mixing files and Spotify songs; Spotify stays read-only, the owner's choice), crossfade,
-  syncing with the desktop Jewelcase. The release build (signed, R8; DESIGN.md §10) after those,
-  with the owner (key backup, the release package's SHA-1 in Spotify's dashboard).
+  mixing files and Spotify songs; Spotify stays read-only, the owner's choice), crossfade (done
+  2026-11-23), syncing with the desktop Jewelcase. The release build (signed, R8; DESIGN.md §10)
+  after those, with the owner (key backup, the release package's SHA-1 in Spotify's dashboard).
 - The owner's twelve notes after trying 2d2f103 on the phone (2026-11-23) are all done (the
   commits of 2026-11-23); not yet tried on the phone.
 - Phase 5 (DESIGN.md §9): the polish is built (DESIGN.md §7.1, *As built*); TalkBack not

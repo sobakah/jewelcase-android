@@ -1169,9 +1169,23 @@ Down* and *Remove From Playlist* in each song's menu, the moves as TalkBack acti
 *Rename…* (the name selected, typing replaces it) and *Delete…* (asks first). Not built:
 dragging songs (the queue's drag handles), importing or exporting, publishing to Spotify.
 
+*As built (crossfade, 2026-11-23; the owner's third of the four):* Jewelcase's rules (CONCEPT.md
+§6): Settings → Playback → *Crossfade*, 0–12 s (off); near a library song's end the next one
+starts on a second ExoPlayer and the two fade with an equal-power curve, each at its own
+ReplayGain volume (`ExoLocal`, `Crossfade`). Not for Spotify songs, the same song again (Repeat
+One), songs shorter than three fades, and not within an album playing in order unless
+*Crossfade Within Albums* is on (gapless otherwise, the next song lined up in the same player as
+before). The queue follows the new song when the fade starts; the fading player's events are
+ignored; pause, seek or a new queue ends the fade at once. The audio focus goes with the song:
+the old player lets go of it before the new one asks, so they never pause each other and the
+Spotify hand-over is unchanged. Jewelcase's *smart* fade needs its song analysis (the phone has
+none): the last seconds fade. Tried on the emulator: two fades in a row (two players active for
+about 5 s each, then one), ReplayGain on the new song. Not heard (the emulator has no sound):
+for the owner.
+
 ## 11. Later, perhaps
 
-*The owner's list (2026-11-22), for after the desktop features below are built:* listening statistics (built, above), creating playlists (local ones built, above), crossfade, syncing with the desktop Jewelcase (perhaps with
+*The owner's list (2026-11-22), for after the desktop features below are built:* listening statistics (built, above), creating playlists (local ones built, above), crossfade (built, above), syncing with the desktop Jewelcase (perhaps with
 the play statistics), a TalkBack pass; new releases of followed artists with low priority.
 
 - Editing Spotify playlists (add a song from the library or a search, remove, reorder) with

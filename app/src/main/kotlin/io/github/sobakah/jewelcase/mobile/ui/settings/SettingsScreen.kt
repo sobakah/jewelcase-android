@@ -30,6 +30,7 @@ import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -37,6 +38,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -70,11 +72,13 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.sobakah.jewelcase.mobile.JewelcaseApplication
 import io.github.sobakah.jewelcase.mobile.R
 import io.github.sobakah.jewelcase.mobile.library.Library
+import io.github.sobakah.jewelcase.mobile.playback.Crossfade
 import io.github.sobakah.jewelcase.mobile.playback.ReplayGainMode
 import io.github.sobakah.jewelcase.mobile.settings.AppIcon
 import io.github.sobakah.jewelcase.mobile.settings.AppIcons
 import io.github.sobakah.jewelcase.mobile.settings.LyricsLayout
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifyAuth
+import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
@@ -134,6 +138,9 @@ fun SettingsScreen(onClose: () -> Unit, viewModel: SettingsViewModel = viewModel
     val restoreQueue by viewModel.restoreQueue.collectAsStateWithLifecycle()
     val shuffleAlbums by viewModel.settings.shuffleAlbums.collectAsStateWithLifecycle(false)
     val listeningStats by viewModel.settings.listeningStats.collectAsStateWithLifecycle(true)
+    val crossfade by viewModel.settings.crossfadeSeconds.collectAsStateWithLifecycle(0)
+    val crossfadeAlbums by viewModel.settings.crossfadeAlbums.collectAsStateWithLifecycle(false)
+    var choosingCrossfade by rememberSaveable { mutableStateOf(false) }
     var deletingStats by rememberSaveable { mutableStateOf(false) }
     val songs by viewModel.songs.collectAsStateWithLifecycle()
     val scan by viewModel.library.state.collectAsStateWithLifecycle()
@@ -235,6 +242,28 @@ fun SettingsScreen(onClose: () -> Unit, viewModel: SettingsViewModel = viewModel
             ) { on ->
                 scope.launch { viewModel.settings.setShuffleAlbums(on) }
             }
+            // Jewelcase's crossfade between library songs (off), and within albums (off: gapless).
+            ListItem(
+                supportingContent = {
+                    Text(
+                        if (crossfade == 0) {
+                            stringResource(R.string.settings_crossfade_off)
+                        } else {
+                            pluralStringResource(R.plurals.settings_crossfade_seconds, crossfade, crossfade)
+                        }
+                    )
+                },
+                modifier = Modifier.clickable { choosingCrossfade = true }
+            ) { Text(stringResource(R.string.settings_crossfade)) }
+            if (crossfade > 0) {
+                SwitchRow(
+                    R.string.settings_crossfade_albums,
+                    R.string.settings_crossfade_albums_body,
+                    crossfadeAlbums
+                ) { on ->
+                    scope.launch { viewModel.settings.setCrossfadeAlbums(on) }
+                }
+            }
             // Jewelcase's: the log for the listening statistics (on), and deleting it.
             SwitchRow(R.string.settings_listening_stats, R.string.settings_listening_stats_body, listeningStats) { on ->
                 scope.launch { viewModel.settings.setListeningStats(on) }
@@ -307,6 +336,50 @@ fun SettingsScreen(onClose: () -> Unit, viewModel: SettingsViewModel = viewModel
                 choosingGain = false
             },
             onDismiss = { choosingGain = false }
+        )
+    }
+
+    if (choosingCrossfade) {
+        var seconds by rememberSaveable { mutableFloatStateOf(crossfade.toFloat()) }
+        AlertDialog(
+            onDismissRequest = { choosingCrossfade = false },
+            title = { Text(stringResource(R.string.settings_crossfade)) },
+            text = {
+                Column {
+                    Text(
+                        if (seconds.roundToInt() == 0) {
+                            stringResource(R.string.settings_crossfade_off)
+                        } else {
+                            pluralStringResource(
+                                R.plurals.settings_crossfade_seconds,
+                                seconds.roundToInt(),
+                                seconds.roundToInt()
+                            )
+                        },
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                    Slider(
+                        value = seconds,
+                        onValueChange = { seconds = it },
+                        valueRange = 0f..Crossfade.MAX_SECONDS.toFloat(),
+                        steps = Crossfade.MAX_SECONDS - 1
+                    )
+                    Text(
+                        stringResource(R.string.settings_crossfade_body),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    choosingCrossfade = false
+                    scope.launch { viewModel.settings.setCrossfadeSeconds(seconds.roundToInt()) }
+                }) { Text(stringResource(R.string.settings_crossfade_done)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { choosingCrossfade = false }) { Text(stringResource(R.string.cancel)) }
+            }
         )
     }
 

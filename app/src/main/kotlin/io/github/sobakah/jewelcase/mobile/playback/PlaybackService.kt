@@ -40,6 +40,11 @@ import kotlinx.coroutines.launch
 class PlaybackService : MediaSessionService() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private lateinit var exo: ExoPlayer
+
+    /** The second player, for crossfades. */
+    private lateinit var fader: ExoPlayer
+    private var crossfadeSeconds = 0
+    private var crossfadeAlbums = false
     private lateinit var player: MixedPlayer
     private var session: MediaSession? = null
     private val container by lazy { (application as JewelcaseApplication).container }
@@ -50,13 +55,16 @@ class PlaybackService : MediaSessionService() {
     override fun onCreate() {
         super.onCreate()
         exo = ExoPlayer.Builder(this)
-            .setAudioAttributes(
-                AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(),
-                true
-            )
+            .setAudioAttributes(ExoLocal.MUSIC, true)
             .setHandleAudioBecomingNoisy(true)
             .build()
-        player = MixedPlayer(exo, container.spotifyRemote) { Log.i(TAG, it) }
+        // Without the audio focus until a crossfade hands it over (ExoLocal).
+        fader = ExoPlayer.Builder(this)
+            .setAudioAttributes(ExoLocal.MUSIC, false)
+            .setHandleAudioBecomingNoisy(true)
+            .build()
+        player = MixedPlayer(exo, container.spotifyRemote, fader) { Log.i(TAG, it) }
+        player.local.crossfadeFor = ::crossfade
         container.spotifyRemote.onState = player.queue::spotifyState
         container.spotifyRemote.onFailure = player.queue::spotifyFailed
         player.queue.onSpotifyStarted = container::checkSpotifyDevice
@@ -86,6 +94,12 @@ class PlaybackService : MediaSessionService() {
                 player.queue.reshuffle()
             }
         }
+        scope.launch {
+            container.settings.crossfadeSeconds.collect { crossfadeSeconds = it }
+        }
+        scope.launch {
+            container.settings.crossfadeAlbums.collect { crossfadeAlbums = it }
+        }
         scope.launch { restoreQueue() }
         scope.launch {
             // Where it is, every few seconds while playing, so a restart comes back close.
@@ -111,6 +125,7 @@ class PlaybackService : MediaSessionService() {
         session = null
         player.release()
         exo.release()
+        fader.release()
         container.spotifyRemote.disconnect()
         scope.cancel()
         super.onDestroy()
@@ -192,6 +207,19 @@ class PlaybackService : MediaSessionService() {
                 container.playbackStatus.update { it.copy(letGo = letGo) }
             }
         }
+    }
+
+    /** How long the change from [current] to [next] fades (Jewelcase's rules, [Crossfade]). */
+    private fun crossfade(current: MediaItem, next: MediaItem): Long {
+        val origins = (0 until player.mediaItemCount).map { MediaIds.parse(player.getMediaItemAt(it).mediaId)?.origin }
+        return Crossfade.fadeMs(
+            crossfadeSeconds,
+            current.mediaMetadata.durationMs ?: 0,
+            next.mediaMetadata.durationMs ?: 0,
+            sameSong = current.mediaId == next.mediaId,
+            albumInOrder = MediaIds.albumInOrder(origins, player.shuffleModeEnabled),
+            withinAlbums = crossfadeAlbums
+        )
     }
 
     /** Jewelcase's ReplayGain rules, as ExoPlayer's volume for the current library song. */
