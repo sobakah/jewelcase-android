@@ -133,6 +133,8 @@ fun SettingsScreen(onClose: () -> Unit, viewModel: SettingsViewModel = viewModel
     val replayGain by viewModel.replayGain.collectAsStateWithLifecycle()
     val restoreQueue by viewModel.restoreQueue.collectAsStateWithLifecycle()
     val shuffleAlbums by viewModel.settings.shuffleAlbums.collectAsStateWithLifecycle(false)
+    val listeningStats by viewModel.settings.listeningStats.collectAsStateWithLifecycle(true)
+    var deletingStats by rememberSaveable { mutableStateOf(false) }
     val songs by viewModel.songs.collectAsStateWithLifecycle()
     val scan by viewModel.library.state.collectAsStateWithLifecycle()
     val account by viewModel.account.state.collectAsStateWithLifecycle()
@@ -233,6 +235,14 @@ fun SettingsScreen(onClose: () -> Unit, viewModel: SettingsViewModel = viewModel
             ) { on ->
                 scope.launch { viewModel.settings.setShuffleAlbums(on) }
             }
+            // Jewelcase's: the log for the listening statistics (on), and deleting it.
+            SwitchRow(R.string.settings_listening_stats, R.string.settings_listening_stats_body, listeningStats) { on ->
+                scope.launch { viewModel.settings.setListeningStats(on) }
+            }
+            ListItem(
+                supportingContent = { Text(stringResource(R.string.settings_delete_stats_body)) },
+                modifier = Modifier.clickable { deletingStats = true }
+            ) { Text(stringResource(R.string.settings_delete_stats)) }
 
             Section(R.string.settings_lyrics)
             ListItem(
@@ -297,6 +307,24 @@ fun SettingsScreen(onClose: () -> Unit, viewModel: SettingsViewModel = viewModel
                 choosingGain = false
             },
             onDismiss = { choosingGain = false }
+        )
+    }
+
+    if (deletingStats) {
+        val stats = (LocalContext.current.applicationContext as JewelcaseApplication).container.statsDao
+        AlertDialog(
+            onDismissRequest = { deletingStats = false },
+            title = { Text(stringResource(R.string.settings_delete_stats_title)) },
+            text = { Text(stringResource(R.string.settings_delete_stats_question)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    deletingStats = false
+                    scope.launch { stats.deleteAll() }
+                }) { Text(stringResource(R.string.settings_delete_stats_confirm)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { deletingStats = false }) { Text(stringResource(R.string.cancel)) }
+            }
         )
     }
 

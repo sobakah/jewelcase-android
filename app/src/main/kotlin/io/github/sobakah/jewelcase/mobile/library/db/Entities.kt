@@ -160,3 +160,28 @@ data class ArtistPictureEntity(
 /** An artist's song on another artist's album ("Appears on"). */
 @Entity(tableName = "artist_track", primaryKeys = ["artistKey", "trackId"])
 data class ArtistTrackEntity(val artistKey: String, val trackId: Long)
+
+/**
+ * A play for the listening statistics (Jewelcase's `play_log`, CONCEPT.md §6.3): never trimmed;
+ * what played is copied in, so the statistics outlive rescans and removed songs.
+ */
+@Entity(tableName = "play_log", indices = [Index("played")])
+data class PlayLogEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    /** Unix seconds, when the song was left. */
+    val played: Long,
+    val msPlayed: Long,
+    /** The song's length (a Spotify song played again from the statistics needs it). */
+    val durationMs: Long,
+    /** A library song's, else null. */
+    val trackId: Long?,
+    /** A Spotify song's, else null. */
+    val spotifyUri: String?,
+    val title: String,
+    val artist: String?,
+    val album: String?,
+    val albumArtist: String?,
+    val genre: String?,
+    /** A Spotify song's album image (the statistics' covers). */
+    val imageUrl: String?
+)

@@ -8,6 +8,10 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
 
 ### Added
 
+- **Listening Statistics** (the Library's menu), as on the desktop: a week, a month, a year or
+  all time; time listened, plays, your top artists, albums, songs and genres, and how they
+  moved. A song counts once half of it, or 30 seconds, has played. Settings → Playback turns
+  the log off or deletes it; nothing leaves the phone.
 - **TalkBack**: settings' switches read with their names, section titles are headings, queue
   songs can be moved and removed from TalkBack's actions menu, the seek bar reads the time,
   and the artist picture and album artist link are named and large enough to tap.

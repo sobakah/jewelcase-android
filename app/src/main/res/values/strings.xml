@@ -16,6 +16,13 @@
     <string name="player_shuffle_albums">Shuffle: Albums</string>
     <string name="settings_shuffle_albums">Shuffle Whole Albums</string>
     <string name="settings_shuffle_albums_body">For a queue of several albums (a playlist, albums you queued): shuffle plays the albums in random order, each from start to end. One album is still shuffled song by song</string>
+    <string name="settings_listening_stats">Listening Statistics</string>
+    <string name="settings_listening_stats_body">Keep a log of what you play, for the statistics in the Library\'s menu; nothing leaves the phone</string>
+    <string name="settings_delete_stats">Delete Statistics…</string>
+    <string name="settings_delete_stats_body">Everything played so far</string>
+    <string name="settings_delete_stats_title">Delete Statistics?</string>
+    <string name="settings_delete_stats_question">Every play logged so far is deleted. This can\'t be undone.</string>
+    <string name="settings_delete_stats_confirm">Delete</string>
     <string name="player_repeat_off">Repeat: Off</string>
     <string name="player_repeat_all">Repeat: All</string>
     <string name="player_repeat_one">Repeat: One</string>
@@ -372,4 +379,50 @@
     <string name="search_spotify_nothing">Nothing found on Spotify.</string>
     <string name="search_spotify_failed">Spotify\'s results aren\'t available: %1$s</string>
     <string name="search_spotify_not_connected">Connect Spotify in Settings to search it too.</string>
+    <!-- Listening statistics (Jewelcase's, CONCEPT.md §6.3). -->
+    <string name="stats_title">Listening Statistics</string>
+    <string name="stats_week">Week</string>
+    <string name="stats_month">Month</string>
+    <string name="stats_year">Year</string>
+    <string name="stats_all">All Time</string>
+    <string name="stats_nothing">Nothing played in this period yet. A song counts once half of it, or 30 seconds, has played.</string>
+    <string name="stats_off">Listening Statistics are off in Settings → Playback.</string>
+    <string name="stats_time">Listened</string>
+    <plurals name="stats_plays_label">
+        <item quantity="one">Play</item>
+        <item quantity="other">Plays</item>
+    </plurals>
+    <plurals name="stats_songs_label">
+        <item quantity="one">Song</item>
+        <item quantity="other">Songs</item>
+    </plurals>
+    <plurals name="stats_artists_label">
+        <item quantity="one">Artist</item>
+        <item quantity="other">Artists</item>
+    </plurals>
+    <string name="stats_top_artists">Top Artists</string>
+    <string name="stats_top_albums">Top Albums</string>
+    <string name="stats_top_songs">Top Songs</string>
+    <string name="stats_top_genres">Top Genres</string>
+    <string name="stats_play">Play</string>
+    <plurals name="stats_plays">
+        <item quantity="one">%1$d play · %2$s</item>
+        <item quantity="other">%1$d plays · %2$s</item>
+    </plurals>
+    <string name="stats_seconds">%1$d s</string>
+    <string name="stats_minutes">%1$d min</string>
+    <string name="stats_hours">%1$d h %2$d min</string>
+    <string name="stats_new">New</string>
+    <string name="stats_since_week">since the week before</string>
+    <string name="stats_since_month">since the month before</string>
+    <string name="stats_since_year">since the year before</string>
+    <string name="stats_new_spoken">New %1$s</string>
+    <plurals name="stats_up">
+        <item quantity="one">Up %1$d place %2$s</item>
+        <item quantity="other">Up %1$d places %2$s</item>
+    </plurals>
+    <plurals name="stats_down">
+        <item quantity="one">Down %1$d place %2$s</item>
+        <item quantity="other">Down %1$d places %2$s</item>
+    </plurals>
 </resources>

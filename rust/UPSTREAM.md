@@ -16,6 +16,7 @@ Jewelcase too, suggest the fix there (DESIGN.md §3.2).
 | `src/lyrics/mod.rs` | `lyrics/src/lib.rs` | `99252feb5d68` |
 | `src/lyrics/lrc.rs` | `lyrics/src/lrc.rs` | `99252feb5d68` |
 | `src/lyrics/sources.rs` | `lyrics/src/sources.rs` | `99252feb5d68` |
+| `src/stats.rs` (part) | `core/src/db/stats.rs` | `8544d30` |
 
 Not copied: `src/lib.rs` (the UniFFI front, including the gain rule below), `src/library/mod.rs`
 (only `TrackRecord`, as in Jewelcase's `library/mod.rs`), `tests/` (new tests on generated
@@ -64,3 +65,14 @@ media). `matching.rs` sits at the crate root as in Jewelcase's `core`, so its
   `romanized_sidecar_name(song, names)`, the same rule picking one of the folder's file names;
   `embedded` reads an open `File` (seeking to the start, with the type hint) instead of a path;
   `crate::lrc` is `super::lrc`, as the crate is a module here.
+
+### `src/stats.rs` (Jewelcase's `core/src/db/stats.rs`, the pure part)
+
+- **Only `Summary::new`, `tally` and `Kind`**, with the types and the two tests of the ranking
+  (`most_played_first_with_the_change_since_before`,
+  `known_bands_stay_whole_and_each_artist_counts_once`), unchanged. Not copied: the
+  `Database` methods (the play log is a Room table here, `play_log`).
+- The types are UniFFI records; `Trend::Moved(i32)` is `Trend::Moved { places }` (UniFFI enums
+  need named fields).
+- `PlayEntry.track_id` is the play log's row on the phone, not a library or stream song.
+

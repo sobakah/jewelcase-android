@@ -1137,10 +1137,27 @@ here and installed on the phone over adb: no GitHub repository, tags or GitHub r
 the owner asks. A signed release build (the key in `CLAUDE.local.md`'s place, its SHA-1 with
 Spotify) is the owner's call too; until then the phone runs the debug build.
 
+*As built (listening statistics, 2026-11-23; the owner's first of the four):* as Jewelcase's
+(CONCEPT.md §6.3). **The log**: `play_log` (Room version 12), never trimmed, what played copied
+in (a library song's tags, a Spotify song's title, artists, album, length and image), so it
+outlives rescans. `MixedQueue.onLeft` reports a song when it's left (it ended, another was
+chosen, it started over, it was removed, the queue was replaced, the Spotify app took over)
+with how far it played; `PlayLog` keeps it under Jewelcase's rule (half of it, or 30 s;
+at most its length), with *Listening Statistics* on (Settings → Playback, on; *Delete
+Statistics…* asks first). **The ranking** is Jewelcase's own code (`rust/src/stats.rs`, the
+pure part of its `core/src/db/stats.rs`, UPSTREAM.md): songs by title and artist, every
+credited artist (the library's names kept whole), albums by title and album artist, the first
+genre, the change against the period before. **The page** (the Library's ⋮ → *Listening
+Statistics*): Week, Month, Year, All Time (kept); time listened, plays, songs, artists;
+listening time as bars (Jewelcase's buckets: days, months, years beyond three years); the top
+8 artists (their pictures; the library's open their page), 8 albums (the library's open), 20
+songs (*Play* makes them the queue; a tap plays from there) and 6 genres, each with ↑, ↓ or
+*New*. Tried on the emulator: four songs past the rule counted, one skipped after 5 s not.
+
 ## 11. Later, perhaps
 
 *The owner's list (2026-11-22), for after the desktop features below are built:* listening
-statistics, creating playlists, crossfade, syncing with the desktop Jewelcase (perhaps with
+statistics (built, above), creating playlists, crossfade, syncing with the desktop Jewelcase (perhaps with
 the play statistics), a TalkBack pass; new releases of followed artists with low priority.
 
 - Editing Spotify playlists (add a song from the library or a search, remove, reorder) with

@@ -1,0 +1,573 @@
+package io.github.sobakah.jewelcase.mobile.ui.stats
+
+import android.app.Application
+import android.content.res.Resources
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.ToggleButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.compose.viewModel
+import io.github.sobakah.jewelcase.mobile.JewelcaseApplication
+import io.github.sobakah.jewelcase.mobile.R
+import io.github.sobakah.jewelcase.mobile.core.PlayEntry
+import io.github.sobakah.jewelcase.mobile.core.Ranked
+import io.github.sobakah.jewelcase.mobile.core.Summary
+import io.github.sobakah.jewelcase.mobile.core.Trend
+import io.github.sobakah.jewelcase.mobile.core.listeningSummary
+import io.github.sobakah.jewelcase.mobile.library.db.PlayLogEntity
+import io.github.sobakah.jewelcase.mobile.playback.QueueSong
+import io.github.sobakah.jewelcase.mobile.ui.PageKey
+import io.github.sobakah.jewelcase.mobile.ui.covers.Cover
+import io.github.sobakah.jewelcase.mobile.ui.player.LocalPlayer
+import java.time.ZonedDateTime
+import java.util.Locale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/** A period's statistics, ready to show. */
+data class StatsPage(
+    val period: StatsPeriod,
+    val summary: Summary,
+    /** Listening time per bucket (ms). */
+    val timeline: List<Pair<Bucket, Long>>,
+    /** The log's rows by id (a Ranked's `trackId`): covers, pages, playing. */
+    val rows: Map<Long, PlayLogEntity>,
+    /** Library artists by lowercase name: their key and picture. */
+    val artists: Map<String, Pair<String, String?>>,
+    /** Library albums of the rows' songs: track id → album key. */
+    val albumKeys: Map<Long, String>,
+    /** Library songs' covers: track id → cover key. */
+    val covers: Map<Long, String?>,
+    /** Whether plays are being logged. */
+    val logging: Boolean
+)
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class StatisticsViewModel(application: Application) : AndroidViewModel(application) {
+    private val container = (application as JewelcaseApplication).container
+    private val settings = container.settings
+    private val stats = container.statsDao
+    private val dao = container.library.dao
+
+    val page: StateFlow<StatsPage?> =
+        combine(settings.statisticsPeriod, stats.count(), settings.listeningStats) { period, _, logging ->
+            period to logging
+        }.mapLatest { (period, logging) -> withContext(Dispatchers.Default) { load(period, logging) } }
+            .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    fun setPeriod(period: StatsPeriod) {
+        viewModelScope.launch { settings.setStatisticsPeriod(period) }
+    }
+
+    private suspend fun load(period: StatsPeriod, logging: Boolean): StatsPage {
+        val buckets = buckets(period, ZonedDateTime.now(), stats.firstPlay(), Locale.getDefault())
+        val from = buckets.first().start
+        val to = buckets.last().end
+        val current = stats.plays(from, to)
+        // The period before, as long (none for All Time: nothing to compare with).
+        val previous = if (period == StatsPeriod.All) emptyList() else stats.plays(from - (to - from), from)
+        val known = stats.artistNames().map { it.lowercase(Locale.ROOT) }
+        val summary = listeningSummary(current.map(::entry), previous.map(::entry), known)
+        val timeline = buckets.map { bucket ->
+            bucket to current.filter { it.played >= bucket.start && it.played < bucket.end }.sumOf { it.msPlayed }
+        }
+        val artists = dao.artists().first().associate { it.name.lowercase(Locale.ROOT) to (it.key to it.imageUrl) }
+        val rows = current.associateBy { it.id }
+        val covers = dao.tracksById(current.mapNotNull { it.trackId }.distinct()).associate { it.id to it.coverKey }
+        val albumKeys = summary.albums.take(TOP_ALBUMS).mapNotNull { rows[it.trackId]?.trackId }
+            .associateWith { dao.albumKeyOf(it) }
+            .mapNotNull { (track, key) -> key?.let { track to it } }.toMap()
+        return StatsPage(period, summary, timeline, rows, artists, albumKeys, covers, logging)
+    }
+
+    private fun entry(row: PlayLogEntity) = PlayEntry(
+        played = row.played,
+        msPlayed = row.msPlayed.coerceAtLeast(0).toULong(),
+        trackId = row.id,
+        title = row.title,
+        artist = row.artist,
+        album = row.album,
+        albumArtist = row.albumArtist,
+        genre = row.genre
+    )
+}
+
+/**
+ * Listening statistics (Jewelcase's, CONCEPT.md §6.3): a week, a month, a year or all time;
+ * the totals, listening time as bars, and the most played artists, albums, songs and genres,
+ * each with how it moved against the period before.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun StatisticsScreen(open: (PageKey) -> Unit, back: () -> Unit) {
+    val app = LocalContext.current.applicationContext as Application
+    val viewModel = viewModel { StatisticsViewModel(app) }
+    val page by viewModel.page.collectAsStateWithLifecycle()
+    val player = LocalPlayer.current
+
+    Column(Modifier.fillMaxSize()) {
+        TopAppBar(
+            title = { Text(stringResource(R.string.stats_title)) },
+            navigationIcon = {
+                IconButton(onClick = back) {
+                    Icon(painterResource(R.drawable.ic_arrow_back), stringResource(R.string.back))
+                }
+            }
+        )
+        val shown = page ?: return@Column
+        PeriodSwitcher(shown.period, viewModel::setPeriod)
+        val summary = shown.summary
+        if (summary.plays == 0u) {
+            Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
+                Text(
+                    stringResource(if (shown.logging) R.string.stats_nothing else R.string.stats_off),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center
+                )
+            }
+            return@Column
+        }
+        val since = when (shown.period) {
+            StatsPeriod.Week -> R.string.stats_since_week
+            StatsPeriod.Month -> R.string.stats_since_month
+            StatsPeriod.Year -> R.string.stats_since_year
+            StatsPeriod.All -> null
+        }
+        LazyColumn(contentPadding = PaddingValues(bottom = 16.dp)) {
+            item(key = "totals") { Totals(summary) }
+            item(key = "timeline") { Timeline(shown.timeline) }
+            if (summary.artists.isNotEmpty()) {
+                item(key = "artists-h") { Heading(R.string.stats_top_artists) }
+                item(key = "artists") {
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        items(summary.artists.take(TOP_ARTISTS), key = { it.name }) { artist ->
+                            val library = shown.artists[artist.name.lowercase(Locale.ROOT)]
+                            Tile(
+                                artist,
+                                since,
+                                round = true,
+                                coverKey = null,
+                                imageUrl = library?.second,
+                                onClick = library?.let { { open(PageKey.ArtistPage(it.first)) } }
+                            )
+                        }
+                    }
+                }
+            }
+            if (summary.albums.isNotEmpty()) {
+                item(key = "albums-h") { Heading(R.string.stats_top_albums) }
+                item(key = "albums") {
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        items(summary.albums.take(TOP_ALBUMS), key = { "${it.name}\u001f${it.artist}" }) { album ->
+                            val row = shown.rows[album.trackId]
+                            val key = row?.trackId?.let { shown.albumKeys[it] }
+                            Tile(
+                                album,
+                                since,
+                                round = false,
+                                coverKey = row?.trackId?.let { shown.covers[it] },
+                                imageUrl = row?.imageUrl,
+                                onClick = key?.let { { open(PageKey.AlbumPage(it)) } }
+                            )
+                        }
+                    }
+                }
+            }
+            val songs = summary.songs.take(TOP_SONGS)
+            if (songs.isNotEmpty()) {
+                item(key = "songs-h") {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth().padding(end = 16.dp)
+                    ) {
+                        Box(Modifier.weight(1f)) { Heading(R.string.stats_top_songs) }
+                        FilledTonalButton(onClick = {
+                            player.playSongs(songs.mapNotNull { shown.rows[it.trackId]?.queueSong() }, 0, "stats")
+                        }) { Text(stringResource(R.string.stats_play)) }
+                    }
+                }
+                itemsIndexed(songs, key = { _, s -> "${s.name}\u001f${s.artist}" }) { place, song ->
+                    val row = shown.rows[song.trackId]
+                    SongRow(place + 1, song, since, row, row?.trackId?.let { shown.covers[it] }) {
+                        player.playSongs(songs.mapNotNull { shown.rows[it.trackId]?.queueSong() }, place, "stats")
+                    }
+                }
+            }
+            if (summary.genres.isNotEmpty()) {
+                item(key = "genres-h") { Heading(R.string.stats_top_genres) }
+                val genres = summary.genres.take(TOP_GENRES)
+                val most = genres.first().plays.toFloat()
+                items(genres, key = { "genre:${it.name}" }) { genre -> GenreRow(genre, most, since) }
+            }
+        }
+    }
+}
+
+private fun PlayLogEntity.queueSong(): QueueSong? = when {
+    trackId != null -> QueueSong.Library(trackId)
+
+    spotifyUri != null -> QueueSong.Stream(
+        spotifyUri,
+        title,
+        artist?.split(", ").orEmpty(),
+        album,
+        durationMs,
+        imageUrl
+    )
+
+    else -> null
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun PeriodSwitcher(selected: StatsPeriod, onSelect: (StatsPeriod) -> Unit) {
+    val labels = listOf(
+        StatsPeriod.Week to R.string.stats_week,
+        StatsPeriod.Month to R.string.stats_month,
+        StatsPeriod.Year to R.string.stats_year,
+        StatsPeriod.All to R.string.stats_all
+    )
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
+    ) {
+        labels.forEachIndexed { index, (period, label) ->
+            ToggleButton(
+                checked = selected == period,
+                onCheckedChange = { onSelect(period) },
+                shapes = when (index) {
+                    0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                    labels.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                    else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+                },
+                modifier = Modifier.weight(1f).semantics { role = Role.RadioButton }
+            ) { Text(stringResource(label), maxLines = 1) }
+        }
+    }
+}
+
+@Composable
+private fun Heading(text: Int) {
+    Text(
+        stringResource(text),
+        style = MaterialTheme.typography.titleMedium,
+        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 8.dp).semantics { heading() }
+    )
+}
+
+/** Time listened, plays, songs, artists. */
+@Composable
+private fun Totals(summary: Summary) {
+    val tiles = listOf(
+        listened(summary.msPlayed.toLong()) to stringResource(R.string.stats_time),
+        summary.plays.toString() to pluralStringResource(R.plurals.stats_plays_label, summary.plays.toInt()),
+        summary.songs.size.toString() to pluralStringResource(R.plurals.stats_songs_label, summary.songs.size),
+        summary.artists.size.toString() to pluralStringResource(R.plurals.stats_artists_label, summary.artists.size)
+    )
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
+    ) {
+        tiles.forEach { (value, label) ->
+            Surface(
+                color = MaterialTheme.colorScheme.surfaceContainer,
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier.weight(1f).semantics(mergeDescendants = true) {}
+            ) {
+                Column(
+                    Modifier.padding(horizontal = 8.dp, vertical = 12.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(value, style = MaterialTheme.typography.titleLarge, maxLines = 1)
+                    Text(
+                        label,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** Listening time as bars; TalkBack reads the buckets that have any. */
+@Composable
+private fun Timeline(timeline: List<Pair<Bucket, Long>>) {
+    val most = (timeline.maxOfOrNull { it.second } ?: 0L).coerceAtLeast(1L)
+    val bar = MaterialTheme.colorScheme.primary
+    val empty = MaterialTheme.colorScheme.surfaceContainerHighest
+    val resources = LocalResources.current
+    val spoken = timeline.filter {
+        it.second > 0
+    }.joinToString("; ") { (b, ms) -> "${b.name}: ${listened(resources, ms)}" }
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).semantics(mergeDescendants = true) {
+            contentDescription = spoken
+        }
+    ) {
+        Canvas(Modifier.fillMaxWidth().height(120.dp)) {
+            val slot = size.width / timeline.size
+            val width = (slot * BAR_SHARE).coerceIn(1f, BAR_MAX.toPx())
+            val corner = minOf(width / 2, BAR_CORNER.toPx())
+            timeline.forEachIndexed { i, (_, ms) ->
+                val height = if (ms == 0L) 2.dp.toPx() else (size.height * ms / most).coerceAtLeast(2.dp.toPx())
+                drawRoundRect(
+                    color = if (ms == 0L) empty else bar,
+                    topLeft = androidx.compose.ui.geometry.Offset(i * slot + (slot - width) / 2, size.height - height),
+                    size = androidx.compose.ui.geometry.Size(width, height),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(corner, corner)
+                )
+            }
+        }
+        // Each label starts under its bar and may run past it (most are empty).
+        BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 4.dp)) {
+            val slot = maxWidth / timeline.size
+            timeline.forEachIndexed { i, (bucket, _) ->
+                if (bucket.label.isNotEmpty()) {
+                    Text(
+                        bucket.label,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        softWrap = false,
+                        modifier = Modifier.offset(x = slot * i)
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** An artist (round) or album: picture, name, plays and time, and its move. */
+@Composable
+private fun Tile(
+    ranked: Ranked,
+    since: Int?,
+    round: Boolean,
+    coverKey: String?,
+    imageUrl: String?,
+    onClick: (() -> Unit)?
+) {
+    // Its own label, so TalkBack names a tile cut off at the screen's edge too.
+    val label = listOfNotNull(ranked.name, ranked.artist?.takeIf { !round }, plays(ranked)).joinToString(", ")
+    Column(
+        Modifier.width(112.dp)
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .semantics(mergeDescendants = true) { contentDescription = label }
+    ) {
+        Box {
+            Cover(
+                coverKey,
+                if (round) CircleShape else RoundedCornerShape(12.dp),
+                Modifier.size(112.dp),
+                imageUrl = imageUrl,
+                placeholder = if (round) R.drawable.ic_person else R.drawable.ic_album
+            )
+        }
+        Text(
+            ranked.name,
+            style = MaterialTheme.typography.titleSmall,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = 6.dp)
+        )
+        ranked.artist?.takeIf { !round }?.let {
+            Text(
+                it,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                plays(ranked),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f, fill = false)
+            )
+            TrendBadge(ranked.trend, since)
+        }
+    }
+}
+
+@Composable
+private fun SongRow(
+    place: Int,
+    song: Ranked,
+    since: Int?,
+    row: PlayLogEntity?,
+    coverKey: String?,
+    onClick: () -> Unit
+) {
+    ListItem(
+        leadingContent = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    place.toString(),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.End,
+                    modifier = Modifier.width(28.dp).padding(end = 8.dp)
+                )
+                Cover(coverKey, RoundedCornerShape(8.dp), Modifier.size(44.dp), imageUrl = row?.imageUrl)
+            }
+        },
+        supportingContent = {
+            Text(
+                listOfNotNull(song.artist, plays(song)).joinToString(" · "),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        },
+        trailingContent = { TrendBadge(song.trend, since) },
+        modifier = Modifier.clickable(onClick = onClick)
+    ) { Text(song.name, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+}
+
+@Composable
+private fun GenreRow(genre: Ranked, most: Float, since: Int?) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).semantics(mergeDescendants = true) {}) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(genre.name, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+            Text(
+                plays(genre),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            TrendBadge(genre.trend, since)
+        }
+        LinearProgressIndicator(
+            progress = { genre.plays.toFloat() / most },
+            drawStopIndicator = {},
+            modifier = Modifier.fillMaxWidth().padding(top = 4.dp)
+        )
+    }
+}
+
+/** ↑3, ↓2 or New; nothing for the same place or nothing to compare with. */
+@Composable
+private fun TrendBadge(trend: Trend?, since: Int?) {
+    if (trend == null || since == null) return
+    val sinceText = stringResource(since)
+    val (shown, spoken) = when (trend) {
+        Trend.New -> stringResource(R.string.stats_new) to stringResource(R.string.stats_new_spoken, sinceText)
+
+        is Trend.Moved -> when {
+            trend.places > 0 ->
+                "↑${trend.places}" to
+                    pluralStringResource(R.plurals.stats_up, trend.places, trend.places, sinceText)
+
+            trend.places < 0 ->
+                "↓${-trend.places}" to
+                    pluralStringResource(R.plurals.stats_down, -trend.places, -trend.places, sinceText)
+
+            else -> return
+        }
+    }
+    Text(
+        shown,
+        style = MaterialTheme.typography.labelSmall,
+        color = when {
+            trend is Trend.Moved && trend.places < 0 -> MaterialTheme.colorScheme.onSurfaceVariant
+            else -> MaterialTheme.colorScheme.primary
+        },
+        modifier = Modifier.padding(start = 6.dp).semantics { contentDescription = spoken }
+    )
+}
+
+@Composable
+private fun plays(ranked: Ranked) = pluralStringResource(
+    R.plurals.stats_plays,
+    ranked.plays.toInt(),
+    ranked.plays.toInt(),
+    listened(ranked.msPlayed.toLong())
+)
+
+@Composable
+private fun listened(ms: Long) = listened(LocalResources.current, ms)
+
+/** "2 h 5 min", "12 min", "45 s". */
+private fun listened(resources: Resources, ms: Long): String {
+    val minutes = (ms + 30_000) / 60_000
+    return when {
+        ms < 60_000 -> resources.getString(R.string.stats_seconds, ms / 1000)
+        minutes < 60 -> resources.getString(R.string.stats_minutes, minutes)
+        else -> resources.getString(R.string.stats_hours, minutes / 60, minutes % 60)
+    }
+}
+
+private const val TOP_SONGS = 20
+private const val TOP_ARTISTS = 8
+private const val TOP_ALBUMS = 8
+private const val TOP_GENRES = 6
+private const val BAR_SHARE = 0.7f
+private val BAR_MAX = 32.dp
+private val BAR_CORNER = 4.dp

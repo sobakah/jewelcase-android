@@ -147,7 +147,8 @@ fun LibraryScreen(open: (PageKey) -> Unit, openSettings: () -> Unit, viewModel: 
                 }
             ),
             onRescan = viewModel::rescan,
-            onSettings = openSettings
+            onSettings = openSettings,
+            onStatistics = { open(PageKey.StatisticsPage) }
         ) {
             if (view == 0) {
                 IconButton(onClick = { viewModel.setAlbumsAsList(!asList) }) {
@@ -240,6 +241,7 @@ private fun LibraryTopBar(
     searchHint: String,
     onRescan: () -> Unit,
     onSettings: () -> Unit,
+    onStatistics: () -> Unit,
     actions: @Composable () -> Unit
 ) {
     var menu by rememberSaveable { mutableStateOf(false) }
@@ -296,6 +298,13 @@ private fun LibraryTopBar(
                         onClick = {
                             menu = false
                             onRescan()
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.stats_title)) },
+                        onClick = {
+                            menu = false
+                            onStatistics()
                         }
                     )
                     DropdownMenuItem(

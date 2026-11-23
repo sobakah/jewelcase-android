@@ -12,6 +12,7 @@ import io.github.sobakah.jewelcase.mobile.library.ArtistSort
 import io.github.sobakah.jewelcase.mobile.library.PlaylistSongSort
 import io.github.sobakah.jewelcase.mobile.library.PlaylistsSort
 import io.github.sobakah.jewelcase.mobile.playback.ReplayGainMode
+import io.github.sobakah.jewelcase.mobile.ui.stats.StatsPeriod
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -238,6 +239,20 @@ class Settings(private val context: Context) {
         context.dataStore.edit { it[PLAYLISTS_SORT] = sort.key }
     }
 
+    /** The statistics' period (Jewelcase's `statistics-period`: month). */
+    val statisticsPeriod: Flow<StatsPeriod> = context.dataStore.data.map { StatsPeriod.fromKey(it[STATISTICS_PERIOD]) }
+
+    suspend fun setStatisticsPeriod(period: StatsPeriod) {
+        context.dataStore.edit { it[STATISTICS_PERIOD] = period.key }
+    }
+
+    /** Plays are logged for the listening statistics (Jewelcase's `listening-stats`: on). */
+    val listeningStats: Flow<Boolean> = context.dataStore.data.map { it[LISTENING_STATS] ?: true }
+
+    suspend fun setListeningStats(on: Boolean) {
+        context.dataStore.edit { it[LISTENING_STATS] = on }
+    }
+
     /** Albums as a list instead of the cover grid (the owner's wish, as Artists). */
     val albumsAsList: Flow<Boolean> = context.dataStore.data.map { it[ALBUMS_AS_LIST] ?: false }
 
@@ -255,6 +270,8 @@ class Settings(private val context: Context) {
     private companion object {
         val ALBUM_SORT = stringPreferencesKey("album_sort")
         val ALBUMS_AS_LIST = booleanPreferencesKey("albums_as_list")
+        val LISTENING_STATS = booleanPreferencesKey("listening_stats")
+        val STATISTICS_PERIOD = stringPreferencesKey("statistics_period")
         val ARTIST_SORT = stringPreferencesKey("artist_sort")
         val PLAYLISTS_SORT = stringPreferencesKey("playlists_sort")
         val SHOW_FOLLOWED_PLAYLISTS = booleanPreferencesKey("show_followed_playlists")

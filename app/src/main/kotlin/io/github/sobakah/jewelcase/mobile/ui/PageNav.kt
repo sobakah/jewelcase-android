@@ -29,6 +29,7 @@ import io.github.sobakah.jewelcase.mobile.ui.playlists.PlaylistsScreen
 import io.github.sobakah.jewelcase.mobile.ui.search.SearchScreen
 import io.github.sobakah.jewelcase.mobile.ui.spotify.SpotifyAlbumScreen
 import io.github.sobakah.jewelcase.mobile.ui.spotify.SpotifyArtistScreen
+import io.github.sobakah.jewelcase.mobile.ui.stats.StatisticsScreen
 
 /** Where a tab can be: its home, and the pages opened from it. */
 sealed interface PageKey {
@@ -48,6 +49,9 @@ sealed interface PageKey {
     data class SpotifyAlbumPage(val albumId: String) : PageKey
 
     data class SpotifyArtistPage(val artistId: String) : PageKey
+
+    /** Listening statistics (from the Library's menu). */
+    data object StatisticsPage : PageKey
 }
 
 private val backStackSaver = Saver<SnapshotStateList<PageKey>, List<String>>(
@@ -62,6 +66,7 @@ private val backStackSaver = Saver<SnapshotStateList<PageKey>, List<String>>(
                 is PageKey.ArtistPage -> "artist:${it.artistKey}"
                 is PageKey.SpotifyAlbumPage -> "spotify-album:${it.albumId}"
                 is PageKey.SpotifyArtistPage -> "spotify-artist:${it.artistId}"
+                PageKey.StatisticsPage -> "statistics"
             }
         }
     },
@@ -74,6 +79,7 @@ private val backStackSaver = Saver<SnapshotStateList<PageKey>, List<String>>(
                 it.startsWith("artist:") -> PageKey.ArtistPage(it.removePrefix("artist:"))
                 it.startsWith("playlist:") -> PageKey.PlaylistPage(it.removePrefix("playlist:"))
                 it == "playlists" -> PageKey.PlaylistsHome
+                it == "statistics" -> PageKey.StatisticsPage
                 it == "search" -> PageKey.SearchHome
                 else -> PageKey.Home
             }
@@ -147,6 +153,7 @@ fun PageNav(
             entry<PageKey.ArtistPage> { Page { ArtistScreen(it.artistKey, open = open, back = back) } }
             entry<PageKey.SpotifyAlbumPage> { Page { SpotifyAlbumScreen(it.albumId, open = open, back = back) } }
             entry<PageKey.SpotifyArtistPage> { Page { SpotifyArtistScreen(it.artistId, open = open, back = back) } }
+            entry<PageKey.StatisticsPage> { Page { StatisticsScreen(open = open, back = back) } }
         }
     )
 }

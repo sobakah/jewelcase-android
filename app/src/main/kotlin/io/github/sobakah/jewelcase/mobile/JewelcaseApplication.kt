@@ -28,6 +28,7 @@ import io.github.sobakah.jewelcase.mobile.matching.Matcher
 import io.github.sobakah.jewelcase.mobile.matching.MusicBrainz
 import io.github.sobakah.jewelcase.mobile.matching.RoomIsrcStore
 import io.github.sobakah.jewelcase.mobile.matching.RoomMatchStore
+import io.github.sobakah.jewelcase.mobile.playback.PlayLog
 import io.github.sobakah.jewelcase.mobile.playback.PlaybackStatus
 import io.github.sobakah.jewelcase.mobile.playback.PlayerConnection
 import io.github.sobakah.jewelcase.mobile.settings.Settings
@@ -133,6 +134,13 @@ class AppContainer(private val application: Application) {
     private val lrclib = Lrclib(userAgent())
     private val deezer = Deezer(userAgent())
     val ownArtistPictures = OwnArtistPictures(application)
+    val statsDao = db.statsDao()
+    val playLog = PlayLog(
+        scope,
+        enabled = { settings.listeningStats.first() },
+        track = { library.dao.tracksById(listOf(it)).firstOrNull() },
+        save = statsDao::log
+    )
     val artistPictures = ArtistPictures(
         deezer,
         RoomArtistPictureStore(library.dao),

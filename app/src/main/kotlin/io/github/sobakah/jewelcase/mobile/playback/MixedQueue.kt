@@ -87,6 +87,19 @@ class MixedQueue<T>(
     /** After every change (MixedPlayer's `invalidateState`). */
     var onChange: () -> Unit = {}
 
+    /**
+     * A song was left, with how far it played (ms): it ended, another was chosen, it started
+     * over, it was removed, or the queue was replaced. For the listening statistics, which
+     * decide whether it counts (Jewelcase's rule; PlayLog).
+     */
+    var onLeft: (T, Long) -> Unit = { _, _ -> }
+
+    /** The current song is left where it is, if it was playing at all. */
+    private fun leftHere() {
+        val entry = current ?: return
+        if (prepared && !ended && !letGo) onLeft(entry.item, positionMs())
+    }
+
     /** A Spotify song of ours plays, the first since the queue was started or resumed (the device check). */
     var onSpotifyStarted: () -> Unit = {}
 
@@ -169,6 +182,7 @@ class MixedQueue<T>(
     // Commands (Media3's, through MixedPlayer) ------------------------------------------------
 
     fun setItems(items: List<T>, start: Int, positionMs: Long) {
+        leftHere()
         leave()
         entries.clear()
         entries += items.map { Entry(nextUid++, it) }
@@ -258,6 +272,8 @@ class MixedQueue<T>(
         if (target !in entries.indices) return
         val position = positionMs.coerceAtLeast(0)
         if (target == index && !ended && !letGo) {
+            // Back to its start after a while: it starts over (a play of its own).
+            if (position < START_OVER_MS && positionMs() >= START_OVER_MS) leftHere()
             val entry = entries[index]
             if (streamUri(entry.item) == null) {
                 if (localLoaded) local.seekTo(position) else heldPositionMs = position
@@ -276,6 +292,7 @@ class MixedQueue<T>(
             }
             return changed()
         }
+        leftHere()
         index = target
         ended = false
         letGo = false
@@ -314,6 +331,7 @@ class MixedQueue<T>(
         if (from < 0 || from >= end) return
         val removed = (from until end).map { entries[it].uid }.toSet()
         val currentRemoved = index in from until end
+        if (currentRemoved) leftHere()
         repeat(end - from) { entries.removeAt(from) }
         original?.removeAll(removed)
         when {
@@ -421,6 +439,8 @@ class MixedQueue<T>(
 
     /** ExoPlayer went on to the song lined up after the current one. */
     fun localAdvanced() {
+        // The song that played to its end.
+        current?.let { onLeft(it.item, durationOf(it.item)) }
         val next = nextIndex()
         if (next < 0 || entries[next].uid != localNext) {
             // The queue changed under it: start what should play now.
@@ -541,6 +561,7 @@ class MixedQueue<T>(
     private fun letGoFor(verdict: EndDetector.Verdict.UserChoice) {
         log("Spotify plays ${verdict.movedTo ?: "nothing"} with ${verdict.leftMs ?: "?"} ms of ours left: letting go")
         heldPositionMs = positionMs()
+        current?.let { onLeft(it.item, heldPositionMs) }
         stream = Stream.None
         lastState = null
         letGo = true
@@ -605,6 +626,7 @@ class MixedQueue<T>(
     }
 
     private fun advanceAfterEnd(why: String) {
+        current?.let { onLeft(it.item, durationOf(it.item)) }
         val next = nextIndex()
         log("$why → ${if (next < 0) "the end" else "#${next + 1}"}")
         if (next < 0) {
@@ -727,5 +749,8 @@ class MixedQueue<T>(
 
         /** Spotify's states this soon after our own command are its echo, not the user's doing. */
         const val COMMAND_GRACE_MS = 1_500L
+
+        /** A seek to within this of the start, after at least this long, starts the song over. */
+        const val START_OVER_MS = 1_000L
     }
 }

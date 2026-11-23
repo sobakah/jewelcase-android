@@ -222,6 +222,25 @@ class MigrationTest {
         }
     }
 
+    @Test
+    fun version11To12AddsThePlayLog() {
+        helper.createDatabase(DB12, 11).use { db ->
+            db.execSQL("INSERT INTO artist VALUES ('name:ive', 'IVE', 'ive')")
+        }
+        helper.runMigrationsAndValidate(DB12, 12, true).use { db ->
+            db.execSQL(
+                "INSERT INTO play_log (played, msPlayed, durationMs, trackId, spotifyUri, title, artist, album, " +
+                    "albumArtist, genre, imageUrl) VALUES (100, 30000, 180000, NULL, 'spotify:track:x', 'T', 'A', " +
+                    "NULL, NULL, NULL, NULL)"
+            )
+            db.query("SELECT title, msPlayed FROM play_log").use {
+                it.moveToFirst()
+                assertEquals("T", it.getString(0))
+                assertEquals(30000, it.getInt(1))
+            }
+        }
+    }
+
     private companion object {
         const val DB = "migration-test"
         const val DB3 = "migration-test-3"
@@ -233,5 +252,6 @@ class MigrationTest {
         const val DB9 = "migration-test-9"
         const val DB10 = "migration-test-10"
         const val DB11 = "migration-test-11"
+        const val DB12 = "migration-test-12"
     }
 }

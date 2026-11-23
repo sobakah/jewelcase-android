@@ -14,6 +14,7 @@ pub mod library;
 pub mod lyrics;
 pub mod matching;
 pub mod romanization;
+pub mod stats;
 pub mod transliterate;
 
 use library::tags::{self, TrackTags};
@@ -684,6 +685,18 @@ fn duplicate(fd: RawFd) -> std::io::Result<File> {
     // only borrowed long enough to duplicate it.
     let borrowed = unsafe { BorrowedFd::borrow_raw(fd) };
     Ok(File::from(borrowed.try_clone_to_owned()?))
+}
+
+/// Listening statistics for a period ([`stats::Summary::new`]): `current`'s plays ranked, each
+/// compared with `previous` (the period before; empty: no trends); `known`: lowercase artist
+/// names that stay whole (the library's).
+#[uniffi::export]
+pub fn listening_summary(
+    current: Vec<stats::PlayEntry>,
+    previous: Vec<stats::PlayEntry>,
+    known: Vec<String>,
+) -> stats::Summary {
+    stats::Summary::new(&current, &previous, &known.into_iter().collect())
 }
 
 #[cfg(test)]

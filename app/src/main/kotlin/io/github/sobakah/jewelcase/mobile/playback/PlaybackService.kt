@@ -60,6 +60,8 @@ class PlaybackService : MediaSessionService() {
         container.spotifyRemote.onState = player.queue::spotifyState
         container.spotifyRemote.onFailure = player.queue::spotifyFailed
         player.queue.onSpotifyStarted = container::checkSpotifyDevice
+        // Songs left after playing long enough go into the listening statistics.
+        player.queue.onLeft = container.playLog::left
         player.addListener(listener)
         session = MediaSession.Builder(this, player)
             .setCallback(callback)

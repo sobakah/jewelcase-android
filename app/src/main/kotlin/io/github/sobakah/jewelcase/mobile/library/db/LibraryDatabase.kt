@@ -34,9 +34,10 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         SpotifyAlbumEntity::class,
         SpotifyArtistEntity::class,
         SpotifyArtistReleaseEntity::class,
-        ArtistPictureEntity::class
+        ArtistPictureEntity::class,
+        PlayLogEntity::class
     ],
-    version = 11,
+    version = 12,
     exportSchema = true,
     autoMigrations = [
         // 2: the play queue (new tables only).
@@ -58,7 +59,9 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         // 10: artists' pictures found online (a new table only).
         AutoMigration(from = 9, to = 10),
         // 11: an artist's picture chosen by hand (a new column only).
-        AutoMigration(from = 10, to = 11)
+        AutoMigration(from = 10, to = 11),
+        // 12: the play log for the listening statistics (a new table only).
+        AutoMigration(from = 11, to = 12)
     ]
 )
 @TypeConverters(Converters::class)
@@ -68,6 +71,8 @@ abstract class LibraryDatabase : RoomDatabase() {
     abstract fun spotifyDao(): SpotifyDao
 
     abstract fun shelfDao(): ShelfDao
+
+    abstract fun statsDao(): StatsDao
 
     /**
      * 4 → 5 (Jewelcase's migration 034): files with an ISRC are read again, so their other ISRCs

@@ -352,6 +352,36 @@ class MixedQueueTest {
     }
 
     @Test
+    fun songsLeftAreReportedWithHowFarTheyPlayed() {
+        val left = mutableListOf<Pair<String, Long>>()
+        queue.onLeft = { song, ms -> left += song to ms }
+        // A restored queue that never played: nothing.
+        queue.restore(listOf("x", "y"), 0, 5_000, shuffle = false, repeat = 0)
+        queue.setItems(listOf("a", "b", "c", "spotify:track:s", "d"), 0, 0)
+        assertEquals(emptyList<Pair<String, Long>>(), left)
+        queue.prepare()
+        queue.setPlayWhenReady(true)
+
+        // Played to its end, the next lined up.
+        queue.localAdvanced()
+        // Skipped after 40 s.
+        local.positionMs = 40_000
+        queue.seek(2, 0)
+        // Back to its start after 50 s: a play of its own; a seek within it isn't.
+        local.positionMs = 50_000
+        queue.seek(2, 0)
+        local.positionMs = 10_000
+        queue.seek(2, 30_000)
+        assertEquals(listOf("a" to DURATION, "b" to 40_000L, "c" to 50_000L), left)
+
+        // A Spotify song to its end.
+        left.clear()
+        queue.seek(3, 0)
+        spotifyPlaysToTheEnd("spotify:track:s")
+        assertEquals("spotify:track:s" to DURATION, left.last())
+    }
+
+    @Test
     fun repeatOneLinesUpTheSameSongAndTheEndStops() {
         start("a")
         assertEquals("local load a at 0, next null", calls.first())
