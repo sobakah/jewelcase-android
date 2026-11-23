@@ -19,11 +19,13 @@ Jewelcase's in its own repository (`core/src/db/sync.rs`, `app/src/sync.rs`, its
   with that folder (or syncs at once with *Sync With a Connected Phone*), reading and writing
   through GIO's `mtp://`. So the phone's sync folder can be one of those, with no cloud folder
   (the owner's way, 2026-11-23: the phone's Music folder, synced over USB).
-  Through gvfs's FUSE mount a rename onto an existing file only deletes that file (and says it
-  worked): Jewelcase moves its temporary file again when it is still there.
+  Jewelcase doesn't rename on the phone (MTP, or a FUSE path over it): gvfs's MTP backend keeps
+  a renamed file's old name pointing at it, so the next write to the temporary file went into
+  the real one and the move deleted both. It deletes its file there and writes it anew.
 - A file holds **only what its device knows**, the whole of it each time (not changes). It is
   written to `jewelcase-sync-<device>.json.tmp` and renamed into place, so a reader never sees
-  half a file. A file that doesn't parse, or has a newer `version` than the reader knows, is
+  half a file (except the desktop's on a phone over USB, above: a reader may then find it
+  missing or half-written for a moment, and skips it). A file that doesn't parse, or has a newer `version` than the reader knows, is
   skipped (and said so in the sync's status).
 - **When**: at start and when the app comes back (the phone: with its scan, at most every five
   minutes), after a change to something synced (a few seconds later), and *Sync Now* in the
