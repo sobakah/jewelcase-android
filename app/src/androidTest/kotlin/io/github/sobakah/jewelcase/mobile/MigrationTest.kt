@@ -315,6 +315,17 @@ class MigrationTest {
         }
     }
 
+    @Test
+    fun version16To17AddsTheSpotifyVersions() {
+        helper.createDatabase(DB17, 16).close()
+        helper.runMigrationsAndValidate(DB17, 17, true).use { db ->
+            db.execSQL(
+                "INSERT INTO spotify_version (trackId, uri, sure, title, artists, album, durationMs, " +
+                    "imageUrl, checked) VALUES (1, NULL, 0, NULL, '', NULL, 0, NULL, 5)"
+            )
+        }
+    }
+
     private companion object {
         const val DB = "migration-test"
         const val DB3 = "migration-test-3"
@@ -331,5 +342,6 @@ class MigrationTest {
         const val DB14 = "migration-test-14"
         const val DB15 = "migration-test-15"
         const val DB16 = "migration-test-16"
+        const val DB17 = "migration-test-17"
     }
 }

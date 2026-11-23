@@ -450,6 +450,10 @@
     <string name="local_playlist_create">Create</string>
     <string name="local_playlist_add_title">Add to Playlist</string>
     <string name="local_playlist_added">Added to %1$s</string>
+    <plurals name="spotify_add_missing">
+        <item quantity="one">%1$d song isn\'t on Spotify; it wasn\'t added</item>
+        <item quantity="other">%1$d songs aren\'t on Spotify; they weren\'t added</item>
+    </plurals>
     <plurals name="playlist_changes_waiting">
         <item quantity="one">%1$d change waiting to be sent</item>
         <item quantity="other">%1$d changes waiting to be sent</item>
@@ -478,6 +482,11 @@
     <string name="playlist_changes_sending">Sending changes to Spotify…</string>
     <string name="spotify_edit_merged">“%1$s” was changed elsewhere — merged</string>
     <string name="spotify_edit_refused">Spotify didn\'t take a change to “%1$s”</string>
+    <string name="spotify_add_finding">Finding the songs on Spotify…</string>
+    <string name="spotify_add_offline">Spotify can\'t be reached; try again later</string>
+    <string name="spotify_add_likely_title">Probably the Same Song</string>
+    <string name="spotify_add_likely_body">Spotify has these songs in a version that may not be yours. Tick those to add.</string>
+    <string name="spotify_add_confirm">Add</string>
     <string name="local_playlist_import">Import Playlist…</string>
     <string name="local_playlist_import_failed">The playlist couldn\'t be imported</string>
     <string name="local_playlist_export">Export…</string>

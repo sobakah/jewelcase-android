@@ -215,8 +215,8 @@ tools/make-test-media.py --copies 700 <scratchpad>/lib   # a library for timing 
 - **Ask first** also before installing SDKs and tools outside dnf (Android SDK, NDK, emulator
   images, rustup targets, Android Studio). The phone counts as the owner's machine: its
   details belong in `CLAUDE.local.md`.
-- **The owner's data is the owner's**: the music, the Spotify account (playlists are read only
-  until editing is designed, DESIGN.md §11), and the phone. Install on the phone, run on it, read
+- **The owner's data is the owner's**: the music, the Spotify account (its playlists change only
+  by the user's edits, DESIGN.md §5.5; never from a test against the real account), and the phone. Install on the phone, run on it, read
   its `adb logcat` or play on it only when the owner says so; the emulator is the default.
 - **Don't read or print secrets**: Spotify tokens, the client secret if one ever appears (PKCE
   needs none), the release keystore and its passwords. The client ID is entered in Settings and
@@ -259,8 +259,10 @@ tools/make-test-media.py --copies 700 <scratchpad>/lib   # a library for timing 
   `TSRC`/`USLT`, sidecar `.lrc` files with duplicate timestamps for dual-line).
 - **Spotify without the account**: the Web API client takes a base URL; tests and debug builds
   point it at a stand-in server (a throwaway Python script in the scratchpad, as Jewelcase does:
-  `POST /api/token`, `GET /v1/me`, `/v1/me/playlists`, `/v1/playlists/<id>/items`,
-  `/v1/me/tracks`, `/v1/search`; Deezer's `/search/artist` and `/artist/<id>/albums`). From
+  `GET /authorize` redirecting to the app, `POST /api/token`, `GET /v1/me`, `/v1/me/playlists`,
+  `/v1/playlists/<id>[/items]`, `/v1/me/tracks`, `/v1/search`, and the playlist writes changing
+  its playlists as Spotify does; Deezer's `/search/artist` and `/artist/<id>/albums`). The JVM
+  tests' `FakeSpotify` takes the writes too. A client ID must have 32 hex digits to be taken. From
   the emulator the host is `10.0.2.2`. App Remote can't be faked: real tests on the phone
   only with the owner.
 - Accessibility: `AccessibilityTest` (Google's Accessibility Test Framework through Compose)

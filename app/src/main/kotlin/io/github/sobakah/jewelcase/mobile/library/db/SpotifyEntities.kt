@@ -179,3 +179,22 @@ data class SpotifyArtistReleaseEntity(val artistId: String, val position: Int, v
 /** A choice forgotten (back to the match's own answer), when: the desktop sync passes it on (version 14). */
 @Entity(tableName = "forgotten_choice")
 data class ForgottenChoiceEntity(@PrimaryKey val uri: String, val at: Long)
+
+/**
+ * A library song's Spotify version, as found for adding it to a Spotify playlist (DESIGN.md
+ * §5.5; Jewelcase's `spotify_track`): [uri] null when none was found (asked again after 30 days);
+ * [sure] false for a likely one, which the user confirms. With the song's details for the playlist.
+ */
+@Entity(tableName = "spotify_version")
+data class SpotifyVersionEntity(
+    @PrimaryKey val trackId: Long,
+    val uri: String?,
+    val sure: Boolean,
+    val title: String?,
+    val artists: List<String>,
+    val album: String?,
+    val durationMs: Long,
+    val imageUrl: String?,
+    /** When it was looked for (Unix ms). */
+    val checked: Long
+)

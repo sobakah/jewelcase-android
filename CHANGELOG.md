@@ -8,6 +8,10 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
 
 ### Added
 
+- **Change your Spotify playlists** (your own and collaborative ones), as on the desktop: add
+  songs (also from your files, found on Spotify), remove them, change the order, rename the
+  playlist. Changes wait when there's no connection. Settings asks to *Connect Again* once.
+
 - Development builds are called *Jewelcase Dev* and carry a badge on their icon, so they
   can sit next to the app on the same phone; in the sync folder they're *Jewelcase Mobile
   Dev*.

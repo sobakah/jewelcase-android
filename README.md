@@ -47,7 +47,16 @@ the end of their path, else by title, artist and length; the rest stay in the pl
 out); a playlist's *Export…* writes XSPF (your files and Spotify songs) or M3U8 (your files
 only), with paths below your music folder, so saved there other players find the songs. A Spotify playlist's menu has *Duplicate as Local Playlist*: a
 copy on the phone you can change (Spotify hides the songs of other people's playlists, so those
-can't be copied). Your Spotify playlists stay as they are on Spotify.
+can't be copied).
+
+Your own Spotify playlists (and collaborative ones) can be changed here too, as on the
+desktop: *Add to Playlist…* lists them after the phone's (songs from your files are looked up
+on Spotify first; a version that may not be yours is asked about, and songs Spotify doesn't
+have are left out), a song's menu removes it, and the playlist's menu has *Change Order on
+Spotify* (drag the songs, then *Done*) and *Rename on Spotify…*. Changes show at once and go to
+Spotify a few seconds later; without a connection they wait, and if the playlist changed
+elsewhere meanwhile (on the desktop), Spotify's version wins. After an update, Settings asks to
+*Connect Again* once, for Spotify's permission to change playlists.
 
 To sync with the desktop Jewelcase, choose a folder in Settings → *Sync With the Desktop*.
 Each side writes its own sync file there and reads the other's: your choices of which file

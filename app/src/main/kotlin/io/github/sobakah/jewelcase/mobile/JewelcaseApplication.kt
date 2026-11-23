@@ -37,6 +37,7 @@ import io.github.sobakah.jewelcase.mobile.settings.Settings
 import io.github.sobakah.jewelcase.mobile.spotify.KeystoreTokenStore
 import io.github.sobakah.jewelcase.mobile.spotify.RoomEditStore
 import io.github.sobakah.jewelcase.mobile.spotify.RoomSpotifyStore
+import io.github.sobakah.jewelcase.mobile.spotify.RoomVersionStore
 import io.github.sobakah.jewelcase.mobile.spotify.ShelfMemory
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifyAccount
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifyApi
@@ -48,6 +49,7 @@ import io.github.sobakah.jewelcase.mobile.spotify.SpotifyRemote
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifySearch
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifyShelves
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifySync
+import io.github.sobakah.jewelcase.mobile.spotify.SpotifyVersions
 import io.github.sobakah.jewelcase.mobile.sync.SyncController
 import io.github.sobakah.jewelcase.mobile.ui.LibraryLinks
 import io.github.sobakah.jewelcase.mobile.ui.SongLinks
@@ -174,6 +176,8 @@ class AppContainer(private val application: Application) {
         romanize = AndroidRomanizer()::romanize
     )
 
+    val matcher = Matcher(RoomMatchStore(spotifyDao)) { settings.artistAliases.first() }
+
     /** Changes to the account's own Spotify playlists (DESIGN.md §5.5). */
     val spotifyEdits = SpotifyEdits(spotifyApi, RoomEditStore(spotifyDao), scope)
     val playlists = SpotifyPlaylists(
@@ -184,9 +188,12 @@ class AppContainer(private val application: Application) {
         spotifyDao,
         SpotifySync(spotifyApi, RoomSpotifyStore(spotifyDao)),
         IsrcLookup(RoomIsrcStore(spotifyDao), musicBrainz),
-        Matcher(RoomMatchStore(spotifyDao)) { settings.artistAliases.first() },
+        matcher,
         shelves
     )
+
+    /** A library song's Spotify version, for adding it to a Spotify playlist (DESIGN.md §5.5). */
+    val spotifyVersions = SpotifyVersions(spotifyApi, matcher, RoomVersionStore(spotifyDao))
 
     private companion object {
         const val DEVICE_CHECK_DELAY_MS = 2_000L
@@ -197,7 +204,6 @@ class AppContainer(private val application: Application) {
     private var clientId: String? = null
 
     val spotifyRemote = SpotifyRemote(application) { clientId }
-    val matcher = Matcher(RoomMatchStore(spotifyDao)) { settings.artistAliases.first() }
     val spotifySearch = SpotifySearch(spotifyApi, matcher)
 
     init {

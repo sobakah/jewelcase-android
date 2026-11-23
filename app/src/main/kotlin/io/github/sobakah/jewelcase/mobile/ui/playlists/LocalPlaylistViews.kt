@@ -24,10 +24,12 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -45,6 +47,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -57,10 +60,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -84,8 +89,12 @@ import io.github.sobakah.jewelcase.mobile.library.db.LocalPlaylistEntity
 import io.github.sobakah.jewelcase.mobile.library.db.LocalPlaylistRow
 import io.github.sobakah.jewelcase.mobile.library.db.LocalPlaylistSongRow
 import io.github.sobakah.jewelcase.mobile.library.db.MatchDecisionEntity
+import io.github.sobakah.jewelcase.mobile.library.db.PlaylistItemEntity
+import io.github.sobakah.jewelcase.mobile.library.db.SpotifyPlaylistEntity
 import io.github.sobakah.jewelcase.mobile.matching.Source
 import io.github.sobakah.jewelcase.mobile.playback.QueueSong
+import io.github.sobakah.jewelcase.mobile.spotify.SpotifyEdits
+import io.github.sobakah.jewelcase.mobile.spotify.SpotifyVersions
 import io.github.sobakah.jewelcase.mobile.ui.PageKey
 import io.github.sobakah.jewelcase.mobile.ui.SongMenu
 import io.github.sobakah.jewelcase.mobile.ui.SongRef
@@ -299,6 +308,48 @@ fun AddToPlaylistSheet(songs: List<QueueSong>, onDismiss: () -> Unit) {
     var naming by rememberSaveable { mutableStateOf(false) }
     val addedText = stringResource(R.string.local_playlist_added)
     val added = { name: String -> Toast.makeText(context, addedText.format(name), Toast.LENGTH_SHORT).show() }
+    // One's own Spotify playlists (DESIGN.md §5.5): library songs are found on Spotify first.
+    val container = (context.applicationContext as JewelcaseApplication).container
+    val spotifyRows by container.spotifyDao.playlistRows().collectAsStateWithLifecycle(emptyList())
+    val editable = spotifyRows.map { it.playlist }
+        .filter { it.owned && !it.itemsHidden && it.id != SpotifyPlaylistEntity.LIKED_SONGS }
+    var finding by remember { mutableStateOf(false) }
+    var confirming by remember { mutableStateOf<Pair<SpotifyPlaylistEntity, SpotifyVersions.Prepared>?>(null) }
+    val resources = LocalResources.current
+    val say = { text: String -> Toast.makeText(context, text, Toast.LENGTH_LONG).show() }
+    fun addToSpotify(playlist: SpotifyPlaylistEntity, items: List<PlaylistItemEntity>, missing: Int) {
+        scope.launch {
+            if (items.isNotEmpty()) {
+                if (container.spotifyEdits.add(playlist.id, items) == SpotifyEdits.Edit.Busy) {
+                    say(resources.getString(R.string.playlist_busy, playlist.name))
+                } else {
+                    container.playlists.matchAgain()
+                    added(playlist.name)
+                }
+            }
+            if (missing > 0) say(resources.getQuantityString(R.plurals.spotify_add_missing, missing, missing))
+            onDismiss()
+        }
+    }
+    fun chooseSpotify(playlist: SpotifyPlaylistEntity) {
+        finding = songs.any { it is QueueSong.Library }
+        scope.launch {
+            val prepared = try {
+                container.spotifyVersions.prepare(songs)
+            } catch (e: IOException) {
+                Log.w("JcPlaylists", "not found on Spotify: $e")
+                finding = false
+                say(resources.getString(R.string.spotify_add_offline))
+                return@launch
+            }
+            finding = false
+            if (prepared.likely.isNotEmpty()) {
+                confirming = playlist to prepared
+            } else {
+                addToSpotify(playlist, prepared.sure, prepared.missing)
+            }
+        }
+    }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -355,7 +406,64 @@ fun AddToPlaylistSheet(songs: List<QueueSong>, onDismiss: () -> Unit) {
                     }
                 ) { Text(row.name, maxLines = 1, overflow = TextOverflow.Ellipsis) }
             }
+            if (editable.isNotEmpty()) {
+                item(key = "spotify-header") {
+                    Text(
+                        stringResource(if (finding) R.string.spotify_add_finding else R.string.playlists_from_spotify),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 16.dp, bottom = 4.dp)
+                            .semantics { heading() }
+                    )
+                }
+                items(editable, key = { "spotify:${it.id}" }) { playlist ->
+                    ListItem(
+                        leadingContent = {
+                            Cover(
+                                null,
+                                RoundedCornerShape(8.dp),
+                                Modifier.size(48.dp),
+                                imageUrl = playlist.imageUrl,
+                                placeholder = R.drawable.ic_queue_music
+                            )
+                        },
+                        modifier = Modifier.clickable(enabled = !finding) { chooseSpotify(playlist) }
+                    ) { Text(playlist.name, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                }
+            }
         }
+    }
+    confirming?.let { (playlist, prepared) ->
+        val chosen = remember(prepared) { mutableStateListOf<Int>() }
+        AlertDialog(
+            onDismissRequest = { confirming = null },
+            title = { Text(stringResource(R.string.spotify_add_likely_title)) },
+            text = {
+                Column {
+                    Text(stringResource(R.string.spotify_add_likely_body))
+                    prepared.likely.forEachIndexed { i, item ->
+                        ListItem(
+                            leadingContent = { Checkbox(checked = i in chosen, onCheckedChange = null) },
+                            supportingContent = { Text(item.artists.joinToString(", "), maxLines = 1) },
+                            modifier = Modifier.toggleable(i in chosen, role = Role.Checkbox) { on ->
+                                if (on) chosen += i else chosen -= i
+                            }
+                        ) { Text(item.title, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirming = null
+                    addToSpotify(
+                        playlist,
+                        prepared.sure + prepared.likely.filterIndexed { i, _ -> i in chosen },
+                        prepared.missing + prepared.likely.size - chosen.size
+                    )
+                }) { Text(stringResource(R.string.spotify_add_confirm)) }
+            },
+            dismissButton = { TextButton(onClick = { confirming = null }) { Text(stringResource(R.string.cancel)) } }
+        )
     }
     if (naming) {
         val initial = stringResource(R.string.local_playlist_default_name)

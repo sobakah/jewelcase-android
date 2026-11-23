@@ -470,6 +470,18 @@ in three stages, each committed on its own:
    from Spotify…** (`DELETE /me/library?uris=spotify:playlist:<id>`: delete one's own, unfollow
    others').
 
+*As built (stage 1, 2026-11-23):* `SpotifyApi`'s changes (`send`, kind "playlists changes"),
+`SpotifyEdits` (the outbox in Room version 16, the sender, Jewelcase's op JSON; the playlists
+sync keeps a playlist with changes waiting), `SpotifyVersions` (the search for a library song,
+its answers in `spotify_version`, Room version 17; a result counts when the library's matching
+takes it for that very file). The page: *Remove From Playlist*, *Change Order on Spotify* (the
+shared drag handles, a banner with *Done*), *Rename on Spotify…* (the owner's), the line of
+changes waiting; *Add to Playlist…* lists one's own Spotify playlists ("From Spotify"), finds
+library songs first ("Finding the songs on Spotify…"), asks about likely ones (*Probably the
+Same Song*, unticked) and says how many aren't on Spotify; the sender's messages are toasts.
+Android's `HttpURLConnection` sends a DELETE's body (an emulator test keeps it so). Tried on the
+emulator against a stand-in: rename, remove, a held move, adding an album (three songs known
+from their matches, one found by one search; sent as one addition).
 ## 6. Playback
 
 ### 6.1 The mixed player
@@ -1289,9 +1301,8 @@ playlists, crossfade, the desktop sync and a TalkBack pass are built (§7.5, §1
 the statistics tried on the phone (the owner, 2026-11-23). What's left:
 
 - New releases of followed artists *(low priority, the owner)*.
-- Editing Spotify playlists (add a song from the library or a search, remove, reorder) with
-  Jewelcase's sync model (CONCEPT.md §9.6). Local playlists came first; Spotify's stay
-  read-only until this is designed.
+- Editing Spotify playlists: §5.5 (stage 1 built, 2026-11-23; publishing, covers and removing
+  under way).
 - Local playlists: publishing to Spotify (under way, 2026-11-23; dragging, copying a Spotify
   playlist, a cover of one's own, importing and exporting are built).
 - **Android Auto** (Media3 makes the library browsable there): later, before the widget (the

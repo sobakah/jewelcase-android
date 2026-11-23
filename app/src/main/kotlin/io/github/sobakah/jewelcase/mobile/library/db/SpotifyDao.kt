@@ -338,6 +338,27 @@ interface SpotifyDao {
 
     @Query("SELECT * FROM spotify_playlist WHERE id = :id")
     suspend fun playlistNow(id: String): SpotifyPlaylistEntity?
+
+    // A library song's Spotify version (DESIGN.md §5.5) ----------------------------------------
+
+    @Query("SELECT * FROM spotify_version WHERE trackId = :trackId")
+    suspend fun version(trackId: Long): SpotifyVersionEntity?
+
+    @Upsert
+    suspend fun saveVersion(version: SpotifyVersionEntity)
+
+    /** A URI known to be this file: the user's choice, else a sure match. */
+    @Query(
+        """
+        SELECT uri FROM match_decision WHERE trackId = :trackId AND decision = 'library'
+        UNION ALL SELECT uri FROM spotify_match WHERE trackId = :trackId AND sure = 1
+        LIMIT 1
+        """
+    )
+    suspend fun knownUri(trackId: Long): String?
+
+    @Query("SELECT * FROM playlist_item WHERE uri = :uri LIMIT 1")
+    suspend fun itemWithUri(uri: String): PlaylistItemEntity?
 }
 
 /** Changes waiting to be sent to one Spotify playlist. */
