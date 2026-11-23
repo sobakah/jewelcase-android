@@ -327,7 +327,11 @@ release.
   followed artists, sorting, more in the menus, others' playlists folded, the app icons,
   shuffle whole albums, recent searches and the lyrics kept open, search and sort in a
   playlist, artist pictures (Deezer), the mini player growing into the full player, the
-  shape-morphing play button. Later: DESIGN.md §11.
+  shape-morphing play button.
+- Next (the owner, 2026-11-23), in this order: a TalkBack pass; then DESIGN.md §11's first
+  four: listening statistics, creating playlists, crossfade, syncing with the desktop
+  Jewelcase. The release build (signed, R8; DESIGN.md §10) after those, with the owner (key
+  backup, the release package's SHA-1 in Spotify's dashboard).
 - The owner's twelve notes after trying 2d2f103 on the phone (2026-11-23) are all done (the
   commits of 2026-11-23); not yet tried on the phone.
 - Phase 5 (DESIGN.md §9): the polish is built (DESIGN.md §7.1, *As built*); TalkBack not
