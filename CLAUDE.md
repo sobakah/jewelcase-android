@@ -334,6 +334,26 @@ release.
   30 days, misses 7; about one request a second, an hour's pause after an error; asked when the
   artist page opens and for the Artists list once per run; shown in `ArtistItem` and the artist
   page; a Deezer route on the stand-in.
+- The owner's notes after trying 2d2f103 on the phone (2026-11-23), for later, after the
+  items above:
+  - LRCLIB's romanization (the second line) can come out Spanish-like (one song seen, named
+    in `CLAUDE.local.md`): check how `rust/src/romanization.rs` picks among the other versions.
+  - Reordering the queue is buggy; the button that opens the queue should be bigger (the
+    most used one).
+  - Shuffle also moves the songs that are up next: behave as the desktop does.
+  - The app starts on the Library tab, not Playlists.
+  - Albums get a list view to toggle, as Artists has; Albums and Artists each get their own
+    search over that tab only.
+  - Player: the artist and the album name open their pages; the Spotify badge opens the song
+    in the Spotify app, after a note that another app opens.
+  - The back animation on the album and artist pages is broken: predictive back everywhere.
+  - Search: filter chips (only my files, only Spotify, artists, …).
+  - *Shuffle Whole Albums*: the owner asked what it is for (shuffle on one album already
+    shuffles it). It orders a queue of several albums (a playlist, albums queued) by album,
+    each album's songs in order; make that clearer, or rethink it.
+  - Details: a long sheet can't be scrolled, and it shows glitches.
+  - The full player is dismissed by flicking it down.
+  - The mini player gets a skip button (or a swipe).
 - Phase 5 (DESIGN.md §9): the rest of the polish (DESIGN.md §7.1, *As built*, Not built). No
   GitHub repository or release until the owner asks; a signed release build is the owner's
   call (DESIGN.md §10). Not tried in phase 3: the gaps in milliseconds (they sounded clean).
