@@ -8,6 +8,8 @@ import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
 
 /** What the scan needs to know of a file it has seen before. */
+data class TrackPath(val id: Long, val relativePath: String)
+
 data class KnownFile(
     val id: Long,
     val relativePath: String,
@@ -214,6 +216,10 @@ interface LibraryDao {
 
     @Query("SELECT * FROM track WHERE title = :title COLLATE NOCASE AND artist = :artist COLLATE NOCASE")
     suspend fun tracksNamed(title: String, artist: String): List<TrackEntity>
+
+    /** Every file's path below the music folder (a playlist file's locations end with one). */
+    @Query("SELECT id, relativePath FROM track")
+    suspend fun trackPaths(): List<TrackPath>
 
     // Artist pictures (DESIGN.md §7.3) ---------------------------------------------------------
 

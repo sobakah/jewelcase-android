@@ -4,7 +4,9 @@ import androidx.room.Room
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.sobakah.jewelcase.mobile.library.LocalPlaylists
+import io.github.sobakah.jewelcase.mobile.library.PlaylistFiles
 import io.github.sobakah.jewelcase.mobile.library.db.LibraryDatabase
+import io.github.sobakah.jewelcase.mobile.library.db.TrackEntity
 import io.github.sobakah.jewelcase.mobile.playback.QueueSong
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -29,6 +31,43 @@ class LocalPlaylistDaoTest {
 
     private fun stream(id: String) =
         QueueSong.Stream("spotify:track:$id", "Song $id", listOf("A", "B"), "Album", 60_000, null)
+
+    private fun file(id: Long, path: String, title: String, artist: String, durationMs: Long) = TrackEntity(
+        id = id, relativePath = path, documentUri = "doc:$id", lastModified = 1, size = 1, added = 1, coverKey = null,
+        title = title, artist = artist, album = "Al", albumArtist = artist, albumArtists = emptyList(),
+        albumArtistSort = null, disc = 1, number = 1, year = null, genres = emptyList(), mbAlbumId = null,
+        mbReleaseGroupId = null, mbAlbumArtistIds = emptyList(), releaseComment = null, releaseType = null,
+        compilation = false, isrc = null, barcode = null, gainTrackDb = null, gainAlbumDb = null, peakTrack = null,
+        peakAlbum = null, hasLyrics = false, lyricsSynced = false, hasCover = false, durationMs = durationMs,
+        format = "FLAC", bitrate = null, sampleRate = null, bitDepth = null, channels = null
+    )
+
+    @Test
+    fun anImportFindsFilesByPathThenByTagsAndKeepsTheRest() = runBlocking {
+        db.dao().upsertTracks(
+            listOf(
+                file(1, "RM/Indigo/01 Yun.flac", "Yun", "RM", 200_000),
+                file(2, "Indigo/01 Yun.flac", "Yun", "Someone", 100_000),
+                file(3, "TXT/Album/02 Song.m4a", "Song", "TXT", 180_000)
+            )
+        )
+        val (id, matched) = playlists.import(
+            " Road Trip ",
+            listOf(
+                PlaylistFiles.Entry("/home/x/Musik/RM/Indigo/01 Yun.flac"),
+                // No such path, but one file of that title, artist and length.
+                PlaylistFiles.Entry("/elsewhere/song.m4a", "song", "txt", durationMs = 181_000),
+                PlaylistFiles.Entry(null, "Streamed", "S", durationMs = 1_000, spotifyUri = "spotify:track:s"),
+                PlaylistFiles.Entry("/gone/x.flac", "Gone", "G")
+            )
+        )
+        assertEquals(2, matched)
+        assertEquals("Road Trip", dao.playlistNow(id)?.name)
+        val songs = dao.songs(id).first()
+        assertEquals(listOf(1L, 3L, null, null), songs.map { it.trackId })
+        assertEquals(listOf(null, null, "spotify:track:s", null), songs.map { it.spotifyUri })
+        assertEquals("Gone", songs[3].title)
+    }
 
     @Test
     fun songsInOrderMovedRemovedAndGoneWithThePlaylist() = runBlocking {

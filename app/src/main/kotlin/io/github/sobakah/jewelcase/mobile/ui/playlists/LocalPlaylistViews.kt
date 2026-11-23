@@ -2,6 +2,7 @@ package io.github.sobakah.jewelcase.mobile.ui.playlists
 
 import android.app.Application
 import android.net.Uri
+import android.provider.OpenableColumns
 import android.util.Log
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -77,6 +78,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.sobakah.jewelcase.mobile.JewelcaseApplication
 import io.github.sobakah.jewelcase.mobile.R
 import io.github.sobakah.jewelcase.mobile.library.PlaylistCovers
+import io.github.sobakah.jewelcase.mobile.library.PlaylistFiles
 import io.github.sobakah.jewelcase.mobile.library.db.LocalPlaylistCover
 import io.github.sobakah.jewelcase.mobile.library.db.LocalPlaylistEntity
 import io.github.sobakah.jewelcase.mobile.library.db.LocalPlaylistRow
@@ -93,11 +95,13 @@ import io.github.sobakah.jewelcase.mobile.ui.components.rememberDragReorder
 import io.github.sobakah.jewelcase.mobile.ui.covers.Cover
 import io.github.sobakah.jewelcase.mobile.ui.player.LocalPlayer
 import java.io.IOException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 // The Playlists tab's part --------------------------------------------------------------------
 
@@ -106,6 +110,7 @@ fun LazyListScope.localPlaylists(
     rows: List<LocalPlaylistRow>,
     covers: Map<Long, List<Pair<String?, String?>>>,
     onNew: () -> Unit,
+    onImport: () -> Unit,
     open: (PageKey) -> Unit
 ) {
     item(key = "local-header") {
@@ -143,6 +148,16 @@ fun LazyListScope.localPlaylists(
             },
             modifier = Modifier.clickable(onClick = onNew)
         ) { Text(stringResource(R.string.local_playlist_new)) }
+    }
+    item(key = "local-import") {
+        ListItem(
+            leadingContent = {
+                Box(Modifier.size(56.dp), contentAlignment = Alignment.Center) {
+                    Icon(painterResource(R.drawable.ic_file_open), contentDescription = null)
+                }
+            },
+            modifier = Modifier.clickable(onClick = onImport)
+        ) { Text(stringResource(R.string.local_playlist_import)) }
     }
 }
 
@@ -194,7 +209,39 @@ class LocalPlaylistsViewModel(application: Application) : AndroidViewModel(appli
     fun create(name: String, opened: (Long) -> Unit) {
         viewModelScope.launch { opened(playlists.create(name)) }
     }
+
+    /**
+     * A playlist file (M3U, M3U8, XSPF; [file] from the system's picker) as a new playlist;
+     * [done] gets its id, how many songs are in the library and how many it has, or null.
+     */
+    fun import(file: Uri, done: (Triple<Long, Int, Int>?) -> Unit) {
+        val resolver = getApplication<Application>().contentResolver
+        viewModelScope.launch {
+            val result = try {
+                val (name, entries) = withContext(Dispatchers.IO) {
+                    val text = resolver.openInputStream(file)?.use { it.readBytes().decodeToString() }
+                        ?: throw IOException("can't be read")
+                    PlaylistFiles.read(text, displayName(resolver, file))
+                }
+                val (id, matched) = playlists.import(name, entries)
+                Triple(id, matched, entries.size)
+            } catch (e: IOException) {
+                Log.w("JcPlaylists", "not imported: $e")
+                null
+            } catch (e: org.xml.sax.SAXException) {
+                Log.w("JcPlaylists", "not imported: $e")
+                null
+            }
+            done(result)
+        }
+    }
 }
+
+/** A document's name as the picker showed it ("Road Trip.m3u8"). */
+private fun displayName(resolver: android.content.ContentResolver, file: Uri): String =
+    resolver.query(file, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+        if (c.moveToFirst()) c.getString(0) else null
+    } ?: file.lastPathSegment.orEmpty()
 
 // The name of a playlist ----------------------------------------------------------------------
 
@@ -412,6 +459,44 @@ class LocalPlaylistViewModel(application: Application, private val id: Long) : A
         }
     }
 
+    /** Writes the playlist as [format] to [file] (the system's picker's); [done] says whether it worked. */
+    fun export(format: PlaylistFiles.Format, file: Uri, done: (Boolean) -> Unit) {
+        val app = getApplication<Application>() as JewelcaseApplication
+        val list = songs.value ?: return
+        val name = playlist.value?.name.orEmpty()
+        viewModelScope.launch {
+            val ok = try {
+                // A song plays from a file (its own, or a Spotify song's match): that file's path.
+                val ids = list.mapNotNull { (it.source as? Source.Library)?.trackId ?: it.row.trackId }
+                val paths = app.container.library.dao.tracksById(ids.distinct()).associate { it.id to it.relativePath }
+                val entries = list.map { song ->
+                    val trackId = (song.source as? Source.Library)?.trackId ?: song.row.trackId
+                    PlaylistFiles.Entry(
+                        location = trackId?.let(paths::get),
+                        title = song.title,
+                        artist = song.artist,
+                        album = song.album,
+                        durationMs = song.durationMs.takeIf { it > 0 },
+                        spotifyUri = song.row.spotifyUri
+                    )
+                }
+                val text = when (format) {
+                    PlaylistFiles.Format.Xspf -> PlaylistFiles.writeXspf(name, entries)
+                    PlaylistFiles.Format.M3u8 -> PlaylistFiles.writeM3u8(entries)
+                }
+                withContext(Dispatchers.IO) {
+                    app.contentResolver.openOutputStream(file, "wt")?.use { it.write(text.toByteArray()) }
+                        ?: throw IOException("can't be written")
+                }
+                true
+            } catch (e: IOException) {
+                Log.w("JcPlaylists", "not exported: $e")
+                false
+            }
+            done(ok)
+        }
+    }
+
     fun automaticCover() {
         viewModelScope.launch {
             playlists.setCover(id, null)
@@ -444,6 +529,18 @@ fun LocalPlaylistScreen(playlistId: Long, back: () -> Unit) {
     val origin = "local-playlist:$playlistId"
     val context = LocalContext.current
     val notUsable = stringResource(R.string.local_playlist_cover_failed)
+    var exporting by rememberSaveable { mutableStateOf(false) }
+    val exported = stringResource(R.string.local_playlist_exported)
+    val notExported = stringResource(R.string.local_playlist_export_failed)
+    val exportDone = { ok: Boolean ->
+        Toast.makeText(context, if (ok) exported else notExported, Toast.LENGTH_SHORT).show()
+    }
+    val exportXspf = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument(PlaylistFiles.Format.Xspf.mimeType)
+    ) { file -> if (file != null) viewModel.export(PlaylistFiles.Format.Xspf, file, exportDone) }
+    val exportM3u8 = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument(PlaylistFiles.Format.M3u8.mimeType)
+    ) { file -> if (file != null) viewModel.export(PlaylistFiles.Format.M3u8, file, exportDone) }
     val pickCover = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { picture ->
         if (picture != null) {
             viewModel.changeCover(picture) { Toast.makeText(context, notUsable, Toast.LENGTH_SHORT).show() }
@@ -483,6 +580,10 @@ fun LocalPlaylistScreen(playlistId: Long, back: () -> Unit) {
                                 }
                             )
                         }
+                        DropdownMenuItem(text = { Text(stringResource(R.string.local_playlist_export)) }, onClick = {
+                            menu = false
+                            exporting = true
+                        })
                         DropdownMenuItem(text = { Text(stringResource(R.string.local_playlist_delete)) }, onClick = {
                             menu = false
                             deleting = true
@@ -585,6 +686,38 @@ fun LocalPlaylistScreen(playlistId: Long, back: () -> Unit) {
             renaming = false
             viewModel.rename(it)
         }
+    }
+    if (exporting) {
+        val name = playlist?.name.orEmpty().ifEmpty { "Playlist" }
+        AlertDialog(
+            onDismissRequest = { exporting = false },
+            title = { Text(stringResource(R.string.local_playlist_export_title)) },
+            text = {
+                Column {
+                    for ((format, body) in listOf(
+                        PlaylistFiles.Format.Xspf to R.string.local_playlist_export_xspf,
+                        PlaylistFiles.Format.M3u8 to R.string.local_playlist_export_m3u8
+                    )) {
+                        ListItem(
+                            supportingContent = { Text(stringResource(body)) },
+                            modifier = Modifier.clickable {
+                                exporting = false
+                                val file = "$name.${format.extension}"
+                                if (format ==
+                                    PlaylistFiles.Format.Xspf
+                                ) {
+                                    exportXspf.launch(file)
+                                } else {
+                                    exportM3u8.launch(file)
+                                }
+                            }
+                        ) { Text(format.extension.uppercase()) }
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = { TextButton(onClick = { exporting = false }) { Text(stringResource(R.string.cancel)) } }
+        )
     }
     if (deleting) {
         AlertDialog(

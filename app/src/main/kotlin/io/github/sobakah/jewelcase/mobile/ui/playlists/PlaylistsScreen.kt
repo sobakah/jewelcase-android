@@ -2,6 +2,9 @@ package io.github.sobakah.jewelcase.mobile.ui.playlists
 
 import android.app.Application
 import android.text.format.DateFormat
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -149,6 +152,25 @@ fun PlaylistsScreen(open: (PageKey) -> Unit, openSettings: () -> Unit, viewModel
     val localRows by local.rows.collectAsStateWithLifecycle()
     val covers by local.covers.collectAsStateWithLifecycle()
     var naming by rememberSaveable { mutableStateOf(false) }
+    val context = LocalContext.current
+    val notImported = stringResource(R.string.local_playlist_import_failed)
+    val importedText = { matched: Int, total: Int ->
+        context.resources.getQuantityString(R.plurals.local_playlist_imported, total, matched, total)
+    }
+    val pickFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { file ->
+        if (file != null) {
+            local.import(file) { result ->
+                if (result == null) {
+                    Toast.makeText(context, notImported, Toast.LENGTH_LONG).show()
+                } else {
+                    Toast.makeText(context, importedText(result.second, result.third), Toast.LENGTH_LONG).show()
+                    open(PageKey.LocalPlaylistPage(result.first))
+                }
+            }
+        }
+    }
+    // Any type: phones label playlist files differently (audio/x-mpegurl, application/octet-stream…).
+    val importFile = { pickFile.launch(arrayOf("*/*")) }
     if (naming) {
         PlaylistNameDialog(
             R.string.local_playlist_new_title,
@@ -191,7 +213,7 @@ fun PlaylistsScreen(open: (PageKey) -> Unit, openSettings: () -> Unit, viewModel
                 LazyColumn(Modifier.fillMaxSize()) {
                     if (online == null) item { OnlineQuestion(viewModel::answerOnline) }
                     (sync as? SpotifyPlaylists.State.Failed)?.let { item { SyncProblem(it.problem) } }
-                    localPlaylists(localRows, covers, onNew = { naming = true }, open = open)
+                    localPlaylists(localRows, covers, onNew = { naming = true }, onImport = importFile, open = open)
                     item(key = "spotify-header") {
                         Text(
                             stringResource(R.string.playlists_from_spotify),
@@ -234,7 +256,7 @@ fun PlaylistsScreen(open: (PageKey) -> Unit, openSettings: () -> Unit, viewModel
             }
 
             else -> LazyColumn(Modifier.fillMaxSize()) {
-                localPlaylists(localRows, covers, onNew = { naming = true }, open = open)
+                localPlaylists(localRows, covers, onNew = { naming = true }, onImport = importFile, open = open)
                 item(key = "connect") {
                     EmptyState(
                         icon = painterResource(R.drawable.ic_queue_music),

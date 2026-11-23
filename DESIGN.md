@@ -1195,7 +1195,16 @@ playlists, whose songs Development Mode hides. *Change Cover…* (the photo pick
 permission) keeps the picture scaled to at most 640 px as a JPEG in the app's
 `files/playlist-covers` (`PlaylistCovers`; Room version 15, `local_playlist.cover`), shown
 wherever the mosaic is; *Use Automatic Cover* goes back. Covers aren't synced; a cover whose
-playlist went (here or by the sync) is deleted.
+playlist went (here or by the sync) is deleted. *Import Playlist…* (the Playlists tab) and
+*Export…* (a playlist's ⋮) read and write M3U/M3U8 and XSPF as Jewelcase does
+(`library/PlaylistFiles`, Kotlin with `javax.xml`, after its `core/src/playlist_files.rs`), but
+with paths below the music folder (the phone has no other): XSPF as relative URI references,
+also a Spotify song's URI as `<identifier>` (Jewelcase passes over it), M3U8 files only. An
+import finds a file by the path its location ends with (Jewelcase's absolute paths too), else by
+title, artist and length (±3 s, one fitting), else a Spotify song by its identifier, and keeps
+the rest as unavailable songs ("Imported: 2 of 3 songs are in your library", as the desktop
+says). The file goes where the user saves it with the system's picker (the music folder is
+where relative paths work; the app writes there only by that choice).
 
 *As built (crossfade, 2026-11-23; the owner's third of the four):* Jewelcase's rules (CONCEPT.md
 §6): Settings → Playback → *Crossfade*, 0–12 s (off); near a library song's end the next one
@@ -1237,8 +1246,8 @@ the statistics tried on the phone (the owner, 2026-11-23). What's left:
 - Editing Spotify playlists (add a song from the library or a search, remove, reorder) with
   Jewelcase's sync model (CONCEPT.md §9.6). Local playlists came first; Spotify's stay
   read-only until this is designed.
-- Local playlists: importing and exporting, publishing to Spotify (under way, 2026-11-23;
-  dragging, copying a Spotify playlist and a cover of one's own are built).
+- Local playlists: publishing to Spotify (under way, 2026-11-23; dragging, copying a Spotify
+  playlist, a cover of one's own, importing and exporting are built).
 - **Android Auto** (Media3 makes the library browsable there): later, before the widget (the
   owner, 2026-11-23).
 - A home screen widget: not needed for now (the owner, 2026-11-23).

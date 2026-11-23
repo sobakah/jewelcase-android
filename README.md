@@ -41,7 +41,11 @@ Your own playlists live on the phone: *New Playlist…* at the top of the Playli
 (Spotify songs play from your files where you have them); drag a song by its handle to move
 it (as in the queue), or use its menu to move it up or down or remove it, and the playlist's
 menu renames or deletes it, or gives it a cover of your own (*Change Cover…*, a picture from
-your photos; *Use Automatic Cover* goes back to its songs' covers). A Spotify playlist's menu has *Duplicate as Local Playlist*: a
+your photos; *Use Automatic Cover* goes back to its songs' covers). *Import Playlist…* on the
+Playlists tab reads an M3U, M3U8 or XSPF file (the desktop Jewelcase's too: songs are found by
+the end of their path, else by title, artist and length; the rest stay in the playlist, greyed
+out); a playlist's *Export…* writes XSPF (your files and Spotify songs) or M3U8 (your files
+only), with paths below your music folder, so saved there other players find the songs. A Spotify playlist's menu has *Duplicate as Local Playlist*: a
 copy on the phone you can change (Spotify hides the songs of other people's playlists, so those
 can't be copied). Your Spotify playlists stay as they are on Spotify.
 
