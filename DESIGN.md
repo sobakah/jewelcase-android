@@ -300,8 +300,8 @@ Nothing found says App Remote changed in 2026. It is the most important thing to
   built into the APK.
 - Web API login: Authorization Code with PKCE in a Custom Tab, returning through the redirect
   URI. Scopes: `playlist-read-private`, `playlist-read-collaborative`, `user-library-read`, and
-  `app-remote-control` (plus `streaming` if App Remote asks for it). Editing playlists comes
-  later (§11), with the `*-modify` scopes.
+  `app-remote-control` (plus `streaming` if App Remote asks for it). Editing playlists: §5.5,
+  with the `*-modify` scopes.
 - Tokens (access and refresh) are stored encrypted with a key in the Android Keystore
   (AndroidX `security-crypto` is deprecated; use Tink or a small Keystore AES-GCM wrapper).
   The app never logs them.
@@ -423,6 +423,52 @@ label), and lyrembed and cdport now write every ISRC MusicBrainz knows into the 
 from Jewelcase (commit `99252feb5d68`): the copied `tags.rs` reads all of a file's ISRCs, the
 match index and `compare` take any of them, and the MusicBrainz parser keeps all of a
 recording's. Matching gets the file's ISRCs, else MusicBrainz's.
+
+### 5.5 Editing Spotify playlists *(design, 2026-11-23; the owner: "like the desktop")*
+
+Jewelcase's model (CONCEPT.md §9.6, its `app/src/spotify/sync.rs` and `core/src/db/spotify.rs`),
+in three stages, each committed on its own:
+
+1. **Editing one's own Spotify playlists** (owned or collaborative; rename only the owner's):
+   - *Scopes*: `playlist-modify-private`, `playlist-modify-public`, `ugc-image-upload`,
+     `user-library-modify` join `SpotifyAuth.ADDED`, so Settings asks to *Connect Again*.
+   - *Requests* (Development Mode keeps them): add `POST /playlists/{id}/items {uris, position}`
+     (≤ 100 a call); remove `DELETE /playlists/{id}/items {items:[{uri}], snapshot_id}` (Spotify
+     removes every copy of a URI: the others are added back at their places); move `PUT
+     /playlists/{id}/items {range_start, insert_before, range_length, snapshot_id}`; rename `PUT
+     /playlists/{id} {name}`; the snapshot `GET /playlists/{id}?fields=snapshot_id`. Writes are a
+     request kind of their own, so a long 429 on them doesn't stop reading.
+   - *Optimistic, then an outbox*: an edit changes the mirror (`playlist_item`) at once and queues
+     an op in `spotify_outbox` (Room; JSON as Jewelcase's: `add {uris, position, after, sent}`,
+     `remove {uris, restore}`, `move {start, before, length, uri, after}`, `rename {name}`). Ops
+     name the song they follow (`after`), so they can be placed again when the playlist changed
+     elsewhere (the desktop).
+   - *The sender*: 4 s after the last edit, one playlist at a time; with positional ops it asks
+     for the snapshot and, when it differs, reads the items and places each op again; sends them
+     in order, then reads the playlist back and compares: equal, only the snapshot is kept; else
+     Spotify's version is taken ("“{}” was changed elsewhere — merged"). An add whose answer got
+     lost (no answer, 5xx) is marked and checked before it goes again; a refusal (4xx but 401 and
+     429) drops the op and applies its intent again by URI; offline, 429 and 5xx keep the outbox
+     and try again after 60 s or Retry-After. A playlist with changes waiting isn't re-read by
+     the playlists sync (that would undo them in the mirror).
+   - *A library song added to a Spotify playlist* needs its Spotify version (Jewelcase's
+     `find_version`): a sure match or the user's choice already known, else a cached answer, else
+     a search (`isrc:` first, then title and artist, as Jewelcase's; at most a few requests a
+     song, 250 ms apart), kept per song (a Room table; not found asked again after 30 days). Sure:
+     added. Likely: asked first ("On Spotify as “{title} — {artist}”?"). None: not added, said so.
+   - *The page*: per song *Remove From Playlist*; *Change Order on Spotify* (the drag handles,
+     moves held until *Done*); *Rename on Spotify…* (the owner's only); the source line says
+     "sending changes to Spotify…" or "{n} changes waiting". *Add to Playlist…* lists one's own
+     Spotify playlists after the phone's. Others' playlists stay read-only ("Only its owner can
+     change this Spotify playlist").
+2. **Create on Spotify** from a local playlist, which stays linked (as Jewelcase's published
+   playlists: a local playlist with a Spotify id, songs not on Spotify kept "only on the phone"),
+   and the sync format's link (`"spotify": "<playlist id>"` on a playlist), so that neither app
+   shows a published playlist twice (today a playlist published on the desktop comes to the phone
+   both as a synced local playlist and as a Spotify playlist). Changes Jewelcase too.
+3. **The cover** (`PUT /playlists/{id}/images`, a JPEG of at most 640 px and 190 KB) and **Remove
+   from Spotify…** (`DELETE /me/library?uris=spotify:playlist:<id>`: delete one's own, unfollow
+   others').
 
 ## 6. Playback
 
