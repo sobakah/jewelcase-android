@@ -332,7 +332,6 @@ release.
   items above:
   - LRCLIB's romanization (the second line) can come out Spanish-like (one song seen, named
     in `CLAUDE.local.md`): check how `rust/src/romanization.rs` picks among the other versions.
-  - Details: a long sheet can't be scrolled, and it shows glitches.
   - The mini player gets a skip button (or a swipe).
 - Phase 5 (DESIGN.md §9): the polish is built (DESIGN.md §7.1, *As built*); TalkBack not
   tried. No GitHub repository or release until the owner asks; a signed release build is the

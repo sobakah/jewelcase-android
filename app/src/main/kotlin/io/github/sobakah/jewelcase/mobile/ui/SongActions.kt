@@ -13,6 +13,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
@@ -132,8 +133,13 @@ fun SongDetailsSheet(trackId: Long, onDismiss: () -> Unit) {
         val track = container.library.dao.tracksById(listOf(trackId)).firstOrNull() ?: return@produceState
         value = Details(track, container.spotifyDao.playlistsWith(trackId), container.lyrics.sidecars(track))
     }
-    ModalBottomSheet(onDismissRequest = onDismiss) {
-        val shown = details ?: return@ModalBottomSheet
+    // Shown once the details are read, at its full height (no half-open state, so Back closes
+    // it and it doesn't jump from empty to long); the column scrolls when longer than the screen.
+    val shown = details ?: return
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ) {
         val track = shown.track
         Column(Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 16.dp)) {
             Text(

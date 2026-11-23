@@ -699,6 +699,12 @@ Settings is reached from the account avatar in the top app bar.
 *(2026-11-23, the owner's choice:)* the app opens on the Library, which stays in the middle of
 the bar.
 
+*As built (2026-11-23, the owner's report that Details couldn't be scrolled and looked
+broken):* the details sheet opened before its details were read, empty and half-open, then
+grew; Back first lowered it to half height. It now opens once the details are read, at its
+full height without the half-open state (`skipPartiallyExpanded`), scrolls when longer than
+the screen (tried at 200 % font size), and one Back closes it.
+
 *As built (2026-11-23, the owner's wish):* **Search's filter chips** under the field: All,
 Songs (the library's), Albums, Artists, Spotify; one at a time, a second tap shows all again.
 Spotify is asked only with All or Spotify chosen (the allowance); with Spotify alone, songs the
