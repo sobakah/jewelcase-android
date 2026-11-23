@@ -34,7 +34,7 @@ data class ScanResult(
  */
 class Scanner(
     private val store: LibraryStore,
-    private val group: (List<GroupTrack>) -> LibraryModel = ::buildLibrary,
+    private val group: (List<GroupTrack>) -> LibraryModel = { buildLibrary(it, "") },
     private val albumFolderOf: (String) -> String = ::albumFolder,
     private val nowSeconds: () -> Long = { System.currentTimeMillis() / 1000 },
     private val clock: () -> Long = System::nanoTime,

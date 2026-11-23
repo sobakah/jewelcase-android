@@ -36,7 +36,9 @@ class SpotifyShelves(
     private val api: SpotifyApi,
     private val dao: ShelfDao,
     private val memory: ShelfMemory,
-    private val clock: () -> Long = System::currentTimeMillis
+    private val clock: () -> Long = System::currentTimeMillis,
+    /** lyrembed's aliases from the desktop's sync (docs/SYNC.md); empty: none. */
+    private val aliases: suspend () -> String = { "" }
 ) {
     data class Result(val savedAlbums: Int, val albumsRead: Boolean, val followedArtists: Int?)
 
@@ -89,7 +91,7 @@ class SpotifyShelves(
         val spotify = dao.allAlbums()
         if (spotify.isEmpty()) return@withContext
         val (_, library) = libraryFacts()
-        val found = libraryAlbumsFor(library, spotify.map { it.facts() })
+        val found = libraryAlbumsFor(library, spotify.map { it.facts() }, aliases())
         spotify.zip(found).forEach { (album, index) ->
             val inLibrary = index != null
             if (album.inLibrary != inLibrary) dao.setInLibrary(album.id, inLibrary)
@@ -106,7 +108,7 @@ class SpotifyShelves(
         val album = dao.albumNow(albumId) ?: return null
         return withContext(Dispatchers.Default) {
             val (keys, library) = libraryFacts()
-            libraryAlbumsFor(library, listOf(album.facts())).single()?.let { keys[it.toInt()] }
+            libraryAlbumsFor(library, listOf(album.facts()), aliases()).single()?.let { keys[it.toInt()] }
         }
     }
 

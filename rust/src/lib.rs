@@ -171,33 +171,37 @@ pub struct LibraryModel {
 /// Groups the library's files into albums, by Jewelcase's rules.
 #[uniffi::export]
 pub fn group_albums(tracks: Vec<GroupTrack>) -> Vec<Album> {
-    build_library(tracks).albums
+    build_library(tracks, String::new()).albums
 }
 
-/// Albums and their artists, by Jewelcase's rules (no aliases on the phone: lyrembed's
-/// alias list isn't there).
+/// Albums and their artists, by Jewelcase's rules. `aliases`: lyrembed's alias list as the
+/// desktop's sync file carries it (docs/SYNC.md; empty: none).
 #[uniffi::export]
-pub fn build_library(tracks: Vec<GroupTrack>) -> LibraryModel {
+pub fn build_library(tracks: Vec<GroupTrack>, aliases: String) -> LibraryModel {
     let records = to_records(tracks);
     let infos = grouping::group_albums(&records);
-    let artists = artists::build_artists(&infos, &records, &artists::Aliases::default())
-        .into_iter()
-        .map(|a| Artist {
-            key: a.key,
-            name: a.name,
-            sort_name: a.sort_name,
-            albums: a
-                .albums
-                .into_iter()
-                .map(|(album_key, role, position)| ArtistAlbum {
-                    album_key,
-                    role: role.as_str().to_owned(),
-                    position: u32::try_from(position).unwrap_or(u32::MAX),
-                })
-                .collect(),
-            appears_on: a.appears_on,
-        })
-        .collect();
+    let artists = artists::build_artists(
+        &infos,
+        &records,
+        &artists::Aliases::parse_lyrembed(&aliases),
+    )
+    .into_iter()
+    .map(|a| Artist {
+        key: a.key,
+        name: a.name,
+        sort_name: a.sort_name,
+        albums: a
+            .albums
+            .into_iter()
+            .map(|(album_key, role, position)| ArtistAlbum {
+                album_key,
+                role: role.as_str().to_owned(),
+                position: u32::try_from(position).unwrap_or(u32::MAX),
+            })
+            .collect(),
+        appears_on: a.appears_on,
+    })
+    .collect();
     let albums = infos.into_iter().map(to_album).collect();
     LibraryModel { albums, artists }
 }
@@ -279,15 +283,15 @@ pub struct SongMatch {
 }
 
 /// The library, indexed for matching many Spotify songs at once (Jewelcase's `MatchIndex`,
-/// CONCEPT.md §9.5). No aliases on the phone (lyrembed's list isn't there): an artist
-/// spelt differently makes a match *Likely* at best.
+/// CONCEPT.md §9.5). `aliases`: lyrembed's list from the desktop's sync file (empty: none; an
+/// artist spelt differently then makes a match *Likely* at best).
 #[derive(Debug, uniffi::Object)]
 pub struct LibraryIndex(matching::MatchIndex);
 
 #[uniffi::export]
 impl LibraryIndex {
     #[uniffi::constructor]
-    pub fn new(songs: Vec<LocalSong>) -> Self {
+    pub fn new(songs: Vec<LocalSong>, aliases: String) -> Self {
         let tracks = songs
             .into_iter()
             .map(|s| matching::LocalTrack {
@@ -303,7 +307,7 @@ impl LibraryIndex {
             .collect();
         Self(matching::MatchIndex::new(
             tracks,
-            &artists::Aliases::default(),
+            &artists::Aliases::parse_lyrembed(&aliases),
         ))
     }
 
@@ -346,9 +350,13 @@ pub struct AlbumFacts {
 /// For each of `spotify`'s albums, the index of the same release in `library`, if it has it
 /// (Jewelcase's `same_album`, CONCEPT.md §9.8: the barcode, else artists and title, else
 /// artists, year, song count and a word of the title): the shelves leave those out, and *Go to
-/// Album* opens the library's. No aliases on the phone.
+/// Album* opens the library's. `aliases` as for [`build_library`].
 #[uniffi::export]
-pub fn library_albums_for(library: Vec<AlbumFacts>, spotify: Vec<AlbumFacts>) -> Vec<Option<u32>> {
+pub fn library_albums_for(
+    library: Vec<AlbumFacts>,
+    spotify: Vec<AlbumFacts>,
+    aliases: String,
+) -> Vec<Option<u32>> {
     fn facts(a: &AlbumFacts) -> matching::AlbumFacts<'_> {
         matching::AlbumFacts {
             title: &a.title,
@@ -358,7 +366,7 @@ pub fn library_albums_for(library: Vec<AlbumFacts>, spotify: Vec<AlbumFacts>) ->
             barcode: a.barcode.as_deref(),
         }
     }
-    let aliases = artists::Aliases::default();
+    let aliases = artists::Aliases::parse_lyrembed(&aliases);
     let library: Vec<matching::AlbumFacts> = library.iter().map(facts).collect();
     spotify
         .iter()
@@ -752,7 +760,7 @@ mod tests {
             album("MAP OF THE SOUL : 7", "BTS", Some(2020), 20, None),
         ];
         assert_eq!(
-            library_albums_for(library, spotify),
+            library_albums_for(library, spotify, String::new()),
             [Some(0), Some(1), None]
         );
     }
@@ -769,11 +777,14 @@ mod tests {
             isrcs: isrcs.iter().map(|&i| i.into()).collect(),
             format: format.into(),
         };
-        let index = LibraryIndex::new(vec![
-            song(1, "Kitsch", "MP3", &[]),
-            song(2, "Kitsch", "FLAC", &[]),
-            song(3, "I AM", "FLAC", &["KRA302300001", "KRA302300009"]),
-        ]);
+        let index = LibraryIndex::new(
+            vec![
+                song(1, "Kitsch", "MP3", &[]),
+                song(2, "Kitsch", "FLAC", &[]),
+                song(3, "I AM", "FLAC", &["KRA302300001", "KRA302300009"]),
+            ],
+            String::new(),
+        );
         let remote = |title: &str, isrc: Option<&str>, duration_ms| RemoteSong {
             title: title.into(),
             artists: vec!["IVE".into()],
@@ -828,18 +839,48 @@ mod tests {
             cover_key: None,
             added: 0,
         };
-        let library = build_library(vec![
-            track(1, "BTS/Album/01.flac", "Album", "BTS", "BTS"),
-            track(2, "BTS/Album/02.flac", "Album", "BTS", "RM (feat. eAeon)"),
-            track(3, "RM/Solo/01.flac", "Solo", "RM", "RM"),
-            track(4, "VA/Mix/01.flac", "Mix", "Various Artists", "BTS"),
-        ]);
+        let library = build_library(
+            vec![
+                track(1, "BTS/Album/01.flac", "Album", "BTS", "BTS"),
+                track(2, "BTS/Album/02.flac", "Album", "BTS", "RM (feat. eAeon)"),
+                track(3, "RM/Solo/01.flac", "Solo", "RM", "RM"),
+                track(4, "VA/Mix/01.flac", "Mix", "Various Artists", "BTS"),
+            ],
+            String::new(),
+        );
         let names: Vec<&str> = library.artists.iter().map(|a| a.name.as_str()).collect();
         assert_eq!(names, ["BTS", "RM"]);
         let rm = library.artists.iter().find(|a| a.name == "RM").unwrap();
         assert_eq!(rm.appears_on, [2]);
         assert_eq!(rm.albums.len(), 1);
         assert_eq!(rm.albums[0].role, "credit");
+    }
+
+    #[test]
+    fn aliases_from_the_desktop_join_spellings() {
+        let track = |id, path: &str, artist: &str| GroupTrack {
+            id,
+            relative_path: path.into(),
+            tags: Tags {
+                title: Some(format!("Song {id}")),
+                album: Some(format!("Album {id}")),
+                album_artist: Some(artist.into()),
+                artist: Some(artist.into()),
+                ..Tags::default()
+            },
+            cover_key: None,
+            added: 0,
+        };
+        let tracks = vec![
+            track(1, "A/1/01.flac", "TXT"),
+            track(2, "A/2/01.flac", "TOMORROW X TOGETHER"),
+        ];
+        assert_eq!(
+            build_library(tracks.clone(), String::new()).artists.len(),
+            2
+        );
+        let joined = build_library(tracks, "  TOMORROW X TOGETHER = TXT\n".into());
+        assert_eq!(joined.artists.len(), 1);
     }
 
     #[test]

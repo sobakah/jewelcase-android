@@ -6,6 +6,7 @@ import android.net.Uri
 import android.os.SystemClock
 import android.util.Log
 import androidx.core.net.toUri
+import io.github.sobakah.jewelcase.mobile.core.buildLibrary
 import io.github.sobakah.jewelcase.mobile.library.db.LibraryDatabase
 import io.github.sobakah.jewelcase.mobile.settings.Settings
 import kotlinx.coroutines.CoroutineScope
@@ -46,7 +47,22 @@ class Library(
     val state: StateFlow<State> = _state.asStateFlow()
 
     val dao = db.dao()
-    private val scanner = Scanner(RoomLibraryStore(db))
+
+    /** lyrembed's aliases from the desktop's sync: artists spelt differently are one. */
+    @Volatile
+    private var aliases = ""
+    private val scanner = Scanner(RoomLibraryStore(db), group = { buildLibrary(it, aliases) })
+
+    init {
+        // New aliases group the artists again (and the matches are redone after it).
+        scope.launch {
+            settings.artistAliases.collect { text ->
+                val changed = text != aliases
+                aliases = text
+                if (changed && text.isNotEmpty()) scan(regroup = true)
+            }
+        }
+    }
     private val scanning = Mutex()
     private var lastScanAt = 0L
 

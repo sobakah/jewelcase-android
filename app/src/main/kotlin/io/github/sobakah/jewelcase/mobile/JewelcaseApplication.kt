@@ -118,7 +118,8 @@ class AppContainer(private val application: Application) {
 
             override suspend fun setSavedAlbumsSignature(signature: String?) =
                 settings.setSavedAlbumsSignature(signature)
-        }
+        },
+        aliases = { settings.artistAliases.first() }
     )
     val songLinks = SongLinks(
         object : LibraryLinks {
@@ -167,7 +168,7 @@ class AppContainer(private val application: Application) {
         spotifyDao,
         SpotifySync(spotifyApi, RoomSpotifyStore(spotifyDao)),
         IsrcLookup(RoomIsrcStore(spotifyDao), musicBrainz),
-        Matcher(RoomMatchStore(spotifyDao)),
+        Matcher(RoomMatchStore(spotifyDao)) { settings.artistAliases.first() },
         shelves
     )
 
@@ -180,7 +181,7 @@ class AppContainer(private val application: Application) {
     private var clientId: String? = null
 
     val spotifyRemote = SpotifyRemote(application) { clientId }
-    val matcher = Matcher(RoomMatchStore(spotifyDao))
+    val matcher = Matcher(RoomMatchStore(spotifyDao)) { settings.artistAliases.first() }
     val spotifySearch = SpotifySearch(spotifyApi, matcher)
 
     init {

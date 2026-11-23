@@ -35,7 +35,11 @@ class RoomMatchStore(private val dao: SpotifyDao) : MatchStore {
  * changed something, and after new ISRCs came from MusicBrainz; a few hundred songs against a
  * few hundred files take milliseconds.
  */
-class Matcher(private val store: MatchStore) {
+class Matcher(
+    private val store: MatchStore,
+    /** lyrembed's aliases from the desktop's sync (docs/SYNC.md); empty: none. */
+    private val aliases: suspend () -> String = { "" }
+) {
     data class Result(val songs: Int, val sure: Int, val likely: Int)
 
     suspend fun run(): Result = withContext(Dispatchers.Default) {
@@ -43,7 +47,7 @@ class Matcher(private val store: MatchStore) {
         val matches = if (remotes.isEmpty()) {
             emptyList()
         } else {
-            val found = LibraryIndex(localSongs()).use { index ->
+            val found = LibraryIndex(localSongs(), aliases()).use { index ->
                 index.findAll(
                     remotes.map {
                         RemoteSong(it.title, it.artists, it.album, it.durationMs.coerceAtLeast(0).toULong(), it.isrc)
@@ -60,7 +64,7 @@ class Matcher(private val store: MatchStore) {
 
     /** The library copy of each of [songs] (Spotify search results), sure or likely; nothing is kept. */
     suspend fun find(songs: List<RemoteSong>): List<SongMatch?> = withContext(Dispatchers.Default) {
-        if (songs.isEmpty()) emptyList() else LibraryIndex(localSongs()).use { it.findAll(songs) }
+        if (songs.isEmpty()) emptyList() else LibraryIndex(localSongs(), aliases()).use { it.findAll(songs) }
     }
 
     private suspend fun localSongs() = store.matchSongs().map {

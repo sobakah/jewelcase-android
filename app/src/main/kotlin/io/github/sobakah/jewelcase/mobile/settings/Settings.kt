@@ -252,6 +252,13 @@ class Settings(private val context: Context) {
         context.dataStore.edit { it[CROSSFADE_ALBUMS] = on }
     }
 
+    /** lyrembed's artist aliases, from the desktop's sync file (docs/SYNC.md); empty: none. */
+    val artistAliases: Flow<String> = context.dataStore.data.map { it[ARTIST_ALIASES].orEmpty() }
+
+    suspend fun setArtistAliases(text: String) {
+        context.dataStore.edit { it[ARTIST_ALIASES] = text }
+    }
+
     /** The statistics' period (Jewelcase's `statistics-period`: month). */
     val statisticsPeriod: Flow<StatsPeriod> = context.dataStore.data.map { StatsPeriod.fromKey(it[STATISTICS_PERIOD]) }
 
@@ -286,6 +293,7 @@ class Settings(private val context: Context) {
         val LISTENING_STATS = booleanPreferencesKey("listening_stats")
         val STATISTICS_PERIOD = stringPreferencesKey("statistics_period")
         val CROSSFADE = intPreferencesKey("crossfade")
+        val ARTIST_ALIASES = stringPreferencesKey("artist_aliases")
         val CROSSFADE_ALBUMS = booleanPreferencesKey("crossfade_albums")
         val ARTIST_SORT = stringPreferencesKey("artist_sort")
         val PLAYLISTS_SORT = stringPreferencesKey("playlists_sort")
