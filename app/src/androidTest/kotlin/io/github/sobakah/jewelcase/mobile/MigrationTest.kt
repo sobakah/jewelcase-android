@@ -208,6 +208,20 @@ class MigrationTest {
         }
     }
 
+    @Test
+    fun version10To11KeepsPicturesAndAddsTheChoice() {
+        helper.createDatabase(DB11, 10).use { db ->
+            db.execSQL("INSERT INTO artist_picture VALUES ('name:ive', 'https://x', 'deezer', 1)")
+        }
+        helper.runMigrationsAndValidate(DB11, 11, true).use { db ->
+            db.query("SELECT url, pinned FROM artist_picture").use {
+                it.moveToFirst()
+                assertEquals("https://x", it.getString(0))
+                assertEquals(0, it.getInt(1))
+            }
+        }
+    }
+
     private companion object {
         const val DB = "migration-test"
         const val DB3 = "migration-test-3"
@@ -218,5 +232,6 @@ class MigrationTest {
         const val DB8 = "migration-test-8"
         const val DB9 = "migration-test-9"
         const val DB10 = "migration-test-10"
+        const val DB11 = "migration-test-11"
     }
 }

@@ -778,6 +778,19 @@ network error ends the round. Room version 10: `artist_picture` (by artist key: 
 none, the source, when checked), a found one asked again after 30 days, a miss after 7. The
 page credits "Picture from Deezer". Tried on the emulator against a stand-in Deezer.
 
+*As built (2026-11-23, the owner's wish): choosing the picture.* A tap on the artist page's
+picture, or ⋮ → *Change Picture…*, opens a sheet (`ArtistPictureSheet`): *Automatic* (the rule
+above); Spotify's pictures of artists of the name the app knows (followed, opened, found), and
+*Find on Spotify* (`/search?type=artist`, one request when tapped; the artists found are kept
+as known, a followed one's entry untouched); Deezer's artists of exactly the name, best known
+first (one request, with *Online* on); and *Choose From Your Photos…* (the system's photo
+picker; a copy at most 1200 px in the app's own files, `OwnArtistPictures`, never the music
+folder; a new name each time, so the image cache shows the new one). The choice is
+`artist_picture.pinned` (Room version 11, a new column): it comes before Spotify's and
+Deezer's and is never looked up again; *Automatic* deletes it (and the copy) and looks up
+again. The credit under the picture names Spotify or Deezer. Tried on the emulator: Deezer's
+second artist, a photo, and back to Automatic.
+
 **Player** (full screen, the cover's colour scheme):
 - A large cover (rounded), the title and artist (marquee for long ones), the source badge.
 - A seek bar with a **wavy** active track while playing that flattens when paused, as in

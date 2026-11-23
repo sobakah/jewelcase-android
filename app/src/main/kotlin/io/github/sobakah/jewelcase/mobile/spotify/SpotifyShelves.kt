@@ -110,6 +110,20 @@ class SpotifyShelves(
         }
     }
 
+    /**
+     * Spotify's artists of exactly this name (one search, when asked for: choosing a picture),
+     * kept as known artists (a followed one's entry stays as it is). Throws as [SpotifyApi].
+     */
+    suspend fun artistsNamed(name: String): List<SpotifyArtistEntity> {
+        val found = withContext(Dispatchers.IO) { api.searchArtists(name) }
+        val known = dao.allArtists().associateBy { it.id }
+        val entities = found.map { artist ->
+            known[artist.id] ?: SpotifyArtistEntity(artist.id, artist.name, artist.imageUrl, artist.genres, null)
+        }
+        dao.upsertArtists(entities.filter { it.id !in known })
+        return entities
+    }
+
     /** A Spotify artist of this name the app knows (followed, or opened before), without asking. */
     suspend fun knownArtistNamed(name: String): String? = dao.spotifyArtistIdNamed(name)
 

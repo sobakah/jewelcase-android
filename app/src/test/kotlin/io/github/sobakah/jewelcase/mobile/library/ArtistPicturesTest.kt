@@ -79,8 +79,12 @@ class ArtistPicturesTest {
 
         override suspend fun hasSpotifyPicture(name: String) = name in spotify
 
+        override suspend fun delete(artistKey: String) {
+            entries.remove(artistKey)
+        }
+
         override suspend fun artistsWithoutPicture(foundBefore: Long, missedBefore: Long) = artists.filter { a ->
-            a.name !in spotify &&
+            a.name !in spotify && entries[a.key]?.pinned != true &&
                 entries[a.key].let {
                     it == null || (it.url != null && it.checkedAt < foundBefore) ||
                         (it.url == null && it.checkedAt < missedBefore)
@@ -165,5 +169,31 @@ class ArtistPicturesTest {
         now += 10_000
         pictures.lookUpAll()
         assertEquals(listOf("search A", "search A", "search B"), deezer.requests)
+    }
+
+    @Test
+    fun aChosenPictureIsKeptUntilResetAndCandidatesAreBestKnownFirst() = runBlocking {
+        val ive = artist("IVE")
+        val store = FakeStore(listOf(ive))
+        deezer.searches["IVE"] = """{"data": [${one(10, "IVE", 50)}, ${one(11, "IVE", 4000)}, ${one(12, "Ivy", 9)}]}"""
+        val pictures = pictures(store)
+
+        assertEquals(listOf(11L, 10L), pictures.candidates(ive)?.map { it.id })
+        pictures.pin(ive.key, "file:///own.jpg", "own")
+        deezer.requests.clear()
+        // Chosen: never looked up again, not even when due.
+        now += ArtistPictures.FOUND_KEPT_MS
+        pictures.lookUpAll()
+        pictures.lookUp(ive)
+        assertEquals(emptyList<String>(), deezer.requests)
+        assertEquals("file:///own.jpg", store.entries[ive.key]?.url)
+
+        // Automatic again: looked up at once.
+        pictures.reset(ive)
+        assertEquals(listOf("search IVE"), deezer.requests)
+        assertEquals(false, store.entries[ive.key]?.pinned)
+
+        online = false
+        assertNull(pictures.candidates(ive))
     }
 }

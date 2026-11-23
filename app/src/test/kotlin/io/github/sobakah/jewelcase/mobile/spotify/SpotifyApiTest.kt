@@ -178,6 +178,16 @@ class SpotifyApiTest {
     }
 
     @Test
+    fun anArtistSearchKeepsTheArtistsOfExactlyThatName() {
+        spotify.foundArtists += FakeSpotify.artist("a1", "IVE")
+        spotify.foundArtists += FakeSpotify.artist("a2", "IVE (아이브) Tribute")
+        spotify.foundArtists += FakeSpotify.artist("a3", "ive")
+        assertEquals(listOf("a1", "a3"), api.searchArtists("IVE").map { it.id })
+        assertEquals("IVE", spotify.lastQuery)
+        assertEquals("https://i.scdn.co/a1", api.searchArtists("IVE")[0].imageUrl)
+    }
+
+    @Test
     fun likedSongsPageByPage() {
         repeat(5) { spotify.liked += FakeSpotify.song("l$it") }
         val first = api.likedFirstPage()

@@ -23,7 +23,9 @@ music player, made for Android in Google's Material design. It is not a copy of 
 - Browse your own albums and artists, and search them and Spotify in one place. Artists show
   their picture: a followed Spotify artist's of the same name, else Deezer's (with *Online* on;
   asked once a run for the Artists list and when an artist page opens, kept for 30 days, and a
-  week when none was found). A song's ⋮
+  week when none was found). Tap an artist's picture to choose another: Spotify's, one of
+  Deezer's artists of that name, or a photo of your own (kept in the app, not in your music
+  folder), or go back to *Automatic*. A song's ⋮
   menu goes to its album or artist (yours, or Spotify's when you don't have it), shows the
   file's details and copies its title.
 - Show synced lyrics from your files (`.lrc` files and lyrics in the tags), with the original

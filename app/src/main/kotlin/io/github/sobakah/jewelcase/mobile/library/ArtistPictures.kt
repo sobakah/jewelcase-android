@@ -15,6 +15,8 @@ interface ArtistPictureStore {
 
     suspend fun save(picture: ArtistPictureEntity)
 
+    suspend fun delete(artistKey: String)
+
     suspend fun hasSpotifyPicture(name: String): Boolean
 
     suspend fun artistsWithoutPicture(foundBefore: Long, missedBefore: Long): List<ArtistEntity>
@@ -26,6 +28,8 @@ class RoomArtistPictureStore(private val dao: LibraryDao) : ArtistPictureStore {
     override suspend fun entry(artistKey: String) = dao.pictureEntryNow(artistKey)
 
     override suspend fun save(picture: ArtistPictureEntity) = dao.savePicture(picture)
+
+    override suspend fun delete(artistKey: String) = dao.deletePicture(artistKey)
 
     override suspend fun hasSpotifyPicture(name: String) = dao.hasSpotifyPicture(name)
 
@@ -43,6 +47,9 @@ class RoomArtistPictureStore(private val dao: LibraryDao) : ArtistPictureStore {
  * - kept: a found picture for 30 days, a miss for 7;
  * - one request a second at most, one artist at a time; after Deezer refuses (its quota, a
  *   429, a 5xx) nothing for an hour; a network error ends the round.
+ *
+ * A picture chosen by hand ([pin]: Spotify's, one of Deezer's [candidates], or a photo) comes
+ * first and is never looked up again; [reset] goes back to the automatic one.
  */
 class ArtistPictures(
     private val deezer: DeezerSource,
@@ -60,7 +67,8 @@ class ArtistPictures(
     suspend fun lookUp(artist: ArtistEntity) {
         if (!online()) return
         asking.withLock {
-            if (store.hasSpotifyPicture(artist.name) || !due(store.entry(artist.key))) return
+            val entry = store.entry(artist.key)
+            if (entry?.pinned == true || store.hasSpotifyPicture(artist.name) || !due(entry)) return
             try {
                 ask(artist)
             } catch (_: IOException) {
@@ -86,6 +94,29 @@ class ArtistPictures(
                 // Again on the next run (or an hour after Deezer refused).
             }
         }
+    }
+
+    /**
+     * Deezer's artists of exactly this name with a picture, best known first (one request), for
+     * choosing by hand; `null` with *Online* off. Throws [IOException].
+     */
+    suspend fun candidates(artist: ArtistEntity): List<DeezerPick.Artist>? {
+        if (!online()) return null
+        return asking.withLock {
+            if (clock() < pausedUntil) throw Deezer.Refused("paused")
+            DeezerPick.withPictures(request { searchArtists(artist.name) }, artist.name)
+                .sortedByDescending { it.fans }
+        }
+    }
+
+    /** A picture chosen by hand ([source]: "spotify", "deezer" or "own"). */
+    suspend fun pin(artistKey: String, url: String, source: String) =
+        store.save(ArtistPictureEntity(artistKey, url, source, clock(), pinned = true))
+
+    /** Back to the automatic picture: the choice forgotten, and looked up again. */
+    suspend fun reset(artist: ArtistEntity) {
+        store.delete(artist.key)
+        lookUp(artist)
     }
 
     private fun due(entry: ArtistPictureEntity?): Boolean {
@@ -127,6 +158,10 @@ class ArtistPictures(
 
     companion object {
         const val SOURCE = "deezer"
+        const val SPOTIFY = "spotify"
+
+        /** A photo chosen on the phone ([OwnArtistPictures]). */
+        const val OWN = "own"
         const val INTERVAL_MS = 1_000L
         const val PAUSE_MS = 3_600_000L
         const val FOUND_KEPT_MS = 30L * 24 * 3600 * 1000

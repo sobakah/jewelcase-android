@@ -114,4 +114,16 @@ class SpotifyShelvesTest {
         shelves.albumSongs("x")
         assertEquals(0, spotify.apiRequests().size)
     }
+
+    @Test
+    fun artistsFoundByNameAreRememberedAndAFollowedOneStaysFollowed() = runBlocking {
+        spotify.followed += FakeSpotify.artist("f", "IVE")
+        shelves.sync()
+        spotify.foundArtists += FakeSpotify.artist("f", "IVE")
+        spotify.foundArtists += FakeSpotify.artist("n", "Ive")
+        assertEquals(listOf("f", "n"), shelves.artistsNamed("IVE").map { it.id })
+        assertEquals(0, dao.artists.getValue("f").followedPosition)
+        assertNull(dao.artists.getValue("n").followedPosition)
+        assertEquals("https://i.scdn.co/n", dao.artists.getValue("n").imageUrl)
+    }
 }

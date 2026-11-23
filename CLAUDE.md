@@ -138,7 +138,7 @@ app/        the Android app (Kotlin, src/main/kotlin/io/github/sobakah/jewelcase
             (tab, playlist page, sheets), search/, player/ (mini, full, lyrics, queue sheet),
             settings/),
             library/ (MusicFolder: the SAF walk; Scanner; Library: folder and scans;
-            ArtistPictures + Deezer: artists' pictures; db/: Room),
+            ArtistPictures + Deezer + OwnArtistPictures: artists' pictures; db/: Room),
             playback/ (PlaybackService, MixedQueue: the queue and hand-over logic, MixedPlayer
             + ExoLocal: Media3's player over it, PlayerConnection, PlaybackStatus, ReplayGain,
             MediaIds), spotify/ (SpotifyAuth, SpotifyApi, KeystoreTokenStore, SpotifyAccount,

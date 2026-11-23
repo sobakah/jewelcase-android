@@ -19,9 +19,13 @@ data class KnownFile(
     val documentUri: String
 )
 
-/** An artist's picture in SQL (`ar`: the artist): a followed Spotify artist's of the same name, else Deezer's. */
+/**
+ * An artist's picture in SQL (`ar`: the artist): one chosen by hand, else a followed Spotify
+ * artist's of the same name, else Deezer's.
+ */
 private const val ARTIST_PICTURE = """
     COALESCE(
+        (SELECT p.url FROM artist_picture p WHERE p.artistKey = ar.key AND p.pinned = 1),
         (SELECT s.imageUrl FROM spotify_artist s WHERE s.followedPosition IS NOT NULL
          AND s.name = ar.name COLLATE NOCASE AND s.imageUrl IS NOT NULL ORDER BY s.followedPosition LIMIT 1),
         (SELECT p.url FROM artist_picture p WHERE p.artistKey = ar.key))
@@ -216,6 +220,9 @@ interface LibraryDao {
     @Upsert
     suspend fun savePicture(picture: ArtistPictureEntity)
 
+    @Query("DELETE FROM artist_picture WHERE artistKey = :key")
+    suspend fun deletePicture(key: String)
+
     /** Whether a followed Spotify artist of this name has a picture (no need to ask Deezer). */
     @Query(
         "SELECT EXISTS(SELECT 1 FROM spotify_artist WHERE followedPosition IS NOT NULL " +
@@ -233,6 +240,7 @@ interface LibraryDao {
         WHERE EXISTS(SELECT 1 FROM artist_album aa WHERE aa.artistKey = ar.key)
           AND NOT EXISTS(SELECT 1 FROM spotify_artist s WHERE s.followedPosition IS NOT NULL
                          AND s.name = ar.name COLLATE NOCASE AND s.imageUrl IS NOT NULL)
+          AND (p.pinned IS NULL OR p.pinned = 0)
           AND (p.artistKey IS NULL OR (p.url IS NOT NULL AND p.checkedAt < :foundBefore)
                OR (p.url IS NULL AND p.checkedAt < :missedBefore))
         ORDER BY ar.sortName

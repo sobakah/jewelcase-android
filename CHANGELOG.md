@@ -26,7 +26,9 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
   playing.
 - Dragging the seek bar ticks at each line of the lyrics shown.
 - **Artist pictures** in the Artists list and on artist pages: a followed Spotify artist's
-  picture, else one from Deezer with *Online* on, chosen as on the desktop.
+  picture, else one from Deezer with *Online* on, chosen as on the desktop. Tap the picture
+  to choose another (Spotify's, one of Deezer's, or one of your photos) or go back to
+  *Automatic*.
 - **Search and sort in a playlist**: a search in the playlist's bar, and its songs by title,
   artist, album, date added or length, kept per playlist.
 - **Recent Searches**: an empty search field lists your last five searches.

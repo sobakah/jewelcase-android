@@ -143,16 +143,18 @@ data class ArtistEntity(
 data class ArtistAlbumEntity(val artistKey: String, val albumKey: String, val role: String, val position: Int)
 
 /**
- * An artist's picture looked up online (Deezer), by the library's artist key; kept across
- * scans. [url] null: none found (asked again after a week; a found one after 30 days).
+ * An artist's picture looked up online (Deezer), or chosen, by the library's artist key; kept
+ * across scans. [url] null: none found (asked again after a week; a found one after 30 days).
  */
 @Entity(tableName = "artist_picture")
 data class ArtistPictureEntity(
     @PrimaryKey val artistKey: String,
     val url: String?,
-    /** "deezer", for the credit on the artist page. */
+    /** "deezer", "spotify" or "own" (a photo chosen on the phone), for the credit on the artist page. */
     val source: String?,
-    val checkedAt: Long
+    val checkedAt: Long,
+    /** Chosen by hand: shown before any other, never looked up again (version 11). */
+    @ColumnInfo(defaultValue = "0") val pinned: Boolean = false
 )
 
 /** An artist's song on another artist's album ("Appears on"). */

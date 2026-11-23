@@ -3,6 +3,7 @@ package io.github.sobakah.jewelcase.mobile.ui.library
 import android.app.Application
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -16,6 +17,8 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
@@ -24,6 +27,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -38,8 +45,10 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.sobakah.jewelcase.mobile.JewelcaseApplication
 import io.github.sobakah.jewelcase.mobile.R
 import io.github.sobakah.jewelcase.mobile.library.ArtistPictures
+import io.github.sobakah.jewelcase.mobile.library.DeezerPick
 import io.github.sobakah.jewelcase.mobile.library.db.ArtistAlbumRow
 import io.github.sobakah.jewelcase.mobile.library.db.ArtistEntity
+import io.github.sobakah.jewelcase.mobile.library.db.ArtistPictureEntity
 import io.github.sobakah.jewelcase.mobile.library.db.SpotifyAlbumEntity
 import io.github.sobakah.jewelcase.mobile.library.db.SpotifyArtistEntity
 import io.github.sobakah.jewelcase.mobile.library.db.TrackRow
@@ -65,7 +74,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalCoroutinesApi::class)
-class ArtistViewModel(application: Application, key: String) : AndroidViewModel(application) {
+class ArtistViewModel(application: Application, private val key: String) : AndroidViewModel(application) {
     private val container = (application as JewelcaseApplication).container
     private val dao = container.library.dao
     val artist: StateFlow<ArtistEntity?> = dao.artist(key).stateIn(viewModelScope, SharingStarted.Eagerly, null)
@@ -80,11 +89,65 @@ class ArtistViewModel(application: Application, key: String) : AndroidViewModel(
     private val _asked = MutableStateFlow<Asked>(Asked.Asking)
     val asked: StateFlow<Asked> = _asked.asStateFlow()
 
-    /** Their picture (a followed Spotify artist's, else Deezer's), and whether it is Deezer's. */
+    /** Their picture: chosen by hand, else a followed Spotify artist's, else Deezer's. */
     val picture: StateFlow<String?> = dao.artistPicture(key).stateIn(viewModelScope, SharingStarted.Eagerly, null)
-    val pictureFromDeezer: StateFlow<Boolean> = combine(picture, dao.pictureEntry(key)) { url, entry ->
-        url != null && url == entry?.url && entry.source == ArtistPictures.SOURCE
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+    val pictureEntry: StateFlow<ArtistPictureEntity?> =
+        dao.pictureEntry(key).stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /** Where the picture shown is from, to say under it (Deezer's or Spotify's; a photo of one's own: nothing). */
+    val pictureCredit: StateFlow<Int?> = combine(picture, pictureEntry) { url, entry ->
+        if (url == null || url != entry?.url) {
+            null
+        } else {
+            when (entry.source) {
+                ArtistPictures.SOURCE -> R.string.artist_picture_deezer
+                ArtistPictures.SPOTIFY -> R.string.artist_picture_from_spotify
+                else -> null
+            }
+        }
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    // Choosing the picture (ArtistPictureSheet) ------------------------------------------------
+
+    /** Spotify artists of this name the app knows already (followed, opened, found): no request. */
+    suspend fun knownSpotify(): List<SpotifyArtistEntity> {
+        val name = artist.filterNotNull().first().name
+        return container.shelfDao.allArtists().filter { it.name.equals(name, ignoreCase = true) && it.imageUrl != null }
+    }
+
+    /** One Spotify search for the name. Throws as SpotifyApi. */
+    suspend fun findOnSpotify(): List<SpotifyArtistEntity> =
+        container.shelves.artistsNamed(artist.filterNotNull().first().name).filter { it.imageUrl != null }
+
+    /** Deezer's artists of the name (one request); `null` with Online off. Throws [java.io.IOException]. */
+    suspend fun deezerCandidates(): List<DeezerPick.Artist>? =
+        container.artistPictures.candidates(artist.filterNotNull().first())
+
+    fun choose(url: String, source: String) {
+        viewModelScope.launch {
+            container.artistPictures.pin(key, url, source)
+            container.ownArtistPictures.delete(key)
+        }
+    }
+
+    /** A photo of one's own: copied into the app's storage first. */
+    fun chooseOwn(photo: android.net.Uri, failed: (String) -> Unit) {
+        viewModelScope.launch {
+            try {
+                container.artistPictures.pin(key, container.ownArtistPictures.save(key, photo), ArtistPictures.OWN)
+            } catch (e: java.io.IOException) {
+                failed(e.message ?: e.javaClass.simpleName)
+            }
+        }
+    }
+
+    /** Back to the automatic picture, looked up again. */
+    fun automatic() {
+        viewModelScope.launch {
+            container.ownArtistPictures.delete(key)
+            container.artistPictures.reset(artist.filterNotNull().first())
+        }
+    }
 
     init {
         viewModelScope.launch { readFor(followed.filterNotNull().first().id, all = false, force = false) }
@@ -129,7 +192,9 @@ fun ArtistScreen(key: String, open: (PageKey) -> Unit, back: () -> Unit) {
     val spotify by viewModel.spotifyReleases.collectAsStateWithLifecycle()
     val asked by viewModel.asked.collectAsStateWithLifecycle()
     val picture by viewModel.picture.collectAsStateWithLifecycle()
-    val fromDeezer by viewModel.pictureFromDeezer.collectAsStateWithLifecycle()
+    val credit by viewModel.pictureCredit.collectAsStateWithLifecycle()
+    var choosing by rememberSaveable { mutableStateOf(false) }
+    var menu by remember { mutableStateOf(false) }
     val player = LocalPlayer.current
     val own = albums.orEmpty().filter { it.role == "credit" }
     val joint = albums.orEmpty().filter { it.role != "credit" }
@@ -141,8 +206,25 @@ fun ArtistScreen(key: String, open: (PageKey) -> Unit, back: () -> Unit) {
                 IconButton(onClick = back) {
                     Icon(painterResource(R.drawable.ic_arrow_back), stringResource(R.string.back))
                 }
+            },
+            actions = {
+                Box {
+                    IconButton(onClick = { menu = true }) {
+                        Icon(painterResource(R.drawable.ic_more_vert), stringResource(R.string.more_options))
+                    }
+                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.artist_picture_change)) },
+                            onClick = {
+                                menu = false
+                                choosing = true
+                            }
+                        )
+                    }
+                }
             }
         )
+        if (choosing) ArtistPictureSheet(viewModel, onDismiss = { choosing = false })
         LazyVerticalGrid(
             columns = GridCells.Adaptive(minSize = 156.dp),
             contentPadding = PaddingValues(16.dp),
@@ -155,7 +237,8 @@ fun ArtistScreen(key: String, open: (PageKey) -> Unit, back: () -> Unit) {
                     artist?.name.orEmpty(),
                     picture,
                     details = null,
-                    credit = if (fromDeezer) stringResource(R.string.artist_picture_deezer) else null
+                    credit = credit?.let { stringResource(it) },
+                    onPictureClick = { choosing = true }
                 )
             }
             albumSection(R.string.artist_albums, own, open, showHeader = joint.isNotEmpty() || appearsOn.isNotEmpty())

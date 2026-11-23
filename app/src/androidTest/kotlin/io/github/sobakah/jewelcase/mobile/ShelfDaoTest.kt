@@ -134,5 +134,13 @@ class ShelfDaoTest {
         assertEquals(listOf("aespa"), dao.artistsWithoutPicture(20, 5).map { it.name })
         assertEquals(listOf("aespa", "Nobody"), dao.artistsWithoutPicture(20, 20).map { it.name })
         assertEquals(listOf("Album k2"), dao.artistAlbumTitles("name:aespa"))
+
+        // A picture chosen by hand comes first, even before Spotify's, and is never due.
+        dao.savePicture(ArtistPictureEntity("name:ive", "file:///own.jpg", "own", 10, pinned = true))
+        assertEquals("file:///own.jpg", dao.artistPicture("name:ive").first())
+        dao.savePicture(ArtistPictureEntity("name:aespa", "https://deezer/other", "deezer", 10, pinned = true))
+        assertEquals(emptyList<String>(), dao.artistsWithoutPicture(20, 5).map { it.name })
+        dao.deletePicture("name:aespa")
+        assertEquals(null, dao.pictureEntryNow("name:aespa"))
     }
 }

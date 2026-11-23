@@ -163,6 +163,16 @@ class SpotifyApi(
         return json.optJSONObject("tracks")?.optJSONArray("items").objects().mapNotNull { parseSong(it, false) }
     }
 
+    /**
+     * Artists of exactly this name (case aside) among Spotify's first 10 for it: one request,
+     * only when asked for (choosing an artist's picture).
+     */
+    fun searchArtists(name: String): List<SpotifyArtist> {
+        val json = get("$apiBase/v1/search?type=artist&limit=10&q=${encode(name)}")
+        return json.optJSONObject("artists")?.optJSONArray("items").objects().mapNotNull { parseArtist(it) }
+            .filter { it.name.trim().equals(name.trim(), ignoreCase = true) }
+    }
+
     /** Saved albums' first page (the newest): enough to tell whether anything changed. */
     fun savedAlbumsFirstPage(): Page<SpotifyAlbum> = albumPage(get("$apiBase/v1/me/albums?limit=50"))
 

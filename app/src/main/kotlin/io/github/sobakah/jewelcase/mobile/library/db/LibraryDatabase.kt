@@ -36,7 +36,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         SpotifyArtistReleaseEntity::class,
         ArtistPictureEntity::class
     ],
-    version = 10,
+    version = 11,
     exportSchema = true,
     autoMigrations = [
         // 2: the play queue (new tables only).
@@ -56,7 +56,9 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         // 9: Spotify's saved albums, followed artists and their releases (new tables only).
         AutoMigration(from = 8, to = 9),
         // 10: artists' pictures found online (a new table only).
-        AutoMigration(from = 9, to = 10)
+        AutoMigration(from = 9, to = 10),
+        // 11: an artist's picture chosen by hand (a new column only).
+        AutoMigration(from = 10, to = 11)
     ]
 )
 @TypeConverters(Converters::class)

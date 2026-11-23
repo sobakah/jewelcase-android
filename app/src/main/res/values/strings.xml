@@ -320,6 +320,27 @@
     <string name="artist_on_spotify">On Spotify</string>
     <!-- Under an artist page's picture when it came from Deezer. -->
     <string name="artist_picture_deezer">Picture from Deezer</string>
+    <string name="artist_picture_from_spotify">Picture from Spotify</string>
+    <!-- Choosing a library artist's picture (a sheet from the artist page). -->
+    <string name="artist_picture_change">Change Picture…</string>
+    <string name="artist_picture_title">Artist Picture</string>
+    <string name="artist_picture_automatic">Automatic</string>
+    <string name="artist_picture_automatic_body">A followed Spotify artist\'s picture, else Deezer\'s</string>
+    <string name="artist_picture_spotify">Spotify</string>
+    <string name="artist_picture_find_spotify">Find on Spotify</string>
+    <string name="artist_picture_spotify_none">No artist of this name on Spotify.</string>
+    <string name="artist_picture_spotify_not_connected">Connect Spotify in Settings to use its pictures.</string>
+    <string name="artist_picture_deezer_source">Deezer</string>
+    <string name="artist_picture_deezer_none">No artist of this name on Deezer.</string>
+    <string name="artist_picture_deezer_off">Turn Online on in Settings to see Deezer\'s pictures.</string>
+    <string name="artist_picture_failed">Couldn\'t ask: %1$s</string>
+    <string name="artist_picture_own_section">Your Photos</string>
+    <string name="artist_picture_own">Choose From Your Photos…</string>
+    <string name="artist_picture_own_failed">The photo couldn\'t be read: %1$s</string>
+    <plurals name="artist_picture_fans">
+        <item quantity="one">%1$d fan</item>
+        <item quantity="other">%1$d fans</item>
+    </plurals>
 
     <string name="search_empty_title">Search</string>
     <string name="search_empty_body">Songs, albums and artists from your library and Spotify.</string>

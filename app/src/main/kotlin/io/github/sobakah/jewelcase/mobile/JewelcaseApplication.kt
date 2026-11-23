@@ -14,6 +14,7 @@ import coil3.SingletonImageLoader
 import io.github.sobakah.jewelcase.mobile.library.ArtistPictures
 import io.github.sobakah.jewelcase.mobile.library.Deezer
 import io.github.sobakah.jewelcase.mobile.library.Library
+import io.github.sobakah.jewelcase.mobile.library.OwnArtistPictures
 import io.github.sobakah.jewelcase.mobile.library.RoomArtistPictureStore
 import io.github.sobakah.jewelcase.mobile.library.db.LibraryDatabase
 import io.github.sobakah.jewelcase.mobile.lyrics.AndroidRomanizer
@@ -131,6 +132,7 @@ class AppContainer(private val application: Application) {
     private val musicBrainz = MusicBrainz(userAgent())
     private val lrclib = Lrclib(userAgent())
     private val deezer = Deezer(userAgent())
+    val ownArtistPictures = OwnArtistPictures(application)
     val artistPictures = ArtistPictures(
         deezer,
         RoomArtistPictureStore(library.dao),

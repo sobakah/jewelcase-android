@@ -53,6 +53,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
@@ -469,9 +470,30 @@ fun ArtistItem(name: String, details: String?, imageUrl: String?, onClick: () ->
  * name, a line under it ([details]), and where the picture is from ([credit]).
  */
 @Composable
-fun ArtistHeader(name: String, imageUrl: String?, details: String?, credit: String? = null) {
+fun ArtistHeader(
+    name: String,
+    imageUrl: String?,
+    details: String?,
+    credit: String? = null,
+    /** The library's artists: a tap on the picture chooses another. */
+    onPictureClick: (() -> Unit)? = null
+) {
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
-        Cover(null, CircleShape, Modifier.size(160.dp), imageUrl = imageUrl, placeholder = R.drawable.ic_person)
+        Cover(
+            null,
+            CircleShape,
+            Modifier.size(160.dp).then(
+                if (onPictureClick == null) {
+                    Modifier
+                } else {
+                    Modifier.clip(
+                        CircleShape
+                    ).clickable(onClickLabel = stringResource(R.string.artist_picture_change), onClick = onPictureClick)
+                }
+            ),
+            imageUrl = imageUrl,
+            placeholder = R.drawable.ic_person
+        )
         Text(
             name,
             style = MaterialTheme.typography.headlineSmallEmphasized,

@@ -25,6 +25,9 @@ class FakeSpotify : AutoCloseable {
     val savedAlbums = mutableListOf<JSONObject>()
     val followed = mutableListOf<JSONObject>()
 
+    /** `GET /search?type=artist`: the artists found. */
+    val foundArtists = mutableListOf<JSONObject>()
+
     /** `GET /albums/{id}`: the album and its songs; `/artists/{id}/albums`: the releases. */
     val albums = mutableMapOf<String, Pair<JSONObject, List<JSONObject>>>()
     val releases = mutableMapOf<String, List<JSONObject>>()
@@ -100,6 +103,12 @@ class FakeSpotify : AutoCloseable {
                 send(exchange, 200, JSONObject().put("device", it).put("is_playing", true).toString())
             } ?: run {
                 exchange.sendResponseHeaders(204, -1)
+            }
+
+            path == "/v1/search" && query["type"] == "artist" -> {
+                lastQuery = query["q"]
+                val artists = JSONObject().put("items", JSONArray(foundArtists))
+                send(exchange, 200, JSONObject().put("artists", artists).toString())
             }
 
             path == "/v1/search" -> {
