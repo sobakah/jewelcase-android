@@ -42,33 +42,45 @@ class RoomSpotifyStore(private val dao: SpotifyDao) : SpotifyStore {
  * then shown as hidden. A rate limit, a lost login or the network ends the sync; what was
  * read so far stays.
  */
-class SpotifySync(private val api: SpotifyApi, private val store: SpotifyStore) {
+class SpotifySync(
+    private val api: SpotifyApi,
+    private val store: SpotifyStore,
+    private val clock: () -> Long = System::currentTimeMillis
+) {
+    /** Playlists just removed from Spotify (until when): its list may still name them for a while. */
+    private val removed = java.util.concurrent.ConcurrentHashMap<String, Long>()
+
+    fun removedJustNow(id: String) {
+        removed[id] = clock() + REMOVED_GRACE_MS
+    }
 
     data class Result(val playlists: Int, val read: Int, val hidden: Int, val likedRead: Boolean)
 
     suspend fun sync(userId: String?): Result = withContext(Dispatchers.IO) {
         val known = store.playlists().associateBy { it.id }
         val pending = store.pendingChanges()
-        val listed = api.playlists().distinctBy { it.id }.mapIndexed { position, p ->
-            val before = known[p.id]
-            // Changes wait to be sent: the stored playlist (its name, songs and snapshot) stays,
-            // or reading it would undo them (Jewelcase's rule).
-            if (before != null && p.id in pending) return@mapIndexed before.copy(position = position)
-            SpotifyPlaylistEntity(
-                id = p.id,
-                name = p.name,
-                ownerName = p.ownerName,
-                owned = p.collaborative || (userId != null && p.ownerId == userId),
-                collaborative = p.collaborative,
-                snapshotId = p.snapshotId,
-                readSnapshotId = before?.readSnapshotId,
-                total = p.total ?: before?.total ?: 0,
-                imageUrl = p.imageUrl,
-                itemsHidden = before?.itemsHidden ?: false,
-                position = position,
-                ownerId = p.ownerId
-            )
-        }
+        val listed = api.playlists().distinctBy { it.id }
+            .filter { (removed[it.id] ?: 0) < clock() }
+            .mapIndexed { position, p ->
+                val before = known[p.id]
+                // Changes wait to be sent: the stored playlist (its name, songs and snapshot) stays,
+                // or reading it would undo them (Jewelcase's rule).
+                if (before != null && p.id in pending) return@mapIndexed before.copy(position = position)
+                SpotifyPlaylistEntity(
+                    id = p.id,
+                    name = p.name,
+                    ownerName = p.ownerName,
+                    owned = p.collaborative || (userId != null && p.ownerId == userId),
+                    collaborative = p.collaborative,
+                    snapshotId = p.snapshotId,
+                    readSnapshotId = before?.readSnapshotId,
+                    total = p.total ?: before?.total ?: 0,
+                    imageUrl = p.imageUrl,
+                    itemsHidden = before?.itemsHidden ?: false,
+                    position = position,
+                    ownerId = p.ownerId
+                )
+            }
         val gone = known.keys - listed.map { it.id }.toSet() - LIKED_SONGS
         if (gone.isNotEmpty()) store.deletePlaylists(gone.toList())
         store.savePlaylists(listed)
@@ -131,6 +143,8 @@ class SpotifySync(private val api: SpotifyApi, private val store: SpotifyStore) 
     }
 
     companion object {
+        const val REMOVED_GRACE_MS = 10 * 60 * 1000L
+
         /** Spotify's rows as stored: songs only (other kinds leave gaps in the positions). */
         fun List<PlaylistEntry>.toItems(playlistId: String) = mapNotNull { entry ->
             val song = entry.song ?: return@mapNotNull null

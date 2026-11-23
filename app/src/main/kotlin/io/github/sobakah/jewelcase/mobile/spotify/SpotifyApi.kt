@@ -199,6 +199,19 @@ class SpotifyApi(
         return json.getString("id") to json.optString("snapshot_id")
     }
 
+    /** A new cover for one's own playlist: a JPEG of at most 256 KB as base64 (Spotify's rule). */
+    fun uploadCover(id: String, jpegBase64: String) {
+        request("PUT", "$apiBase/v1/playlists/${encode(id)}/images", jpegBase64.toByteArray(), "image/jpeg")
+    }
+
+    /**
+     * Deletes one's own playlist, unfollows someone else's (Jewelcase's way,
+     * `DELETE /me/library`; needs `user-library-modify`).
+     */
+    fun removeFromLibrary(playlistId: String) {
+        request("DELETE", "$apiBase/v1/me/library?uris=${encode("spotify:playlist:$playlistId")}", null, null)
+    }
+
     fun renamePlaylist(id: String, name: String) {
         send("PUT", "$apiBase/v1/playlists/${encode(id)}", JSONObject().put("name", name))
     }
@@ -362,13 +375,15 @@ class SpotifyApi(
         }
     }
 
-    private fun get(url: String): JSONObject = request("GET", url, null)
+    private fun get(url: String): JSONObject = request("GET", url, null, null)
 
     /** A change (POST, PUT, DELETE with a JSON body): a request kind of its own, so a long wait on changes doesn't stop reading. */
-    private fun send(method: String, url: String, body: JSONObject): JSONObject = request(method, url, body)
+    private fun send(method: String, url: String, body: JSONObject): JSONObject =
+        request(method, url, body.toString().toByteArray(), "application/json")
 
-    private fun request(method: String, url: String, body: JSONObject?): JSONObject {
+    private fun request(method: String, url: String, body: ByteArray?, contentType: String?): JSONObject {
         val kind = if (method == "GET") requestKind(url) else "${requestKind(url)} changes"
+        // (The account's library: "me/library changes", playlists' changes: "playlists changes".)
         synchronized(lock) {
             val until = blocked[kind]
             if (until != null && until > clock()) throw SpotifyException.RateLimited((until - clock() + 999) / 1000)
@@ -387,8 +402,8 @@ class SpotifyApi(
                 connection.setRequestProperty("Accept", "application/json")
                 if (body != null) {
                     connection.doOutput = true
-                    connection.setRequestProperty("Content-Type", "application/json")
-                    connection.outputStream.use { it.write(body.toString().toByteArray()) }
+                    contentType?.let { connection.setRequestProperty("Content-Type", it) }
+                    connection.outputStream.use { it.write(body) }
                 }
                 val status = connection.responseCode
                 if (status == 401 && !refreshed) {

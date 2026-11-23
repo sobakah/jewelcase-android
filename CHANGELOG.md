@@ -12,6 +12,8 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
   Library's menu; opening the app syncs at once when the desktop wrote since, and so does
   unplugging the phone while the app runs.
 
+- **Spotify playlist covers and removing**: give your own Spotify playlist a new cover, and
+  delete or unfollow a Spotify playlist (keeping it on the phone if you like).
 - **Create on Spotify**: a playlist on the phone becomes a Spotify playlist too and stays
   linked; changes go both ways, songs Spotify doesn't have stay on the phone.
 - **Change your Spotify playlists** (your own and collaborative ones), as on the desktop: add

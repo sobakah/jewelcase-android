@@ -112,6 +112,18 @@ class SpotifyEditsTest {
     }
 
     @Test
+    fun aCoverGoesOutAsBase64AndThePlaylistsAreReadForItsImage() = runBlocking {
+        playlist("a")
+        var readAgain = false
+        edits.afterCover = { readAgain = true }
+        edits.cover("p", byteArrayOf(1, 2, 3))
+        edits.flush()
+        assertEquals("AQID", spotify.covers["p"])
+        assertTrue(readAgain)
+        assertTrue(store.outbox.isEmpty())
+    }
+
+    @Test
     fun removingASongKeepsItsOtherCopies() = runBlocking {
         playlist("a", "b", "a", "c")
         edits.remove("p", 2)

@@ -52,6 +52,7 @@ import io.github.sobakah.jewelcase.mobile.spotify.SpotifyDevice
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifyEdits
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifyPlaylists
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifyRemote
+import io.github.sobakah.jewelcase.mobile.spotify.SpotifyRemoval
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifySearch
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifyShelves
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifySync
@@ -194,6 +195,8 @@ class AppContainer(private val application: Application) {
 
     val matcher = Matcher(RoomMatchStore(spotifyDao)) { settings.artistAliases.first() }
 
+    private val spotifySync = SpotifySync(spotifyApi, RoomSpotifyStore(spotifyDao))
+
     /** Changes to the account's own Spotify playlists (DESIGN.md §5.5). */
     val spotifyEdits = SpotifyEdits(spotifyApi, RoomEditStore(spotifyDao), scope)
     val playlists = SpotifyPlaylists(
@@ -202,7 +205,7 @@ class AppContainer(private val application: Application) {
         spotifyAccount,
         spotifyApi,
         spotifyDao,
-        SpotifySync(spotifyApi, RoomSpotifyStore(spotifyDao)),
+        spotifySync,
         IsrcLookup(RoomIsrcStore(spotifyDao), musicBrainz),
         matcher,
         shelves
@@ -210,6 +213,9 @@ class AppContainer(private val application: Application) {
 
     /** A library song's Spotify version, for adding it to a Spotify playlist (DESIGN.md §5.5). */
     val spotifyVersions = SpotifyVersions(spotifyApi, matcher, RoomVersionStore(spotifyDao))
+
+    /** *Remove from Spotify…* (DESIGN.md §5.5). */
+    val spotifyRemoval = SpotifyRemoval(spotifyApi, spotifyDao, spotifyEdits, spotifySync, localPlaylists)
 
     /** Local playlists linked with Spotify playlists (*Create on Spotify…*, DESIGN.md §5.5). */
     val linkedPlaylists = LinkedPlaylists(
@@ -236,6 +242,7 @@ class AppContainer(private val application: Application) {
         localPlaylists.afterEdit = linkedPlaylists::localChanged
         spotifyEdits.afterSend = linkedPlaylists::refresh
         playlists.afterSync = linkedPlaylists::refresh
+        spotifyEdits.afterCover = { playlists.refresh() }
     }
 
     init {

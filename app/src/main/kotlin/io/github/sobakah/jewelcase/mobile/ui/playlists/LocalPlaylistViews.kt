@@ -98,6 +98,7 @@ import io.github.sobakah.jewelcase.mobile.playback.QueueSong
 import io.github.sobakah.jewelcase.mobile.spotify.LinkedPlaylists
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifyAccount
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifyEdits
+import io.github.sobakah.jewelcase.mobile.spotify.SpotifyRemoval
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifyUris
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifyVersions
 import io.github.sobakah.jewelcase.mobile.ui.PageKey
@@ -113,6 +114,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -566,7 +568,16 @@ class LocalPlaylistViewModel(application: Application, private val id: Long) : A
     fun changeCover(picture: Uri, failed: () -> Unit) {
         viewModelScope.launch {
             try {
-                playlists.setCover(id, covers.make(id, picture, System.currentTimeMillis()))
+                val name = covers.make(id, picture, System.currentTimeMillis())
+                playlists.setCover(id, name)
+                // Linked with one's own Spotify playlist: the cover goes there too.
+                val spotifyId = playlists.dao.playlistNow(id)?.spotifyId
+                val mirror = spotifyId?.let { container.spotifyDao.playlistNow(it) }
+                if (spotifyId != null && mirror?.ownerId != null &&
+                    mirror.ownerId == container.settings.spotifyUser.first()?.first
+                ) {
+                    container.spotifyEdits.cover(spotifyId, covers.forSpotify(name))
+                }
             } catch (e: IOException) {
                 Log.w("JcPlaylists", "cover not made: $e")
                 failed()
@@ -657,6 +668,12 @@ class LocalPlaylistViewModel(application: Application, private val id: Long) : A
         viewModelScope.launch { container.linkedPlaylists.unlink(id) }
     }
 
+    /** Its Spotify playlist deleted (one's own) or unfollowed; this one stays, unlinked. */
+    fun removeFromSpotify(done: (SpotifyRemoval.Result) -> Unit) {
+        val spotifyId = playlist.value?.spotifyId ?: return
+        viewModelScope.launch { done(container.spotifyRemoval.remove(spotifyId, keepAsLocal = false)) }
+    }
+
     fun automaticCover() {
         viewModelScope.launch {
             playlists.setCover(id, null)
@@ -694,6 +711,7 @@ fun LocalPlaylistScreen(playlistId: Long, back: () -> Unit) {
     val spotifySending by viewModel.spotifySending.collectAsStateWithLifecycle()
     var planning by remember { mutableStateOf(false) }
     var publishing by remember { mutableStateOf<LinkedPlaylists.Plan?>(null) }
+    var removingFromSpotify by rememberSaveable { mutableStateOf(false) }
     val resources = LocalResources.current
     var exporting by rememberSaveable { mutableStateOf(false) }
     val exported = stringResource(R.string.local_playlist_exported)
@@ -764,6 +782,12 @@ fun LocalPlaylistScreen(playlistId: Long, back: () -> Unit) {
                             }, onClick = {
                                 menu = false
                                 viewModel.unlink()
+                            })
+                            DropdownMenuItem(text = {
+                                Text(stringResource(R.string.menu_remove_from_spotify))
+                            }, onClick = {
+                                menu = false
+                                removingFromSpotify = true
                             })
                         }
                         DropdownMenuItem(text = { Text(stringResource(R.string.local_playlist_rename)) }, onClick = {
@@ -940,6 +964,15 @@ fun LocalPlaylistScreen(playlistId: Long, back: () -> Unit) {
             confirmButton = {},
             dismissButton = { TextButton(onClick = { exporting = false }) { Text(stringResource(R.string.cancel)) } }
         )
+    }
+    if (removingFromSpotify) {
+        val name = playlist?.name.orEmpty()
+        RemoveFromSpotifyDialog(name, own = true, keepOffered = false, onDismiss = { removingFromSpotify = false }) {
+            removingFromSpotify = false
+            viewModel.removeFromSpotify { result ->
+                Toast.makeText(context, resources.getString(removalSaid(result), name), Toast.LENGTH_LONG).show()
+            }
+        }
     }
     publishing?.let { plan ->
         val chosen = remember(plan) { mutableStateListOf<Long>() }

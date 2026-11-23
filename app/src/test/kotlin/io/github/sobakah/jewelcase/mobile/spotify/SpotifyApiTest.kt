@@ -64,6 +64,14 @@ class SpotifyApiTest {
     }
 
     @Test
+    fun removingAPlaylistFromTheLibrary() {
+        spotify.playlists += FakeSpotify.playlist("p", "s0")
+        api.removeFromLibrary("p")
+        assertEquals(0, spotify.playlists.size)
+        assertEquals("DELETE /v1/me/library", spotify.requests.last())
+    }
+
+    @Test
     fun aLongWaitOnChangesDoesNotStopReading() {
         spotify.playlists += FakeSpotify.playlist("p", "s0")
         spotify.items["p"] = emptyList()

@@ -496,7 +496,20 @@ songs only on the phone after the song they followed). The sync file's `spotify`
 the link both ways (docs/SYNC.md; a file without it doesn't unlink). Tried on the emulator
 against a stand-in: a playlist of 7 created with its 4 songs found, a removal here reaching
 Spotify, a song added on Spotify taken in with the phone's own songs in place, the playlist
-shown once. Tried on the
+shown once. Jewelcase reads and writes the link too (its commit "Show a playlist published to
+Spotify once, also from the phone"): its own copy of a linked Spotify playlist goes, the songs
+keep their URIs.
+
+*As built (stage 3, 2026-11-23):* *Change Cover…* on one's own Spotify playlist (the owner's,
+`ownerId`) and on a linked one (with the phone's own cover): `PlaylistCovers.forSpotify`, at most
+640 px, quality lowered from 90 to 40 until 190 KB, queued as an outbox op (`cover`, the JPEG as
+base64), the snapshot asked afterwards and the playlists read again for Spotify's image. *Remove
+from Spotify…* (`SpotifyRemoval`, `DELETE /me/library`): one's own deleted ("Delete “…” on
+Spotify?", the 90 days), others' unfollowed, *Keep It as a Local Playlist* (on for one's own)
+when its songs are readable; its changes waiting dropped, a linked playlist unlinked and kept,
+the playlists sync passing over it for 10 minutes; 403 asks to connect again. Tried on the
+emulator against a stand-in: a cover sent as base64 JPEG, an own playlist deleted on Spotify and
+kept as a local one. Tried on the
 emulator against a stand-in: rename, remove, a held move, adding an album (three songs known
 from their matches, one found by one search; sent as one addition).
 ## 6. Playback
@@ -1323,10 +1336,9 @@ playlists, crossfade, the desktop sync and a TalkBack pass are built (§7.5, §1
 the statistics tried on the phone (the owner, 2026-11-23). What's left:
 
 - New releases of followed artists *(low priority, the owner)*.
-- Editing Spotify playlists: §5.5 (stage 1 built, 2026-11-23; publishing, covers and removing
-  under way).
-- Local playlists: publishing to Spotify (under way, 2026-11-23; dragging, copying a Spotify
-  playlist, a cover of one's own, importing and exporting are built).
+- Editing Spotify playlists: §5.5 (built, 2026-11-23; not yet tried on the owner's account).
+- Local playlists: all the owner's additions are built (2026-11-23: dragging, copying a Spotify
+  playlist, a cover of one's own, importing and exporting, publishing to Spotify).
 - **Android Auto** (Media3 makes the library browsable there): later, before the widget (the
   owner, 2026-11-23).
 - A home screen widget: not needed for now (the owner, 2026-11-23).

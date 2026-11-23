@@ -1,7 +1,12 @@
 package io.github.sobakah.jewelcase.mobile.ui.playlists
 
 import android.app.Application
+import android.net.Uri
+import android.util.Log
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -45,6 +50,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -66,6 +72,7 @@ import io.github.sobakah.jewelcase.mobile.library.sortedPlaylistSongs
 import io.github.sobakah.jewelcase.mobile.matching.Source
 import io.github.sobakah.jewelcase.mobile.playback.QueueSong
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifyEdits
+import io.github.sobakah.jewelcase.mobile.spotify.SpotifyRemoval
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifyUris
 import io.github.sobakah.jewelcase.mobile.ui.PageKey
 import io.github.sobakah.jewelcase.mobile.ui.SongMenu
@@ -78,6 +85,7 @@ import io.github.sobakah.jewelcase.mobile.ui.components.rememberDragReorder
 import io.github.sobakah.jewelcase.mobile.ui.covers.Cover
 import io.github.sobakah.jewelcase.mobile.ui.player.LocalPlayer
 import io.github.sobakah.jewelcase.mobile.ui.rememberCopy
+import java.io.IOException
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
@@ -157,6 +165,22 @@ class PlaylistViewModel(application: Application, private val playlistId: String
     fun move(from: Int, to: Int, busy: () -> Unit) = change(busy) { edits.move(playlistId, from, to) }
     fun rename(name: String, busy: () -> Unit) = change(busy) { edits.rename(playlistId, name.trim()) }
 
+    /** *Change Cover…*: the picture goes to Spotify (its image shows after the next read). */
+    fun changeCover(picture: Uri, failed: () -> Unit) {
+        viewModelScope.launch {
+            try {
+                edits.cover(playlistId, container.playlistCovers.forSpotify(picture))
+            } catch (e: IOException) {
+                Log.w("JcPlaylists", "cover not made: $e")
+                failed()
+            }
+        }
+    }
+
+    fun removeFromSpotify(keep: Boolean, done: (SpotifyRemoval.Result) -> Unit) {
+        viewModelScope.launch { done(container.spotifyRemoval.remove(playlistId, keep)) }
+    }
+
     /** *Change Order on Spotify*: moves wait until Done. */
     fun hold(on: Boolean) = edits.hold(playlistId, on)
 
@@ -204,8 +228,18 @@ fun PlaylistScreen(playlistId: String, open: (PageKey) -> Unit, back: () -> Unit
     val sendingNow by viewModel.sending.collectAsStateWithLifecycle()
     var arranging by rememberSaveable { mutableStateOf(false) }
     var renaming by rememberSaveable { mutableStateOf(false) }
+    var removing by rememberSaveable { mutableStateOf(false) }
+    val resources = LocalResources.current
+    val coverFailed = stringResource(R.string.local_playlist_cover_failed)
+    val pickCover = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { picture ->
+        if (picture != null) {
+            viewModel.changeCover(picture) { Toast.makeText(context, coverFailed, Toast.LENGTH_SHORT).show() }
+        }
+    }
     // One's own or collaborative, its songs readable: changed here and on Spotify.
     val editable = p.owned && !p.itemsHidden && p.id != SpotifyPlaylistEntity.LIKED_SONGS
+    // The owner's own (not a collaborative one of someone else's): renamed, a cover of one's own.
+    val ownPlaylist = editable && p.ownerId != null && p.ownerId == userId
     val busyText = stringResource(R.string.playlist_busy, p.name)
     val busy = { Toast.makeText(context, busyText, Toast.LENGTH_SHORT).show() }
 
@@ -297,10 +331,11 @@ fun PlaylistScreen(playlistId: String, open: (PageKey) -> Unit, back: () -> Unit
                         viewModel.hold(true)
                         arranging = true
                     }.takeIf { editable && !arranging && songs.size > 1 },
-                    onRenameOnSpotify = { renaming = true }.takeIf {
-                        editable && p.ownerId != null &&
-                            p.ownerId == userId
-                    }
+                    onRenameOnSpotify = { renaming = true }.takeIf { ownPlaylist },
+                    onChangeCover = {
+                        pickCover.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                    }.takeIf { ownPlaylist },
+                    onRemoveFromSpotify = { removing = true }.takeIf { p.id != SpotifyPlaylistEntity.LIKED_SONGS }
                 )
             }
         )
@@ -404,6 +439,20 @@ fun PlaylistScreen(playlistId: String, open: (PageKey) -> Unit, back: () -> Unit
         }
     }
 
+    if (removing) {
+        RemoveFromSpotifyDialog(
+            p.name,
+            own = p.ownerId != null && p.ownerId == userId,
+            keepOffered = !p.itemsHidden && songs.isNotEmpty(),
+            onDismiss = { removing = false }
+        ) { keep ->
+            removing = false
+            viewModel.removeFromSpotify(keep) { result ->
+                Toast.makeText(context, resources.getString(removalSaid(result), p.name), Toast.LENGTH_LONG).show()
+                if (result == SpotifyRemoval.Result.Removed) back()
+            }
+        }
+    }
     if (renaming) {
         PlaylistNameDialog(
             R.string.playlist_rename_spotify_title,

@@ -37,6 +37,8 @@ fun ItemMenu(
     onDuplicate: (() -> Unit)? = null,
     onChangeOrder: (() -> Unit)? = null,
     onRenameOnSpotify: (() -> Unit)? = null,
+    onChangeCover: (() -> Unit)? = null,
+    onRemoveFromSpotify: (() -> Unit)? = null,
     onMoveUp: (() -> Unit)? = null,
     onMoveDown: (() -> Unit)? = null,
     onRemoveFromPlaylist: (() -> Unit)? = null
@@ -70,6 +72,8 @@ fun ItemMenu(
             Item(R.string.menu_duplicate_local, onDuplicate)
             Item(R.string.menu_change_order_spotify, onChangeOrder)
             Item(R.string.menu_rename_spotify, onRenameOnSpotify)
+            Item(R.string.local_playlist_change_cover, onChangeCover)
+            Item(R.string.menu_remove_from_spotify, onRemoveFromSpotify)
             Item(R.string.player_move_up, onMoveUp)
             Item(R.string.player_move_down, onMoveDown)
             Item(R.string.menu_remove_from_playlist, onRemoveFromPlaylist)

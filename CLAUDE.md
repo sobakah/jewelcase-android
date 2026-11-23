@@ -366,6 +366,11 @@ Its launcher name is *Jewelcase*; debug builds are *Jewelcase Dev* with a badge 
   statistics (the desktop's plays arrived, the phone's own are logged); then local playlists
   and their sync, and crossfade between local songs (all fine). TalkBack isn't a priority (the
   owner, 2026-11-23: no accessibility needs, no public release planned); not tried speaking.
+- Built 2026-11-23, not yet tried on the phone or the owner's Spotify account: the playlist
+  additions (dragging, *Duplicate as Local Playlist*, own covers, import/export) and editing
+  Spotify playlists in all three stages (DESIGN.md §5.5: changes through an outbox, *Create on
+  Spotify* with the link in the sync files, covers, *Remove from Spotify…*), the sync from the
+  Library's menu, on coming back and on unplugging. Jewelcase reads the playlists' link too.
 - Next: the first release (signed, R8; DESIGN.md §10, Releasing above), in another session
   with the owner.
 - **The copied Rust code stays copied for now** (the owner, 2026-11-23): no shared crate

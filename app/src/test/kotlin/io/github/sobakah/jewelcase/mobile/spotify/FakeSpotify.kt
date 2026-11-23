@@ -54,6 +54,9 @@ class FakeSpotify : AutoCloseable {
     /** Changes asked for: "POST /v1/playlists/p/items" and the body. */
     val changes = mutableListOf<Pair<String, JSONObject>>()
 
+    /** Covers uploaded: playlist to the base64 JPEG. */
+    val covers = mutableMapOf<String, String>()
+
     /** Playlists whose changes Spotify refuses (403), as for others' playlists. */
     val refusing = mutableSetOf<String>()
     private var snapshots = 0
@@ -205,6 +208,20 @@ class FakeSpotify : AutoCloseable {
                 val id = path.removePrefix("/v1/artists/")
                 followed.firstOrNull { it.getString("id") == id }?.let { send(exchange, 200, it.toString()) }
                     ?: send(exchange, 200, artist(id, "Artist $id").toString())
+            }
+
+            exchange.requestMethod == "PUT" && path.startsWith("/v1/playlists/") && path.endsWith("/images") -> {
+                val id = path.removePrefix("/v1/playlists/").removeSuffix("/images")
+                if (id in refusing) return send(exchange, 403, """{"error":{"status":403,"message":"Forbidden"}}""")
+                covers[id] = exchange.requestBody.readBytes().decodeToString()
+                exchange.sendResponseHeaders(202, -1)
+            }
+
+            exchange.requestMethod == "DELETE" && path == "/v1/me/library" -> {
+                val id = query.getValue("uris").removePrefix("spotify:playlist:")
+                playlists.removeAll { it.getString("id") == id }
+                items.remove(id)
+                send(exchange, 200, "{}")
             }
 
             exchange.requestMethod != "GET" && path.startsWith("/v1/playlists/") -> {

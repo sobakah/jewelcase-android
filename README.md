@@ -64,6 +64,11 @@ can be ticked). The playlist stays linked ("Also on Spotify"): what you change h
 Spotify, and what changes there comes back; songs Spotify doesn't have stay in it only on the
 phone. *Stop Syncing With Spotify* unlinks it; deleting it here leaves the Spotify playlist.
 
+*Change Cover…* on your own Spotify playlist (or a linked one) sends the picture to Spotify too.
+*Remove from Spotify…* deletes your own playlist there (Spotify keeps it 90 days, to restore at
+spotify.com/account/recover-playlists) or unfollows someone else's; it can stay on the phone as a
+local playlist.
+
 To sync with the desktop Jewelcase, choose a folder in Settings → *Sync With the Desktop*.
 Each side writes its own sync file there and reads the other's: your choices of which file
 plays a Spotify song, MusicBrainz's ISRCs, LRCLIB's lyrics, the listening statistics and your

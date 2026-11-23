@@ -78,6 +78,11 @@ class SpotifyEdits(
 
         data class Rename(val name: String) : Op
 
+        /** A new cover: a JPEG as base64, ready to send. */
+        data class Cover(val jpeg: String) : Op {
+            override fun toString() = "Cover(${jpeg.length} chars)"
+        }
+
         val positional get() = (this is Add && position != null) || (this is Remove && restore.isNotEmpty()) ||
             this is Move
 
@@ -92,6 +97,8 @@ class SpotifyEdits(
                 .put("uri", uri).put("after", after ?: JSONObject.NULL)
 
             is Rename -> JSONObject().put("op", "rename").put("name", name)
+
+            is Cover -> JSONObject().put("op", "cover").put("jpeg", jpeg)
         }.toString()
 
         companion object {
@@ -124,6 +131,8 @@ class SpotifyEdits(
 
                     "rename" -> Rename(json.getString("name"))
 
+                    "cover" -> Cover(json.getString("jpeg"))
+
                     else -> null
                 }
             }.getOrNull()
@@ -153,6 +162,12 @@ class SpotifyEdits(
 
     /** Told after the changes went out (linked playlists take Spotify's version in). */
     var afterSend: suspend () -> Unit = {}
+
+    /** Told after a cover went out: the playlists are read again for Spotify's image. */
+    var afterCover: suspend () -> Unit = {}
+
+    @Volatile
+    private var covered = false
     private var timer: Job? = null
     private var retry: Job? = null
 
@@ -185,6 +200,13 @@ class SpotifyEdits(
     }
 
     suspend fun rename(id: String, name: String): Edit = edit(id, rename = name) { Op.Rename(name) }
+
+    /** A new cover for playlist [id] ([jpeg]: at most [MAX_COVER_BYTES]); Spotify's image shows after the next read. */
+    suspend fun cover(id: String, jpeg: ByteArray): Edit =
+        edit(id) { Op.Cover(java.util.Base64.getEncoder().encodeToString(jpeg)) }
+
+    /** Its changes waiting are dropped (the playlist is removed from Spotify). */
+    suspend fun forget(id: String) = editing.withLock { store.deleteOps(store.ops(id).map { it.id }) }
 
     /**
      * Playlist [id] as [target] says, in order (a linked local playlist's songs on Spotify,
@@ -284,6 +306,10 @@ class SpotifyEdits(
             }
         }
         afterSend()
+        if (covered) {
+            covered = false
+            afterCover()
+        }
     }
 
     /** False: stop for now (offline, a wait, logged out); the outbox stays. */
@@ -375,7 +401,7 @@ class SpotifyEdits(
             _messages.tryEmit(Message.Refused(playlist.name))
         }
         // A rename's answer has no snapshot, though the playlist got a new one: asked for.
-        compare(id, snapshot.takeIf { ops.none { it.second is Op.Rename } })
+        compare(id, snapshot.takeIf { ops.none { it.second is Op.Rename || it.second is Op.Cover } })
         return true
     }
 
@@ -393,7 +419,7 @@ class SpotifyEdits(
 
                     is Op.Rename -> api.renamePlaylist(id, op.name)
 
-                    is Op.Move -> Unit
+                    is Op.Move, is Op.Cover -> Unit
                 }
             }.onFailure { log("$id: not applied again: $op ($it)") }
         }
@@ -453,12 +479,21 @@ class SpotifyEdits(
             api.renamePlaylist(id, op.name)
             null
         }
+
+        is Op.Cover -> {
+            api.uploadCover(id, op.jpeg)
+            covered = true
+            null
+        }
     }.takeIf { !it.isNullOrEmpty() }
 
     companion object {
         const val FLUSH_DELAY_MS = 4_000L
         const val RETRY_MS = 60_000L
         const val MAX_RETRY_MS = 6 * 3_600_000L
+
+        /** A cover's JPEG at most (Jewelcase's; Spotify takes 256 KB of base64). */
+        const val MAX_COVER_BYTES = 190_000
 
         /** The stored songs by Spotify's positions; other kinds of rows (gaps) as null. */
         fun slotsOf(items: List<PlaylistItemEntity>): MutableList<PlaylistItemEntity?> {
@@ -545,7 +580,7 @@ class SpotifyEdits(
                 }
             }
 
-            is Op.Rename -> op
+            is Op.Rename, is Op.Cover -> op
         }
 
         /** The index of the copy of [uri] in [list] nearest [near]. */
@@ -568,7 +603,7 @@ class SpotifyEdits(
                     remote.addAll(if (op.before > op.start) op.before - op.length else op.before, moved)
                 }
 
-                is Op.Rename -> Unit
+                is Op.Rename, is Op.Cover -> Unit
             }
         }
     }

@@ -267,6 +267,7 @@
     <string name="menu_add_to_playlist">Add to Playlist…</string>
     <string name="menu_change_order_spotify">Change Order on Spotify</string>
     <string name="menu_rename_spotify">Rename on Spotify…</string>
+    <string name="menu_remove_from_spotify">Remove from Spotify…</string>
     <string name="menu_duplicate_local">Duplicate as Local Playlist</string>
     <string name="menu_remove_from_playlist">Remove From Playlist</string>
     <string name="menu_show_album">Go to Album</string>
@@ -500,6 +501,16 @@
     <string name="local_playlist_also_on_spotify">Also on Spotify</string>
     <string name="local_playlist_unlink">Stop Syncing With Spotify</string>
     <string name="local_playlist_delete_linked_body">The playlist goes from this phone; its songs and files stay, and the playlist stays on Spotify.</string>
+    <string name="spotify_remove_own_title">Delete “%1$s” on Spotify?</string>
+    <string name="spotify_remove_own_body">Spotify keeps a deleted playlist for 90 days; it can be restored at spotify.com/account/recover-playlists. Those who follow it keep theirs.</string>
+    <string name="spotify_remove_own_confirm">Delete on Spotify</string>
+    <string name="spotify_remove_other_title">Unfollow “%1$s”?</string>
+    <string name="spotify_remove_other_body">It goes from your playlists on Spotify; it stays its owner\'s.</string>
+    <string name="spotify_remove_other_confirm">Unfollow</string>
+    <string name="spotify_remove_keep">Keep It as a Local Playlist</string>
+    <string name="spotify_removed">Removed “%1$s” from Spotify</string>
+    <string name="spotify_remove_connect_again">Spotify didn\'t allow removing “%1$s”; connect again in Settings → Spotify (one more permission), then try again</string>
+    <string name="spotify_remove_failed">“%1$s” couldn\'t be removed from Spotify; try again later</string>
     <string name="local_playlist_import">Import Playlist…</string>
     <string name="local_playlist_import_failed">The playlist couldn\'t be imported</string>
     <string name="local_playlist_export">Export…</string>
