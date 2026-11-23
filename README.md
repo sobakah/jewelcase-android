@@ -7,20 +7,21 @@ romanized lines included.
 It is the phone counterpart of [Jewelcase](https://github.com/sobakah/jewelcase), the GNOME
 music player, made for Android in Google's Material design. It is not a copy of the desktop app.
 
-**Status:** early development. There is nothing to install yet. The design is in
-[DESIGN.md](DESIGN.md).
+**Status:** early. The first pre-release, 0.1.0, is on the
+[releases page](https://github.com/sobakah/jewelcase-android/releases) as an APK (see
+[Installing](#installing)). The design is in [DESIGN.md](DESIGN.md).
 
-## What it will do
+## What it does
 
-- Show your Spotify playlists and Liked Songs. Each song you have in your music folder plays
+- Shows your Spotify playlists and Liked Songs. Each song you have in your music folder plays
   from the file; the others play through the Spotify app, in the same queue, controlled from
   Jewelcase Mobile (the Spotify app plays in the background). If you choose another song in the
   Spotify app, Jewelcase Mobile stops following its queue until you press Play there again.
   When Spotify plays on another device (a speaker, your computer), the player says so and
   offers to bring it back to the phone.
-- Find your copies by ISRC, or by title, artist and length. When it isn't sure, it asks.
+- Finds your copies by ISRC, or by title, artist and length. When it isn't sure, it asks.
   If your files carry no ISRC, it can ask MusicBrainz for them (only if you allow it).
-- Browse your own albums and artists, and search them and Spotify in one place. Artists show
+- Lets you browse your own albums and artists, and search them and Spotify in one place. Artists show
   their picture: a followed Spotify artist's of the same name, else Deezer's (with *Online* on;
   asked once a run for the Artists list and when an artist page opens, kept for 30 days, and a
   week when none was found). Tap an artist's picture to choose another: Spotify's, one of
@@ -28,7 +29,7 @@ music player, made for Android in Google's Material design. It is not a copy of 
   folder), or go back to *Automatic*. A song's ⋮
   menu goes to its album or artist (yours, or Spotify's when you don't have it), shows the
   file's details and copies its title.
-- Show synced lyrics from your files (`.lrc` files and lyrics in the tags), with the original
+- Shows synced lyrics from your files (`.lrc` files and lyrics in the tags), with the original
   and its romanization on two lines, and lyrics from LRCLIB for Spotify songs (with *Online*
   on in Settings; asked only while the lyrics are on screen). Romanizations come from your
   files (lyrembed writes them), for Spotify songs from another version on LRCLIB when one
@@ -107,3 +108,29 @@ Android removes a home screen shortcut when the icon changes; add it again from 
   own from developer.spotify.com (Settings will walk you through it). If you connected before
   the Spotify app's songs played in the queue, Settings offers *Connect Again* once, for the
   permission to see which device Spotify plays on.
+
+## Installing
+
+Jewelcase Mobile isn't in the Play Store; each release comes as an APK.
+
+1. On the phone, download `jewelcase-mobile-<version>.apk` from the
+   [releases page](https://github.com/sobakah/jewelcase-android/releases) (under *Assets*).
+2. Open it. Android asks once to allow installing apps from your browser or Files app; allow
+   it, go back and tap *Install*.
+3. Open Jewelcase Mobile, choose your music folder, and connect Spotify in Settings → Spotify.
+   Settings shows what your client ID needs in Spotify's dashboard: the redirect URI, the app's
+   package `io.github.sobakah.jewelcase.mobile` and its SHA-1 fingerprint
+   (`94:71:D1:6D:9E:EE:06:75:4C:E1:25:DE:F9:F1:32:6E:00:B8:4A:DB` for the releases). Without
+   them the Spotify app won't play for Jewelcase Mobile.
+
+A newer release installs over the old one and keeps your library, playlists and settings. A
+copy you built yourself is signed with another key and can't be updated by a release (or the
+other way round): uninstall it first. The sync with the desktop brings back your song choices,
+ISRCs, lyrics, plays and playlists.
+
+## Building
+
+Building needs the Android SDK (platform 37.2, NDK r30), Java 25 and Rust through rustup with
+the Android targets and cargo-ndk; [CLAUDE.md](CLAUDE.md) has the details and commands. In
+short: `. tools/env.sh && ./gradlew assembleDebug` builds a development copy, *Jewelcase Dev*,
+which can sit next to a release on the same phone.

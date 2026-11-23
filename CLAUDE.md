@@ -8,10 +8,10 @@ decision). Kotlin, Jetpack Compose with Material 3 Expressive, Media3, Room; a R
 (UniFFI) with code copied from Jewelcase for tags, matching and lyrics. User docs:
 [README.md](README.md); the design and its reasons: [DESIGN.md](DESIGN.md).
 
-**State (2026-11-23): phases 0 to 5 done and tried on the phone; the owner's four features
-after them built (statistics, local playlists, crossfade, the desktop sync over USB). The
-release build runs R8 but isn't signed yet; the first release is another session's, with the
-owner. No public release: the app stays an APK (the owner, 2026-11-22).** Phase 0: the toolchain and three
+**State (2026-11-23): 0.1.0 released (a pre-release on GitHub, the signed APK attached).
+Phases 0 to 5 done and tried on the phone; after them the owner's four features (statistics,
+local playlists, crossfade, the desktop sync over USB) and editing Spotify playlists. No Play
+Store: the app stays an APK (the owner, 2026-11-22).** Phase 0: the toolchain and three
 spikes (tags through UniFFI, the PKCE login, App Remote; the App Remote spike's code is in git
 history, its `EndDetector` stays for phase 3). Phase 1: the library (kept folder, incremental
 scan into Room, Jewelcase's album and artist model in Rust), its screens, Settings, and the
@@ -176,8 +176,8 @@ gradle/     version catalogue (libs.versions.toml), wrapper
   `io.github.sobakah.jewelcase.mobile.debug` (own data, can sit next to a release build; its
   signing key's SHA-1 is registered with Spotify too).
 - Target: the Pixel 11 Pro, Android 17; `minSdk` 35, `targetSdk`/`compileSdk` 37.
-- Repository: `sobakah/jewelcase-android`, not yet on GitHub (create it only when the owner asks;
-  private, like the family's).
+- Repository: `sobakah/jewelcase-android` on GitHub, private like the family's (created
+  2026-11-23 for 0.1.0, the owner asked).
 
 ## Commands
 
@@ -272,25 +272,32 @@ tools/make-test-media.py --copies 700 <scratchpad>/lib   # a library for timing 
 
 ## Releasing
 
-The version lives in `app/build.gradle.kts` (`versionName`; `versionCode` derived from it).
-Nothing released yet. Planned (DESIGN.md §10): signed release APK built locally (the key's path
-in `CLAUDE.local.md`), attached to a GitHub release. Write the exact steps here at the first
-release.
+The version lives in `app/build.gradle.kts` (`appVersion`; `versionCode` derived from it:
+1.2.3 → 10203). Releases are GitHub pre-releases below 1.0.0 with the signed APK attached
+(0.1.0, 2026-11-23, the first). The steps, after the family's (Versions and releases above):
 
-What's known (2026-11-23; DESIGN.md §10, *As built*): `./gradlew assembleRelease` builds
-(R8, arm64, unsigned: no `signingConfig` yet) and the R8 output runs on the emulator with
-`-PreleaseOnEmulator` (adds x86_64; sign that copy with the debug key, by hand, and don't hand
-it out). **Signing**: `tools/sign-release.sh` builds the release and signs it with the
-release key (`jewelcase-mobile-<version>.apk`), the password from the GNOME keyring into
-apksigner's environment only. Not a Gradle `signingConfig`: its password would land in
-Gradle's configuration cache. The key, its keyring entry and fingerprints: `CLAUDE.local.md`;
-never print the password. The key's SHA-1 is in Spotify's dashboard (2026-11-23). A release build signed with the debug key plays Spotify songs through App Remote
-on the phone (the owner, 2026-11-23, after 448c846). The release build's
-package is `io.github.sobakah.jewelcase.mobile`: its own data, so the folder, the Spotify
-login and the sync folder are set up again on the phone. **The release build on the phone
-(2026-11-23) is signed with the debug key**, so one signed with the release key can't update
-it: uninstall it first (the sync brings back choices, ISRCs, lyrics, plays and playlists).
-Its launcher name is *Jewelcase*; debug builds are *Jewelcase Dev* with a badge on the icon.
+1. `appVersion` raised; `## [Unreleased]` in CHANGELOG.md becomes `## [X.Y.Z] — YYYY-MM-DD`
+   (a fresh empty `## [Unreleased]` above it).
+2. The checks under Commands (*Before committing*), `connectedDebugAndroidTest` included; one
+   commit `Jewelcase Mobile X.Y.Z: <what it brings>`.
+3. `tools/sign-release.sh`: R8, zipalign, signed with the release key (the password from the
+   keyring, never printed); it prints the certificate, which must be the release key's SHA-256
+   (`CLAUDE.local.md`), and writes `app/build/outputs/apk/release/jewelcase-mobile-X.Y.Z.apk`.
+4. The owner's rule: the release build goes on the phone (`adb -s <serial> install -r --user 0`)
+   to try before it's published.
+5. `git tag -a X.Y.Z -m "Jewelcase Mobile X.Y.Z"`, `git push origin main X.Y.Z`, then
+   `gh release create X.Y.Z --prerelease --title "Jewelcase Mobile X.Y.Z" --notes-file <that
+   version's CHANGELOG section> <the APK>`.
+
+What's known about the release build (DESIGN.md §10, *As built*): R8 for arm64 only;
+`-PreleaseOnEmulator` adds x86_64 for a run on the emulator (sign that copy with the debug key,
+by hand, and don't hand it out). **Signing** is `tools/sign-release.sh`, not a Gradle
+`signingConfig`: its password would land in Gradle's configuration cache. The key, its keyring
+entry and fingerprints: `CLAUDE.local.md`. The key's SHA-1 is in Spotify's dashboard
+(2026-11-23). The release build's package is `io.github.sobakah.jewelcase.mobile`: its own data,
+apart from the debug build's. A build signed with another key can't update it (uninstall
+first; the sync brings back choices, ISRCs, lyrics, plays and playlists). Its launcher name is
+*Jewelcase*; debug builds are *Jewelcase Dev* with a badge on the icon.
 
 ## Gotchas
 
@@ -366,13 +373,12 @@ Its launcher name is *Jewelcase*; debug builds are *Jewelcase Dev* with a badge 
   statistics (the desktop's plays arrived, the phone's own are logged); then local playlists
   and their sync, and crossfade between local songs (all fine). TalkBack isn't a priority (the
   owner, 2026-11-23: no accessibility needs, no public release planned); not tried speaking.
-- Built 2026-11-23, not yet tried on the phone or the owner's Spotify account: the playlist
-  additions (dragging, *Duplicate as Local Playlist*, own covers, import/export) and editing
-  Spotify playlists in all three stages (DESIGN.md §5.5: changes through an outbox, *Create on
-  Spotify* with the link in the sync files, covers, *Remove from Spotify…*), the sync from the
-  Library's menu, on coming back and on unplugging. Jewelcase reads the playlists' link too.
-- Next: the first release (signed, R8; DESIGN.md §10, Releasing above), in another session
-  with the owner.
+- Built 2026-11-23: the playlist additions (dragging, *Duplicate as Local Playlist*, own
+  covers, import/export) and editing Spotify playlists in all three stages (DESIGN.md §5.5),
+  the sync from the Library's menu, on coming back and on unplugging. Tried on the phone by the
+  owner: *Create on Spotify* with a test playlist, its title, cover and order reaching Spotify.
+  A code review the same day fixed 20 bugs in them (ee3c2f7; DESIGN.md §5.5); not yet tried
+  on the phone since.
 - **The copied Rust code stays copied for now** (the owner, 2026-11-23): no shared crate
   (DESIGN.md §3.2, §11). A fix to copied code is made in both repositories and noted in
   `rust/UPSTREAM.md`, as CLAUDE.md's rules say.
