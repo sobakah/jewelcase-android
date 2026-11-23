@@ -1150,7 +1150,7 @@ the play statistics), a TalkBack pass; new releases of followed artists with low
 | # | Question | How it's settled |
 |---|---|---|
 | R1 | Does App Remote still work, for this client ID, in Development Mode, in 2026? Can a song's end be told reliably? | **Settled** (phase 0, §6.1): yes, with Spotify 9.2. The SDK is unmaintained since 2023 (no deprecation notice), so a Spotify update could still break it; the fallbacks stay |
-| R2 | Gaps at hand-over, two media notifications, audio focus races | **Settled** (phase 3, on the phone, §6.1): the switches sound clean to the owner's ears, only our notification shows, pauses from anywhere follow. Not measured in milliseconds |
+| R2 | Gaps at hand-over, two media notifications, audio focus races | **Settled** (phase 3, on the phone, §6.1): the switches sound clean to the owner's ears, only our notification shows, pauses from anywhere follow. Not measured in milliseconds; songs ending loud, without a fade, also handed over cleanly (the owner, 2026-11-23) |
 | R3 | Does Spotify still accept a custom-scheme redirect, and an Android package on a client ID? | **Settled** for the redirect and the login: `jewelcase-mobile://callback` works on a new client ID (§9). The package entry is App Remote's, tested with it |
 | R4 | Rust toolchain for Android on Fedora | **Settled**: rustup apart from Fedora's rust, cargo-ndk and the NDK build the library from Gradle; it runs on the emulator (§3.2, §9) |
 | R5 | The account's request allowance shared with the desktop | Few requests by design (§5.1); counted by kind in the log after every sync (phase 2: an unchanged library costs two requests) |

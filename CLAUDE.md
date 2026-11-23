@@ -335,8 +335,6 @@ release.
   owner's call (DESIGN.md §10). Not tried in phase 3: the gaps in milliseconds (they sounded clean).
 - No artist aliases on the phone (lyrembed's list): spelling differences make matches
   *Likely* only. A desktop sync (DESIGN.md §11) could bring the list.
-- The hand-over on Spotify's "speed 0" (1 s before the stated end) sounded clean with one
-  song; try songs that end loud, without a fade, in phase 3 (DESIGN.md §6.1).
 - A release build has not run yet (R8 with JNA's keep rules is untested at runtime: the
   emulator is x86_64 and release builds are arm64 only).
 - DESIGN.md §12 (risks and questions for the owner).
