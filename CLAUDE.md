@@ -252,8 +252,9 @@ tools/make-test-media.py --copies 700 <scratchpad>/lib   # a library for timing 
 - **Spotify without the account**: the Web API client takes a base URL; tests and debug builds
   point it at a stand-in server (a throwaway Python script in the scratchpad, as Jewelcase does:
   `POST /api/token`, `GET /v1/me`, `/v1/me/playlists`, `/v1/playlists/<id>/items`,
-  `/v1/me/tracks`, `/v1/search`; Deezer's `/search/artist` and `/artist/<id>/albums`). From the emulator the host is `10.0.2.2`. App Remote can't be
-  faked: real tests on the phone only with the owner.
+  `/v1/me/tracks`, `/v1/search`; Deezer's `/search/artist` and `/artist/<id>/albums`). From
+  the emulator the host is `10.0.2.2`. App Remote can't be faked: real tests on the phone
+  only with the owner.
 - Screenshots of the emulator: `adb -s emulator-5554 exec-out screencap -p > <scratchpad>/x.png`.
 
 ## Releasing
@@ -325,8 +326,8 @@ release.
 - Now (the owner, 2026-11-22): desktop features 1–9. Done: Spotify's saved albums and
   followed artists, sorting, more in the menus, others' playlists folded, the app icons,
   shuffle whole albums, recent searches and the lyrics kept open, search and sort in a
-  playlist, artist pictures (Deezer). Open: the mini player expanding into the full player,
-  with the shape-morphing play button. Later: DESIGN.md §11.
+  playlist, artist pictures (Deezer), the mini player growing into the full player, the
+  shape-morphing play button. Later: DESIGN.md §11.
 - The owner's notes after trying 2d2f103 on the phone (2026-11-23), for later, after the
   items above:
   - LRCLIB's romanization (the second line) can come out Spanish-like (one song seen, named
@@ -345,11 +346,10 @@ release.
     shuffles it). It orders a queue of several albums (a playlist, albums queued) by album,
     each album's songs in order; make that clearer, or rethink it.
   - Details: a long sheet can't be scrolled, and it shows glitches.
-  - The full player is dismissed by flicking it down.
   - The mini player gets a skip button (or a swipe).
-- Phase 5 (DESIGN.md §9): the rest of the polish (DESIGN.md §7.1, *As built*, Not built). No
-  GitHub repository or release until the owner asks; a signed release build is the owner's
-  call (DESIGN.md §10). Not tried in phase 3: the gaps in milliseconds (they sounded clean).
+- Phase 5 (DESIGN.md §9): the polish is built (DESIGN.md §7.1, *As built*); TalkBack not
+  tried. No GitHub repository or release until the owner asks; a signed release build is the
+  owner's call (DESIGN.md §10). Not tried in phase 3: the gaps in milliseconds (they sounded clean).
 - No artist aliases on the phone (lyrembed's list): spelling differences make matches
   *Likely* only. A desktop sync (DESIGN.md §11) could bring the list.
 - The hand-over on Spotify's "speed 0" (1 s before the stated end) sounded clean with one

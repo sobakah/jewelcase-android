@@ -8,6 +8,11 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
 
 ### Added
 
+- **The mini player grows into the full player** as you drag it up, and the full player
+  shrinks back as you flick it down or use the back gesture.
+- The play button changes shape: a circle while paused, a slowly turning scalloped shape while
+  playing.
+- Dragging the seek bar ticks at each line of the lyrics shown.
 - **Artist pictures** in the Artists list and on artist pages: a followed Spotify artist's
   picture, else one from Deezer with *Online* on, chosen as on the desktop.
 - **Search and sort in a playlist**: a search in the playlist's bar, and its songs by title,

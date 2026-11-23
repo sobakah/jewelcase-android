@@ -80,4 +80,16 @@ class SongLyricsTest {
         assertEquals(3, activeLine(lines, 60_000))
         assertEquals(-1, activeLine(listOf(LyricLine(null, "plain", null)), 5_000))
     }
+
+    @Test
+    fun theSeekBarTicksWhereALineStarts() {
+        val lines = listOf(1_000L, 3_000L, 3_000L, 8_000L).map { LyricLine(it.toULong(), "x", null) }
+        val times = lineTimes(lines)
+        assertEquals(listOf(1_000L, 3_000L, 8_000L), times)
+        assertEquals(true, crossesLine(times, 2_500, 3_000))
+        assertEquals(true, crossesLine(times, 9_000, 7_000))
+        assertEquals(false, crossesLine(times, 3_000, 7_999))
+        assertEquals(false, crossesLine(times, 3_000, 3_000))
+        assertEquals(emptyList<Long>(), lineTimes(listOf(LyricLine(null, "plain", null))))
+    }
 }

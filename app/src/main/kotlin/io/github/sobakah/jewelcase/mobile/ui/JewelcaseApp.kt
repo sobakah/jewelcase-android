@@ -4,13 +4,23 @@ import androidx.activity.compose.PredictiveBackHandler
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -22,17 +32,28 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.sobakah.jewelcase.mobile.JewelcaseApplication
 import io.github.sobakah.jewelcase.mobile.R
@@ -42,7 +63,21 @@ import io.github.sobakah.jewelcase.mobile.ui.player.LocalPlayer
 import io.github.sobakah.jewelcase.mobile.ui.player.MiniPlayer
 import io.github.sobakah.jewelcase.mobile.ui.settings.SettingsScreen
 import kotlin.coroutines.cancellation.CancellationException
+import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
+
+/** A flick faster than this (per second) opens or closes the player, however far it was dragged (as Material's sheets). */
+private val FLING_VELOCITY = 125.dp
+
+/** A drag this long opens or closes the player too, however slow. */
+private val DRAG_DISTANCE = 56.dp
+
+/** How far the back gesture pulls the full player before letting go (of the way to the mini player). */
+private const val BACK_PULL = 0.2f
+
+/** The full player fades in from this far open, over this much, and the mini player out before it. */
+private const val FADE_START = 0.15f
+private const val FADE_LENGTH = 0.5f
 
 /** The navigation bar's destinations (DESIGN.md §7.2). */
 enum class Destination(
@@ -90,12 +125,46 @@ fun JewelcaseApp() {
     var pageAsked by remember { mutableStateOf<PageKey?>(null) }
     var detailsOf by rememberSaveable { mutableStateOf<Long?>(null) }
     val scope = rememberCoroutineScope()
+    // How far the player is open: 0 the mini player, 1 the full player (DESIGN.md §7.1). Drags,
+    // taps and the back gesture all move this one value.
+    val expansion = remember { Animatable(if (playerOpen) 1f else 0f) }
+    val spatial = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
+    val setOpen: (Boolean) -> Unit = { open ->
+        playerOpen = open
+        scope.launch { expansion.animateTo(if (open) 1f else 0f, spatial) }
+    }
+    // The mini player's place in the window, and the window's height: the container grows from one to the other.
+    var miniBounds by remember { mutableStateOf<Rect?>(null) }
+    var windowHeight by remember { mutableIntStateOf(0) }
+    // Touched: the full player is composed (unseen) before the drag starts, so the first frames
+    // of the drag don't wait for it.
+    var touched by remember { mutableStateOf(false) }
+    val travel = (miniBounds?.top ?: windowHeight.toFloat()).coerceAtLeast(1f)
+    val dragState = rememberDraggableState { dy ->
+        scope.launch { expansion.snapTo((expansion.value - dy / travel).coerceIn(0f, 1f)) }
+    }
+    val fling = with(LocalDensity.current) { FLING_VELOCITY.toPx() }
+    val far = with(LocalDensity.current) { DRAG_DISTANCE.toPx() }
+    // Where the drag started: a drag far enough opens or closes, however slow.
+    var dragStart by remember { mutableFloatStateOf(0f) }
+    val settle: (Float) -> Unit = { velocity ->
+        val moved = (expansion.value - dragStart) * travel
+        setOpen(
+            when {
+                velocity < -fling -> true
+                velocity > fling -> false
+                moved > far -> true
+                moved < -far -> false
+                else -> dragStart > 0.5f
+            }
+        )
+    }
     val songActions = remember(container) {
         SongActions(
             container.songLinks,
             scope,
             goTo = { page ->
-                playerOpen = false
+                setOpen(false)
                 settingsOpen = false
                 pageAsked = page
             },
@@ -103,16 +172,36 @@ fun JewelcaseApp() {
             unanswered = { unansweredToast(context) }
         )
     }
-    // How far the back gesture has pulled the full player down (0 to 1).
-    var backProgress by remember { mutableFloatStateOf(0f) }
     var settingsBack by remember { mutableFloatStateOf(0f) }
 
     CompositionLocalProvider(LocalPlayer provides player, LocalSongActions provides songActions) {
-        Box {
+        Box(Modifier.onSizeChanged { windowHeight = it.height }) {
             Scaffold(
                 bottomBar = {
                     Column {
-                        MiniPlayer(playerState, onOpen = { playerOpen = true }, onPlayPause = player::playPause)
+                        MiniPlayer(
+                            playerState,
+                            onOpen = { setOpen(true) },
+                            onPlayPause = player::playPause,
+                            modifier = Modifier
+                                .onGloballyPositioned { miniBounds = it.boundsInRoot() }
+                                .pointerInput(Unit) {
+                                    awaitEachGesture {
+                                        awaitFirstDown(requireUnconsumed = false)
+                                        touched = true
+                                        waitForUpOrCancellation()
+                                        touched = false
+                                    }
+                                }
+                                // Hidden while the growing container draws it.
+                                .graphicsLayer { alpha = if (expansion.value > 0f) 0f else 1f }
+                                .draggable(
+                                    dragState,
+                                    Orientation.Vertical,
+                                    onDragStarted = { dragStart = expansion.value },
+                                    onDragStopped = { settle(it) }
+                                )
+                        )
                         ShortNavigationBar {
                             Destination.entries.forEach { destination ->
                                 val selected = destination == current
@@ -179,41 +268,64 @@ fun JewelcaseApp() {
                     SettingsScreen(onClose = { settingsOpen = false })
                 }
             }
-            AnimatedVisibility(
-                visible = playerOpen && playerState.current != null,
-                enter = slideInVertically(MaterialTheme.motionScheme.defaultSpatialSpec()) { it },
-                exit = slideOutVertically(MaterialTheme.motionScheme.defaultSpatialSpec()) { it }
-            ) {
-                // Predictive back: the player follows the gesture down, and closes when it's done.
+            val p = expansion.value
+            if ((p > 0f || touched) && playerState.current != null) {
+                // The container transform: from the mini player's bounds to the whole window.
+                val from = miniBounds ?: Rect(0f, windowHeight.toFloat(), 0f, windowHeight.toFloat())
+                val top = from.top * (1f - p)
+                val bottom = from.bottom + (windowHeight - from.bottom) * p
+                val density = LocalDensity.current
                 PredictiveBackHandler(enabled = playerOpen) { progress ->
                     try {
-                        progress.collect { backProgress = it.progress }
-                        playerOpen = false
+                        // The player follows the gesture down a little, then shrinks into the mini player.
+                        progress.collect { expansion.snapTo(1f - it.progress * BACK_PULL) }
+                        setOpen(false)
                     } catch (e: CancellationException) {
-                        backProgress = 0f
+                        setOpen(true)
                         throw e
                     }
                 }
                 Box(
-                    Modifier.graphicsLayer {
-                        translationY = backProgress * size.height * 0.15f
-                        val scale = 1f - backProgress * 0.1f
-                        scaleX = scale
-                        scaleY = scale
-                    }
+                    Modifier
+                        .offset { IntOffset(0, top.roundToInt()) }
+                        .fillMaxWidth()
+                        .height(with(density) { (bottom - top).toDp() })
+                        .clipToBounds()
+                        // Unseen until it grows (composed early when touched).
+                        .graphicsLayer { alpha = if (p > 0f) 1f else 0f }
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                        .draggable(
+                            dragState,
+                            Orientation.Vertical,
+                            onDragStarted = { dragStart = expansion.value },
+                            onDragStopped = { settle(it) }
+                        )
                 ) {
-                    FullPlayer(
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .wrapContentHeight(Alignment.Top, unbounded = true)
+                            .height(with(density) { windowHeight.toDp() })
+                            .graphicsLayer { alpha = ((p - FADE_START) / FADE_LENGTH).coerceIn(0f, 1f) }
+                    ) {
+                        FullPlayer(
+                            playerState,
+                            player,
+                            onClose = { setOpen(false) },
+                            lyricsOpen = lyricsOpen,
+                            onLyricsOpen = { open -> scope.launch { container.settings.setLyricsOpen(open) } }
+                        )
+                    }
+                    MiniPlayer(
                         playerState,
-                        player,
-                        onClose = { playerOpen = false },
-                        lyricsOpen = lyricsOpen,
-                        onLyricsOpen = { open -> scope.launch { container.settings.setLyricsOpen(open) } }
+                        onOpen = { setOpen(true) },
+                        onPlayPause = player::playPause,
+                        modifier = Modifier.graphicsLayer { alpha = (1f - p / FADE_START).coerceIn(0f, 1f) }
                     )
                 }
             }
         }
     }
     detailsOf?.let { SongDetailsSheet(it, onDismiss = { detailsOf = null }) }
-    if (!playerOpen) backProgress = 0f
     if (!settingsOpen) settingsBack = 0f
 }

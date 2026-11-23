@@ -44,6 +44,7 @@ import io.github.sobakah.jewelcase.mobile.core.SongLyrics
 import io.github.sobakah.jewelcase.mobile.lyrics.LyricsFinder
 import io.github.sobakah.jewelcase.mobile.lyrics.LyricsRequest
 import io.github.sobakah.jewelcase.mobile.lyrics.activeLine
+import io.github.sobakah.jewelcase.mobile.lyrics.lineTimes
 import io.github.sobakah.jewelcase.mobile.playback.PlayerConnection
 import io.github.sobakah.jewelcase.mobile.settings.LyricsLayout
 import io.github.sobakah.jewelcase.mobile.ui.components.DelayedLoadingIndicator
@@ -64,7 +65,14 @@ private sealed interface Loaded {
  * this is on screen.
  */
 @Composable
-fun LyricsView(song: PlayerConnection.Song, positionMs: Long, onSeek: (Long) -> Unit, modifier: Modifier = Modifier) {
+fun LyricsView(
+    song: PlayerConnection.Song,
+    positionMs: Long,
+    onSeek: (Long) -> Unit,
+    modifier: Modifier = Modifier,
+    /** The synced lines' start times once known (none for unsynced or no lyrics): the seek bar ticks there. */
+    onLineTimes: (List<Long>) -> Unit = {}
+) {
     val container = (LocalContext.current.applicationContext as JewelcaseApplication).container
     val layout by container.settings.lyricsLayout.collectAsStateWithLifecycle(LyricsLayout.OriginalTop)
     val romanize by container.settings.lyricsRomanize.collectAsStateWithLifecycle(null)
@@ -73,6 +81,10 @@ fun LyricsView(song: PlayerConnection.Song, positionMs: Long, onSeek: (Long) -> 
         value = Loaded.Looking
         val automatically = romanize ?: return@produceState
         value = Loaded.Done(container.lyrics.find(request, automatically))
+    }
+    LaunchedEffect(loaded) {
+        val lyrics = ((loaded as? Loaded.Done)?.found?.result as? LyricsResult.Lyrics)?.lyrics
+        onLineTimes(if (lyrics?.synced == true) lineTimes(lyrics.lines) else emptyList())
     }
     Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         when (val state = loaded) {

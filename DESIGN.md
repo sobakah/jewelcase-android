@@ -632,8 +632,23 @@ switcher (`MediaRouter2.showSystemOutputSwitcher`), each with a tooltip. Haptics
 (`ToggleOn`/`ToggleOff`). The loading indicator shows only after 0.4 s (`DelayedLoadingIndicator`:
 lyrics, Search, Playlists). The adaptive icon already had its monochrome layer. Checked at 200 %
 font size on the emulator (Library, album page, player, Settings): everything wraps or ends in
-an ellipsis. Not built: the container transform from the mini player, `MaterialShapes` for the
-play button, a tick when the seek bar crosses lyric lines, ⋮ in the player; TalkBack not tried.
+an ellipsis. TalkBack not tried.
+
+*As built (2026-11-23):* **the mini player grows into the full player** (`JewelcaseApp`): one
+value from 0 (mini) to 1 (full) moves a container from the mini player's bounds to the whole
+window, the mini player's contents fading out and the full player's in (laid out at full size,
+clipped, not squeezed). Dragging the mini player up or the full player down moves it with the
+finger; on release it opens or closes by the flick (125 dp/s, as Material's sheets) or by the
+distance (56 dp), else goes back. The back gesture pulls the player a fifth of the way, then
+shrinks it into the mini player; a tap on the mini player, the chevron and *Go to…* animate the
+same value. The full player is composed (unseen) when a finger touches the mini player: its
+first composition took 150 ms in a debug build on the emulator, and a quick flick lost its
+movement and speed. The **play button** (`PlayPauseButton`, both players) morphs between a
+circle (paused) and `MaterialShapes.Cookie9Sided` (playing), turning once in 12 s while playing
+(still with *Remove animations*), shrinking while pressed, with the toggle haptics
+(`Morph.toPath`, `@OptIn` expressive). Dragging the seek bar **ticks** (`SegmentTick`) at each
+synced line's start while the lyrics are shown (the lyrics view hands its line times up). The
+player's ⋮ came with the song menus.
 
 *As built (the app icon, the owner's choice: all nine of the desktop's, as a setting):*
 Jewelcase's icon is a jewel case with a disc, and its setting picks the disc. An adaptive icon

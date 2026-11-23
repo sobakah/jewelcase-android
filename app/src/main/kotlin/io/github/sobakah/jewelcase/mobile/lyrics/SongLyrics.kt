@@ -168,6 +168,16 @@ class LyricsFinder(
     }
 }
 
+/** The start times of synced lines (none for unsynced lyrics): where the seek bar ticks. */
+fun lineTimes(lines: List<LyricLine>): List<Long> = lines.mapNotNull { it.timeMs?.toLong() }.distinct()
+
+/** Whether moving from [fromMs] to [toMs], either way, passes a line's start ([lineTimes]). */
+fun crossesLine(times: List<Long>, fromMs: Long, toMs: Long): Boolean {
+    val low = minOf(fromMs, toMs)
+    val high = maxOf(fromMs, toMs)
+    return low != high && times.any { it > low && it <= high }
+}
+
 /** The line that is sung at [positionMs]: the last one that started; -1 before the first. */
 fun activeLine(lines: List<LyricLine>, positionMs: Long): Int {
     var active = -1

@@ -17,11 +17,9 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.HorizontalFloatingToolbar
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PlainTooltip
@@ -54,6 +52,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.Player
 import io.github.sobakah.jewelcase.mobile.JewelcaseApplication
 import io.github.sobakah.jewelcase.mobile.R
+import io.github.sobakah.jewelcase.mobile.lyrics.crossesLine
 import io.github.sobakah.jewelcase.mobile.matching.Source
 import io.github.sobakah.jewelcase.mobile.playback.PlayerConnection
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifyUris
@@ -81,6 +80,9 @@ fun FullPlayer(
     val shuffleAlbums by settings.shuffleAlbums.collectAsStateWithLifecycle(false)
     // While the thumb is dragged, the bar shows where it is, not where the song is.
     var dragging by remember { mutableStateOf<Float?>(null) }
+    // The shown lyrics' line starts: dragging the seek bar past one ticks (DESIGN.md §7.1).
+    var lineTimes by remember(song.mediaId) { mutableStateOf(emptyList<Long>()) }
+    val haptics = LocalHapticFeedback.current
 
     CoverTheme(song.coverKey, song.imageUrl) {
         Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxSize().testTag("full_player")) {
@@ -116,7 +118,13 @@ fun FullPlayer(
                         Cover(song.coverKey, RoundedCornerShape(12.dp), Modifier.size(64.dp), imageUrl = song.imageUrl)
                         Column(Modifier.weight(1f)) { TitleAndArtist(song) }
                     }
-                    LyricsView(song, state.positionMs, onSeek = player::seekTo, modifier = Modifier.weight(1f))
+                    LyricsView(
+                        song,
+                        state.positionMs,
+                        onSeek = player::seekTo,
+                        modifier = Modifier.weight(1f),
+                        onLineTimes = { lineTimes = it }
+                    )
                 } else {
                     Spacer(Modifier.weight(1f))
                     Cover(
@@ -138,6 +146,10 @@ fun FullPlayer(
                     state = slider,
                     playing = state.isPlaying,
                     onValueChange = {
+                        val from = ((dragging ?: fraction) * duration).toLong()
+                        if (lyricsOpen && crossesLine(lineTimes, from, (it * duration).toLong())) {
+                            haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                        }
                         dragging = it
                         slider.value = it
                     },
@@ -294,27 +306,7 @@ private fun Controls(state: PlayerConnection.State, player: PlayerConnection, sh
         IconButton(onClick = { player.previous() }, modifier = Modifier.size(56.dp)) {
             Icon(painterResource(R.drawable.ic_skip_previous), stringResource(R.string.player_previous))
         }
-        val haptics = LocalHapticFeedback.current
-        FilledIconButton(
-            onClick = {
-                haptics.performHapticFeedback(
-                    if (state.showsPause) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn
-                )
-                player.playPause()
-            },
-            shapes = IconButtonDefaults.shapes(),
-            modifier = Modifier.size(80.dp)
-        ) {
-            if (state.showsPause) {
-                Icon(painterResource(R.drawable.ic_pause), stringResource(R.string.player_pause), Modifier.size(36.dp))
-            } else {
-                Icon(
-                    painterResource(R.drawable.ic_play_arrow),
-                    stringResource(R.string.player_play),
-                    Modifier.size(36.dp)
-                )
-            }
-        }
+        PlayPauseButton(state.showsPause, onClick = { player.playPause() }, size = 80.dp, iconSize = 36.dp)
         IconButton(onClick = { player.next() }, modifier = Modifier.size(56.dp)) {
             Icon(painterResource(R.drawable.ic_skip_next), stringResource(R.string.player_next))
         }

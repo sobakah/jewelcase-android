@@ -34,6 +34,9 @@ music player, made for Android in Google's Material design. It is not a copy of 
   Settings; spelt letter by letter, so 사랑해 shows as "salanghae" rather than lyrembed's
   "saranghae"; lines with kanji stay as they are).
 
+Drag the mini player up (or tap it) for the full player, and flick it down (or go back) to
+close it. With the lyrics shown, dragging the seek bar ticks at each line.
+
 Settings → Appearance → *App Icon* picks the disc of the app icon, from the desktop's nine.
 Android removes a home screen shortcut when the icon changes; add it again from the app list.
 
