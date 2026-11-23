@@ -223,10 +223,36 @@ interface SpotifyDao {
     }
 
     @Upsert
-    suspend fun setDecision(decision: MatchDecisionEntity)
+    suspend fun upsertDecision(decision: MatchDecisionEntity)
 
     @Query("DELETE FROM match_decision WHERE uri = :uri")
-    suspend fun clearDecision(uri: String)
+    suspend fun deleteDecision(uri: String)
+
+    @Upsert
+    suspend fun upsertForgotten(forgotten: ForgottenChoiceEntity)
+
+    @Query("DELETE FROM forgotten_choice WHERE uri = :uri")
+    suspend fun deleteForgotten(uri: String)
+
+    /** The user's choice, when it was made (for the desktop sync, docs/SYNC.md). */
+    @Transaction
+    suspend fun setDecision(decision: MatchDecisionEntity) {
+        deleteForgotten(decision.uri)
+        upsertDecision(decision)
+    }
+
+    /** Back to the match's own answer; remembered as forgotten [at], so the desktop forgets it too. */
+    @Transaction
+    suspend fun clearDecision(uri: String, at: Long = System.currentTimeMillis()) {
+        deleteDecision(uri)
+        upsertForgotten(ForgottenChoiceEntity(uri, at))
+    }
+
+    @Query("SELECT * FROM match_decision")
+    suspend fun allDecisions(): List<MatchDecisionEntity>
+
+    @Query("SELECT * FROM forgotten_choice")
+    suspend fun allForgotten(): List<ForgottenChoiceEntity>
 
     /** For *Use Library File…*: songs whose title, artist or album contain [query]. */
     @Query(
@@ -269,6 +295,15 @@ interface SpotifyDao {
 
     @Query("DELETE FROM mb_isrc WHERE releaseId = :releaseId")
     suspend fun deleteIsrcsOf(releaseId: String)
+
+    @Query("SELECT * FROM mb_release")
+    suspend fun allReleases(): List<MbReleaseEntity>
+
+    @Query("SELECT * FROM mb_isrc")
+    suspend fun allIsrcs(): List<MbIsrcEntity>
+
+    @Query("SELECT * FROM online_lyrics")
+    suspend fun allOnlineLyrics(): List<OnlineLyricsEntity>
 
     @Transaction
     suspend fun saveRelease(release: MbReleaseEntity, isrcs: List<MbIsrcEntity>) {

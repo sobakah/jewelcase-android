@@ -261,6 +261,27 @@ class MigrationTest {
         }
     }
 
+    @Test
+    fun version13To14KeepsChoicesPlaysAndPlaylistsForTheSync() {
+        helper.createDatabase(DB14, 13).use { db ->
+            db.execSQL("INSERT INTO match_decision VALUES ('spotify:track:x', NULL, 'spotify')")
+            db.execSQL("INSERT INTO local_playlist (id, name, created, modified) VALUES (1, 'Mine', 1, 1)")
+        }
+        helper.runMigrationsAndValidate(DB14, 14, true).use { db ->
+            db.query("SELECT at FROM match_decision").use {
+                it.moveToFirst()
+                assertEquals(0L, it.getLong(0))
+            }
+            db.query("SELECT syncId FROM local_playlist").use {
+                it.moveToFirst()
+                assertEquals("", it.getString(0))
+            }
+            db.execSQL("INSERT INTO forgotten_choice VALUES ('spotify:track:y', 5)")
+            db.execSQL("INSERT INTO skipped_play VALUES ('desk:1')")
+            db.execSQL("INSERT INTO local_playlist_deleted VALUES ('p', 5)")
+        }
+    }
+
     private companion object {
         const val DB = "migration-test"
         const val DB3 = "migration-test-3"
@@ -274,5 +295,6 @@ class MigrationTest {
         const val DB11 = "migration-test-11"
         const val DB12 = "migration-test-12"
         const val DB13 = "migration-test-13"
+        const val DB14 = "migration-test-14"
     }
 }

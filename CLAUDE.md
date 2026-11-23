@@ -142,6 +142,7 @@ app/        the Android app (Kotlin, src/main/kotlin/io/github/sobakah/jewelcase
             ui/stats/ (listening statistics; the log is playback/PlayLog, the ranking Rust's
             stats.rs),
             ui/playlists/LocalPlaylistViews + library/LocalPlaylists: playlists on the phone,
+            sync/ (the desktop sync: SyncFormat, DesktopSync, RoomSync, SyncController),
             playback/ (PlaybackService, MixedQueue: the queue and hand-over logic, MixedPlayer
             + ExoLocal: Media3's player over it (two ExoPlayers for crossfades, Crossfade's
             rules), PlayerConnection, PlaybackStatus, ReplayGain,

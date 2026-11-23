@@ -1183,6 +1183,22 @@ none): the last seconds fade. Tried on the emulator: two fades in a row (two pla
 about 5 s each, then one), ReplayGain on the new song. Not heard (the emulator has no sound):
 for the owner.
 
+*As built (the desktop sync, the phone's half, 2026-11-23; the owner's choices):* docs/SYNC.md
+is the format. Settings → *Sync With the Desktop*: a folder (the system's folder picker, kept
+with its permission); this phone writes `jewelcase-sync-<device>.json` there and reads every
+other one, when it comes to the foreground (at most every five minutes), when it's left, and
+on *Sync Now* (`SyncController`, `DesktopSync`, `SafSyncFolder`: a temporary file renamed into
+place). Merged: song choices and lyrics by the latest time per Spotify song (a forgotten choice
+syncs too), MusicBrainz ISRCs by release, plays by id (only this phone's are written; *Delete
+Statistics* remembers the others' ids), local playlists by UUID (the latest change wins whole;
+deletions are kept so they hold), and the desktop's lyrembed aliases, which now reach the
+grouping and matching (new aliases group the artists again). Room version 14: the choices'
+times, forgotten choices, others' plays, skipped plays, playlists' UUIDs, their songs' paths
+and ISRCs, deleted playlists. A library song is found by its path below the music folder, else
+its ISRC, else title, artist and length. Tried on the emulator with a desktop file written by
+hand: its playlist (one song on the phone, one not, both kept), its play in the statistics, the
+phone's own file next to it. The desktop's half is Jewelcase's.
+
 ## 11. Later, perhaps
 
 *The owner's list (2026-11-22), for after the desktop features below are built:* listening statistics (built, above), creating playlists (local ones built, above), crossfade (built, above), syncing with the desktop Jewelcase (perhaps with

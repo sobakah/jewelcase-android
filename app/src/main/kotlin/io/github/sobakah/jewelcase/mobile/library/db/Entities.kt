@@ -165,7 +165,7 @@ data class ArtistTrackEntity(val artistKey: String, val trackId: Long)
  * A play for the listening statistics (Jewelcase's `play_log`, CONCEPT.md §6.3): never trimmed;
  * what played is copied in, so the statistics outlive rescans and removed songs.
  */
-@Entity(tableName = "play_log", indices = [Index("played")])
+@Entity(tableName = "play_log", indices = [Index("played"), Index(value = ["remoteId"], unique = true)])
 data class PlayLogEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     /** Unix seconds, when the song was left. */
@@ -183,8 +183,14 @@ data class PlayLogEntity(
     val albumArtist: String?,
     val genre: String?,
     /** A Spotify song's album image (the statistics' covers). */
-    val imageUrl: String?
+    val imageUrl: String?,
+    /** A play read from another device's sync file ("<device>:<row>"); null: this phone's (version 14). */
+    val remoteId: String? = null
 )
+
+/** Plays from other devices deleted with *Delete Statistics*: not read again (version 14). */
+@Entity(tableName = "skipped_play")
+data class SkippedPlayEntity(@PrimaryKey val remoteId: String)
 
 /** A playlist kept on the phone (the owner: local ones first; Jewelcase's local playlists). */
 @Entity(tableName = "local_playlist")
@@ -193,8 +199,14 @@ data class LocalPlaylistEntity(
     val name: String,
     val created: Long,
     /** When it last changed (ms): the Playlists tab lists the latest first. */
-    val modified: Long
+    val modified: Long,
+    /** The same playlist on every device (a UUID; the desktop sync, version 14); empty: not given yet. */
+    @ColumnInfo(defaultValue = "") val syncId: String = ""
 )
+
+/** A local playlist deleted, when: the desktop sync deletes it there too (version 14). */
+@Entity(tableName = "local_playlist_deleted")
+data class LocalPlaylistDeletedEntity(@PrimaryKey val syncId: String, val at: Long)
 
 /**
  * A local playlist's song, in order: a library file ([trackId]) or a Spotify song ([spotifyUri]),
@@ -223,5 +235,8 @@ data class LocalPlaylistItemEntity(
     val album: String?,
     val durationMs: Long,
     val imageUrl: String?,
-    val added: Long
+    val added: Long,
+    /** A library song's path below the music folder and ISRC: the desktop finds its file by them (version 14). */
+    val path: String? = null,
+    val isrc: String? = null
 )

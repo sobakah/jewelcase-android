@@ -88,11 +88,15 @@ class SpotifyPlaylists(
     fun onlineTurnedOn() = libraryChanged()
 
     fun playFromLibrary(uri: String, trackId: Long) {
-        scope.launch { dao.setDecision(MatchDecisionEntity(uri, trackId, MatchDecisionEntity.LIBRARY)) }
+        scope.launch {
+            dao.setDecision(MatchDecisionEntity(uri, trackId, MatchDecisionEntity.LIBRARY, System.currentTimeMillis()))
+        }
     }
 
     fun keepStreaming(uri: String) {
-        scope.launch { dao.setDecision(MatchDecisionEntity(uri, null, MatchDecisionEntity.SPOTIFY)) }
+        scope.launch {
+            dao.setDecision(MatchDecisionEntity(uri, null, MatchDecisionEntity.SPOTIFY, System.currentTimeMillis()))
+        }
     }
 
     /** Back to the match's own answer. */

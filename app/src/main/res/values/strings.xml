@@ -463,4 +463,19 @@
     <string name="local_playlist_delete_title">Delete “%1$s”?</string>
     <string name="local_playlist_delete_body">The playlist goes from this phone; its songs and files stay.</string>
     <string name="local_playlist_delete_confirm">Delete</string>
+    <!-- Settings → Sync: with the desktop Jewelcase through sync files (docs/SYNC.md). -->
+    <string name="settings_sync">Sync With the Desktop</string>
+    <string name="settings_sync_folder">Sync Folder</string>
+    <string name="settings_sync_no_folder">Not set: choose a folder the desktop Jewelcase reaches too (a cloud folder, or one you copy)</string>
+    <string name="settings_sync_now">Sync Now</string>
+    <string name="settings_sync_syncing">Syncing…</string>
+    <string name="settings_sync_failed">The sync failed: %1$s</string>
+    <string name="settings_sync_alone">Synced; no other device\'s file in the folder yet</string>
+    <string name="settings_sync_done">Synced with %1$s</string>
+    <plurals name="settings_sync_skipped">
+        <item quantity="one">%1$d file skipped (not readable, or from a newer version).</item>
+        <item quantity="other">%1$d files skipped (not readable, or from a newer version).</item>
+    </plurals>
+    <string name="settings_sync_last">Last synced %1$s</string>
+    <string name="settings_sync_never">Not synced yet</string>
 </resources>

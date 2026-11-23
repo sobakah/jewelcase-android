@@ -71,7 +71,13 @@ data class SpotifyMatchEntity(@PrimaryKey val uri: String, val trackId: Long, va
  * (*Keep Streaming*, *Always Stream From Spotify*).
  */
 @Entity(tableName = "match_decision")
-data class MatchDecisionEntity(@PrimaryKey val uri: String, val trackId: Long?, val decision: String) {
+data class MatchDecisionEntity(
+    @PrimaryKey val uri: String,
+    val trackId: Long?,
+    val decision: String,
+    /** When it was made (Unix ms; the desktop sync's latest wins, docs/SYNC.md; version 14). */
+    @ColumnInfo(defaultValue = "0") val at: Long = 0
+) {
     companion object {
         const val LIBRARY = "library"
         const val SPOTIFY = "spotify"
@@ -155,3 +161,7 @@ data class SpotifyArtistEntity(
 /** An artist's releases in Spotify's order (albums first), as far as read. */
 @Entity(tableName = "spotify_artist_release", primaryKeys = ["artistId", "position"])
 data class SpotifyArtistReleaseEntity(val artistId: String, val position: Int, val albumId: String)
+
+/** A choice forgotten (back to the match's own answer), when: the desktop sync passes it on (version 14). */
+@Entity(tableName = "forgotten_choice")
+data class ForgottenChoiceEntity(@PrimaryKey val uri: String, val at: Long)

@@ -42,6 +42,13 @@ Your own playlists live on the phone: *New Playlist…* at the top of the Playli
 removes it, and the playlist's menu renames or deletes it. Your Spotify playlists stay as they
 are on Spotify.
 
+To sync with the desktop Jewelcase, choose a folder in Settings → *Sync With the Desktop*
+that the desktop reaches too (a cloud folder kept in step, or one you copy over USB). Each
+side writes its own sync file there and reads the other's: your choices of which file plays a
+Spotify song, MusicBrainz's ISRCs, LRCLIB's lyrics, the listening statistics and your
+playlists end up the same on both, and the desktop's artist aliases make more matches sure.
+It syncs when you open and leave the app, and with *Sync Now*. Nothing goes anywhere else.
+
 The Library's ⋮ menu has *Listening Statistics*: what you played most this week, month, year
 or ever, as on the desktop (a song counts once half of it, or 30 seconds, has played; Settings
 → Playback turns the log off or deletes it; nothing leaves the phone).

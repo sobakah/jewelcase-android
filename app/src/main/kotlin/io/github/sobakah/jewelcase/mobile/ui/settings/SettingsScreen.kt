@@ -78,6 +78,7 @@ import io.github.sobakah.jewelcase.mobile.settings.AppIcon
 import io.github.sobakah.jewelcase.mobile.settings.AppIcons
 import io.github.sobakah.jewelcase.mobile.settings.LyricsLayout
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifyAuth
+import io.github.sobakah.jewelcase.mobile.sync.SyncController
 import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -157,6 +158,14 @@ fun SettingsScreen(onClose: () -> Unit, viewModel: SettingsViewModel = viewModel
     val lyricsLrclib by viewModel.lyricsLrclib.collectAsStateWithLifecycle()
     val lyricsRomanize by viewModel.lyricsRomanize.collectAsStateWithLifecycle()
     var editingClientId by rememberSaveable { mutableStateOf(false) }
+    // The desktop sync (docs/SYNC.md): its folder, and how the last sync went.
+    val sync = (LocalContext.current.applicationContext as JewelcaseApplication).container.desktopSync
+    val syncFolder by viewModel.settings.syncFolder.collectAsStateWithLifecycle(null)
+    val lastSync by viewModel.settings.lastSync.collectAsStateWithLifecycle(null)
+    val syncState by sync.state.collectAsStateWithLifecycle()
+    val chooseSyncFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) sync.folderChosen(uri)
+    }
     val chooseFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) viewModel.library.folderChosen(uri)
     }
@@ -303,6 +312,25 @@ fun SettingsScreen(onClose: () -> Unit, viewModel: SettingsViewModel = viewModel
                 online == true,
                 viewModel::setOnline
             )
+
+            Section(R.string.settings_sync)
+            ListItem(
+                supportingContent = {
+                    Text(
+                        folderName(syncFolder, stringResource(R.string.settings_internal_storage))
+                            ?: stringResource(R.string.settings_sync_no_folder)
+                    )
+                },
+                modifier = Modifier.clickable { chooseSyncFolder.launch(null) }
+            ) { Text(stringResource(R.string.settings_sync_folder)) }
+            if (syncFolder != null) {
+                ListItem(
+                    supportingContent = { Text(syncStatus(syncState, lastSync)) },
+                    modifier = Modifier.clickable(enabled = syncState !is SyncController.State.Syncing) {
+                        sync.syncNow()
+                    }
+                ) { Text(stringResource(R.string.settings_sync_now)) }
+            }
 
             Section(R.string.settings_about)
             ListItem(supportingContent = { Text(version) }) { Text(stringResource(R.string.settings_version)) }
@@ -587,4 +615,31 @@ private fun SwitchRow(title: Int, body: Int, checked: Boolean, onChange: (Boolea
         trailingContent = { Switch(checked = checked, onCheckedChange = null) },
         modifier = Modifier.toggleable(value = checked, role = Role.Switch, onValueChange = onChange)
     ) { Text(stringResource(title)) }
+}
+
+/** How the last sync went, as Settings → Sync says it. */
+@Composable
+private fun syncStatus(state: SyncController.State, lastSync: Long?): String {
+    val last = lastSync?.let {
+        android.text.format.DateUtils.getRelativeTimeSpanString(it, System.currentTimeMillis(), 60_000L).toString()
+    }
+    return when (state) {
+        SyncController.State.Syncing -> stringResource(R.string.settings_sync_syncing)
+
+        is SyncController.State.Failed -> stringResource(R.string.settings_sync_failed, state.reason)
+
+        is SyncController.State.Done -> when {
+            state.devices.isEmpty() -> stringResource(R.string.settings_sync_alone)
+            else -> stringResource(R.string.settings_sync_done, state.devices.joinToString(", "))
+        } +
+            if (state.skipped.isEmpty()) {
+                ""
+            } else {
+                " " +
+                    pluralStringResource(R.plurals.settings_sync_skipped, state.skipped.size, state.skipped.size)
+            }
+
+        SyncController.State.Idle -> last?.let { stringResource(R.string.settings_sync_last, it) }
+            ?: stringResource(R.string.settings_sync_never)
+    }
 }

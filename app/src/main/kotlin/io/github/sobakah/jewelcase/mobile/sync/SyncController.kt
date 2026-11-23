@@ -1,0 +1,92 @@
+package io.github.sobakah.jewelcase.mobile.sync
+
+import android.content.Context
+import android.net.Uri
+import android.util.Log
+import androidx.core.net.toUri
+import io.github.sobakah.jewelcase.mobile.library.db.LibraryDatabase
+import io.github.sobakah.jewelcase.mobile.settings.Settings
+import java.io.IOException
+import java.util.UUID
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+
+/**
+ * When the desktop sync runs (docs/SYNC.md): when the app comes to the foreground (at most every
+ * five minutes), when it goes to the background, and *Sync Now*; with a folder chosen in
+ * Settings → Sync. Its state is what Settings shows.
+ */
+class SyncController(
+    private val context: Context,
+    private val scope: CoroutineScope,
+    private val settings: Settings,
+    db: LibraryDatabase,
+    private val clock: () -> Long = System::currentTimeMillis
+) {
+    sealed interface State {
+        data object Idle : State
+        data object Syncing : State
+        data class Done(val devices: List<String>, val skipped: List<String>) : State
+        data class Failed(val reason: String) : State
+    }
+
+    private val _state = MutableStateFlow<State>(State.Idle)
+    val state: StateFlow<State> = _state.asStateFlow()
+    private val store = RoomSyncStore(db, settings)
+    private val running = Mutex()
+    private var lastRun = 0L
+
+    /** The foreground's sync: at most every five minutes. */
+    fun syncIfDue() {
+        if (clock() - lastRun >= DUE_MS) syncNow()
+    }
+
+    fun syncNow() {
+        scope.launch {
+            val folder = settings.syncFolder.first()?.toUri() ?: return@launch
+            running.withLock {
+                lastRun = clock()
+                _state.value = State.Syncing
+                _state.value = try {
+                    val result = DesktopSync(store, device(), NAME).sync(SafSyncFolder(context.contentResolver, folder))
+                    settings.setLastSync(clock())
+                    State.Done(result.devices, result.skipped)
+                } catch (e: IOException) {
+                    State.Failed(e.message ?: e.javaClass.simpleName)
+                } catch (e: SecurityException) {
+                    // The folder's permission went (the folder was moved or the permission taken back).
+                    State.Failed(e.message ?: e.javaClass.simpleName)
+                }
+                Log.i("JcSync", "sync: ${_state.value}")
+            }
+        }
+    }
+
+    /** The folder chosen in Settings (kept with its permission). */
+    fun folderChosen(tree: Uri) {
+        context.contentResolver.takePersistableUriPermission(
+            tree,
+            android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+        )
+        scope.launch {
+            settings.setSyncFolder(tree.toString())
+            syncNow()
+        }
+    }
+
+    private suspend fun device(): String = settings.syncDevice.first() ?: UUID.randomUUID().toString().also {
+        settings.setSyncDevice(it)
+    }
+
+    private companion object {
+        const val DUE_MS = 5 * 60 * 1000L
+        const val NAME = "Jewelcase Mobile"
+    }
+}

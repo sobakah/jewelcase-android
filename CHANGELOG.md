@@ -8,6 +8,10 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
 
 ### Added
 
+- **Sync with the desktop Jewelcase** (Settings → Sync With the Desktop): choose a folder both
+  reach (a cloud folder, or one you copy), and your song choices, ISRCs, lyrics, listening
+  statistics and playlists are brought together with the desktop's; the desktop's artist
+  aliases make more matches sure.
 - **Crossfade** (Settings → Playback, 0–12 seconds, off): the end of a song from your files
   fades into the next, as on the desktop; albums playing in order stay gapless unless you
   choose *Crossfade Within Albums*.

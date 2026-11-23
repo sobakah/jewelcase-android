@@ -37,9 +37,12 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         ArtistPictureEntity::class,
         PlayLogEntity::class,
         LocalPlaylistEntity::class,
-        LocalPlaylistItemEntity::class
+        LocalPlaylistItemEntity::class,
+        ForgottenChoiceEntity::class,
+        SkippedPlayEntity::class,
+        LocalPlaylistDeletedEntity::class
     ],
-    version = 13,
+    version = 14,
     exportSchema = true,
     autoMigrations = [
         // 2: the play queue (new tables only).
@@ -65,7 +68,10 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         // 12: the play log for the listening statistics (a new table only).
         AutoMigration(from = 11, to = 12),
         // 13: playlists kept on the phone (new tables only).
-        AutoMigration(from = 12, to = 13)
+        AutoMigration(from = 12, to = 13),
+        // 14: what the desktop sync needs (choices' times, others' plays, playlists' UUIDs; new
+        // columns and tables only).
+        AutoMigration(from = 13, to = 14)
     ]
 )
 @TypeConverters(Converters::class)

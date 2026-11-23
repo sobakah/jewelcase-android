@@ -204,6 +204,17 @@ interface LibraryDao {
     @Query("SELECT * FROM artist WHERE key = :key")
     fun artist(key: String): Flow<ArtistEntity?>
 
+    // Another device's songs (the desktop sync, docs/SYNC.md) ---------------------------------
+
+    @Query("SELECT * FROM track WHERE relativePath = :path")
+    suspend fun trackByPath(path: String): TrackEntity?
+
+    @Query("SELECT * FROM track WHERE isrc = :isrc")
+    suspend fun tracksByIsrc(isrc: String): List<TrackEntity>
+
+    @Query("SELECT * FROM track WHERE title = :title COLLATE NOCASE AND artist = :artist COLLATE NOCASE")
+    suspend fun tracksNamed(title: String, artist: String): List<TrackEntity>
+
     // Artist pictures (DESIGN.md §7.3) ---------------------------------------------------------
 
     /** The picture an artist page shows, as in [artists]. */

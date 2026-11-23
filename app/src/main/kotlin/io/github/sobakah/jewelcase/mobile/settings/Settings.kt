@@ -252,6 +252,23 @@ class Settings(private val context: Context) {
         context.dataStore.edit { it[CROSSFADE_ALBUMS] = on }
     }
 
+    /** The desktop sync (docs/SYNC.md): the folder (a SAF tree), this phone's device ID, the last sync. */
+    val syncFolder: Flow<String?> = context.dataStore.data.map { it[SYNC_FOLDER] }
+    val syncDevice: Flow<String?> = context.dataStore.data.map { it[SYNC_DEVICE] }
+    val lastSync: Flow<Long?> = context.dataStore.data.map { it[LAST_SYNC] }
+
+    suspend fun setSyncFolder(uri: String?) {
+        context.dataStore.edit { if (uri == null) it.remove(SYNC_FOLDER) else it[SYNC_FOLDER] = uri }
+    }
+
+    suspend fun setSyncDevice(device: String) {
+        context.dataStore.edit { it[SYNC_DEVICE] = device }
+    }
+
+    suspend fun setLastSync(at: Long) {
+        context.dataStore.edit { it[LAST_SYNC] = at }
+    }
+
     /** lyrembed's artist aliases, from the desktop's sync file (docs/SYNC.md); empty: none. */
     val artistAliases: Flow<String> = context.dataStore.data.map { it[ARTIST_ALIASES].orEmpty() }
 
@@ -294,6 +311,9 @@ class Settings(private val context: Context) {
         val STATISTICS_PERIOD = stringPreferencesKey("statistics_period")
         val CROSSFADE = intPreferencesKey("crossfade")
         val ARTIST_ALIASES = stringPreferencesKey("artist_aliases")
+        val SYNC_FOLDER = stringPreferencesKey("sync_folder")
+        val SYNC_DEVICE = stringPreferencesKey("sync_device")
+        val LAST_SYNC = longPreferencesKey("last_sync")
         val CROSSFADE_ALBUMS = booleanPreferencesKey("crossfade_albums")
         val ARTIST_SORT = stringPreferencesKey("artist_sort")
         val PLAYLISTS_SORT = stringPreferencesKey("playlists_sort")

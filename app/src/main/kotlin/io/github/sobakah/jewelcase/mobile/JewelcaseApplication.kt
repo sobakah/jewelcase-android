@@ -45,6 +45,7 @@ import io.github.sobakah.jewelcase.mobile.spotify.SpotifyRemote
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifySearch
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifyShelves
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifySync
+import io.github.sobakah.jewelcase.mobile.sync.SyncController
 import io.github.sobakah.jewelcase.mobile.ui.LibraryLinks
 import io.github.sobakah.jewelcase.mobile.ui.SongLinks
 import io.github.sobakah.jewelcase.mobile.ui.covers.CoverFetcher
@@ -75,7 +76,11 @@ class JewelcaseApplication :
                 override fun onStart(owner: LifecycleOwner) {
                     container.library.scanIfDue()
                     container.playlists.syncIfDue()
+                    container.desktopSync.syncIfDue()
                 }
+
+                // What changed while open goes to the desktop's side when the app is left.
+                override fun onStop(owner: LifecycleOwner) = container.desktopSync.syncNow()
             }
         )
     }
@@ -138,6 +143,7 @@ class AppContainer(private val application: Application) {
     val ownArtistPictures = OwnArtistPictures(application)
     val statsDao = db.statsDao()
     val localPlaylists = LocalPlaylists(db.localPlaylistDao(), library.dao)
+    val desktopSync = SyncController(application, scope, settings, db)
     val playLog = PlayLog(
         scope,
         enabled = { settings.listeningStats.first() },

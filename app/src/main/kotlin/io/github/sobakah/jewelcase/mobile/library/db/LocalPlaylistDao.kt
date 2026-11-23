@@ -100,6 +100,42 @@ interface LocalPlaylistDao {
     @Query("DELETE FROM local_playlist WHERE id = :id")
     suspend fun delete(id: Long)
 
+    @Query("SELECT * FROM local_playlist WHERE id = :id")
+    suspend fun playlistNow(id: Long): LocalPlaylistEntity?
+
+    @androidx.room.Upsert
+    suspend fun markDeleted(deleted: LocalPlaylistDeletedEntity)
+
+    /** Deleted, and remembered as deleted [at] (when it has a sync ID). */
+    @Transaction
+    suspend fun deleteRemembering(id: Long, at: Long) {
+        playlistNow(id)?.syncId?.takeIf { it.isNotEmpty() }?.let { markDeleted(LocalPlaylistDeletedEntity(it, at)) }
+        delete(id)
+    }
+
+    // The desktop sync (docs/SYNC.md) ---------------------------------------------------------
+
+    @Query("SELECT * FROM local_playlist")
+    suspend fun all(): List<LocalPlaylistEntity>
+
+    @Query("SELECT * FROM local_playlist_deleted")
+    suspend fun deleted(): List<LocalPlaylistDeletedEntity>
+
+    @Query("UPDATE local_playlist SET syncId = :syncId WHERE id = :id")
+    suspend fun setSyncId(id: Long, syncId: String)
+
+    /** A playlist as another device has it: its name, time and songs replace this one's. */
+    @Transaction
+    suspend fun replace(playlist: LocalPlaylistEntity, items: List<LocalPlaylistItemEntity>): Long {
+        val id = if (playlist.id == 0L) insert(playlist) else playlist.id.also { update(playlist) }
+        clearItems(id)
+        insertItems(items.mapIndexed { i, item -> item.copy(id = 0, playlistId = id, position = i) })
+        return id
+    }
+
+    @androidx.room.Update
+    suspend fun update(playlist: LocalPlaylistEntity)
+
     @Query("SELECT COALESCE(MAX(position) + 1, 0) FROM local_playlist_item WHERE playlistId = :id")
     suspend fun nextPosition(id: Long): Int
 

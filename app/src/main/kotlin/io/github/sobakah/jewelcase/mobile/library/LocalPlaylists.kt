@@ -5,6 +5,7 @@ import io.github.sobakah.jewelcase.mobile.library.db.LocalPlaylistDao
 import io.github.sobakah.jewelcase.mobile.library.db.LocalPlaylistEntity
 import io.github.sobakah.jewelcase.mobile.library.db.LocalPlaylistItemEntity
 import io.github.sobakah.jewelcase.mobile.playback.QueueSong
+import java.util.UUID
 
 /**
  * Playlists kept on the phone (the owner's choice, 2026-11-23: local ones first; Spotify's stay
@@ -18,7 +19,14 @@ class LocalPlaylists(
 ) {
     suspend fun create(name: String, songs: List<QueueSong> = emptyList()): Long {
         val now = clock()
-        val id = dao.insert(LocalPlaylistEntity(name = name.trim(), created = now, modified = now))
+        val id = dao.insert(
+            LocalPlaylistEntity(
+                name = name.trim(),
+                created = now,
+                modified = now,
+                syncId = UUID.randomUUID().toString()
+            )
+        )
         if (songs.isNotEmpty()) add(id, songs)
         return id
     }
@@ -35,7 +43,7 @@ class LocalPlaylists(
                         playlistId = id, position = 0, trackId = t.id, spotifyUri = null,
                         title = t.title ?: t.relativePath.substringAfterLast('/'),
                         artists = listOfNotNull(t.artist), album = t.album, durationMs = t.durationMs,
-                        imageUrl = null, added = now
+                        imageUrl = null, added = now, path = t.relativePath, isrc = t.isrc
                     )
                 }
 
@@ -51,7 +59,8 @@ class LocalPlaylists(
 
     suspend fun rename(id: Long, name: String) = dao.rename(id, name.trim(), clock())
 
-    suspend fun delete(id: Long) = dao.delete(id)
+    /** Gone here, and remembered as deleted so the desktop deletes it too (docs/SYNC.md). */
+    suspend fun delete(id: Long) = dao.deleteRemembering(id, clock())
 
     /** The songs in this order (item ids); songs left out are removed. */
     suspend fun reorder(id: Long, itemIds: List<Long>) = dao.reorder(id, itemIds, clock())

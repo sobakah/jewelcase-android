@@ -1,0 +1,337 @@
+package io.github.sobakah.jewelcase.mobile.sync
+
+import io.github.sobakah.jewelcase.mobile.library.db.ForgottenChoiceEntity
+import io.github.sobakah.jewelcase.mobile.library.db.LocalPlaylistDeletedEntity
+import io.github.sobakah.jewelcase.mobile.library.db.LocalPlaylistEntity
+import io.github.sobakah.jewelcase.mobile.library.db.LocalPlaylistItemEntity
+import io.github.sobakah.jewelcase.mobile.library.db.MatchDecisionEntity
+import io.github.sobakah.jewelcase.mobile.library.db.MbIsrcEntity
+import io.github.sobakah.jewelcase.mobile.library.db.MbReleaseEntity
+import io.github.sobakah.jewelcase.mobile.library.db.OnlineLyricsEntity
+import io.github.sobakah.jewelcase.mobile.library.db.PlayLogEntity
+import io.github.sobakah.jewelcase.mobile.library.db.TrackEntity
+import java.io.IOException
+import java.util.UUID
+import kotlin.math.abs
+
+/** The folder the sync files are in (the system's folder picker in the app). */
+interface SyncFolder {
+    /** The sync files there, by name. Throws [IOException]. */
+    suspend fun files(): Map<String, String>
+
+    /** Writes [name] whole (a temporary file renamed into place). Throws [IOException]. */
+    suspend fun write(name: String, text: String)
+}
+
+/** What the sync reads and changes (Room in the app). */
+interface SyncStore {
+    suspend fun decisions(): List<MatchDecisionEntity>
+    suspend fun forgotten(): List<ForgottenChoiceEntity>
+    suspend fun setDecision(decision: MatchDecisionEntity)
+    suspend fun clearDecision(uri: String, at: Long)
+
+    suspend fun tracksById(ids: List<Long>): List<TrackEntity>
+    suspend fun trackByPath(path: String): TrackEntity?
+    suspend fun tracksByIsrc(isrc: String): List<TrackEntity>
+    suspend fun tracksNamed(title: String, artist: String): List<TrackEntity>
+
+    suspend fun releases(): List<MbReleaseEntity>
+    suspend fun isrcs(): List<MbIsrcEntity>
+    suspend fun saveRelease(release: MbReleaseEntity, isrcs: List<MbIsrcEntity>)
+
+    suspend fun lyrics(): List<OnlineLyricsEntity>
+    suspend fun saveLyrics(lyrics: OnlineLyricsEntity)
+
+    suspend fun ownPlays(): List<PlayLogEntity>
+    suspend fun remotePlayIds(): Set<String>
+    suspend fun skippedPlayIds(): Set<String>
+    suspend fun addPlays(plays: List<PlayLogEntity>)
+
+    suspend fun playlists(): List<LocalPlaylistEntity>
+    suspend fun items(playlistId: Long): List<LocalPlaylistItemEntity>
+    suspend fun deletedPlaylists(): List<LocalPlaylistDeletedEntity>
+    suspend fun setSyncId(playlistId: Long, syncId: String)
+    suspend fun replacePlaylist(playlist: LocalPlaylistEntity, items: List<LocalPlaylistItemEntity>)
+    suspend fun deletePlaylist(playlistId: Long)
+    suspend fun markDeleted(syncId: String, at: Long)
+
+    suspend fun aliases(): String
+    suspend fun setAliases(text: String)
+}
+
+/**
+ * The sync with the desktop Jewelcase (docs/SYNC.md; the owner's choice: sync files in a
+ * folder both reach). Reads the other devices' files, merges what they know (choices and lyrics
+ * by the latest time per song, ISRCs by release, plays by id, playlists by UUID, the desktop's
+ * aliases whole), then writes this phone's own file from the merged state.
+ */
+class DesktopSync(
+    private val store: SyncStore,
+    private val device: String,
+    private val name: String,
+    private val clock: () -> Long = System::currentTimeMillis
+) {
+    /** What a sync did: the other devices read (their names), and files skipped. */
+    data class Result(val devices: List<String>, val skipped: List<String>)
+
+    suspend fun sync(folder: SyncFolder): Result {
+        val own = SyncFile.fileName(device)
+        val others = mutableListOf<SyncFile>()
+        val skipped = mutableListOf<String>()
+        for ((fileName, text) in folder.files()) {
+            if (fileName == own) continue
+            val file = SyncJson.decode(text)
+            if (file == null || file.device == device) skipped += fileName else others += file
+        }
+        ensureSyncIds()
+        others.sortedBy { it.written }.forEach { merge(it) }
+        folder.write(own, SyncJson.encode(snapshot()))
+        return Result(others.map { it.name.ifEmpty { it.device } }, skipped)
+    }
+
+    // Reading ----------------------------------------------------------------------------------
+
+    private suspend fun merge(file: SyncFile) {
+        mergeChoices(file.choices)
+        mergeIsrcs(file.isrcs)
+        mergeLyrics(file.lyrics)
+        file.aliases?.takeIf { it.isNotBlank() && it != store.aliases() }?.let { store.setAliases(it) }
+        mergePlays(file.plays)
+        mergePlaylists(file.playlists)
+    }
+
+    private suspend fun mergeChoices(choices: List<SyncFile.Choice>) {
+        val known = store.decisions().associate { it.uri to it.at } + store.forgotten().associate { it.uri to it.at }
+        for (choice in choices) {
+            if (choice.at <= (known[choice.uri] ?: Long.MIN_VALUE)) continue
+            when (choice.choice) {
+                "spotify" -> store.setDecision(
+                    MatchDecisionEntity(choice.uri, null, MatchDecisionEntity.SPOTIFY, choice.at)
+                )
+
+                // A file this phone doesn't have: nothing to play from here.
+                "file" -> choice.file?.let { find(it) }?.let {
+                    store.setDecision(MatchDecisionEntity(choice.uri, it.id, MatchDecisionEntity.LIBRARY, choice.at))
+                }
+
+                else -> store.clearDecision(choice.uri, choice.at)
+            }
+        }
+    }
+
+    private suspend fun mergeIsrcs(releases: List<SyncFile.Release>) {
+        val known = store.releases().associate { it.releaseId to it.fetchedAt }
+        for (release in releases) {
+            val at = release.checked * MS
+            if (at <= (known[release.release] ?: Long.MIN_VALUE)) continue
+            store.saveRelease(
+                MbReleaseEntity(release.release, at, ok = release.isrcs.isNotEmpty()),
+                release.isrcs.map { (disc, position, isrc) -> MbIsrcEntity(release.release, disc, position, isrc) }
+            )
+        }
+    }
+
+    private suspend fun mergeLyrics(lyrics: List<SyncFile.Lyrics>) {
+        val known = store.lyrics().associateBy { it.uri }
+        for (l in lyrics) {
+            val at = l.checked * MS
+            val mine = known[l.uri]
+            if (mine != null && at <= mine.checked) continue
+            store.saveLyrics(
+                OnlineLyricsEntity(
+                    uri = l.uri,
+                    checked = at,
+                    found = l.found,
+                    synced = l.synced,
+                    plain = l.plain,
+                    instrumental = l.instrumental,
+                    // The desktop gives no romanization: this phone's own stays.
+                    romanized = l.romanized ?: mine?.romanized,
+                    romanizationChecked = if (l.romanized != null) at else mine?.romanizationChecked
+                )
+            )
+        }
+    }
+
+    private suspend fun mergePlays(plays: List<SyncFile.Play>) {
+        val have = store.remotePlayIds() + store.skippedPlayIds()
+        val new = plays.filter { it.id !in have && !it.id.startsWith("$device:") }
+        if (new.isEmpty()) return
+        store.addPlays(
+            new.map { p ->
+                PlayLogEntity(
+                    played = p.played,
+                    msPlayed = p.msPlayed,
+                    durationMs = p.msPlayed,
+                    trackId = p.path?.let { store.trackByPath(it) }?.id,
+                    spotifyUri = p.uri,
+                    title = p.title,
+                    artist = p.artist,
+                    album = p.album,
+                    albumArtist = p.albumArtist,
+                    genre = p.genre,
+                    imageUrl = null,
+                    remoteId = p.id
+                )
+            }
+        )
+    }
+
+    private suspend fun mergePlaylists(playlists: List<SyncFile.Playlist>) {
+        val mine = store.playlists().associateBy { it.syncId }
+        val deleted = store.deletedPlaylists().associate { it.syncId to it.at }
+        for (remote in playlists) {
+            val local = mine[remote.id]
+            val localAt = maxOf(local?.modified ?: Long.MIN_VALUE, deleted[remote.id] ?: Long.MIN_VALUE)
+            if (remote.modified <= localAt) continue
+            if (remote.deleted) {
+                local?.let { store.deletePlaylist(it.id) }
+                store.markDeleted(remote.id, remote.modified)
+                continue
+            }
+            val entity = LocalPlaylistEntity(
+                id = local?.id ?: 0,
+                name = remote.name,
+                created = local?.created ?: remote.created,
+                modified = remote.modified,
+                syncId = remote.id
+            )
+            store.replacePlaylist(entity, remote.songs.map { item(it, remote.modified) })
+        }
+    }
+
+    private suspend fun item(song: SyncFile.PlaylistSong, at: Long): LocalPlaylistItemEntity {
+        val file = song.path?.let {
+            find(
+                SyncFile.SongFile(
+                    it,
+                    song.isrc,
+                    song.title,
+                    song.artists.joinToString(", "),
+                    song.album,
+                    song.durationMs
+                )
+            )
+        }
+        return LocalPlaylistItemEntity(
+            playlistId = 0,
+            position = 0,
+            trackId = file?.id,
+            spotifyUri = song.uri,
+            title = song.title,
+            artists = song.artists,
+            album = song.album,
+            durationMs = song.durationMs,
+            imageUrl = song.imageUrl,
+            added = at,
+            path = song.path,
+            isrc = song.isrc
+        )
+    }
+
+    /** This phone's file for another device's song: by its path, else its ISRC, else title, artist and length. */
+    private suspend fun find(song: SyncFile.SongFile): TrackEntity? {
+        song.path?.let { store.trackByPath(it) }?.let { return it }
+        song.isrc?.let { store.tracksByIsrc(it.uppercase()) }?.singleOrNull()?.let { return it }
+        val title = song.title ?: return null
+        val artist = song.artist ?: return null
+        return store.tracksNamed(title, artist)
+            .filter { t -> song.durationMs == null || abs(t.durationMs - song.durationMs) <= SAME_LENGTH_MS }
+            .singleOrNull()
+    }
+
+    // Writing ----------------------------------------------------------------------------------
+
+    /** Every local playlist gets its UUID before it goes into a file. */
+    private suspend fun ensureSyncIds() {
+        store.playlists().filter {
+            it.syncId.isEmpty()
+        }.forEach { store.setSyncId(it.id, UUID.randomUUID().toString()) }
+    }
+
+    private suspend fun snapshot(): SyncFile {
+        val decisions = store.decisions()
+        val files = store.tracksById(decisions.mapNotNull { it.trackId }.distinct()).associateBy { it.id }
+        val choices = decisions.map { d ->
+            when (d.decision) {
+                MatchDecisionEntity.LIBRARY -> SyncFile.Choice(
+                    d.uri,
+                    "file",
+                    d.trackId?.let(files::get)?.let(::songFile),
+                    d.at
+                )
+
+                else -> SyncFile.Choice(d.uri, "spotify", null, d.at)
+            }
+        }.filter { it.choice != "file" || it.file != null } +
+            store.forgotten().map { SyncFile.Choice(it.uri, null, null, it.at) }
+
+        val isrcs = store.isrcs().groupBy { it.releaseId }
+        val releases = store.releases().map { r ->
+            SyncFile.Release(
+                r.releaseId,
+                r.fetchedAt / MS,
+                isrcs[r.releaseId].orEmpty().map {
+                    Triple(it.disc, it.number, it.isrc)
+                }
+            )
+        }
+        val lyrics = store.lyrics().map { l ->
+            SyncFile.Lyrics(l.uri, l.checked / MS, l.found, l.synced, l.plain, l.instrumental, l.romanized)
+        }
+        val playTracks = store.ownPlays().let { plays ->
+            plays to store.tracksById(plays.mapNotNull { it.trackId }.distinct()).associateBy { it.id }
+        }
+        val plays = playTracks.first.map { p ->
+            SyncFile.Play(
+                "$device:${p.id}", p.played, p.msPlayed, p.title, p.artist, p.album, p.albumArtist, p.genre,
+                p.spotifyUri, p.trackId?.let(playTracks.second::get)?.relativePath
+            )
+        }
+        val playlists = store.playlists().map { p ->
+            SyncFile.Playlist(
+                p.syncId,
+                p.name,
+                p.created,
+                p.modified,
+                deleted = false,
+                songs = store.items(p.id).map { i ->
+                    SyncFile.PlaylistSong(
+                        i.spotifyUri,
+                        i.path,
+                        i.isrc,
+                        i.title,
+                        i.artists,
+                        i.album,
+                        i.durationMs,
+                        i.imageUrl
+                    )
+                }
+            )
+        } +
+            store.deletedPlaylists().map {
+                SyncFile.Playlist(it.syncId, "", it.at, it.at, deleted = true, songs = emptyList())
+            }
+        return SyncFile(
+            device = device,
+            name = name,
+            written = clock(),
+            choices = choices,
+            isrcs = releases,
+            lyrics = lyrics,
+            aliases = null,
+            plays = plays,
+            playlists = playlists
+        )
+    }
+
+    private fun songFile(t: TrackEntity) =
+        SyncFile.SongFile(t.relativePath, t.isrc, t.title, t.artist, t.album, t.durationMs)
+
+    private companion object {
+        const val MS = 1000L
+
+        /** A song of another device with this close a length is the same (docs/SYNC.md). */
+        const val SAME_LENGTH_MS = 3_000L
+    }
+}

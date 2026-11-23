@@ -335,6 +335,9 @@ data class LocalSong(val row: LocalPlaylistSongRow, val source: Source) {
                     Source.Unavailable(false)
                 }
 
+                // A desktop song this phone doesn't have (from the sync).
+                row.spotifyUri == null -> Source.Unavailable(false)
+
                 row.decision == MatchDecisionEntity.LIBRARY && row.decisionTrackId != null ->
                     Source.Library(row.decisionTrackId, chosen = true)
 
