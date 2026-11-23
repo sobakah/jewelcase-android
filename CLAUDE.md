@@ -368,7 +368,9 @@ Its launcher name is *Jewelcase*; debug builds are *Jewelcase Dev* with a badge 
 - **On the docket for later (the owner, 2026-11-23): a shared Rust crate** in Jewelcase's
   repository for the code `rust/` copies (DESIGN.md §3.2, §11), so a fix reaches both apps.
   Not before the owner says to start; it changes Jewelcase too.
-- Later (DESIGN.md §11): new releases of followed artists (low priority), editing Spotify
-  playlists, more for local playlists, a widget and Android Auto.
+- Later (DESIGN.md §11): Android Auto (before the widget, which isn't needed for now; the
+  owner, 2026-11-23), new releases of followed artists (low priority), editing Spotify
+  playlists, more for local playlists.
 - Not measured: the gaps at the Spotify hand-overs in milliseconds (they sound clean).
-- DESIGN.md §12 (risks and questions for the owner).
+- DESIGN.md §12: all questions answered; risks that stay are App Remote (an unmaintained SDK
+  a Spotify update could break) and the request allowance shared with the desktop.

@@ -1230,7 +1230,9 @@ the statistics tried on the phone (the owner, 2026-11-23). What's left:
   read-only until this is designed.
 - Local playlists: dragging songs (the queue's drag handles), importing and exporting,
   publishing to Spotify.
-- A home screen widget, and Android Auto (Media3 makes the library browsable there).
+- **Android Auto** (Media3 makes the library browsable there): later, before the widget (the
+  owner, 2026-11-23).
+- A home screen widget: not needed for now (the owner, 2026-11-23).
 - ISRCs **in the files** *(the owner's idea, 2026-11-22)*: written by lyrembed (existing files)
   and cdport (new rips), noted in their CLAUDE.md, Open items. Jewelcase itself never writes
   music files. This app's own lookup (§5.4) stays useful for files without them.
@@ -1253,4 +1255,4 @@ the statistics tried on the phone (the owner, 2026-11-23). What's left:
 | R5 | The account's request allowance shared with the desktop | Few requests by design (§5.1); counted by kind in the log after every sync (phase 2: an unchanged library costs two requests) |
 | Q1 | How does the music get onto the phone? | **Answered**: copied into the phone's Music folder (§4.1) |
 | Q2 | German translation from the start? | **Answered**: not at first (§7.7) |
-| Q3 | Release key: where is it kept? | **Answered**: outside the repository, its password in the GNOME keyring (path in `CLAUDE.local.md`); created at the first release. Before the repository goes public, check whether the Spotify SDK's `.aar` may be in it |
+| Q3 | Release key: where is it kept? | **Answered**: outside the repository, its password in the GNOME keyring (path in `CLAUDE.local.md`); created 2026-11-23, backed up by the owner. Before the repository goes public, check whether the Spotify SDK's `.aar` may be in it |
