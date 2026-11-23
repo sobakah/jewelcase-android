@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import coil3.SingletonImageLoader
+import coil3.request.CachePolicy
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
 import coil3.request.allowHardware
@@ -55,7 +56,9 @@ fun CoverTheme(coverKey: String?, imageUrl: String?, content: @Composable () -> 
 
 /** The theme colour of a cover (a library cover key or Spotify's image), from a small copy. */
 private suspend fun coverSeed(context: Context, model: Any): Color? = withContext(Dispatchers.IO) {
-    val request = ImageRequest.Builder(context).data(model).size(SEED_SIZE).allowHardware(false).build()
+    // Read-only in the memory cache: the small copy mustn't stand in for the full cover.
+    val request = ImageRequest.Builder(context).data(model).size(SEED_SIZE).allowHardware(false)
+        .memoryCachePolicy(CachePolicy.READ_ONLY).build()
     val result = SingletonImageLoader.get(context).execute(request) as? SuccessResult ?: return@withContext null
     result.image.toBitmap().asImageBitmap().themeColorOrNull()
 }

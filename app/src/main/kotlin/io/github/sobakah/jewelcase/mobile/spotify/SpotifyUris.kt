@@ -50,3 +50,16 @@ object SpotifyUris {
 
     const val SPOTIFY_PACKAGE = "com.spotify.music"
 }
+
+/**
+ * Spotify's album images come in 640, 300 and 64 px, with addresses that differ only in a size
+ * code (`ab67616d0000b273…`, `…00001e02…`, `…00004851…`). Songs keep the 300 px one, for rows;
+ * the full player asks for the 640 px one, and falls back to the stored one if it fails.
+ */
+object SpotifyImages {
+    private val albumImage = Regex("^(https://i\\.scdn\\.co/image/ab67616d0000)(1e02|4851)([0-9a-f]+)$")
+
+    /** The 640 px copy of a Spotify album image, or null when [url] isn't a smaller one. */
+    fun large(url: String?): String? = url?.let { albumImage.matchEntire(it) }
+        ?.let { "${it.groupValues[1]}b273${it.groupValues[3]}" }
+}

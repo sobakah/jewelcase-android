@@ -26,6 +26,7 @@ import coil3.key.Keyer
 import coil3.request.Options
 import io.github.sobakah.jewelcase.mobile.R
 import io.github.sobakah.jewelcase.mobile.library.embeddedCover
+import io.github.sobakah.jewelcase.mobile.spotify.SpotifyImages
 import okio.Buffer
 import okio.FileSystem
 import okio.buffer
@@ -60,8 +61,9 @@ class CoverFetcher(private val key: CoverKey, private val resolver: ContentResol
 }
 
 /**
- * A cover: the library's ([coverKey]), else Spotify's image ([imageUrl]), else [placeholder]'s
- * symbol (the album's by default) on a tinted square.
+ * A cover: the library's ([coverKey]), else Spotify's image ([imageUrl]; with [large], its 640 px
+ * copy first, for the full player), else [placeholder]'s symbol (the album's by default) on a
+ * tinted square.
  */
 @Composable
 fun Cover(
@@ -69,7 +71,8 @@ fun Cover(
     shape: Shape,
     modifier: Modifier = Modifier,
     imageUrl: String? = null,
-    @DrawableRes placeholder: Int = R.drawable.ic_album
+    @DrawableRes placeholder: Int = R.drawable.ic_album,
+    large: Boolean = false
 ) {
     val symbol = @Composable {
         Box(
@@ -83,7 +86,8 @@ fun Cover(
             )
         }
     }
-    val model: Any? = coverKey?.let(::CoverKey) ?: imageUrl
+    val larger = if (large && coverKey == null) SpotifyImages.large(imageUrl) else null
+    val model: Any? = coverKey?.let(::CoverKey) ?: larger ?: imageUrl
     Box(modifier.clip(shape)) {
         if (model == null) {
             symbol()
@@ -93,7 +97,19 @@ fun Cover(
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 loading = { symbol() },
-                error = { symbol() },
+                error = {
+                    if (larger != null) {
+                        SubcomposeAsyncImage(
+                            model = imageUrl,
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            error = { symbol() },
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    } else {
+                        symbol()
+                    }
+                },
                 modifier = Modifier.fillMaxSize()
             )
         }

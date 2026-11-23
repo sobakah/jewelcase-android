@@ -123,7 +123,8 @@ fun FullPlayer(
                         song.coverKey,
                         RoundedCornerShape(28.dp),
                         Modifier.widthIn(max = 400.dp).fillMaxWidth().aspectRatio(1f),
-                        imageUrl = song.imageUrl
+                        imageUrl = song.imageUrl,
+                        large = true
                     )
                     Spacer(Modifier.weight(1f))
                     TitleAndArtist(song)

@@ -6,6 +6,7 @@ import androidx.core.os.bundleOf
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import io.github.sobakah.jewelcase.mobile.library.db.TrackEntity
+import io.github.sobakah.jewelcase.mobile.spotify.SpotifyImages
 
 /** What the queue keeps of a song in [MediaMetadata.extras]. */
 object Extras {
@@ -72,7 +73,7 @@ fun streamMediaItem(
         .setIsBrowsable(false)
         .setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC)
         .setExtras(extras)
-        .apply { imageUrl?.let { setArtworkUri(it.toUri()) } }
+        .apply { (SpotifyImages.large(imageUrl) ?: imageUrl)?.let { setArtworkUri(it.toUri()) } }
         .build()
     return MediaItem.Builder().setMediaId(MediaIds.stream(uri, origin)).setMediaMetadata(metadata).build()
 }

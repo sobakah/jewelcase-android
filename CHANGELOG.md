@@ -31,6 +31,8 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
   files where you have the songs; artist pages show their albums, EPs and singles. Settings →
   Spotify offers **Connect Again** once to allow this.
 - **The player takes its colours from the cover**, changing smoothly from song to song.
+- Spotify songs' covers in the full player and on the lock screen come in Spotify's largest
+  size (640 px instead of 300 px).
 - The seek bar waves while a song plays; a floating toolbar holds Lyrics, the queue and
   **Output** (Android's switcher for headphones, speakers and casting).
 - Settings → About → **Licences**.
