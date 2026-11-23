@@ -24,13 +24,13 @@ class NavigationTest {
         compose.onNode(hasText(label) and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab))
 
     @Test
-    fun startsOnPlaylistsAndSwitchesDestinations() {
-        compose.onNodeWithTag("screen_Playlists").assertIsDisplayed()
-        tab("Playlists").assertIsSelected()
-
-        tab("Library").performClick()
+    fun startsOnTheLibraryAndSwitchesDestinations() {
         compose.onNodeWithTag("screen_Library").assertIsDisplayed()
         tab("Library").assertIsSelected()
+
+        tab("Playlists").performClick()
+        compose.onNodeWithTag("screen_Playlists").assertIsDisplayed()
+        tab("Playlists").assertIsSelected()
 
         tab("Search").performClick()
         compose.onNodeWithTag("screen_Search").assertIsDisplayed()

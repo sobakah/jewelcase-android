@@ -686,11 +686,14 @@ A **navigation bar** (the short, flexible kind) with three destinations:
 
 | Destination | What it shows |
 |---|---|
-| **Playlists** (start) | Liked Songs first, then the Spotify playlists in Spotify's order. Each shows its cover and "38 of 50 from your library" |
-| **Library** | Albums (cover grid, the default) / Artists, switched with a connected button group at the bottom, above the mini player *(decided, the owner, 2026-11-22: within the thumb's reach; no Songs view, single songs are found through Search and the playlists)* |
+| **Library** (start) | Albums (cover grid, the default) / Artists, switched with a connected button group at the bottom, above the mini player *(decided, the owner, 2026-11-22: within the thumb's reach; no Songs view, single songs are found through Search and the playlists)* |
+| **Playlists** | Liked Songs first, then the Spotify playlists in Spotify's order. Each shows its cover and "38 of 50 from your library" |
 | **Search** | One field (`SearchBar` expanding full screen): library songs, albums and artists first, then Spotify songs (10 results; Spotify's limit), each marked by where it plays from |
 
 Settings is reached from the account avatar in the top app bar.
+
+*(2026-11-23, the owner's choice:)* the app starts on the Library, the bar's first item, then
+Playlists and Search.
 
 *As built (phase 2):* the Playlists tab and the Library share one page navigation (`ui/PageNav`,
 the same slide and predictive back; each tab its own back stack), so *Show Album* from a

@@ -332,7 +332,6 @@ release.
   items above:
   - LRCLIB's romanization (the second line) can come out Spanish-like (one song seen, named
     in `CLAUDE.local.md`): check how `rust/src/romanization.rs` picks among the other versions.
-  - The app starts on the Library tab, not Playlists.
   - Albums get a list view to toggle, as Artists has; Albums and Artists each get their own
     search over that tab only.
   - Player: the artist and the album name open their pages; the Spotify badge opens the song
