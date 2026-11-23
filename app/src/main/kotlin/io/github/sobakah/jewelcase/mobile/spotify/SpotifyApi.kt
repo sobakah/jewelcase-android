@@ -192,6 +192,13 @@ class SpotifyApi(
         return send("PUT", "$apiBase/v1/playlists/${encode(id)}/items", body).optString("snapshot_id")
     }
 
+    /** A new private playlist of the account's (Jewelcase's *Create on Spotify*): its id and snapshot. */
+    fun createPlaylist(name: String): Pair<String, String> {
+        val body = JSONObject().put("name", name).put("description", "Made with Jewelcase").put("public", false)
+        val json = send("POST", "$apiBase/v1/me/playlists", body)
+        return json.getString("id") to json.optString("snapshot_id")
+    }
+
     fun renamePlaylist(id: String, name: String) {
         send("PUT", "$apiBase/v1/playlists/${encode(id)}", JSONObject().put("name", name))
     }

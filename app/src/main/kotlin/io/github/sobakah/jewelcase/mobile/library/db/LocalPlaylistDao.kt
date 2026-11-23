@@ -143,6 +143,27 @@ interface LocalPlaylistDao {
     @Query("UPDATE local_playlist SET syncId = :syncId WHERE id = :id")
     suspend fun setSyncId(id: Long, syncId: String)
 
+    // Linked with a Spotify playlist (DESIGN.md §5.5) ------------------------------------------
+
+    @Query("SELECT * FROM local_playlist WHERE spotifyId IS NOT NULL")
+    suspend fun linked(): List<LocalPlaylistEntity>
+
+    @Query("SELECT spotifyId FROM local_playlist WHERE spotifyId IS NOT NULL")
+    fun linkedIds(): Flow<List<String>>
+
+    @Query("UPDATE local_playlist SET spotifyId = :spotifyId, spotifySnapshot = :snapshot WHERE id = :id")
+    suspend fun setLink(id: Long, spotifyId: String?, snapshot: String?)
+
+    @Query("UPDATE local_playlist_item SET spotifyUri = :uri WHERE id = :itemId")
+    suspend fun setItemUri(itemId: Long, uri: String)
+
+    /** Its songs as given, in order, the playlist's time left (a change from Spotify). */
+    @Transaction
+    suspend fun replaceSongs(id: Long, items: List<LocalPlaylistItemEntity>) {
+        clearItems(id)
+        insertItems(items.mapIndexed { i, item -> item.copy(id = 0, playlistId = id, position = i) })
+    }
+
     /** A playlist as another device has it: its name, time and songs replace this one's. */
     @Transaction
     suspend fun replace(playlist: LocalPlaylistEntity, items: List<LocalPlaylistItemEntity>): Long {

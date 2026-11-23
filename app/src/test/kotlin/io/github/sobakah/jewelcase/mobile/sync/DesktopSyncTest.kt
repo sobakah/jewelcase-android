@@ -211,6 +211,21 @@ class DesktopSyncTest {
     }
 
     @Test
+    fun aPlaylistsLinkToSpotifyGoesBothWaysAndItsOwnCoverStays() = runBlocking {
+        store.playlists[1] = LocalPlaylistEntity(1, "Mine", 1, 10, syncId = "p1", cover = "1-5.jpg", spotifyId = "sp1")
+        store.playlists[2] = LocalPlaylistEntity(2, "Theirs", 1, 10, syncId = "p2", cover = "2-5.jpg")
+        desktop(
+            desktopFile(playlists = listOf(SyncFile.Playlist("p2", "Theirs Now", 1, 40, false, emptyList(), "sp2")))
+        )
+        phone.sync(folder)
+        // Taken from the desktop: linked, its cover still here.
+        assertEquals("sp2" to "2-5.jpg", store.playlists.getValue(2).let { it.spotifyId to it.cover })
+        // Written: the link of each.
+        val mine = SyncJson.decode(folder.files.getValue(SyncFile.fileName("phone")))!!
+        assertEquals(mapOf("p1" to "sp1", "p2" to "sp2"), mine.playlists.associate { it.id to it.spotify })
+    }
+
+    @Test
     fun aPlaylistListedAliveAndDeletedKeepsTheNewerOne() = runBlocking {
         store.playlists[1] = LocalPlaylistEntity(1, "Old", created = 1, modified = 10, syncId = "p1")
         desktop(

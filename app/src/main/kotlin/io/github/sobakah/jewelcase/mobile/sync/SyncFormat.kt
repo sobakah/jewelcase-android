@@ -76,7 +76,9 @@ data class SyncFile(
         val created: Long,
         val modified: Long,
         val deleted: Boolean,
-        val songs: List<PlaylistSong>
+        val songs: List<PlaylistSong>,
+        /** The Spotify playlist it is linked with (published), if any. */
+        val spotify: String? = null
     )
 
     companion object {
@@ -235,6 +237,7 @@ object SyncJson {
         put("created", p.created)
         put("modified", p.modified)
         put("deleted", p.deleted)
+        putOpt("spotify", p.spotify)
         put(
             "songs",
             JSONArray(
@@ -275,7 +278,8 @@ object SyncJson {
             json.optLong("created"),
             json.optLong("modified"),
             json.optBoolean("deleted"),
-            songs
+            songs,
+            json.text("spotify")
         )
     }
 

@@ -326,6 +326,19 @@ class MigrationTest {
         }
     }
 
+    @Test
+    fun version17To18LinksNoPlaylistYet() {
+        helper.createDatabase(DB18, 17).use { db ->
+            db.execSQL("INSERT INTO local_playlist (id, name, created, modified, syncId) VALUES (1, 'Mine', 1, 1, 'p')")
+        }
+        helper.runMigrationsAndValidate(DB18, 18, true).use { db ->
+            db.query("SELECT spotifyId, spotifySnapshot FROM local_playlist").use {
+                it.moveToFirst()
+                assertTrue(it.isNull(0) && it.isNull(1))
+            }
+        }
+    }
+
     private companion object {
         const val DB = "migration-test"
         const val DB3 = "migration-test-3"
@@ -343,5 +356,6 @@ class MigrationTest {
         const val DB15 = "migration-test-15"
         const val DB16 = "migration-test-16"
         const val DB17 = "migration-test-17"
+        const val DB18 = "migration-test-18"
     }
 }

@@ -220,12 +220,18 @@ class DesktopSync(
                 store.markDeleted(remote.id, remote.modified)
                 continue
             }
+            // Its own cover stays (covers aren't synced); a link to Spotify comes along, but a
+            // file without one (an older Jewelcase) doesn't take this one's away.
+            val spotify = remote.spotify ?: local?.spotifyId
             val entity = LocalPlaylistEntity(
                 id = local?.id ?: 0,
                 name = remote.name,
                 created = local?.created ?: remote.created,
                 modified = remote.modified,
-                syncId = remote.id
+                syncId = remote.id,
+                cover = local?.cover,
+                spotifyId = spotify,
+                spotifySnapshot = local?.spotifySnapshot?.takeIf { spotify == local.spotifyId }
             )
             store.replacePlaylist(entity, remote.songs.map { item(it, remote.modified) })
         }
@@ -338,7 +344,8 @@ class DesktopSync(
                         i.durationMs,
                         i.imageUrl
                     )
-                }
+                },
+                spotify = p.spotifyId
             )
         } +
             store.deletedPlaylists().filter { d -> alive.none { it.syncId == d.syncId } }.map {

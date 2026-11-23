@@ -450,6 +450,10 @@
     <string name="local_playlist_create">Create</string>
     <string name="local_playlist_add_title">Add to Playlist</string>
     <string name="local_playlist_added">Added to %1$s</string>
+    <plurals name="local_playlist_publish_found">
+        <item quantity="one">%1$d of %2$d song was found on Spotify.</item>
+        <item quantity="other">%1$d of %2$d songs were found on Spotify.</item>
+    </plurals>
     <plurals name="spotify_add_missing">
         <item quantity="one">%1$d song isn\'t on Spotify; it wasn\'t added</item>
         <item quantity="other">%1$d songs aren\'t on Spotify; they weren\'t added</item>
@@ -487,6 +491,15 @@
     <string name="spotify_add_likely_title">Probably the Same Song</string>
     <string name="spotify_add_likely_body">Spotify has these songs in a version that may not be yours. Tick those to add.</string>
     <string name="spotify_add_confirm">Add</string>
+    <string name="local_playlist_publish">Create on Spotify…</string>
+    <string name="local_playlist_publish_title">Create “%1$s” on Spotify?</string>
+    <string name="local_playlist_publish_rest">The others stay in this playlist, only on the phone.</string>
+    <string name="local_playlist_publish_confirm">Create</string>
+    <string name="local_playlist_published">Created “%1$s” on Spotify</string>
+    <string name="local_playlist_publish_failed">“%1$s” couldn\'t be created on Spotify</string>
+    <string name="local_playlist_also_on_spotify">Also on Spotify</string>
+    <string name="local_playlist_unlink">Stop Syncing With Spotify</string>
+    <string name="local_playlist_delete_linked_body">The playlist goes from this phone; its songs and files stay, and the playlist stays on Spotify.</string>
     <string name="local_playlist_import">Import Playlist…</string>
     <string name="local_playlist_import_failed">The playlist couldn\'t be imported</string>
     <string name="local_playlist_export">Export…</string>

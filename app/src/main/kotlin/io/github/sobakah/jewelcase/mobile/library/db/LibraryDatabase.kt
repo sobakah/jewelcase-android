@@ -44,7 +44,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         SpotifyOutboxEntity::class,
         SpotifyVersionEntity::class
     ],
-    version = 17,
+    version = 18,
     exportSchema = true,
     autoMigrations = [
         // 2: the play queue (new tables only).
@@ -80,7 +80,9 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         // and column only).
         AutoMigration(from = 15, to = 16),
         // 17: library songs' Spotify versions, for adding them to Spotify playlists (a new table).
-        AutoMigration(from = 16, to = 17)
+        AutoMigration(from = 16, to = 17),
+        // 18: a local playlist linked with a Spotify playlist (new columns only).
+        AutoMigration(from = 17, to = 18)
     ]
 )
 @TypeConverters(Converters::class)

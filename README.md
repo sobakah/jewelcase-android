@@ -58,6 +58,12 @@ Spotify a few seconds later; without a connection they wait, and if the playlist
 elsewhere meanwhile (on the desktop), Spotify's version wins. After an update, Settings asks to
 *Connect Again* once, for Spotify's permission to change playlists.
 
+*Create on Spotify…* in a playlist's menu makes a Spotify playlist of it: your files are looked
+up on Spotify first, and the dialog says how many were found (a version that may not be yours
+can be ticked). The playlist stays linked ("Also on Spotify"): what you change here goes to
+Spotify, and what changes there comes back; songs Spotify doesn't have stay in it only on the
+phone. *Stop Syncing With Spotify* unlinks it; deleting it here leaves the Spotify playlist.
+
 To sync with the desktop Jewelcase, choose a folder in Settings → *Sync With the Desktop*.
 Each side writes its own sync file there and reads the other's: your choices of which file
 plays a Spotify song, MusicBrainz's ISRCs, LRCLIB's lyrics, the listening statistics and your

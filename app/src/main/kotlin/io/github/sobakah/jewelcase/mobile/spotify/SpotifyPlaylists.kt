@@ -151,8 +151,12 @@ class SpotifyPlaylists(
                 _state.value = State.Failed(Problem.Other(e.message ?: "unexpected answer"))
             }
             lookUpAndMatch()
+            afterSync()
         }
     }
+
+    /** Told after each sync (linked playlists take Spotify's newer versions in). */
+    var afterSync: suspend () -> Unit = {}
 
     /** Songs added to a playlist here get their library copies (no request to Spotify). */
     fun matchAgain() {

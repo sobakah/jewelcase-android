@@ -17,6 +17,9 @@ class LocalPlaylists(
     private val library: LibraryDao,
     private val clock: () -> Long = System::currentTimeMillis
 ) {
+    /** Told after an edit made here (a linked playlist's Spotify playlist follows, DESIGN.md §5.5). */
+    var afterEdit: suspend (Long) -> Unit = {}
+
     suspend fun create(name: String, songs: List<QueueSong> = emptyList()): Long {
         val now = clock()
         val id = dao.insert(
@@ -55,15 +58,22 @@ class LocalPlaylists(
             }
         }
         dao.append(id, items, now)
+        afterEdit(id)
     }
 
-    suspend fun rename(id: Long, name: String) = dao.rename(id, name.trim(), clock())
+    suspend fun rename(id: Long, name: String) {
+        dao.rename(id, name.trim(), clock())
+        afterEdit(id)
+    }
 
     /** Gone here, and remembered as deleted so the desktop deletes it too (docs/SYNC.md). */
     suspend fun delete(id: Long) = dao.deleteRemembering(id, clock())
 
     /** The songs in this order (item ids); songs left out are removed. */
-    suspend fun reorder(id: Long, itemIds: List<Long>) = dao.reorder(id, itemIds, clock())
+    suspend fun reorder(id: Long, itemIds: List<Long>) {
+        dao.reorder(id, itemIds, clock())
+        afterEdit(id)
+    }
 
     /**
      * A playlist file's songs as a new playlist (Jewelcase's import): each a library file by its

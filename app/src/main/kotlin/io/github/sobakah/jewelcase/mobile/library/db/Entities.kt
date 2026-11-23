@@ -203,7 +203,14 @@ data class LocalPlaylistEntity(
     /** The same playlist on every device (a UUID; the desktop sync, version 14); empty: not given yet. */
     @ColumnInfo(defaultValue = "") val syncId: String = "",
     /** A picture chosen for it, a file in the app's `playlist-covers` (version 15); null: the mosaic. */
-    val cover: String? = null
+    val cover: String? = null,
+    /**
+     * The Spotify playlist it is linked with (*Create on Spotify…*, DESIGN.md §5.5; version 18):
+     * its songs with a Spotify URI are that playlist's, in order; the others are only here.
+     */
+    val spotifyId: String? = null,
+    /** The Spotify playlist's snapshot this one last followed (a newer one is taken in). */
+    val spotifySnapshot: String? = null
 )
 
 /** A local playlist deleted, when: the desktop sync deletes it there too (version 14). */

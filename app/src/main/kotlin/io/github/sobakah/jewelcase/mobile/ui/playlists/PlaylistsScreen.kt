@@ -79,12 +79,15 @@ class PlaylistsViewModel(application: Application) : AndroidViewModel(applicatio
     /** Liked Songs and the account's own (and collaborative) playlists, in the chosen order. */
     val rows: StateFlow<List<PlaylistRow>> = combine(
         container.spotifyDao.playlistRows(),
-        container.settings.playlistsSort
+        container.settings.playlistsSort,
+        container.localPlaylists.dao.linkedIds()
     ) {
             rows,
-            sort
+            sort,
+            linked
         ->
-        rows.filter { it.playlist.owned }.sortedFor(sort)
+        // A playlist linked with a local one shows as that one (DESIGN.md §5.5).
+        rows.filter { it.playlist.owned && it.playlist.id !in linked }.sortedFor(sort)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     /** Others' playlists (Spotify shares only their names in Development Mode), folded at the end. */

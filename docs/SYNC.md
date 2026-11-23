@@ -126,7 +126,12 @@ the other device keeps its own until deleted there too.
 ```
 
 Each local playlist has a UUID made where it was created. Per playlist the **latest
-`modified` wins**, the whole playlist (name and songs, in order) replacing the reader's. A
+`modified` wins**, the whole playlist (name and songs, in order) replacing the reader's.
+`"spotify": "<playlist id>"` (optional) says it is linked with that Spotify playlist (published
+with *Create on Spotify*): its songs with a `uri` are that playlist's, the others only in the
+apps. A reader links its copy (and shows no separate copy of the Spotify playlist), keeps the
+songs' URIs, and leaves sending to Spotify to the device that made the change; a file without
+the field doesn't unlink a playlist. A
 deleted playlist stays as `"deleted": true` with the time of deletion, so the other side
 deletes it too instead of bringing it back. A song is a library song (`path` and what
 identifies it, above) or a Spotify song (`uri` with its details); both may be given. Spotify

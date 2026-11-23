@@ -40,6 +40,7 @@ import io.github.sobakah.jewelcase.mobile.playback.PlaybackStatus
 import io.github.sobakah.jewelcase.mobile.playback.PlayerConnection
 import io.github.sobakah.jewelcase.mobile.settings.Settings
 import io.github.sobakah.jewelcase.mobile.spotify.KeystoreTokenStore
+import io.github.sobakah.jewelcase.mobile.spotify.LinkedPlaylists
 import io.github.sobakah.jewelcase.mobile.spotify.RoomEditStore
 import io.github.sobakah.jewelcase.mobile.spotify.RoomSpotifyStore
 import io.github.sobakah.jewelcase.mobile.spotify.RoomVersionStore
@@ -210,6 +211,16 @@ class AppContainer(private val application: Application) {
     /** A library song's Spotify version, for adding it to a Spotify playlist (DESIGN.md §5.5). */
     val spotifyVersions = SpotifyVersions(spotifyApi, matcher, RoomVersionStore(spotifyDao))
 
+    /** Local playlists linked with Spotify playlists (*Create on Spotify…*, DESIGN.md §5.5). */
+    val linkedPlaylists = LinkedPlaylists(
+        db.localPlaylistDao(),
+        spotifyDao,
+        spotifyApi,
+        spotifyEdits,
+        spotifyVersions,
+        user = { settings.spotifyUser.first() }
+    )
+
     private companion object {
         const val DEVICE_CHECK_DELAY_MS = 2_000L
     }
@@ -220,6 +231,12 @@ class AppContainer(private val application: Application) {
 
     val spotifyRemote = SpotifyRemote(application) { clientId }
     val spotifySearch = SpotifySearch(spotifyApi, matcher)
+
+    init {
+        localPlaylists.afterEdit = linkedPlaylists::localChanged
+        spotifyEdits.afterSend = linkedPlaylists::refresh
+        playlists.afterSync = linkedPlaylists::refresh
+    }
 
     init {
         player.onPlayOnThisPhone = ::playOnThisPhone

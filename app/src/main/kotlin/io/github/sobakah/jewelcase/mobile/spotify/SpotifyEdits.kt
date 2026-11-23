@@ -150,6 +150,9 @@ class SpotifyEdits(
     private val _messages = MutableSharedFlow<Message>(extraBufferCapacity = 8)
     val messages: SharedFlow<Message> = _messages.asSharedFlow()
     private val held = mutableSetOf<String>()
+
+    /** Told after the changes went out (linked playlists take Spotify's version in). */
+    var afterSend: suspend () -> Unit = {}
     private var timer: Job? = null
     private var retry: Job? = null
 
@@ -183,6 +186,51 @@ class SpotifyEdits(
 
     suspend fun rename(id: String, name: String): Edit = edit(id, rename = name) { Op.Rename(name) }
 
+    /**
+     * Playlist [id] as [target] says, in order (a linked local playlist's songs on Spotify,
+     * DESIGN.md §5.5): the stored playlist is changed to it at once, step by step, and each step
+     * waits in the outbox as a removal, an addition or a move.
+     */
+    suspend fun follow(id: String, target: List<PlaylistItemEntity>): Edit = editAll(id) { slots ->
+        val ops = mutableListOf<Op>()
+        val wanted = target.map { it.uri }
+        // Copies Spotify has more of than wanted: the last ones go.
+        val need = wanted.groupingBy { it }.eachCount().toMutableMap()
+        val keep = slots.map { item ->
+            item != null &&
+                (need[item.uri] ?: 0).let { n -> (n > 0).also { if (it) need[item.uri] = n - 1 } }
+        }
+        for (i in slots.indices.reversed()) {
+            val gone = slots[i] ?: continue
+            if (keep[i]) continue
+            slots.removeAt(i)
+            ops +=
+                Op.Remove(
+                    listOf(gone.uri),
+                    slots.withIndex().filter { it.value?.uri == gone.uri }.map {
+                        gone.uri to
+                            it.index
+                    }
+                )
+        }
+        // Then from the start: each wanted song in its place, moved up from later or added.
+        for ((t, item) in target.withIndex()) {
+            val songs = slots.withIndex().filter { it.value != null }.map { it.index }
+            if (t < songs.size && slots[songs[t]]?.uri == item.uri) continue
+            val at = if (t < songs.size) songs[t] else slots.size
+            val after = slots.subList(0, at).lastOrNull { it != null }?.uri
+            val later = songs.drop(t + 1).firstOrNull { slots[it]?.uri == item.uri }
+            if (later != null) {
+                slots.add(at, slots.removeAt(later))
+                ops += Op.Move(later, at, 1, item.uri, after)
+            } else {
+                slots.add(at, item.copy(playlistId = id, addedAt = clock() / 1000))
+                ops += Op.Add(listOf(item.uri), at, after)
+            }
+        }
+        ops
+    }
+
     /** *Change Order on Spotify*: moves wait until it's done ([on] false), then go together. */
     fun hold(id: String, on: Boolean) {
         synchronized(held) { if (on) held += id else held -= id }
@@ -193,16 +241,23 @@ class SpotifyEdits(
         id: String,
         rename: String? = null,
         change: (MutableList<PlaylistItemEntity?>) -> Op?
+    ): Edit = editAll(id, rename) { slots -> listOfNotNull(change(slots)) }
+
+    private suspend fun editAll(
+        id: String,
+        rename: String? = null,
+        change: (MutableList<PlaylistItemEntity?>) -> List<Op>
     ): Edit = editing.withLock {
         if (_sending.value == id) return Edit.Busy
         val playlist = store.playlist(id) ?: return Edit.NotFound
         val slots = slotsOf(store.items(id))
-        val op = change(slots) ?: return Edit.Done
+        val ops = change(slots)
+        if (ops.isEmpty()) return Edit.Done
         store.replaceItems(
             playlist.copy(name = rename ?: playlist.name, total = slots.count { it != null }),
             slots.mapIndexedNotNull { i, item -> item?.copy(position = i) }
         )
-        store.queue(SpotifyOutboxEntity(playlistId = id, op = op.json(), created = clock()))
+        ops.forEach { store.queue(SpotifyOutboxEntity(playlistId = id, op = it.json(), created = clock())) }
         schedule()
         Edit.Done
     }
@@ -221,11 +276,14 @@ class SpotifyEdits(
     }
 
     /** Sends every playlist's waiting changes (but those held), one playlist at a time. */
-    suspend fun flush() = sendingLock.withLock {
-        for (id in store.pending()) {
-            if (synchronized(held) { id in held }) continue
-            if (!sendChanges(id)) return@withLock
+    suspend fun flush() {
+        sendingLock.withLock {
+            for (id in store.pending()) {
+                if (synchronized(held) { id in held }) continue
+                if (!sendChanges(id)) break
+            }
         }
+        afterSend()
     }
 
     /** False: stop for now (offline, a wait, logged out); the outbox stays. */

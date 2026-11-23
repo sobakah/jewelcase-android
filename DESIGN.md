@@ -479,7 +479,24 @@ shared drag handles, a banner with *Done*), *Rename on Spotify…* (the owner's)
 changes waiting; *Add to Playlist…* lists one's own Spotify playlists ("From Spotify"), finds
 library songs first ("Finding the songs on Spotify…"), asks about likely ones (*Probably the
 Same Song*, unticked) and says how many aren't on Spotify; the sender's messages are toasts.
-Android's `HttpURLConnection` sends a DELETE's body (an emulator test keeps it so). Tried on the
+Android's `HttpURLConnection` sends a DELETE's body (an emulator test keeps it so).
+
+*As built (stage 2, 2026-11-23):* `local_playlist.spotifyId` and `spotifySnapshot` (Room version
+18). `LinkedPlaylists`: *Create on Spotify…* plans (each song's URI, else `SpotifyVersions`),
+asks ("4 of 7 songs were found on Spotify", likely ones to tick), creates the playlist (`POST
+/me/playlists`, private, "Made with Jewelcase"), adds the songs in one request, stores the
+mirror and the link. The Spotify playlist stays in `spotify_playlist`/`playlist_item` (stage 1's
+mirror), hidden from the Spotify lists; the local playlist is the one shown. An edit here
+(`LocalPlaylists.afterEdit`) makes the mirror follow (`SpotifyEdits.follow`: removals, then from
+the start moves or additions, each an outbox op), library songs added since looked up first
+(sure ones only; the rest only on the phone), a rename going along. After a playlists sync or a
+send, a linked playlist whose mirror has a snapshot it hasn't followed yet takes Spotify's
+version in (`LinkedPlaylists.merged`: Spotify's order, the phone's own rows kept by URI and copy,
+songs only on the phone after the song they followed). The sync file's `spotify` field carries
+the link both ways (docs/SYNC.md; a file without it doesn't unlink). Tried on the emulator
+against a stand-in: a playlist of 7 created with its 4 songs found, a removal here reaching
+Spotify, a song added on Spotify taken in with the phone's own songs in place, the playlist
+shown once. Tried on the
 emulator against a stand-in: rename, remove, a held move, adding an album (three songs known
 from their matches, one found by one search; sent as one addition).
 ## 6. Playback

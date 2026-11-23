@@ -24,9 +24,11 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
@@ -93,7 +95,10 @@ import io.github.sobakah.jewelcase.mobile.library.db.PlaylistItemEntity
 import io.github.sobakah.jewelcase.mobile.library.db.SpotifyPlaylistEntity
 import io.github.sobakah.jewelcase.mobile.matching.Source
 import io.github.sobakah.jewelcase.mobile.playback.QueueSong
+import io.github.sobakah.jewelcase.mobile.spotify.LinkedPlaylists
+import io.github.sobakah.jewelcase.mobile.spotify.SpotifyAccount
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifyEdits
+import io.github.sobakah.jewelcase.mobile.spotify.SpotifyUris
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifyVersions
 import io.github.sobakah.jewelcase.mobile.ui.PageKey
 import io.github.sobakah.jewelcase.mobile.ui.SongMenu
@@ -107,6 +112,7 @@ import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -311,8 +317,10 @@ fun AddToPlaylistSheet(songs: List<QueueSong>, onDismiss: () -> Unit) {
     // One's own Spotify playlists (DESIGN.md §5.5): library songs are found on Spotify first.
     val container = (context.applicationContext as JewelcaseApplication).container
     val spotifyRows by container.spotifyDao.playlistRows().collectAsStateWithLifecycle(emptyList())
+    val linkedIds by container.localPlaylists.dao.linkedIds().collectAsStateWithLifecycle(emptyList())
+    // A playlist linked with a local one is that one, above.
     val editable = spotifyRows.map { it.playlist }
-        .filter { it.owned && !it.itemsHidden && it.id != SpotifyPlaylistEntity.LIKED_SONGS }
+        .filter { it.owned && !it.itemsHidden && it.id != SpotifyPlaylistEntity.LIKED_SONGS && it.id !in linkedIds }
     var finding by remember { mutableStateOf(false) }
     var confirming by remember { mutableStateOf<Pair<SpotifyPlaylistEntity, SpotifyVersions.Prepared>?>(null) }
     val resources = LocalResources.current
@@ -605,6 +613,50 @@ class LocalPlaylistViewModel(application: Application, private val id: Long) : A
         }
     }
 
+    // Linked with a Spotify playlist (DESIGN.md §5.5) ----------------------------------------
+
+    private val container = (application as JewelcaseApplication).container
+    val connected: StateFlow<Boolean> = container.spotifyAccount.state.map { it is SpotifyAccount.State.Connected }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    /** Changes to its Spotify playlist waiting, and whether they go out now. */
+    val spotifyWaiting: StateFlow<Int> = combine(playlist, container.spotifyDao.waiting()) { p, all ->
+        all.firstOrNull { it.playlistId == p?.spotifyId }?.waiting ?: 0
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, 0)
+    val spotifySending: StateFlow<Boolean> = combine(playlist, container.spotifyEdits.sending) { p, id ->
+        id != null && id == p?.spotifyId
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    /** *Create on Spotify…*: what would go there; null (and [failed]) when Spotify can't be reached. */
+    fun planPublishing(done: (LinkedPlaylists.Plan) -> Unit, failed: () -> Unit) {
+        viewModelScope.launch {
+            try {
+                done(container.linkedPlaylists.plan(id))
+            } catch (e: IOException) {
+                Log.w("JcPlaylists", "not planned: $e")
+                failed()
+            }
+        }
+    }
+
+    fun publish(plan: LinkedPlaylists.Plan, chosen: Set<Long>, done: (Boolean) -> Unit) {
+        viewModelScope.launch {
+            val ok = try {
+                container.linkedPlaylists.publish(id, plan, chosen)
+                container.playlists.matchAgain()
+                true
+            } catch (e: IOException) {
+                Log.w("JcPlaylists", "not created on Spotify: $e")
+                false
+            }
+            done(ok)
+        }
+    }
+
+    fun unlink() {
+        viewModelScope.launch { container.linkedPlaylists.unlink(id) }
+    }
+
     fun automaticCover() {
         viewModelScope.launch {
             playlists.setCover(id, null)
@@ -637,6 +689,12 @@ fun LocalPlaylistScreen(playlistId: Long, back: () -> Unit) {
     val origin = "local-playlist:$playlistId"
     val context = LocalContext.current
     val notUsable = stringResource(R.string.local_playlist_cover_failed)
+    val connected by viewModel.connected.collectAsStateWithLifecycle()
+    val spotifyWaiting by viewModel.spotifyWaiting.collectAsStateWithLifecycle()
+    val spotifySending by viewModel.spotifySending.collectAsStateWithLifecycle()
+    var planning by remember { mutableStateOf(false) }
+    var publishing by remember { mutableStateOf<LinkedPlaylists.Plan?>(null) }
+    val resources = LocalResources.current
     var exporting by rememberSaveable { mutableStateOf(false) }
     val exported = stringResource(R.string.local_playlist_exported)
     val notExported = stringResource(R.string.local_playlist_export_failed)
@@ -669,6 +727,45 @@ fun LocalPlaylistScreen(playlistId: Long, back: () -> Unit) {
                         Icon(painterResource(R.drawable.ic_more_vert), stringResource(R.string.more_options))
                     }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        val spotifyId = playlist?.spotifyId
+                        if (spotifyId == null && connected) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.local_playlist_publish)) },
+                                enabled = !planning,
+                                onClick = {
+                                    menu = false
+                                    planning = true
+                                    Toast.makeText(
+                                        context,
+                                        resources.getString(R.string.spotify_add_finding),
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                    viewModel.planPublishing({
+                                        planning = false
+                                        publishing = it
+                                    }) {
+                                        planning = false
+                                        Toast.makeText(
+                                            context,
+                                            resources.getString(R.string.spotify_add_offline),
+                                            Toast.LENGTH_LONG
+                                        ).show()
+                                    }
+                                }
+                            )
+                        }
+                        if (spotifyId != null) {
+                            DropdownMenuItem(text = { Text(stringResource(R.string.menu_open_in_spotify)) }, onClick = {
+                                menu = false
+                                SpotifyUris.open(context, "spotify:playlist:$spotifyId")
+                            })
+                            DropdownMenuItem(text = {
+                                Text(stringResource(R.string.local_playlist_unlink))
+                            }, onClick = {
+                                menu = false
+                                viewModel.unlink()
+                            })
+                        }
                         DropdownMenuItem(text = { Text(stringResource(R.string.local_playlist_rename)) }, onClick = {
                             menu = false
                             renaming = true
@@ -738,6 +835,23 @@ fun LocalPlaylistScreen(playlistId: Long, back: () -> Unit) {
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                    if (shown.spotifyId != null) {
+                        Text(
+                            when {
+                                spotifySending -> stringResource(R.string.playlist_changes_sending)
+
+                                spotifyWaiting > 0 -> pluralStringResource(
+                                    R.plurals.playlist_changes_waiting,
+                                    spotifyWaiting,
+                                    spotifyWaiting
+                                )
+
+                                else -> stringResource(R.string.local_playlist_also_on_spotify)
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 12.dp)) {
                         Button(onClick = {
                             player.playSongs(playable, origin = origin)
@@ -827,11 +941,82 @@ fun LocalPlaylistScreen(playlistId: Long, back: () -> Unit) {
             dismissButton = { TextButton(onClick = { exporting = false }) { Text(stringResource(R.string.cancel)) } }
         )
     }
+    publishing?.let { plan ->
+        val chosen = remember(plan) { mutableStateListOf<Long>() }
+        val name = playlist?.name.orEmpty()
+        AlertDialog(
+            onDismissRequest = { publishing = null },
+            title = { Text(stringResource(R.string.local_playlist_publish_title, name)) },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    Text(
+                        pluralStringResource(
+                            R.plurals.local_playlist_publish_found,
+                            plan.total,
+                            plan.sure.size,
+                            plan.total
+                        )
+                    )
+                    if (plan.likely.isNotEmpty()) {
+                        Text(
+                            stringResource(R.string.spotify_add_likely_title),
+                            style = MaterialTheme.typography.titleSmall,
+                            modifier = Modifier.padding(top = 12.dp)
+                        )
+                        plan.likely.forEach { found ->
+                            ListItem(
+                                leadingContent = { Checkbox(checked = found.itemId in chosen, onCheckedChange = null) },
+                                supportingContent = { Text(found.item.artists.joinToString(", "), maxLines = 1) },
+                                modifier = Modifier.toggleable(found.itemId in chosen, role = Role.Checkbox) { on ->
+                                    if (on) chosen += found.itemId else chosen -= found.itemId
+                                }
+                            ) { Text(found.item.title, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                        }
+                    }
+                    if (plan.missing + plan.likely.size > 0) {
+                        Text(
+                            stringResource(R.string.local_playlist_publish_rest),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 12.dp)
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    publishing = null
+                    viewModel.publish(plan, chosen.toSet()) { ok ->
+                        Toast.makeText(
+                            context,
+                            resources.getString(
+                                if (ok) R.string.local_playlist_published else R.string.local_playlist_publish_failed,
+                                name
+                            ),
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+                }) { Text(stringResource(R.string.local_playlist_publish_confirm)) }
+            },
+            dismissButton = { TextButton(onClick = { publishing = null }) { Text(stringResource(R.string.cancel)) } }
+        )
+    }
     if (deleting) {
         AlertDialog(
             onDismissRequest = { deleting = false },
             title = { Text(stringResource(R.string.local_playlist_delete_title, playlist?.name.orEmpty())) },
-            text = { Text(stringResource(R.string.local_playlist_delete_body)) },
+            text = {
+                Text(
+                    stringResource(
+                        if (playlist?.spotifyId !=
+                            null
+                        ) {
+                            R.string.local_playlist_delete_linked_body
+                        } else {
+                            R.string.local_playlist_delete_body
+                        }
+                    )
+                )
+            },
             confirmButton = {
                 TextButton(onClick = {
                     deleting = false

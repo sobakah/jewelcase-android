@@ -99,6 +99,19 @@ class SpotifyEditsTest {
     }
 
     @Test
+    fun followingALinkedPlaylistTakesRemovalsMovesAndAdditions() = runBlocking {
+        playlist("a", "b", "c", "a")
+        edits.follow("p", listOf(song("c"), song("a"), song("x")))
+        assertEquals(listOf("c", "a", "x"), mine())
+        edits.flush()
+        assertEquals(listOf("c", "a", "x"), theirs())
+        assertTrue(store.outbox.isEmpty())
+        // Already as wanted: nothing to do.
+        edits.follow("p", listOf(song("c"), song("a"), song("x")))
+        assertTrue(store.outbox.isEmpty())
+    }
+
+    @Test
     fun removingASongKeepsItsOtherCopies() = runBlocking {
         playlist("a", "b", "a", "c")
         edits.remove("p", 2)
