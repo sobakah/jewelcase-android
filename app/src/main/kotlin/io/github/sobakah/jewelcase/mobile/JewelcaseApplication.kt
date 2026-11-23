@@ -35,12 +35,14 @@ import io.github.sobakah.jewelcase.mobile.playback.PlaybackStatus
 import io.github.sobakah.jewelcase.mobile.playback.PlayerConnection
 import io.github.sobakah.jewelcase.mobile.settings.Settings
 import io.github.sobakah.jewelcase.mobile.spotify.KeystoreTokenStore
+import io.github.sobakah.jewelcase.mobile.spotify.RoomEditStore
 import io.github.sobakah.jewelcase.mobile.spotify.RoomSpotifyStore
 import io.github.sobakah.jewelcase.mobile.spotify.ShelfMemory
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifyAccount
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifyApi
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifyAuth
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifyDevice
+import io.github.sobakah.jewelcase.mobile.spotify.SpotifyEdits
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifyPlaylists
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifyRemote
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifySearch
@@ -78,6 +80,8 @@ class JewelcaseApplication :
                     container.library.scanIfDue()
                     container.playlists.syncIfDue()
                     container.desktopSync.syncIfDue()
+                    // Changes to Spotify playlists left from before (offline, the app left).
+                    container.spotifyEdits.schedule()
                 }
 
                 // What changed while open goes to the desktop's side when the app is left.
@@ -169,6 +173,9 @@ class AppContainer(private val application: Application) {
         ),
         romanize = AndroidRomanizer()::romanize
     )
+
+    /** Changes to the account's own Spotify playlists (DESIGN.md §5.5). */
+    val spotifyEdits = SpotifyEdits(spotifyApi, RoomEditStore(spotifyDao), scope)
     val playlists = SpotifyPlaylists(
         scope,
         settings,

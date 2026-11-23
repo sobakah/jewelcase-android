@@ -297,6 +297,24 @@ class MigrationTest {
         }
     }
 
+    @Test
+    fun version15To16AddsTheOutboxAndKeepsPlaylists() {
+        helper.createDatabase(DB16, 15).use { db ->
+            db.execSQL(
+                "INSERT INTO spotify_playlist (id, name, ownerName, owned, collaborative, snapshotId, " +
+                    "readSnapshotId, total, imageUrl, itemsHidden, position) VALUES ('p', 'P', 'O', 1, 0, 's', 's', 0, NULL, 0, 0)"
+            )
+        }
+        helper.runMigrationsAndValidate(DB16, 16, true).use { db ->
+            db.query("SELECT name, ownerId FROM spotify_playlist").use {
+                it.moveToFirst()
+                assertEquals("P", it.getString(0))
+                assertTrue(it.isNull(1))
+            }
+            db.execSQL("INSERT INTO spotify_outbox (playlistId, op, created) VALUES ('p', '{}', 1)")
+        }
+    }
+
     private companion object {
         const val DB = "migration-test"
         const val DB3 = "migration-test-3"
@@ -312,5 +330,6 @@ class MigrationTest {
         const val DB13 = "migration-test-13"
         const val DB14 = "migration-test-14"
         const val DB15 = "migration-test-15"
+        const val DB16 = "migration-test-16"
     }
 }

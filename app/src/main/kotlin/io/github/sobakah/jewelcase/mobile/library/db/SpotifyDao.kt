@@ -311,4 +311,34 @@ interface SpotifyDao {
         insertIsrcs(isrcs)
         upsertRelease(release)
     }
+
+    // Changes to Spotify playlists (DESIGN.md §5.5) -----------------------------------------
+
+    @Query("SELECT * FROM spotify_outbox WHERE playlistId = :playlistId ORDER BY id")
+    suspend fun ops(playlistId: String): List<SpotifyOutboxEntity>
+
+    @Insert
+    suspend fun queueOp(op: SpotifyOutboxEntity): Long
+
+    @Query("UPDATE spotify_outbox SET op = :op WHERE id = :id")
+    suspend fun updateOp(id: Long, op: String)
+
+    @Query("DELETE FROM spotify_outbox WHERE id IN (:ids)")
+    suspend fun deleteOps(ids: List<Long>)
+
+    @Query("SELECT DISTINCT playlistId FROM spotify_outbox ORDER BY id")
+    suspend fun pendingPlaylists(): List<String>
+
+    /** How many changes wait per playlist (the page says so). */
+    @Query("SELECT playlistId, COUNT(*) AS waiting FROM spotify_outbox GROUP BY playlistId")
+    fun waiting(): Flow<List<WaitingChanges>>
+
+    @Query("SELECT * FROM playlist_item WHERE playlistId = :playlistId ORDER BY position")
+    suspend fun itemsNow(playlistId: String): List<PlaylistItemEntity>
+
+    @Query("SELECT * FROM spotify_playlist WHERE id = :id")
+    suspend fun playlistNow(id: String): SpotifyPlaylistEntity?
 }
+
+/** Changes waiting to be sent to one Spotify playlist. */
+data class WaitingChanges(val playlistId: String, val waiting: Int)

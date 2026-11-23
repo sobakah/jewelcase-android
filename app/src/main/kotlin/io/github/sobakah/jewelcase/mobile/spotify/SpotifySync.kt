@@ -16,6 +16,9 @@ interface SpotifyStore {
     suspend fun deletePlaylists(ids: List<String>)
 
     suspend fun replaceItems(playlist: SpotifyPlaylistEntity, items: List<PlaylistItemEntity>)
+
+    /** Playlists with changes waiting to be sent (SpotifyEdits): not read again meanwhile. */
+    suspend fun pendingChanges(): Set<String> = emptySet()
 }
 
 class RoomSpotifyStore(private val dao: SpotifyDao) : SpotifyStore {
@@ -27,6 +30,8 @@ class RoomSpotifyStore(private val dao: SpotifyDao) : SpotifyStore {
 
     override suspend fun replaceItems(playlist: SpotifyPlaylistEntity, items: List<PlaylistItemEntity>) =
         dao.replaceItems(playlist, items)
+
+    override suspend fun pendingChanges() = dao.pendingPlaylists().toSet()
 }
 
 /**
@@ -43,8 +48,12 @@ class SpotifySync(private val api: SpotifyApi, private val store: SpotifyStore) 
 
     suspend fun sync(userId: String?): Result = withContext(Dispatchers.IO) {
         val known = store.playlists().associateBy { it.id }
+        val pending = store.pendingChanges()
         val listed = api.playlists().distinctBy { it.id }.mapIndexed { position, p ->
             val before = known[p.id]
+            // Changes wait to be sent: the stored playlist (its name, songs and snapshot) stays,
+            // or reading it would undo them (Jewelcase's rule).
+            if (before != null && p.id in pending) return@mapIndexed before.copy(position = position)
             SpotifyPlaylistEntity(
                 id = p.id,
                 name = p.name,
@@ -56,7 +65,8 @@ class SpotifySync(private val api: SpotifyApi, private val store: SpotifyStore) 
                 total = p.total ?: before?.total ?: 0,
                 imageUrl = p.imageUrl,
                 itemsHidden = before?.itemsHidden ?: false,
-                position = position
+                position = position,
+                ownerId = p.ownerId
             )
         }
         val gone = known.keys - listed.map { it.id }.toSet() - LIKED_SONGS
@@ -120,21 +130,24 @@ class SpotifySync(private val api: SpotifyApi, private val store: SpotifyStore) 
         Result(listed.size, read, hidden = store.playlists().count { it.itemsHidden }, likedRead = likedRead)
     }
 
-    private fun List<PlaylistEntry>.toItems(playlistId: String) = mapNotNull { entry ->
-        val song = entry.song ?: return@mapNotNull null
-        PlaylistItemEntity(
-            playlistId = playlistId,
-            position = entry.position,
-            uri = song.uri,
-            title = song.title,
-            artists = song.artists,
-            album = song.album,
-            durationMs = song.durationMs,
-            isrc = song.isrc,
-            imageUrl = song.imageUrl,
-            addedAt = entry.addedAt,
-            isLocal = song.isLocal,
-            isPlayable = song.isPlayable
-        )
+    companion object {
+        /** Spotify's rows as stored: songs only (other kinds leave gaps in the positions). */
+        fun List<PlaylistEntry>.toItems(playlistId: String) = mapNotNull { entry ->
+            val song = entry.song ?: return@mapNotNull null
+            PlaylistItemEntity(
+                playlistId = playlistId,
+                position = entry.position,
+                uri = song.uri,
+                title = song.title,
+                artists = song.artists,
+                album = song.album,
+                durationMs = song.durationMs,
+                isrc = song.isrc,
+                imageUrl = song.imageUrl,
+                addedAt = entry.addedAt,
+                isLocal = song.isLocal,
+                isPlayable = song.isPlayable
+            )
+        }
     }
 }

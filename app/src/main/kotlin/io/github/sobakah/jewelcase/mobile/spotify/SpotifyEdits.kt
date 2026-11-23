@@ -1,0 +1,517 @@
+package io.github.sobakah.jewelcase.mobile.spotify
+
+import android.util.Log
+import io.github.sobakah.jewelcase.mobile.library.db.PlaylistItemEntity
+import io.github.sobakah.jewelcase.mobile.library.db.SpotifyDao
+import io.github.sobakah.jewelcase.mobile.library.db.SpotifyOutboxEntity
+import io.github.sobakah.jewelcase.mobile.library.db.SpotifyPlaylistEntity
+import io.github.sobakah.jewelcase.mobile.spotify.SpotifySync.Companion.toItems
+import java.io.IOException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+
+/** Where edits and their outbox are kept (Room in the app, a fake in the tests). */
+interface EditStore {
+    suspend fun playlist(id: String): SpotifyPlaylistEntity?
+    suspend fun items(playlistId: String): List<PlaylistItemEntity>
+    suspend fun replaceItems(playlist: SpotifyPlaylistEntity, items: List<PlaylistItemEntity>)
+    suspend fun ops(playlistId: String): List<SpotifyOutboxEntity>
+    suspend fun queue(op: SpotifyOutboxEntity): Long
+    suspend fun updateOp(id: Long, op: String)
+    suspend fun deleteOps(ids: List<Long>)
+    suspend fun pending(): List<String>
+}
+
+class RoomEditStore(private val dao: SpotifyDao) : EditStore {
+    override suspend fun playlist(id: String) = dao.playlistNow(id)
+    override suspend fun items(playlistId: String) = dao.itemsNow(playlistId)
+    override suspend fun replaceItems(playlist: SpotifyPlaylistEntity, items: List<PlaylistItemEntity>) =
+        dao.replaceItems(playlist, items)
+    override suspend fun ops(playlistId: String) = dao.ops(playlistId)
+    override suspend fun queue(op: SpotifyOutboxEntity) = dao.queueOp(op)
+    override suspend fun updateOp(id: Long, op: String) = dao.updateOp(id, op)
+    override suspend fun deleteOps(ids: List<Long>) = dao.deleteOps(ids)
+    override suspend fun pending() = dao.pendingPlaylists()
+}
+
+/**
+ * Changes to the account's own Spotify playlists (DESIGN.md §5.5; Jewelcase's
+ * `app/src/spotify/sync.rs`): each edit changes the stored playlist at once and waits in an
+ * outbox; 4 s after the last one the changes go out, one playlist at a time. With changes at a
+ * place, the playlist's snapshot is asked first and, when it changed elsewhere, its songs are
+ * read and each change placed again by the song it follows. Afterwards the playlist is read back
+ * and compared: when it differs, Spotify's version is taken ("changed elsewhere — merged").
+ * Offline, 429 and 5xx keep the outbox for later; a refusal (4xx) drops the change and applies
+ * an addition or removal once more by its songs alone.
+ */
+class SpotifyEdits(
+    private val api: SpotifyApi,
+    private val store: EditStore,
+    private val scope: CoroutineScope,
+    private val clock: () -> Long = System::currentTimeMillis,
+    private val log: (String) -> Unit = { Log.i("JcSpotifyEdits", it) }
+) {
+    /** A change, as Jewelcase's outbox has it (the same JSON). */
+    sealed interface Op {
+        /** [uris] at [position] (the end when null), after the song [after]; [sent]: its answer got lost. */
+        data class Add(val uris: List<String>, val position: Int?, val after: String?, val sent: Boolean = false) : Op
+
+        /** Every copy of [uris] goes (Spotify's way); the copies to keep come back at [restore]. */
+        data class Remove(val uris: List<String>, val restore: List<Pair<String, Int>>) : Op
+
+        /** [length] songs from [start] to before [before] (Spotify's ranges): [uri], to follow [after]. */
+        data class Move(val start: Int, val before: Int, val length: Int, val uri: String, val after: String?) : Op
+
+        data class Rename(val name: String) : Op
+
+        val positional get() = (this is Add && position != null) || (this is Remove && restore.isNotEmpty()) ||
+            this is Move
+
+        fun json(): String = when (this) {
+            is Add -> JSONObject().put("op", "add").put("uris", JSONArray(uris))
+                .put("position", position ?: JSONObject.NULL).put("after", after ?: JSONObject.NULL).put("sent", sent)
+
+            is Remove -> JSONObject().put("op", "remove").put("uris", JSONArray(uris))
+                .put("restore", JSONArray(restore.map { (uri, at) -> JSONArray().put(uri).put(at) }))
+
+            is Move -> JSONObject().put("op", "move").put("start", start).put("before", before).put("length", length)
+                .put("uri", uri).put("after", after ?: JSONObject.NULL)
+
+            is Rename -> JSONObject().put("op", "rename").put("name", name)
+        }.toString()
+
+        companion object {
+            fun of(text: String): Op? = runCatching {
+                val json = JSONObject(text)
+                fun strings(key: String) = json.getJSONArray(key).let { a -> (0 until a.length()).map(a::getString) }
+                fun text(key: String) = if (json.isNull(key)) null else json.optString(key).ifEmpty { null }
+                when (json.getString("op")) {
+                    "add" -> Add(
+                        strings("uris"),
+                        if (json.isNull("position")) null else json.getInt("position"),
+                        text("after"),
+                        json.optBoolean("sent")
+                    )
+
+                    "remove" -> Remove(
+                        strings("uris"),
+                        json.getJSONArray("restore").let { a ->
+                            (0 until a.length()).map { a.getJSONArray(it).let { p -> p.getString(0) to p.getInt(1) } }
+                        }
+                    )
+
+                    "move" -> Move(
+                        json.getInt("start"),
+                        json.getInt("before"),
+                        json.optInt("length", 1),
+                        json.getString("uri"),
+                        text("after")
+                    )
+
+                    "rename" -> Rename(json.getString("name"))
+
+                    else -> null
+                }
+            }.getOrNull()
+        }
+    }
+
+    /** What an edit came to. */
+    enum class Edit { Done, Busy, NotFound }
+
+    /** Said to the user (a toast). */
+    sealed interface Message {
+        val playlist: String
+
+        data class Merged(override val playlist: String) : Message
+        data class Refused(override val playlist: String) : Message
+    }
+
+    private val editing = Mutex()
+    private val sendingLock = Mutex()
+    private val _sending = MutableStateFlow<String?>(null)
+
+    /** The playlist whose changes go out now. */
+    val sending: StateFlow<String?> = _sending.asStateFlow()
+    private val _messages = MutableSharedFlow<Message>(extraBufferCapacity = 8)
+    val messages: SharedFlow<Message> = _messages.asSharedFlow()
+    private val held = mutableSetOf<String>()
+    private var timer: Job? = null
+    private var retry: Job? = null
+
+    // Edits ------------------------------------------------------------------------------------
+
+    /** [songs] at the end of playlist [id]. */
+    suspend fun add(id: String, songs: List<PlaylistItemEntity>): Edit = edit(id) { slots ->
+        val after = slots.lastOrNull { it != null }?.uri
+        val at = slots.size
+        val now = clock() / 1000
+        slots += songs.map { it.copy(playlistId = id, addedAt = now) }
+        Op.Add(songs.map { it.uri }, at, after)
+    }
+
+    /** The song at Spotify's [position]; its other copies stay (they come back on Spotify). */
+    suspend fun remove(id: String, position: Int): Edit = edit(id) { slots ->
+        val gone = slots.getOrNull(position) ?: return@edit null
+        slots.removeAt(position)
+        val restore = slots.withIndex().filter { it.value?.uri == gone.uri }.map { gone.uri to it.index }
+        Op.Remove(listOf(gone.uri), restore)
+    }
+
+    /** The song at [from] to [to] (Spotify's positions, as the page shows them in its order). */
+    suspend fun move(id: String, from: Int, to: Int): Edit = edit(id) { slots ->
+        if (from == to) return@edit null
+        val song = slots.getOrNull(from) ?: return@edit null
+        slots.add(to, slots.removeAt(from))
+        val after = slots.subList(0, to).lastOrNull { it != null }?.uri
+        Op.Move(from, if (to > from) to + 1 else to, 1, song.uri, after)
+    }
+
+    suspend fun rename(id: String, name: String): Edit = edit(id, rename = name) { Op.Rename(name) }
+
+    /** *Change Order on Spotify*: moves wait until it's done ([on] false), then go together. */
+    fun hold(id: String, on: Boolean) {
+        synchronized(held) { if (on) held += id else held -= id }
+        if (!on) schedule()
+    }
+
+    private suspend fun edit(
+        id: String,
+        rename: String? = null,
+        change: (MutableList<PlaylistItemEntity?>) -> Op?
+    ): Edit = editing.withLock {
+        if (_sending.value == id) return Edit.Busy
+        val playlist = store.playlist(id) ?: return Edit.NotFound
+        val slots = slotsOf(store.items(id))
+        val op = change(slots) ?: return Edit.Done
+        store.replaceItems(
+            playlist.copy(name = rename ?: playlist.name, total = slots.count { it != null }),
+            slots.mapIndexedNotNull { i, item -> item?.copy(position = i) }
+        )
+        store.queue(SpotifyOutboxEntity(playlistId = id, op = op.json(), created = clock()))
+        schedule()
+        Edit.Done
+    }
+
+    // Sending ----------------------------------------------------------------------------------
+
+    /** The changes go out [FLUSH_DELAY_MS] after the last edit. */
+    fun schedule(delayMs: Long = FLUSH_DELAY_MS) {
+        synchronized(this) {
+            timer?.cancel()
+            timer = scope.launch {
+                delay(delayMs)
+                flush()
+            }
+        }
+    }
+
+    /** Sends every playlist's waiting changes (but those held), one playlist at a time. */
+    suspend fun flush() = sendingLock.withLock {
+        for (id in store.pending()) {
+            if (synchronized(held) { id in held }) continue
+            if (!sendChanges(id)) return@withLock
+        }
+    }
+
+    /** False: stop for now (offline, a wait, logged out); the outbox stays. */
+    private suspend fun sendChanges(id: String): Boolean = withContext(Dispatchers.IO) {
+        val rows = store.ops(id)
+        if (rows.isEmpty()) return@withContext true
+        val playlist = store.playlist(id)
+        if (playlist == null) {
+            store.deleteOps(rows.map { it.id })
+            return@withContext true
+        }
+        _sending.value = id
+        try {
+            send(playlist, rows)
+        } finally {
+            _sending.value = null
+        }
+    }
+
+    private suspend fun send(playlist: SpotifyPlaylistEntity, rows: List<SpotifyOutboxEntity>): Boolean {
+        val id = playlist.id
+        val ops = merged(rows)
+        var snapshot: String? = playlist.snapshotId
+        var remote: MutableList<String?>? = null
+        val refused = mutableListOf<Op>()
+        try {
+            if (ops.any { it.second.positional || (it.second as? Op.Add)?.sent == true }) {
+                val now = api.playlistSnapshot(id)
+                if (now != playlist.snapshotId || ops.any { (it.second as? Op.Add)?.sent == true }) {
+                    remote = uriSlots(api.playlistItems(id))
+                }
+                snapshot = now
+            }
+            for ((ids, original) in ops) {
+                val op = remote?.let { place(original, it) } ?: if (remote == null) original else null
+                if (op == null) {
+                    store.deleteOps(ids)
+                    continue
+                }
+                try {
+                    snapshot = sendOne(id, op, snapshot) ?: snapshot
+                    remote?.let { record(op, it) }
+                    store.deleteOps(ids)
+                } catch (e: SpotifyException.Status) {
+                    if (e.status >= 500) throw AnswerLost(ids, op, e)
+                    log("$id: Spotify refused $op (${e.status} ${e.message})")
+                    store.deleteOps(ids)
+                    refused += op
+                } catch (e: SpotifyException) {
+                    throw e
+                } catch (e: IOException) {
+                    throw AnswerLost(ids, op, e)
+                }
+            }
+        } catch (e: AnswerLost) {
+            // An addition whose answer got lost may have arrived: marked, checked before it goes again.
+            if (e.op is Op.Add) {
+                store.updateOp(e.ids.first(), e.op.copy(sent = true).json())
+                store.deleteOps(e.ids.drop(1))
+            }
+            log("$id: no answer (${e.cause}); trying again later")
+            retryLater(RETRY_MS)
+            return false
+        } catch (e: SpotifyException.RateLimited) {
+            log("$id: Spotify asks to wait ${e.waitSeconds} s")
+            retryLater((e.waitSeconds * 1000).coerceIn(RETRY_MS, MAX_RETRY_MS))
+            return false
+        } catch (e: SpotifyException.LoggedOut) {
+            log("$id: logged out; the changes wait")
+            return false
+        } catch (e: SpotifyException.Status) {
+            if (e.status == 404) {
+                // Gone from Spotify (deleted elsewhere): its changes with it; the next sync drops it.
+                log("$id: gone from Spotify; its changes dropped")
+                store.deleteOps(rows.map { it.id })
+                return true
+            }
+            // The snapshot or songs couldn't be read: later.
+            log("$id: ${e.status} ${e.message}; trying again later")
+            retryLater(RETRY_MS)
+            return false
+        } catch (e: IOException) {
+            log("$id: offline ($e); trying again later")
+            retryLater(RETRY_MS)
+            return false
+        }
+        if (refused.isNotEmpty()) {
+            reapply(id, refused)
+            _messages.tryEmit(Message.Refused(playlist.name))
+        }
+        // A rename's answer has no snapshot, though the playlist got a new one: asked for.
+        compare(id, snapshot.takeIf { ops.none { it.second is Op.Rename } })
+        return true
+    }
+
+    /** A refused change once more by its songs alone (Jewelcase's `reapply_by_uri`): additions at the end, removals without places. */
+    private fun reapply(id: String, refused: List<Op>) {
+        val remote = runCatching { uriSlots(api.playlistItems(id)) }.getOrNull() ?: return
+        for (op in refused) {
+            runCatching {
+                when (op) {
+                    is Op.Add -> op.uris.filter {
+                        it !in remote
+                    }.takeIf { it.isNotEmpty() }?.let { api.addItems(id, it, null) }
+
+                    is Op.Remove -> if (op.uris.any { it in remote }) api.removeItems(id, op.uris, null)
+
+                    is Op.Rename -> api.renamePlaylist(id, op.name)
+
+                    is Op.Move -> Unit
+                }
+            }.onFailure { log("$id: not applied again: $op ($it)") }
+        }
+    }
+
+    /** Spotify's playlist read back: kept when it is what was sent, else taken (it changed elsewhere). */
+    private suspend fun compare(id: String, snapshot: String?) {
+        // New changes came meanwhile: they go next, and their read-back decides.
+        if (store.ops(id).isNotEmpty()) return
+        val playlist = store.playlist(id) ?: return
+        val entries = try {
+            api.playlistItems(id)
+        } catch (e: IOException) {
+            log("$id: not read back ($e)")
+            return
+        }
+        val fresh = snapshot ?: runCatching { api.playlistSnapshot(id) }.getOrDefault(playlist.snapshotId)
+        val mine = store.items(id).map { it.position to it.uri }
+        val theirs = entries.filter { it.song != null }.map { it.position to it.song!!.uri }
+        if (mine == theirs) {
+            store.replaceItems(playlist.copy(snapshotId = fresh, readSnapshotId = fresh), store.items(id))
+        } else {
+            log("$id: changed elsewhere; Spotify's version taken")
+            store.replaceItems(
+                playlist.copy(snapshotId = fresh, readSnapshotId = fresh, total = entries.size),
+                entries.toItems(id)
+            )
+            _messages.tryEmit(Message.Merged(playlist.name))
+        }
+    }
+
+    private fun retryLater(delayMs: Long) {
+        synchronized(this) {
+            retry?.cancel()
+            retry = scope.launch {
+                delay(delayMs)
+                flush()
+            }
+        }
+    }
+
+    private class AnswerLost(val ids: List<Long>, val op: Op, cause: Throwable) : Exception(cause)
+
+    /** One change as requests; the new snapshot, if Spotify gave one. */
+    private fun sendOne(id: String, op: Op, snapshot: String?): String? = when (op) {
+        is Op.Add -> api.addItems(id, op.uris, op.position)
+
+        is Op.Remove -> {
+            var current = api.removeItems(id, op.uris, snapshot)
+            for ((uri, at) in op.restore) current = api.addItems(id, listOf(uri), at)
+            current
+        }
+
+        is Op.Move -> api.moveItems(id, op.start, op.before, op.length, snapshot)
+
+        is Op.Rename -> {
+            api.renamePlaylist(id, op.name)
+            null
+        }
+    }.takeIf { !it.isNullOrEmpty() }
+
+    companion object {
+        const val FLUSH_DELAY_MS = 4_000L
+        const val RETRY_MS = 60_000L
+        const val MAX_RETRY_MS = 6 * 3_600_000L
+
+        /** The stored songs by Spotify's positions; other kinds of rows (gaps) as null. */
+        fun slotsOf(items: List<PlaylistItemEntity>): MutableList<PlaylistItemEntity?> {
+            val size = (items.maxOfOrNull { it.position } ?: -1) + 1
+            return MutableList<PlaylistItemEntity?>(size) { null }.also { slots ->
+                items.forEach {
+                    slots[it.position] =
+                        it
+                }
+            }
+        }
+
+        /** Spotify's rows as URIs by position (null: not a song). */
+        fun uriSlots(entries: List<PlaylistEntry>): MutableList<String?> {
+            val size = (entries.maxOfOrNull { it.position } ?: -1) + 1
+            return MutableList<String?>(size) { null }.also { slots ->
+                entries.forEach { slots[it.position] = it.song?.uri }
+            }
+        }
+
+        /**
+         * Additions that follow each other joined (Jewelcase's `merge_adds`): both at the end, or
+         * the second just after the first; at most 100 songs. The outbox rows each stands for.
+         */
+        fun merged(rows: List<SpotifyOutboxEntity>): List<Pair<List<Long>, Op>> {
+            val out = mutableListOf<Pair<List<Long>, Op>>()
+            for (row in rows) {
+                val op = Op.of(row.op) ?: continue
+                val last = out.lastOrNull()
+                val previous = last?.second as? Op.Add
+                if (op is Op.Add && previous != null && !op.sent && !previous.sent &&
+                    previous.uris.size + op.uris.size <= SpotifyApi.MAX_ITEMS &&
+                    (
+                        (previous.position == null && op.position == null) ||
+                            (previous.position != null && op.position == previous.position + previous.uris.size)
+                        )
+                ) {
+                    out[out.lastIndex] = (last.first + row.id) to previous.copy(uris = previous.uris + op.uris)
+                } else {
+                    out += listOf(row.id) to op
+                }
+            }
+            return out
+        }
+
+        /**
+         * A change placed again on Spotify's songs as they are now ([remote]; Jewelcase's
+         * `Op::place`): an addition after the nearest copy of the song it followed, a move to
+         * after its song, restores within the list; null when there's nothing left to do.
+         */
+        fun place(op: Op, remote: List<String?>): Op? = when (op) {
+            is Op.Add -> {
+                if (op.sent && op.uris.all { it in remote }) {
+                    null
+                } else {
+                    val anchor = op.after?.let { nearest(remote, it, op.position ?: remote.size) }
+                    val position = when {
+                        anchor != null -> anchor + 1
+                        op.position == null -> null
+                        else -> op.position.coerceAtMost(remote.size)
+                    }
+                    op.copy(position = position, sent = false)
+                }
+            }
+
+            is Op.Remove -> {
+                val left = remote.count { it !in op.uris }
+                op.copy(restore = op.restore.map { (uri, at) -> uri to at.coerceAtMost(left) })
+            }
+
+            is Op.Move -> {
+                val from = nearest(remote, op.uri, op.start)
+                if (from == null) {
+                    null
+                } else {
+                    val without = remote.toMutableList().apply { removeAt(from) }
+                    val to =
+                        op.after?.let { a -> nearest(without, a, from)?.plus(1) } ?: if (op.after == null) 0 else null
+                    when {
+                        to == null -> null
+                        to == from -> null
+                        else -> op.copy(start = from, before = if (to > from) to + 1 else to)
+                    }
+                }
+            }
+
+            is Op.Rename -> op
+        }
+
+        /** The index of the copy of [uri] in [list] nearest [near]. */
+        private fun nearest(list: List<String?>, uri: String, near: Int): Int? =
+            list.withIndex().filter { it.value == uri }.minByOrNull { kotlin.math.abs(it.index - near) }?.index
+
+        /** [remote] as Spotify has it after [op]. */
+        fun record(op: Op, remote: MutableList<String?>) {
+            when (op) {
+                is Op.Add -> remote.addAll((op.position ?: remote.size).coerceIn(0, remote.size), op.uris)
+
+                is Op.Remove -> {
+                    remote.removeAll { it in op.uris }
+                    op.restore.forEach { (uri, at) -> remote.add(at.coerceIn(0, remote.size), uri) }
+                }
+
+                is Op.Move -> {
+                    val moved = remote.subList(op.start, op.start + op.length).toList()
+                    repeat(op.length) { remote.removeAt(op.start) }
+                    remote.addAll(if (op.before > op.start) op.before - op.length else op.before, moved)
+                }
+
+                is Op.Rename -> Unit
+            }
+        }
+    }
+}

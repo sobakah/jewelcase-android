@@ -36,6 +36,10 @@ class SpotifySyncTest {
             this.items[playlist.id] = items
             playlists[playlist.id] = playlist
         }
+
+        val pending = mutableSetOf<String>()
+
+        override suspend fun pendingChanges() = pending
     }
 
     private val store = MemoryStore()
@@ -60,6 +64,27 @@ class SpotifySyncTest {
         val before = spotify.apiRequests().size
         block()
         return spotify.apiRequests().drop(before)
+    }
+
+    @Test
+    fun aPlaylistWithChangesWaitingIsNotReadAgain() = runBlocking {
+        spotify.playlists += FakeSpotify.playlist("a", "a1")
+        spotify.items["a"] = listOf(FakeSpotify.song("1"))
+        sync.sync("me")
+        assertEquals("me", store.playlists["a"]?.ownerId)
+        // Changed here (a rename waiting) and on Spotify: the stored playlist stays until it's sent.
+        store.playlists["a"] = store.playlists.getValue("a").copy(name = "Mine Now")
+        store.pending += "a"
+        spotify.playlists.single().put("snapshot_id", "a2").put("name", "Theirs")
+        spotify.items["a"] = listOf(FakeSpotify.song("2"))
+        assertEquals(
+            listOf("GET /v1/me/playlists", "GET /v1/me/tracks"),
+            requestsDuring {
+                runBlocking { sync.sync("me") }
+            }
+        )
+        assertEquals("Mine Now", store.playlists["a"]?.name)
+        assertEquals(listOf("spotify:track:1"), store.items["a"]?.map { it.uri })
     }
 
     @Test

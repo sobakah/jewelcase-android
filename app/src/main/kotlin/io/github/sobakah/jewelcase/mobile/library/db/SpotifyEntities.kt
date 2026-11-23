@@ -27,12 +27,26 @@ data class SpotifyPlaylistEntity(
     /** Spotify answered 403 for its songs (others' playlists in Development Mode). */
     val itemsHidden: Boolean,
     /** Spotify's order; Liked Songs comes first (−1). */
-    val position: Int
+    val position: Int,
+    /** The owner's Spotify id (version 16): only the owner renames it; null: not known yet. */
+    val ownerId: String? = null
 ) {
     companion object {
         const val LIKED_SONGS = "liked"
     }
 }
+
+/**
+ * A change to a Spotify playlist waiting to be sent (DESIGN.md §5.5; Jewelcase's
+ * `spotify_outbox`): [op] is its JSON (`SpotifyEdits.Op`), sent in [id] order.
+ */
+@Entity(tableName = "spotify_outbox", indices = [Index("playlistId")])
+data class SpotifyOutboxEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val playlistId: String,
+    val op: String,
+    val created: Long
+)
 
 /** A song in a playlist: what Spotify says about it, for showing and matching. */
 @Entity(
