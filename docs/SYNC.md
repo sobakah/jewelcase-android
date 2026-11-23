@@ -15,7 +15,8 @@ Jewelcase's in its own repository (`core/src/db/sync.rs`, `app/src/sync.rs`, its
   the system's picker; the desktop: Preferences → Library → *Jewelcase Mobile*). `<device>` is a random UUID made once per installation and
   kept in its settings. It reads every other `jewelcase-sync-*.json` there.
 - **A phone connected over USB** (MTP): Jewelcase looks for another device's sync file in each
-  of the phone's storages and their Music, Download and Documents folders, and offers to sync
+  of the phone's storages and their Music, Download and Documents folders (and a hidden `.sync`
+  folder in each; with files in several, the folder with the newest one), and offers to sync
   with that folder (or syncs at once with *Sync With a Connected Phone*), reading and writing
   through GIO's `mtp://`. So the phone's sync folder can be one of those, with no cloud folder
   (the owner's way, 2026-11-23: the phone's Music folder, synced over USB).
