@@ -279,8 +279,9 @@ What's known (2026-11-23; DESIGN.md §10, *As built*): `./gradlew assembleReleas
 `-PreleaseOnEmulator` (adds x86_64; sign that copy with the debug key, by hand, and don't hand
 it out). Still to do at the first release: the key and its backup, a `signingConfig` that
 reads the password from the keyring without printing it, the release package's SHA-1 in
-Spotify's dashboard (App Remote refuses otherwise, Gotchas), and trying the Spotify login and
-App Remote with the release build on the phone (the owner's say-so). The release build's
+Spotify's dashboard (App Remote refuses otherwise, Gotchas), and a try on the phone with the
+real key. A release build signed with the debug key plays Spotify songs through App Remote
+on the phone (the owner, 2026-11-23, after 448c846). The release build's
 package is `io.github.sobakah.jewelcase.mobile`: its own data, so the folder, the Spotify
 login and the sync folder are set up again on the phone. **The release build on the phone
 (2026-11-23) is signed with the debug key**, so one signed with the release key can't update

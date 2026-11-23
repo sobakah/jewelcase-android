@@ -1146,9 +1146,10 @@ to fail the build when they're dropped again. `-PreleaseOnEmulator` adds x86_64 
 release build on the emulator (signed with the debug key, by hand): the scan, covers, album
 grouping, tags, lyrics (in the file and LRC, romanized), search, playback, the play log and the
 statistics all ran there with no exception, so UniFFI's JNA calls survive R8. Everything reads
-JSON with `org.json` (no reflection). Not tried: the Spotify login and App Remote in a release
-build (the stand-in is for debug builds, App Remote needs the phone), and no signing config
-yet: the key, its backup and its SHA-1 with Spotify come with the first release.
+JSON with `org.json` (no reflection). On the phone (the owner, 2026-11-23; signed with the
+debug key): Spotify songs play through App Remote, after the locator's keep rule below. No
+signing config yet: the key, its backup and its SHA-1 with Spotify come with the first
+release.
 
 *Decided (the owner, 2026-11-22):* **no public release for now**; the app stays an APK built
 here and installed on the phone over adb: no GitHub repository, tags or GitHub releases until
