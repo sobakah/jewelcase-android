@@ -9,6 +9,8 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
 ### Added
 
 - The app opens on the **Library** tab.
+- **Going back follows your finger** on album, artist and playlist pages, and the pages no
+  longer bounce.
 - In the player, the **artist and album open their pages**; a Spotify song's symbol opens it in
   the Spotify app, after asking.
 - **Albums as a list** (a button in the Library's bar), and a **search in Albums and Artists**

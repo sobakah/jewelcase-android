@@ -1,6 +1,9 @@
 package io.github.sobakah.jewelcase.mobile.ui
 
 import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.layout.fillMaxSize
@@ -101,7 +104,11 @@ fun PageNav(
     }
     val back: () -> Unit = { backStack.removeLastOrNull() }
     val open: (PageKey) -> Unit = { backStack.add(it) }
-    val slide = MaterialTheme.motionScheme.defaultSpatialSpec<IntOffset>()
+    // Material's emphasized easing over a fixed time, not the expressive spring: a spring
+    // bounces past the edge (showing a strip of the page below) and couldn't be seeked by
+    // the back gesture, so the page didn't follow the finger.
+    val slide = tween<IntOffset>(PAGE_MS, easing = EMPHASIZED)
+    val follow = tween<IntOffset>(PAGE_MS, easing = LinearEasing)
     NavDisplay(
         backStack = backStack,
         modifier = modifier,
@@ -123,10 +130,11 @@ fun PageNav(
                 targetContentZIndex = -1f
             )
         },
+        // Under the back gesture the page moves with the finger (linear), then finishes.
         predictivePopTransitionSpec = {
             ContentTransform(
-                slideInHorizontally(slide) { -it / 4 },
-                slideOutHorizontally(slide) { it },
+                slideInHorizontally(follow) { -it / 4 },
+                slideOutHorizontally(follow) { it },
                 targetContentZIndex = -1f
             )
         },
@@ -148,3 +156,8 @@ fun PageNav(
 private fun Page(content: @Composable () -> Unit) {
     Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxSize()) { content() }
 }
+
+private const val PAGE_MS = 400
+
+/** Material 3's emphasized easing (decelerating). */
+private val EMPHASIZED = CubicBezierEasing(0.2f, 0f, 0f, 1f)

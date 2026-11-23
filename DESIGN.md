@@ -699,6 +699,14 @@ Settings is reached from the account avatar in the top app bar.
 *(2026-11-23, the owner's choice:)* the app opens on the Library, which stays in the middle of
 the bar.
 
+*As built (2026-11-23, the owner's report that going back from album and artist pages was
+broken):* the pages slid on the expressive spatial spring, which bounces past the edge and
+which the back gesture couldn't seek: the page stood still under the finger, then jumped. They
+now slide over 400 ms with Material's emphasized easing, and under the back gesture linearly,
+so the page follows the finger and a gesture taken back returns it (checked on the emulator in
+a screen recording). The full player and Settings follow the gesture by their own handlers; the
+sheets are Material's, which do.
+
 *As built (2026-11-23, the owner's wish):* Albums can be a **list** (a toggle in the bar, kept
 in the settings: a small cover, title, artist and year, Spotify's saved albums too) as well
 as the cover grid, and the Library has **its own search**: the bar's search button turns the
