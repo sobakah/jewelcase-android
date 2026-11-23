@@ -152,7 +152,8 @@ app/        the Android app (Kotlin, src/main/kotlin/io/github/sobakah/jewelcase
             EndDetector, SpotifySearch), matching/ (Matcher, Source,
             MusicBrainz + IsrcLookup), lyrics/ (SongLyrics: sidecars and LyricsFinder,
             Lrclib + SpotifyLyrics), settings/ (DataStore; AppIcons: the launcher aliases);
-            src/debug/: the stand-in's network config; app/schemas/: Room's exported schemas
+            src/debug/: the stand-in's network config, the name *Jewelcase Dev* and the
+            icons with a badge (tools/make-app-icons.py --debug-only); app/schemas/: Room's exported schemas
             (never edit a migration);
             app/libs/ holds the Spotify App Remote .aar (not on Maven; README.md there)
             build.gradle.kts also builds the Rust part: cargoNdk<Variant> (.so files) and
@@ -281,7 +282,10 @@ reads the password from the keyring without printing it, the release package's S
 Spotify's dashboard (App Remote refuses otherwise, Gotchas), and trying the Spotify login and
 App Remote with the release build on the phone (the owner's say-so). The release build's
 package is `io.github.sobakah.jewelcase.mobile`: its own data, so the folder, the Spotify
-login and the sync folder are set up again on the phone.
+login and the sync folder are set up again on the phone. **The release build on the phone
+(2026-11-23) is signed with the debug key**, so one signed with the release key can't update
+it: uninstall it first (the sync brings back choices, ISRCs, lyrics, plays and playlists).
+Its launcher name is *Jewelcase*; debug builds are *Jewelcase Dev* with a badge on the icon.
 
 ## Gotchas
 
@@ -351,7 +355,10 @@ login and the sync folder are set up again on the phone.
   local playlists, crossfade (heard), TalkBack speaking (DESIGN.md §7.5).
 - Next: the first release (signed, R8; DESIGN.md §10, Releasing above), in another session
   with the owner.
+- **On the docket for later (the owner, 2026-11-23): a shared Rust crate** in Jewelcase's
+  repository for the code `rust/` copies (DESIGN.md §3.2, §11), so a fix reaches both apps.
+  Not before the owner says to start; it changes Jewelcase too.
 - Later (DESIGN.md §11): new releases of followed artists (low priority), editing Spotify
-  playlists, more for local playlists, a widget and Android Auto, a shared Rust crate.
+  playlists, more for local playlists, a widget and Android Auto.
 - Not measured: the gaps at the Spotify hand-overs in milliseconds (they sound clean).
 - DESIGN.md §12 (risks and questions for the owner).

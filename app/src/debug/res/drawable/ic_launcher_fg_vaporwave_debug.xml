@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by tools/make-app-icons.py: debug builds' icons carry a badge. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@drawable/ic_launcher_fg_vaporwave" />
+    <item android:drawable="@drawable/ic_launcher_debug_badge" />
+</layer-list>

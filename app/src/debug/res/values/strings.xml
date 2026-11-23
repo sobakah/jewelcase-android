@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Debug builds' name in the launcher, so they can sit next to a release build. -->
+    <string name="app_name">Jewelcase Dev</string>
+</resources>

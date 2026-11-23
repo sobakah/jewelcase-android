@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by tools/make-app-icons.py: debug builds' icons carry a badge. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group>
+        <clip-path android:pathData="M0,0H108V108H0ZM82,71a11,11 0 1,0 -22,0a11,11 0 1,0 22,0Z" />
+        <path android:fillColor="@android:color/white" android:fillType="evenOdd" android:pathData="M26,54a28,28 0 1,0 56,0a28,28 0 1,0 -56,0ZM45.44,54a8.56,8.56 0 1,0 17.12,0a8.56,8.56 0 1,0 -17.12,0ZM46.64,54a7.36,7.36 0 1,0 14.72,0a7.36,7.36 0 1,0 -14.72,0ZM49.72,54a4.28,4.28 0 1,0 8.56,0a4.28,4.28 0 1,0 -8.56,0Z" />
+    </group>
+    <path android:fillColor="@android:color/white" android:fillType="evenOdd" android:pathData="M80,71a9,9 0 1,1 -18,0a9,9 0 1,1 18,0ZM69.44,73.76L66.68,71.00L69.44,68.24L68.60,67.40L65.00,71.00L68.60,74.60ZM72.56,73.76L75.32,71.00L72.56,68.24L73.40,67.40L77.00,71.00L73.40,74.60Z" />
+</vector>
