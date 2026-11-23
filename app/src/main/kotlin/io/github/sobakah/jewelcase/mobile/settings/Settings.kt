@@ -269,6 +269,21 @@ class Settings(private val context: Context) {
         context.dataStore.edit { it[LAST_SYNC] = at }
     }
 
+    /** The other devices found at the last sync (SyncController's JSON), and those turned off (IDs). */
+    val syncDevices: Flow<String?> = context.dataStore.data.map { it[SYNC_DEVICES] }
+    val syncOff: Flow<Set<String>> = context.dataStore.data.map { it[SYNC_OFF].orEmpty() }
+
+    suspend fun setSyncDevices(json: String) {
+        context.dataStore.edit { it[SYNC_DEVICES] = json }
+    }
+
+    suspend fun setSyncOn(device: String, on: Boolean) {
+        context.dataStore.edit {
+            val off = it[SYNC_OFF].orEmpty()
+            it[SYNC_OFF] = if (on) off - device else off + device
+        }
+    }
+
     /** lyrembed's artist aliases, from the desktop's sync file (docs/SYNC.md); empty: none. */
     val artistAliases: Flow<String> = context.dataStore.data.map { it[ARTIST_ALIASES].orEmpty() }
 
@@ -314,6 +329,8 @@ class Settings(private val context: Context) {
         val SYNC_FOLDER = stringPreferencesKey("sync_folder")
         val SYNC_DEVICE = stringPreferencesKey("sync_device")
         val LAST_SYNC = longPreferencesKey("last_sync")
+        val SYNC_DEVICES = stringPreferencesKey("sync_devices")
+        val SYNC_OFF = stringSetPreferencesKey("sync_off_devices")
         val CROSSFADE_ALBUMS = booleanPreferencesKey("crossfade_albums")
         val ARTIST_SORT = stringPreferencesKey("artist_sort")
         val PLAYLISTS_SORT = stringPreferencesKey("playlists_sort")

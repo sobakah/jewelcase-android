@@ -472,6 +472,13 @@
     <string name="settings_sync_failed">The sync failed: %1$s</string>
     <string name="settings_sync_alone">Synced; no other device\'s file in the folder yet</string>
     <string name="settings_sync_done">Synced with %1$s</string>
+    <string name="settings_sync_all_off">Synced; every other device is turned off below</string>
+    <string name="settings_sync_devices">Devices in the Folder</string>
+    <string name="settings_sync_devices_body">A device turned off isn\'t read; what came from it stays. Devices pass on what they read, so turn a device off on each of them to keep it apart.</string>
+    <string name="settings_sync_device_written">Wrote %1$s</string>
+    <string name="settings_sync_device_written_id">Wrote %1$s · %2$s</string>
+    <!-- This app's name in its sync file, as other devices list it (debug builds: their own). -->
+    <string name="sync_device_name" translatable="false">Jewelcase Mobile</string>
     <plurals name="settings_sync_skipped">
         <item quantity="one">%1$d file skipped (not readable, or from a newer version).</item>
         <item quantity="other">%1$d files skipped (not readable, or from a newer version).</item>

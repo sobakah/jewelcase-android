@@ -9,7 +9,10 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
 ### Added
 
 - Development builds are called *Jewelcase Dev* and carry a badge on their icon, so they
-  can sit next to the app on the same phone.
+  can sit next to the app on the same phone; in the sync folder they're *Jewelcase Mobile
+  Dev*.
+- **Choose the devices to sync with**: Settings → Sync With the Desktop lists the other
+  devices in the sync folder, each with a switch; a device turned off isn't read.
 
 - **Sync with the desktop Jewelcase** (Settings → Sync With the Desktop): choose a folder both
   reach (a cloud folder, or one you copy), and your song choices, ISRCs, lyrics, listening

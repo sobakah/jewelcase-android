@@ -134,7 +134,11 @@ playlists aren't synced: both apps read them from Spotify.
 
 ## What each side does
 
-1. Read the other devices' files (skip unreadable ones and newer versions).
+1. Read the other devices' files (skip unreadable ones and newer versions, and those of devices
+   the user turned off: both apps list the devices found, each with a switch). A device passes
+   on what it merged (all but plays), so keeping a device apart takes turning it off on each.
+   The development builds name themselves apart: "Jewelcase (Development)", "Jewelcase Mobile
+   Dev".
 2. Merge: choices and lyrics by the latest time per URI, ISRCs by release, plays by id,
    playlists by UUID, aliases taken whole (the phone).
 3. Write its own file from the merged state (temp file, then rename).

@@ -52,7 +52,9 @@ else.
 The simplest folder is the phone's own Music, Download or Documents folder, and it needs no
 other app: when you connect the phone to the computer over USB (*File Transfer*), Jewelcase
 finds the sync file there and offers to sync (or syncs at once, with *Sync With a Connected
-Phone* in its Preferences). Then open Jewelcase Mobile, or tap *Sync Now*, to read what the
+Phone* in its Preferences). Settings lists the other devices in the folder, each with a
+switch: one turned off isn't read. Devices pass on what they read, so to keep one apart, turn
+it off on each. Then open Jewelcase Mobile, or tap *Sync Now*, to read what the
 desktop wrote. A cloud folder works too, if an app keeps it in step on the phone and on the
 computer (Syncthing, for example).
 

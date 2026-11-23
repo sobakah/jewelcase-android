@@ -71,10 +71,21 @@ class DesktopSync(
     private val name: String,
     private val clock: () -> Long = System::currentTimeMillis
 ) {
-    /** What a sync did: the other devices read (their names), and files skipped. */
-    data class Result(val devices: List<String>, val skipped: List<String>)
+    /** Another device's file in the folder; [synced]: read, not turned off in Settings. */
+    data class Device(val id: String, val name: String, val written: Long, val synced: Boolean)
 
-    suspend fun sync(folder: SyncFolder): Result {
+    /** What a sync did: the other devices' files found, and files skipped (unreadable). */
+    data class Result(val devices: List<Device>, val skipped: List<String>) {
+        /** The names of the devices synced with. */
+        val synced: List<String> get() = devices.filter { it.synced }.map { it.name }
+    }
+
+    /**
+     * Reads the other devices' files but those of the devices [off] (their IDs, turned off in
+     * Settings), merges them, and writes this phone's own file. A device turned off is still
+     * listed; what came from it before stays.
+     */
+    suspend fun sync(folder: SyncFolder, off: Set<String> = emptySet()): Result {
         val own = SyncFile.fileName(device)
         val others = mutableListOf<SyncFile>()
         val skipped = mutableListOf<String>()
@@ -84,9 +95,11 @@ class DesktopSync(
             if (file == null || file.device == device) skipped += fileName else others += file
         }
         ensureSyncIds()
-        others.sortedBy { it.written }.forEach { merge(it) }
+        others.filter { it.device !in off }.sortedBy { it.written }.forEach { merge(it) }
         folder.write(own, SyncJson.encode(snapshot()))
-        return Result(others.map { it.name.ifEmpty { it.device } }, skipped)
+        val devices = others.sortedByDescending { it.written }
+            .map { Device(it.device, it.name.ifEmpty { it.device }, it.written, it.device !in off) }
+        return Result(devices, skipped)
     }
 
     // Reading ----------------------------------------------------------------------------------

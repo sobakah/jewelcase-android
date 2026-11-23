@@ -4,18 +4,24 @@ import android.content.Context
 import android.net.Uri
 import android.util.Log
 import androidx.core.net.toUri
+import io.github.sobakah.jewelcase.mobile.R
 import io.github.sobakah.jewelcase.mobile.library.db.LibraryDatabase
 import io.github.sobakah.jewelcase.mobile.settings.Settings
 import java.io.IOException
 import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import org.json.JSONArray
+import org.json.JSONException
+import org.json.JSONObject
 
 /**
  * When the desktop sync runs (docs/SYNC.md): when the app comes to the foreground (at most every
@@ -32,7 +38,9 @@ class SyncController(
     sealed interface State {
         data object Idle : State
         data object Syncing : State
-        data class Done(val devices: List<String>, val skipped: List<String>) : State
+        data class Done(val devices: List<DesktopSync.Device>, val skipped: List<String>) : State {
+            val synced: List<String> get() = devices.filter { it.synced }.map { it.name }
+        }
         data class Failed(val reason: String) : State
     }
 
@@ -41,6 +49,19 @@ class SyncController(
     private val store = RoomSyncStore(db, settings)
     private val running = Mutex()
     private var lastRun = 0L
+
+    /** The other devices found at the last sync, newest first, each on unless turned off. */
+    val devices: Flow<List<DesktopSync.Device>> = combine(settings.syncDevices, settings.syncOff) { json, off ->
+        decode(json).map { it.copy(synced = it.id !in off) }
+    }
+
+    /** Turns syncing with [device] on (and syncs, to read it now) or off. */
+    fun setSynced(device: String, on: Boolean) {
+        scope.launch {
+            settings.setSyncOn(device, on)
+            if (on) syncNow()
+        }
+    }
 
     /** The foreground's sync: at most every five minutes. */
     fun syncIfDue() {
@@ -54,8 +75,11 @@ class SyncController(
                 lastRun = clock()
                 _state.value = State.Syncing
                 _state.value = try {
-                    val result = DesktopSync(store, device(), NAME).sync(SafSyncFolder(context.contentResolver, folder))
+                    val name = context.getString(R.string.sync_device_name)
+                    val result = DesktopSync(store, device(), name)
+                        .sync(SafSyncFolder(context.contentResolver, folder), settings.syncOff.first())
                     settings.setLastSync(clock())
+                    settings.setSyncDevices(encode(result.devices))
                     State.Done(result.devices, result.skipped)
                 } catch (e: IOException) {
                     State.Failed(e.message ?: e.javaClass.simpleName)
@@ -87,6 +111,19 @@ class SyncController(
 
     private companion object {
         const val DUE_MS = 5 * 60 * 1000L
-        const val NAME = "Jewelcase Mobile"
+
+        fun encode(devices: List<DesktopSync.Device>) = JSONArray(
+            devices.map { JSONObject().put("id", it.id).put("name", it.name).put("written", it.written) }
+        ).toString()
+
+        fun decode(json: String?): List<DesktopSync.Device> = try {
+            val array = JSONArray(json ?: return emptyList())
+            (0 until array.length()).map { i ->
+                val d = array.getJSONObject(i)
+                DesktopSync.Device(d.getString("id"), d.getString("name"), d.getLong("written"), synced = true)
+            }
+        } catch (_: JSONException) {
+            emptyList()
+        }
     }
 }

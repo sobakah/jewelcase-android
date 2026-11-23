@@ -152,7 +152,7 @@ class DesktopSyncTest {
             )
         )
         val result = phone.sync(folder)
-        assertEquals(listOf("Jewelcase"), result.devices)
+        assertEquals(listOf("Jewelcase"), result.synced)
         assertEquals(
             MatchDecisionEntity("spotify:track:old", 7, "library", 4_000),
             store.decisions["spotify:track:old"]
@@ -166,6 +166,31 @@ class DesktopSyncTest {
         val mine = SyncJson.decode(folder.files.getValue(SyncFile.fileName("phone")))!!
         assertEquals("RM/Indigo/01 Yun.flac", mine.choices.single { it.uri == "spotify:track:old" }.file?.path)
         assertEquals(null, mine.choices.single { it.uri == "spotify:track:gone" }.choice)
+    }
+
+    @Test
+    fun aDeviceTurnedOffIsListedButNotRead() = runBlocking {
+        desktop(
+            desktopFile(
+                lyrics = listOf(SyncFile.Lyrics("spotify:track:l", 2_000, true, "[00:01.00]Hi", null, false, null))
+            )
+        )
+        val dev = SyncFile("dev", "Jewelcase Mobile Dev", 4_500_000, aliases = "A = B")
+        desktop(dev)
+        val result = phone.sync(folder, off = setOf("dev"))
+        assertEquals(
+            listOf(
+                DesktopSync.Device("dev", "Jewelcase Mobile Dev", 4_500_000, synced = false),
+                DesktopSync.Device("desk", "Jewelcase", 4_000_000, synced = true)
+            ),
+            result.devices
+        )
+        assertEquals(listOf("Jewelcase"), result.synced)
+        assertEquals("[00:01.00]Hi", store.lyrics.getValue("spotify:track:l").synced)
+        // Nothing of the device turned off: its aliases weren't taken.
+        assertEquals("", store.aliases)
+        // This phone's own file is written all the same.
+        assertEquals(true, SyncFile.fileName("phone") in folder.files)
     }
 
     @Test
@@ -273,7 +298,7 @@ class DesktopSyncTest {
     fun readsAFileTheDesktopWrote() = runBlocking {
         folder.files["jewelcase-sync-desk.json"] = fromTheDesktop
         val result = phone.sync(folder)
-        assertEquals(listOf("Jewelcase"), result.devices)
+        assertEquals(listOf("Jewelcase"), result.synced)
         assertEquals("TXT = TOMORROW X TOGETHER", store.aliases)
         val playlist = store.playlists.values.single { it.syncId == "desk-list-1" }
         assertEquals("From the Desktop", playlist.name)

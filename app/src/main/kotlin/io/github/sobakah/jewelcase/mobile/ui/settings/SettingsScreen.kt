@@ -78,6 +78,7 @@ import io.github.sobakah.jewelcase.mobile.settings.AppIcon
 import io.github.sobakah.jewelcase.mobile.settings.AppIcons
 import io.github.sobakah.jewelcase.mobile.settings.LyricsLayout
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifyAuth
+import io.github.sobakah.jewelcase.mobile.sync.DesktopSync
 import io.github.sobakah.jewelcase.mobile.sync.SyncController
 import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.SharingStarted
@@ -163,6 +164,7 @@ fun SettingsScreen(onClose: () -> Unit, viewModel: SettingsViewModel = viewModel
     val syncFolder by viewModel.settings.syncFolder.collectAsStateWithLifecycle(null)
     val lastSync by viewModel.settings.lastSync.collectAsStateWithLifecycle(null)
     val syncState by sync.state.collectAsStateWithLifecycle()
+    val syncDevices by sync.devices.collectAsStateWithLifecycle(emptyList())
     val chooseSyncFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) sync.folderChosen(uri)
     }
@@ -330,6 +332,16 @@ fun SettingsScreen(onClose: () -> Unit, viewModel: SettingsViewModel = viewModel
                         sync.syncNow()
                     }
                 ) { Text(stringResource(R.string.settings_sync_now)) }
+                if (syncDevices.isNotEmpty()) {
+                    ListItem(supportingContent = { Text(stringResource(R.string.settings_sync_devices_body)) }) {
+                        Text(stringResource(R.string.settings_sync_devices))
+                    }
+                    syncDevices.forEach { device ->
+                        DeviceRow(device, named = syncDevices.count { it.name == device.name } > 1) { on ->
+                            sync.setSynced(device.id, on)
+                        }
+                    }
+                }
             }
 
             Section(R.string.settings_about)
@@ -617,6 +629,30 @@ private fun SwitchRow(title: Int, body: Int, checked: Boolean, onChange: (Boolea
     ) { Text(stringResource(title)) }
 }
 
+/**
+ * Another device in the sync folder, on or off (as [SwitchRow]): its name and when it last
+ * wrote; [named] (another device has the same name): the start of its ID too.
+ */
+@Composable
+private fun DeviceRow(device: DesktopSync.Device, named: Boolean, onChange: (Boolean) -> Unit) {
+    val written = android.text.format.DateUtils
+        .getRelativeTimeSpanString(device.written, System.currentTimeMillis(), 60_000L)
+        .toString()
+    ListItem(
+        supportingContent = {
+            Text(
+                if (named) {
+                    stringResource(R.string.settings_sync_device_written_id, written, device.id.take(8))
+                } else {
+                    stringResource(R.string.settings_sync_device_written, written)
+                }
+            )
+        },
+        trailingContent = { Switch(checked = device.synced, onCheckedChange = null) },
+        modifier = Modifier.toggleable(value = device.synced, role = Role.Switch, onValueChange = onChange)
+    ) { Text(device.name) }
+}
+
 /** How the last sync went, as Settings → Sync says it. */
 @Composable
 private fun syncStatus(state: SyncController.State, lastSync: Long?): String {
@@ -630,7 +666,8 @@ private fun syncStatus(state: SyncController.State, lastSync: Long?): String {
 
         is SyncController.State.Done -> when {
             state.devices.isEmpty() -> stringResource(R.string.settings_sync_alone)
-            else -> stringResource(R.string.settings_sync_done, state.devices.joinToString(", "))
+            state.synced.isEmpty() -> stringResource(R.string.settings_sync_all_off)
+            else -> stringResource(R.string.settings_sync_done, state.synced.joinToString(", "))
         } +
             if (state.skipped.isEmpty()) {
                 ""
