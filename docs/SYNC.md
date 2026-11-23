@@ -4,8 +4,9 @@ The owner's decisions (2026-11-23): the phone and the desktop are brought to the
 through **sync files in a folder both reach** (a cloud folder kept in step by rclone,
 Syncthing, or files copied over USB): no server, no pairing, nothing listening on the network.
 Synced: **song choices and ISRCs**, **listening statistics**, **lyrics and artist aliases**,
-**local playlists**. Both halves are built: Jewelcase Mobile's here, Jewelcase's in its own
-repository, from this spec.
+**local playlists**. Both halves are built (2026-11-23): Jewelcase Mobile's here (`sync/`),
+Jewelcase's in its own repository (`core/src/db/sync.rs`, `app/src/sync.rs`, its CONCEPT.md
+§6.4). Each side's tests read a file the other side wrote.
 
 ## Files
 

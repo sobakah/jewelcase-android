@@ -265,4 +265,23 @@ class DesktopSyncTest {
         assertEquals(listOf("jewelcase-sync-other.json", "jewelcase-sync-later.json"), result.skipped)
         assertEquals(true, folder.files.containsKey(SyncFile.fileName("phone")))
     }
+
+    /** A file the desktop Jewelcase wrote (its own test, from this phone's file), as it is. */
+    private val fromTheDesktop = javaClass.getResource("/sync/from-the-desktop.json")!!.readText()
+
+    @Test
+    fun readsAFileTheDesktopWrote() = runBlocking {
+        folder.files["jewelcase-sync-desk.json"] = fromTheDesktop
+        val result = phone.sync(folder)
+        assertEquals(listOf("Jewelcase"), result.devices)
+        assertEquals("TXT = TOMORROW X TOGETHER", store.aliases)
+        val playlist = store.playlists.values.single { it.syncId == "desk-list-1" }
+        assertEquals("From the Desktop", playlist.name)
+        assertEquals(
+            listOf("Northern Lights/Dawn Chorus/03 Lantern.flac", "Somewhere/Else.flac"),
+            store.items.getValue(playlist.id).map {
+                it.path
+            }
+        )
+    }
 }
