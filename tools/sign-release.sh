@@ -28,8 +28,14 @@ signed="$out/jewelcase-mobile-$version.apk"
 JC_RELEASE_PW="$(secret-tool lookup app jewelcase-mobile key release)" ||
     { echo "The key's password isn't in the keyring (secret-tool lookup app jewelcase-mobile key release)" >&2; exit 1; }
 export JC_RELEASE_PW
-"$tools/apksigner" sign --ks "$keystore" --ks-key-alias jewelcase-mobile \
-    --ks-pass env:JC_RELEASE_PW --out "$signed" "$aligned" 2>/dev/null
+# apksigner's own messages are shown only when it fails (it never prints the password).
+if ! messages="$("$tools/apksigner" sign --ks "$keystore" --ks-key-alias jewelcase-mobile \
+    --ks-pass env:JC_RELEASE_PW --out "$signed" "$aligned" 2>&1)"; then
+    unset JC_RELEASE_PW
+    echo "Signing failed:" >&2
+    echo "$messages" | grep -v -i -E 'restricted method|native access|loadLibrary' >&2
+    exit 1
+fi
 unset JC_RELEASE_PW
 rm -f "$aligned" "$signed.idsig"
 

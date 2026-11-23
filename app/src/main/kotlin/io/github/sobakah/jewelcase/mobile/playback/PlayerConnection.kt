@@ -123,10 +123,7 @@ class PlayerConnection(
         val c = controller ?: return
         if (songs.isEmpty()) return
         val first = if (shuffle) songs.indices.random() else start.coerceIn(songs.indices)
-        // Shuffle reorders the queue around the song that plays (MixedQueue), so it comes after.
-        c.shuffleModeEnabled = false
-        c.setMediaItems(items(songs, origin), first, 0)
-        c.shuffleModeEnabled = shuffle
+        c.startQueue(items(songs, origin), first, shuffle)
         c.prepare()
         c.play()
     }
@@ -287,4 +284,14 @@ class PlayerConnection(
         }
         return order
     }
+}
+
+/**
+ * Replaces the queue with [items], [first] playing. Shuffle goes on first: MixedQueue shuffles a
+ * new queue whole around its first song then; turned on after, it keeps the songs before
+ * [first] as played, and they never play.
+ */
+internal fun Player.startQueue(items: List<MediaItem>, first: Int, shuffle: Boolean) {
+    shuffleModeEnabled = shuffle
+    setMediaItems(items, first, 0)
 }

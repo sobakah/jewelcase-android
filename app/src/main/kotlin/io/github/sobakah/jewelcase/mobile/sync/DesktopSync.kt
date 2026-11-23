@@ -13,6 +13,8 @@ import io.github.sobakah.jewelcase.mobile.library.db.TrackEntity
 import java.io.IOException
 import java.util.UUID
 import kotlin.math.abs
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /** The folder the sync files are in (the system's folder picker in the app). */
 interface SyncFolder {
@@ -34,6 +36,9 @@ interface SyncStore {
     suspend fun trackByPath(path: String): TrackEntity?
     suspend fun tracksByIsrc(isrc: String): List<TrackEntity>
     suspend fun tracksNamed(title: String, artist: String): List<TrackEntity>
+
+    /** A Spotify song's length as this phone knows it; null: unknown. */
+    suspend fun spotifyLength(uri: String): Long?
 
     suspend fun releases(): List<MbReleaseEntity>
     suspend fun isrcs(): List<MbIsrcEntity>
@@ -85,7 +90,8 @@ class DesktopSync(
      * Settings), merges them, and writes this phone's own file. A device turned off is still
      * listed; what came from it before stays.
      */
-    suspend fun sync(folder: SyncFolder, off: Set<String> = emptySet()): Result {
+    suspend fun sync(folder: SyncFolder, off: Set<String> = emptySet()): Result = withContext(Dispatchers.Default) {
+        // Not on the main thread: the files hold every lyric and play, megabytes of JSON.
         val own = SyncFile.fileName(device)
         val others = mutableListOf<SyncFile>()
         val skipped = mutableListOf<String>()
@@ -99,7 +105,7 @@ class DesktopSync(
         folder.write(own, SyncJson.encode(snapshot()))
         val devices = others.sortedByDescending { it.written }
             .map { Device(it.device, it.name.ifEmpty { it.device }, it.written, it.device !in off) }
-        return Result(devices, skipped)
+        Result(devices, skipped)
     }
 
     // Reading ----------------------------------------------------------------------------------
@@ -172,11 +178,13 @@ class DesktopSync(
         if (new.isEmpty()) return
         store.addPlays(
             new.map { p ->
+                val track = p.path?.let { store.trackByPath(it) }
                 PlayLogEntity(
                     played = p.played,
                     msPlayed = p.msPlayed,
-                    durationMs = p.msPlayed,
-                    trackId = p.path?.let { store.trackByPath(it) }?.id,
+                    // The song's length (the file doesn't say; a Spotify song replayed needs it).
+                    durationMs = track?.durationMs ?: p.uri?.let { store.spotifyLength(it) } ?: 0,
+                    trackId = track?.id,
                     spotifyUri = p.uri,
                     title = p.title,
                     artist = p.artist,
@@ -191,11 +199,11 @@ class DesktopSync(
     }
 
     private suspend fun mergePlaylists(playlists: List<SyncFile.Playlist>) {
-        val mine = store.playlists().associateBy { it.syncId }
-        val deleted = store.deletedPlaylists().associate { it.syncId to it.at }
         for (remote in playlists) {
-            val local = mine[remote.id]
-            val localAt = maxOf(local?.modified ?: Long.MIN_VALUE, deleted[remote.id] ?: Long.MIN_VALUE)
+            // Read again for each: an earlier entry may have changed it.
+            val local = store.playlists().firstOrNull { it.syncId == remote.id }
+            val deletedAt = store.deletedPlaylists().firstOrNull { it.syncId == remote.id }?.at
+            val localAt = maxOf(local?.modified ?: Long.MIN_VALUE, deletedAt ?: Long.MIN_VALUE)
             if (remote.modified <= localAt) continue
             if (remote.deleted) {
                 local?.let { store.deletePlaylist(it.id) }
@@ -301,7 +309,8 @@ class DesktopSync(
                 p.spotifyUri, p.trackId?.let(playTracks.second::get)?.relativePath
             )
         }
-        val playlists = store.playlists().map { p ->
+        val alive = store.playlists()
+        val playlists = alive.map { p ->
             SyncFile.Playlist(
                 p.syncId,
                 p.name,
@@ -322,7 +331,7 @@ class DesktopSync(
                 }
             )
         } +
-            store.deletedPlaylists().map {
+            store.deletedPlaylists().filter { d -> alive.none { it.syncId == d.syncId } }.map {
                 SyncFile.Playlist(it.syncId, "", it.at, it.at, deleted = true, songs = emptyList())
             }
         return SyncFile(

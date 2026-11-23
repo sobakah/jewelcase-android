@@ -15,7 +15,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 /**
@@ -63,7 +62,7 @@ class Library(
             }
         }
     }
-    private val scanning = Mutex()
+    private val scans = SerialScans(::scanNow)
     private var lastScanAt = 0L
 
     /** The user chose a folder: keep the permission, forget the old one, scan everything. */
@@ -92,8 +91,9 @@ class Library(
         scope.launch { scan(regroup = true) }
     }
 
-    private suspend fun scan(regroup: Boolean = false) {
-        if (!scanning.tryLock()) return
+    private suspend fun scan(regroup: Boolean = false) = scans.run(regroup)
+
+    private suspend fun scanNow(regroup: Boolean) {
         try {
             val folder = settings.musicFolder.first()
             if (folder == null) {
@@ -122,8 +122,6 @@ class Library(
         } catch (e: Exception) {
             Log.e(TAG, "scan failed", e)
             _state.value = State.Failed(e.message ?: e.javaClass.simpleName)
-        } finally {
-            scanning.unlock()
         }
     }
 

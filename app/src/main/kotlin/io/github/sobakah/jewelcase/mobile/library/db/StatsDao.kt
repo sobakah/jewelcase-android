@@ -17,6 +17,17 @@ interface StatsDao {
     @Query("SELECT * FROM play_log WHERE played >= :from AND played < :to ORDER BY played, id")
     suspend fun plays(from: Long, to: Long): List<PlayLogEntity>
 
+    /** A Spotify song's length from this phone's own plays, Spotify's playlists or its own; null: unknown. */
+    @Query(
+        """
+        SELECT durationMs FROM play_log WHERE spotifyUri = :uri AND remoteId IS NULL AND durationMs > 0
+        UNION ALL SELECT durationMs FROM playlist_item WHERE uri = :uri AND durationMs > 0
+        UNION ALL SELECT durationMs FROM local_playlist_item WHERE spotifyUri = :uri AND durationMs > 0
+        LIMIT 1
+        """
+    )
+    suspend fun spotifyLength(uri: String): Long?
+
     @Query("SELECT MIN(played) FROM play_log")
     suspend fun firstPlay(): Long?
 

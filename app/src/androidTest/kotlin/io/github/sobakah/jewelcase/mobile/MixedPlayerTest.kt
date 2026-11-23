@@ -12,6 +12,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import io.github.sobakah.jewelcase.mobile.playback.MediaIds
 import io.github.sobakah.jewelcase.mobile.playback.MixedPlayer
 import io.github.sobakah.jewelcase.mobile.playback.SpotifySide
+import io.github.sobakah.jewelcase.mobile.playback.startQueue
 import io.github.sobakah.jewelcase.mobile.playback.streamMediaItem
 import io.github.sobakah.jewelcase.mobile.spotify.EndDetector
 import java.io.File
@@ -105,6 +106,19 @@ class MixedPlayerTest {
     fun release() = onMain {
         player.release()
         exo.release()
+    }
+
+    @Test
+    fun aQueueStartedShuffledHasItsFirstSongFirstAndAllTheRestAfter() {
+        val items = (0 until 10).map { stream("s$it") }
+        onMain {
+            exo = ExoPlayer.Builder(instrumentation.targetContext).build()
+            player = MixedPlayer(exo, spotify) {}
+            player.startQueue(items, 7, shuffle = true)
+            assertEquals(0, player.currentMediaItemIndex)
+            assertEquals(items[7].mediaId, player.currentMediaItem?.mediaId)
+            assertEquals(10, player.mediaItemCount)
+        }
     }
 
     @Test

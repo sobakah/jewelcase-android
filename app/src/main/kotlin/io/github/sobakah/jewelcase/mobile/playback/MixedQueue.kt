@@ -512,6 +512,7 @@ class MixedQueue<T>(
                 if (verdict.movedTo != null && nextUri != null && verdict.movedTo == nextUri) {
                     // Spotify plays our next song by itself already.
                     log("Spotify song ended (${verdict.how}); Spotify plays the next one itself")
+                    current?.let { onLeft(it.item, durationOf(it.item)) }
                     index = nextIndex()
                     autoAdvanced = true
                     detector.expect(nextUri, alreadyPlaying = true)

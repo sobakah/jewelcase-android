@@ -129,6 +129,20 @@ class MixedQueueTest {
     }
 
     @Test
+    fun aSpotifySongThatSpotifyMovesOnFromCountsAsPlayed() {
+        val left = mutableListOf<Pair<String, Long>>()
+        queue.onLeft = { song, ms -> left += song to ms }
+        start("spotify:track:x", "spotify:track:y")
+        now += 200
+        queue.spotifyState(state("spotify:track:x", 0))
+        // Spotify's own queue goes on to our next song as ours ends.
+        now += DURATION
+        queue.spotifyState(state("spotify:track:y", 0))
+        assertEquals(1, queue.index)
+        assertEquals(listOf("spotify:track:x" to DURATION), left)
+    }
+
+    @Test
     fun spotifyToSpotifyHandsOverWithoutAPause() {
         start("spotify:track:x", "spotify:track:y")
         spotifyPlaysToTheEnd("spotify:track:x")

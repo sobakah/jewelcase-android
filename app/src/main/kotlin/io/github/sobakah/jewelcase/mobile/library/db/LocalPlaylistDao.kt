@@ -121,6 +121,9 @@ interface LocalPlaylistDao {
     @Query("SELECT * FROM local_playlist_deleted")
     suspend fun deleted(): List<LocalPlaylistDeletedEntity>
 
+    @Query("DELETE FROM local_playlist_deleted WHERE syncId = :syncId")
+    suspend fun unmarkDeleted(syncId: String)
+
     @Query("UPDATE local_playlist SET syncId = :syncId WHERE id = :id")
     suspend fun setSyncId(id: Long, syncId: String)
 
@@ -128,6 +131,8 @@ interface LocalPlaylistDao {
     @Transaction
     suspend fun replace(playlist: LocalPlaylistEntity, items: List<LocalPlaylistItemEntity>): Long {
         val id = if (playlist.id == 0L) insert(playlist) else playlist.id.also { update(playlist) }
+        // Back from another device: no longer deleted here.
+        if (playlist.syncId.isNotEmpty()) unmarkDeleted(playlist.syncId)
         clearItems(id)
         insertItems(items.mapIndexed { i, item -> item.copy(id = 0, playlistId = id, position = i) })
         return id

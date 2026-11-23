@@ -34,6 +34,7 @@ class RoomSyncStore(private val db: LibraryDatabase, private val settings: Setti
     override suspend fun trackByPath(path: String) = library.trackByPath(path)
     override suspend fun tracksByIsrc(isrc: String) = library.tracksByIsrc(isrc)
     override suspend fun tracksNamed(title: String, artist: String) = library.tracksNamed(title, artist)
+    override suspend fun spotifyLength(uri: String) = stats.spotifyLength(uri)
 
     override suspend fun releases() = spotify.allReleases()
     override suspend fun isrcs() = spotify.allIsrcs()

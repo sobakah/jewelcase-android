@@ -10,8 +10,11 @@ import io.github.sobakah.jewelcase.mobile.library.db.MbReleaseEntity
 import io.github.sobakah.jewelcase.mobile.library.db.OnlineLyricsEntity
 import io.github.sobakah.jewelcase.mobile.library.db.PlayLogEntity
 import io.github.sobakah.jewelcase.mobile.library.db.TrackEntity
+import java.util.concurrent.Executors
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -40,6 +43,7 @@ class DesktopSyncTest {
         val items = mutableMapOf<Long, List<LocalPlaylistItemEntity>>()
         val deleted = mutableMapOf<String, Long>()
         var aliases = ""
+        val lengths = mutableMapOf<String, Long>()
         private var nextId = 100L
 
         override suspend fun decisions() = decisions.values.toList()
@@ -57,6 +61,7 @@ class DesktopSyncTest {
         override suspend fun tracksByIsrc(isrc: String) = tracks.filter { it.isrc == isrc }
         override suspend fun tracksNamed(title: String, artist: String) =
             tracks.filter { it.title.equals(title, true) && it.artist.equals(artist, true) }
+        override suspend fun spotifyLength(uri: String) = lengths[uri]
         override suspend fun releases() = releases.values.toList()
         override suspend fun isrcs() = isrcs.toList()
         override suspend fun saveRelease(release: MbReleaseEntity, isrcs: List<MbIsrcEntity>) {
@@ -84,6 +89,8 @@ class DesktopSyncTest {
             val id = if (playlist.id == 0L) nextId++ else playlist.id
             playlists[id] = playlist.copy(id = id)
             this.items[id] = items
+            // As Room's: back from another device, no longer deleted here.
+            deleted.remove(playlist.syncId)
         }
         override suspend fun deletePlaylist(playlistId: Long) {
             playlists.remove(playlistId)
@@ -191,6 +198,72 @@ class DesktopSyncTest {
         assertEquals("", store.aliases)
         // This phone's own file is written all the same.
         assertEquals(true, SyncFile.fileName("phone") in folder.files)
+    }
+
+    @Test
+    fun aPlaylistBackFromAnotherDeviceIsWrittenAliveOnly() = runBlocking {
+        store.deleted["p1"] = 30
+        desktop(desktopFile(playlists = listOf(SyncFile.Playlist("p1", "Back", 1, 40, false, emptyList()))))
+        phone.sync(folder)
+        assertEquals("Back", store.playlists.values.single().name)
+        val mine = SyncJson.decode(folder.files.getValue(SyncFile.fileName("phone")))!!
+        assertEquals(listOf("p1" to false), mine.playlists.map { it.id to it.deleted })
+    }
+
+    @Test
+    fun aPlaylistListedAliveAndDeletedKeepsTheNewerOne() = runBlocking {
+        store.playlists[1] = LocalPlaylistEntity(1, "Old", created = 1, modified = 10, syncId = "p1")
+        desktop(
+            desktopFile(
+                playlists = listOf(
+                    SyncFile.Playlist("p1", "Kept", 1, 40, false, emptyList()),
+                    SyncFile.Playlist("p1", "", 30, 30, true, emptyList())
+                )
+            )
+        )
+        phone.sync(folder)
+        assertEquals("Kept", store.playlists.values.single().name)
+    }
+
+    @Test
+    fun anotherDevicesPlayGetsTheSongsLengthNotTheTimePlayed() = runBlocking {
+        store.tracks += track(7, "RM/Indigo/01 Yun.flac", "Yun")
+        store.lengths["spotify:track:known"] = 215_000
+        fun play(id: String, uri: String?, path: String?) =
+            SyncFile.Play(id, 100, 40_000, "T", "A", null, null, null, uri, path)
+        desktop(
+            desktopFile(
+                plays = listOf(
+                    play("desk:1", null, "RM/Indigo/01 Yun.flac"),
+                    play("desk:2", "spotify:track:known", null),
+                    play("desk:3", "spotify:track:new", null)
+                )
+            )
+        )
+        phone.sync(folder)
+        assertEquals(
+            mapOf("desk:1" to 200_000L, "desk:2" to 215_000L, "desk:3" to 0L),
+            store.plays.associate { it.remoteId to it.durationMs }
+        )
+    }
+
+    @Test
+    fun theFilesAreReadAndWrittenAwayFromTheCallersThread() {
+        val caller = Executors.newSingleThreadExecutor { Thread(it, "caller") }
+        var writtenOn = ""
+        val watched = object : SyncFolder {
+            override suspend fun files() = folder.files.toMap()
+            override suspend fun write(name: String, text: String) {
+                writtenOn = Thread.currentThread().name
+            }
+        }
+        try {
+            runBlocking(caller.asCoroutineDispatcher()) { phone.sync(watched) }
+        } finally {
+            caller.shutdown()
+        }
+        // (Coroutines' debug mode adds " @coroutine#1" to the name.)
+        assertFalse(writtenOn, writtenOn.isEmpty() || writtenOn.startsWith("caller"))
     }
 
     @Test
