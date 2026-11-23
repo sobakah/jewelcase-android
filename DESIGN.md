@@ -699,6 +699,11 @@ Settings is reached from the account avatar in the top app bar.
 *(2026-11-23, the owner's choice:)* the app opens on the Library, which stays in the middle of
 the bar.
 
+*As built (2026-11-23, the owner's wish):* **Search's filter chips** under the field: All,
+Songs (the library's), Albums, Artists, Spotify; one at a time, a second tap shows all again.
+Spotify is asked only with All or Spotify chosen (the allowance); with Spotify alone, songs the
+library has are listed among Spotify's too; with Albums alone they are rows, not the strip.
+
 *As built (2026-11-23, the owner's report that going back from album and artist pages was
 broken):* the pages slid on the expressive spatial spring, which bounces past the edge and
 which the back gesture couldn't seek: the page stood still under the finger, then jumped. They
