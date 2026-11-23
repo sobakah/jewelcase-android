@@ -51,6 +51,31 @@ class FakeSpotify : AutoCloseable {
     /** "GET /v1/me/playlists?offset=0", … */
     val requests = mutableListOf<String>()
 
+    /** Changes asked for: "POST /v1/playlists/p/items" and the body. */
+    val changes = mutableListOf<Pair<String, JSONObject>>()
+
+    /** Playlists whose changes Spotify refuses (403), as for others' playlists. */
+    val refusing = mutableSetOf<String>()
+    private var snapshots = 0
+
+    /** The URIs of a playlist's songs, in order. */
+    fun uris(id: String) = items[id].orEmpty().map { it.getJSONObject("item").getString("uri") }
+
+    /** A change made elsewhere (the desktop): the playlist gets [uris] and a new snapshot. */
+    fun changeElsewhere(id: String, uris: List<String>) {
+        items[id] = uris.map(::songOf)
+        newSnapshot(id)
+    }
+
+    private fun songOf(uri: String) = tracks[uri.substringAfterLast(':')]?.let { JSONObject().put("item", it) }
+        ?: song(uri.substringAfterLast(':'))
+
+    private fun newSnapshot(id: String): String {
+        val snapshot = "$id-s${++snapshots}"
+        playlists.firstOrNull { it.getString("id") == id }?.put("snapshot_id", snapshot)
+        return snapshot
+    }
+
     private val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
     val base: String get() = "http://127.0.0.1:${server.address.port}"
 
@@ -180,6 +205,61 @@ class FakeSpotify : AutoCloseable {
                 val id = path.removePrefix("/v1/artists/")
                 followed.firstOrNull { it.getString("id") == id }?.let { send(exchange, 200, it.toString()) }
                     ?: send(exchange, 200, artist(id, "Artist $id").toString())
+            }
+
+            exchange.requestMethod != "GET" && path.startsWith("/v1/playlists/") -> {
+                val body = JSONObject(exchange.requestBody.readBytes().decodeToString().ifEmpty { "{}" })
+                synchronized(requests) { changes += "${exchange.requestMethod} $path" to body }
+                val id = path.removePrefix("/v1/playlists/").substringBefore('/')
+                if (id in refusing) {
+                    return send(exchange, 403, """{"error":{"status":403,"message":"Forbidden"}}""")
+                }
+                val list = items[id]?.toMutableList() ?: mutableListOf()
+                when {
+                    !path.endsWith("/items") -> playlists.first {
+                        it.getString("id") == id
+                    }.put("name", body.getString("name"))
+
+                    exchange.requestMethod == "POST" -> {
+                        val add = body.getJSONArray("uris").let { a ->
+                            (0 until a.length()).map { songOf(a.getString(it)) }
+                        }
+                        val at = if (body.has("position")) body.getInt("position").coerceIn(0, list.size) else list.size
+                        list.addAll(at, add)
+                    }
+
+                    exchange.requestMethod == "DELETE" -> {
+                        val gone = body.getJSONArray("items").let { a ->
+                            (0 until a.length()).map { a.getJSONObject(it).getString("uri") }
+                        }
+                        list.removeAll { it.getJSONObject("item").getString("uri") in gone }
+                    }
+
+                    body.has("range_start") -> {
+                        val start = body.getInt("range_start")
+                        val length = body.optInt("range_length", 1)
+                        val before = body.getInt("insert_before")
+                        val moved = list.subList(start, start + length).toList()
+                        repeat(length) { list.removeAt(start) }
+                        list.addAll(if (before > start) before - length else before, moved)
+                    }
+
+                    else -> {
+                        val all = body.getJSONArray("uris").let { a ->
+                            (0 until a.length()).map { songOf(a.getString(it)) }
+                        }
+                        list.clear()
+                        list.addAll(all)
+                    }
+                }
+                items[id] = list
+                send(exchange, 200, JSONObject().put("snapshot_id", newSnapshot(id)).toString())
+            }
+
+            path.startsWith("/v1/playlists/") && !path.endsWith("/items") -> {
+                val id = path.removePrefix("/v1/playlists/")
+                val playlist = playlists.firstOrNull { it.getString("id") == id } ?: return send(exchange, 404, "{}")
+                send(exchange, 200, JSONObject().put("snapshot_id", playlist.getString("snapshot_id")).toString())
             }
 
             path.startsWith("/v1/playlists/") && path.endsWith("/items") -> {

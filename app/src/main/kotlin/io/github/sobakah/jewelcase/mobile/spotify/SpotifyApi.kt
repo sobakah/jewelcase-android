@@ -157,6 +157,45 @@ class SpotifyApi(
         return SpotifyDevice(device.optString("name"), device.optString("type"))
     }
 
+    // Editing one's own playlists (DESIGN.md §5.5; Jewelcase's `spotify/src/lib.rs`) ----------
+
+    /** A playlist's snapshot now (one small request). */
+    fun playlistSnapshot(id: String): String =
+        get("$apiBase/v1/playlists/${encode(id)}?fields=snapshot_id").getString("snapshot_id")
+
+    /** Adds [uris] at [position] (the end when null), at most 100 a request; the new snapshot. */
+    fun addItems(id: String, uris: List<String>, position: Int?): String {
+        var snapshot = ""
+        uris.chunked(MAX_ITEMS).forEachIndexed { i, chunk ->
+            val body = JSONObject().put("uris", JSONArray(chunk))
+            position?.let { body.put("position", it + i * MAX_ITEMS) }
+            snapshot = send("POST", "$apiBase/v1/playlists/${encode(id)}/items", body).optString("snapshot_id")
+        }
+        return snapshot
+    }
+
+    /** Removes every copy of [uris] (Spotify's way); the new snapshot. */
+    fun removeItems(id: String, uris: List<String>, snapshot: String?): String {
+        var current = snapshot
+        for (chunk in uris.distinct().chunked(MAX_ITEMS)) {
+            val body = JSONObject().put("items", JSONArray(chunk.map { JSONObject().put("uri", it) }))
+            current?.let { body.put("snapshot_id", it) }
+            current = send("DELETE", "$apiBase/v1/playlists/${encode(id)}/items", body).optString("snapshot_id")
+        }
+        return current.orEmpty()
+    }
+
+    /** Moves [length] songs from [start] to before [before] (indices before the move); the new snapshot. */
+    fun moveItems(id: String, start: Int, before: Int, length: Int, snapshot: String?): String {
+        val body = JSONObject().put("range_start", start).put("insert_before", before).put("range_length", length)
+        snapshot?.let { body.put("snapshot_id", it) }
+        return send("PUT", "$apiBase/v1/playlists/${encode(id)}/items", body).optString("snapshot_id")
+    }
+
+    fun renamePlaylist(id: String, name: String) {
+        send("PUT", "$apiBase/v1/playlists/${encode(id)}", JSONObject().put("name", name))
+    }
+
     /** Up to 10 songs for [query] (Development Mode's most, and no `market=from_token`; DESIGN.md §5.1). */
     fun searchSongs(query: String): List<SpotifySong> {
         val json = get("$apiBase/v1/search?type=track&limit=10&q=${encode(query)}")
@@ -316,8 +355,13 @@ class SpotifyApi(
         }
     }
 
-    private fun get(url: String): JSONObject {
-        val kind = requestKind(url)
+    private fun get(url: String): JSONObject = request("GET", url, null)
+
+    /** A change (POST, PUT, DELETE with a JSON body): a request kind of its own, so a long wait on changes doesn't stop reading. */
+    private fun send(method: String, url: String, body: JSONObject): JSONObject = request(method, url, body)
+
+    private fun request(method: String, url: String, body: JSONObject?): JSONObject {
+        val kind = if (method == "GET") requestKind(url) else "${requestKind(url)} changes"
         synchronized(lock) {
             val until = blocked[kind]
             if (until != null && until > clock()) throw SpotifyException.RateLimited((until - clock() + 999) / 1000)
@@ -331,8 +375,14 @@ class SpotifyApi(
             try {
                 connection.connectTimeout = TIMEOUT_MS
                 connection.readTimeout = TIMEOUT_MS
+                connection.requestMethod = method
                 connection.setRequestProperty("Authorization", "Bearer $token")
                 connection.setRequestProperty("Accept", "application/json")
+                if (body != null) {
+                    connection.doOutput = true
+                    connection.setRequestProperty("Content-Type", "application/json")
+                    connection.outputStream.use { it.write(body.toString().toByteArray()) }
+                }
                 val status = connection.responseCode
                 if (status == 401 && !refreshed) {
                     refreshed = true
@@ -397,6 +447,9 @@ class SpotifyApi(
 
     companion object {
         const val PAGE_PAUSE_MS = 100L
+
+        /** Songs one add or remove takes (Spotify's limit). */
+        const val MAX_ITEMS = 100
         const val MAX_RETRY_WAIT_S = 10L
         private const val TIMEOUT_MS = 20_000
         private const val EXPIRY_MARGIN_MS = 60_000L

@@ -42,6 +42,39 @@ class SpotifyApiTest {
     fun stop() = spotify.close()
 
     @Test
+    fun changesGoOutWithTheirBodiesAndChangeThePlaylist() {
+        spotify.playlists += FakeSpotify.playlist("p", "s0")
+        spotify.items["p"] = listOf(FakeSpotify.song("a"), FakeSpotify.song("b"), FakeSpotify.song("a"))
+        // 150 songs: two adds, the second 100 places further on.
+        val many = (0 until 150).map { "spotify:track:n$it" }
+        api.addItems("p", many, position = 1)
+        assertEquals(listOf(1, 101), spotify.changes.map { it.second.getInt("position") })
+        assertEquals(100, spotify.changes[0].second.getJSONArray("uris").length())
+        // Every copy of a URI goes; the snapshot given goes along.
+        val snapshot = api.removeItems("p", (0 until 150).map { "spotify:track:n$it" } + "spotify:track:a", "s7")
+        assertEquals(listOf("spotify:track:b"), spotify.uris("p"))
+        assertEquals("DELETE /v1/playlists/p/items", spotify.changes[2].first)
+        assertEquals("s7", spotify.changes[2].second.getString("snapshot_id"))
+        assertEquals(snapshot, api.playlistSnapshot("p"))
+        api.addItems("p", listOf("spotify:track:c", "spotify:track:d"), position = null)
+        api.moveItems("p", start = 2, before = 0, length = 1, snapshot = null)
+        assertEquals(listOf("spotify:track:d", "spotify:track:b", "spotify:track:c"), spotify.uris("p"))
+        api.renamePlaylist("p", "New")
+        assertEquals("New", spotify.playlists.single().getString("name"))
+    }
+
+    @Test
+    fun aLongWaitOnChangesDoesNotStopReading() {
+        spotify.playlists += FakeSpotify.playlist("p", "s0")
+        spotify.items["p"] = emptyList()
+        spotify.interrupts += 429 to 600L
+        assertThrows(SpotifyException.RateLimited::class.java) { api.addItems("p", listOf("spotify:track:a"), null) }
+        assertEquals("playlists changes", blocks.single().first)
+        assertThrows(SpotifyException.RateLimited::class.java) { api.renamePlaylist("p", "x") }
+        assertEquals(0, api.playlistItems("p").size)
+    }
+
+    @Test
     fun allPagesOfThePlaylistsAreRead() {
         repeat(5) { spotify.playlists += FakeSpotify.playlist("p$it", "s$it") }
         spotify.playlists += JSONObject().put("name", "no id") // skipped
