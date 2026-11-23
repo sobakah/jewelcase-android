@@ -184,6 +184,7 @@ fun JewelcaseApp() {
                             playerState,
                             onOpen = { setOpen(true) },
                             onPlayPause = player::playPause,
+                            onNext = { player.next() },
                             modifier = Modifier
                                 .onGloballyPositioned { miniBounds = it.boundsInRoot() }
                                 .pointerInput(Unit) {
@@ -321,6 +322,7 @@ fun JewelcaseApp() {
                         playerState,
                         onOpen = { setOpen(true) },
                         onPlayPause = player::playPause,
+                        onNext = { player.next() },
                         modifier = Modifier.graphicsLayer { alpha = (1f - p / FADE_START).coerceIn(0f, 1f) }
                     )
                 }

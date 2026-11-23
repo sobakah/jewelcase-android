@@ -9,6 +9,7 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
 ### Added
 
 - The app opens on the **Library** tab.
+- The mini player has a **Next** button.
 - **Details** open at their full height, scroll when long, and close with one Back.
 - **Search filters**: chips for only your songs, albums, artists or Spotify's songs.
 - **Going back follows your finger** on album, artist and playlist pages, and the pages no

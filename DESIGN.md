@@ -699,6 +699,8 @@ Settings is reached from the account avatar in the top app bar.
 *(2026-11-23, the owner's choice:)* the app opens on the Library, which stays in the middle of
 the bar.
 
+*(2026-11-23, the owner's wish:)* the mini player has **Next** beside play/pause.
+
 *As built (2026-11-23, the owner's report that Details couldn't be scrolled and looked
 broken):* the details sheet opened before its details were read, empty and half-open, then
 grew; Back first lowered it to half height. It now opens once the details are read, at its

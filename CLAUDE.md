@@ -328,11 +328,8 @@ release.
   shuffle whole albums, recent searches and the lyrics kept open, search and sort in a
   playlist, artist pictures (Deezer), the mini player growing into the full player, the
   shape-morphing play button. Later: DESIGN.md §11.
-- The owner's notes after trying 2d2f103 on the phone (2026-11-23), for later, after the
-  items above:
-  - LRCLIB's romanization (the second line) can come out Spanish-like (one song seen, named
-    in `CLAUDE.local.md`): check how `rust/src/romanization.rs` picks among the other versions.
-  - The mini player gets a skip button (or a swipe).
+- The owner's twelve notes after trying 2d2f103 on the phone (2026-11-23) are all done (the
+  commits of 2026-11-23); not yet tried on the phone.
 - Phase 5 (DESIGN.md §9): the polish is built (DESIGN.md §7.1, *As built*); TalkBack not
   tried. No GitHub repository or release until the owner asks; a signed release build is the
   owner's call (DESIGN.md §10). Not tried in phase 3: the gaps in milliseconds (they sounded clean).
