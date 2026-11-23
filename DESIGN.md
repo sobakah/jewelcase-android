@@ -1258,3 +1258,20 @@ the statistics tried on the phone (the owner, 2026-11-23). What's left:
 | Q1 | How does the music get onto the phone? | **Answered**: copied into the phone's Music folder (§4.1) |
 | Q2 | German translation from the start? | **Answered**: not at first (§7.7) |
 | Q3 | Release key: where is it kept? | **Answered**: outside the repository, its password in the GNOME keyring (path in `CLAUDE.local.md`); created 2026-11-23, backed up by the owner. Before the repository goes public, check whether the Spotify SDK's `.aar` may be in it |
+
+**If App Remote stops working (R1; the owner, 2026-11-23: noted for then, nothing to do now).**
+Not tried; ordered by promise. Soloist (the desktop's way) doesn't run on Android (a Linux
+program playing through PipeWire), and Spotify refuses librespot on the owner's account.
+
+1. **The Spotify app's media session** (Android's media controls, with notification access
+   granted once: `MediaSessionManager.getActiveSessions`): play, pause, seek, skip, the song
+   and its position, which is what `EndDetector` reads from App Remote now. Open: whether
+   Spotify's session plays a given song (`playFromUri`/`playFromMediaId` with a `spotify:`
+   URI); a spike on the phone first.
+2. **The Web API to start a song** (`PUT /me/player/play` on the phone's Spotify device;
+   Premium, the scope is already asked for) **with the media session to follow it**: no
+   polling `/me/player`, which the request allowance (R5, §5.1) rules out.
+3. **Open in Spotify** (built): always works, but Spotify takes over and the mixed queue ends.
+
+The queue talks to Spotify only through `SpotifySide` (`MixedQueue.kt`) and the states
+`EndDetector` reads, so a replacement is a new implementation of that, not a new queue.
