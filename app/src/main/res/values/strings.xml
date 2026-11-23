@@ -265,6 +265,8 @@
     <string name="menu_play_next">Play Next</string>
     <string name="menu_add_to_queue">Add to Queue</string>
     <string name="menu_add_to_playlist">Add to Playlist…</string>
+    <string name="menu_change_order_spotify">Change Order on Spotify</string>
+    <string name="menu_rename_spotify">Rename on Spotify…</string>
     <string name="menu_duplicate_local">Duplicate as Local Playlist</string>
     <string name="menu_remove_from_playlist">Remove From Playlist</string>
     <string name="menu_show_album">Go to Album</string>
@@ -448,6 +450,10 @@
     <string name="local_playlist_create">Create</string>
     <string name="local_playlist_add_title">Add to Playlist</string>
     <string name="local_playlist_added">Added to %1$s</string>
+    <plurals name="playlist_changes_waiting">
+        <item quantity="one">%1$d change waiting to be sent</item>
+        <item quantity="other">%1$d changes waiting to be sent</item>
+    </plurals>
     <plurals name="local_playlist_imported">
         <item quantity="one">Imported: %1$d of %2$d song is in your library</item>
         <item quantity="other">Imported: %1$d of %2$d songs are in your library</item>
@@ -464,6 +470,14 @@
     <string name="local_playlist_rename">Rename…</string>
     <string name="local_playlist_rename_title">Rename Playlist</string>
     <string name="local_playlist_rename_confirm">Rename</string>
+    <string name="playlist_rename_spotify_title">Rename on Spotify</string>
+    <string name="playlist_busy">“%1$s” is being sent to Spotify; try again in a moment</string>
+    <string name="playlist_arrange_banner">Drag songs to change the order, here and on Spotify</string>
+    <string name="playlist_arrange_done">Done</string>
+    <string name="playlist_arrange_sending">Sending…</string>
+    <string name="playlist_changes_sending">Sending changes to Spotify…</string>
+    <string name="spotify_edit_merged">“%1$s” was changed elsewhere — merged</string>
+    <string name="spotify_edit_refused">Spotify didn\'t take a change to “%1$s”</string>
     <string name="local_playlist_import">Import Playlist…</string>
     <string name="local_playlist_import_failed">The playlist couldn\'t be imported</string>
     <string name="local_playlist_export">Export…</string>

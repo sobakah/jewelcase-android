@@ -154,6 +154,11 @@ class SpotifyPlaylists(
         }
     }
 
+    /** Songs added to a playlist here get their library copies (no request to Spotify). */
+    fun matchAgain() {
+        scope.launch { matcher.run() }
+    }
+
     private suspend fun lookUpAndMatch() {
         if (settings.onlineLookups.first() == true) {
             val found = isrcs.run()

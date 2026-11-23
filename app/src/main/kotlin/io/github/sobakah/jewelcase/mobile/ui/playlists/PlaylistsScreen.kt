@@ -37,6 +37,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -154,8 +155,9 @@ fun PlaylistsScreen(open: (PageKey) -> Unit, openSettings: () -> Unit, viewModel
     var naming by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
     val notImported = stringResource(R.string.local_playlist_import_failed)
+    val resources = LocalResources.current
     val importedText = { matched: Int, total: Int ->
-        context.resources.getQuantityString(R.plurals.local_playlist_imported, total, matched, total)
+        resources.getQuantityString(R.plurals.local_playlist_imported, total, matched, total)
     }
     val pickFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { file ->
         if (file != null) {

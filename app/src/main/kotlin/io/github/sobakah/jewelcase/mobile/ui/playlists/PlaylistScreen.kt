@@ -1,6 +1,8 @@
 package io.github.sobakah.jewelcase.mobile.ui.playlists
 
 import android.app.Application
+import android.widget.Toast
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -14,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
@@ -62,6 +65,7 @@ import io.github.sobakah.jewelcase.mobile.library.matchesPlaylistSearch
 import io.github.sobakah.jewelcase.mobile.library.sortedPlaylistSongs
 import io.github.sobakah.jewelcase.mobile.matching.Source
 import io.github.sobakah.jewelcase.mobile.playback.QueueSong
+import io.github.sobakah.jewelcase.mobile.spotify.SpotifyEdits
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifyUris
 import io.github.sobakah.jewelcase.mobile.ui.PageKey
 import io.github.sobakah.jewelcase.mobile.ui.SongMenu
@@ -70,6 +74,7 @@ import io.github.sobakah.jewelcase.mobile.ui.components.ItemMenu
 import io.github.sobakah.jewelcase.mobile.ui.components.SortMenu
 import io.github.sobakah.jewelcase.mobile.ui.components.SourceBadge
 import io.github.sobakah.jewelcase.mobile.ui.components.formatDuration
+import io.github.sobakah.jewelcase.mobile.ui.components.rememberDragReorder
 import io.github.sobakah.jewelcase.mobile.ui.covers.Cover
 import io.github.sobakah.jewelcase.mobile.ui.player.LocalPlayer
 import io.github.sobakah.jewelcase.mobile.ui.rememberCopy
@@ -128,6 +133,38 @@ class PlaylistViewModel(application: Application, private val playlistId: String
         viewModelScope.launch { container.settings.setLibraryOnly(playlistId, on) }
     }
 
+    // Changing it on Spotify (DESIGN.md §5.5) ---------------------------------------------------
+
+    private val edits = container.spotifyEdits
+
+    /** The account's id: only the owner renames a playlist. */
+    val userId: StateFlow<String?> = container.settings.spotifyUser.map { it?.first }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /** Changes waiting to be sent, and whether they go out now. */
+    val waiting: StateFlow<Int> = container.spotifyDao.waiting().map { all ->
+        all.firstOrNull { it.playlistId == playlistId }?.waiting ?: 0
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, 0)
+    val sending: StateFlow<Boolean> = edits.sending.map { it == playlistId }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    /** [busy] when its changes are going out right now (try again in a moment). */
+    private fun change(busy: () -> Unit, edit: suspend () -> SpotifyEdits.Edit) {
+        viewModelScope.launch { if (edit() == SpotifyEdits.Edit.Busy) busy() }
+    }
+
+    fun remove(position: Int, busy: () -> Unit) = change(busy) { edits.remove(playlistId, position) }
+    fun move(from: Int, to: Int, busy: () -> Unit) = change(busy) { edits.move(playlistId, from, to) }
+    fun rename(name: String, busy: () -> Unit) = change(busy) { edits.rename(playlistId, name.trim()) }
+
+    /** *Change Order on Spotify*: moves wait until Done. */
+    fun hold(on: Boolean) = edits.hold(playlistId, on)
+
+    override fun onCleared() {
+        // Leaving the page ends the arranging: its moves go out.
+        edits.hold(playlistId, false)
+    }
+
     /**
      * A local playlist with this one's name and songs in Spotify's order ([done] gets it):
      * Spotify songs as themselves (they play from a file as in any playlist), Spotify's "local
@@ -162,6 +199,15 @@ fun PlaylistScreen(playlistId: String, open: (PageKey) -> Unit, back: () -> Unit
     val context = LocalContext.current
     var reviewing by rememberSaveable { mutableStateOf(false) }
     var choosingFor by rememberSaveable { mutableStateOf<String?>(null) }
+    val userId by viewModel.userId.collectAsStateWithLifecycle()
+    val waiting by viewModel.waiting.collectAsStateWithLifecycle()
+    val sendingNow by viewModel.sending.collectAsStateWithLifecycle()
+    var arranging by rememberSaveable { mutableStateOf(false) }
+    var renaming by rememberSaveable { mutableStateOf(false) }
+    // One's own or collaborative, its songs readable: changed here and on Spotify.
+    val editable = p.owned && !p.itemsHidden && p.id != SpotifyPlaylistEntity.LIKED_SONGS
+    val busyText = stringResource(R.string.playlist_busy, p.name)
+    val busy = { Toast.makeText(context, busyText, Toast.LENGTH_SHORT).show() }
 
     val fromLibrary = songs.filter { it.source.playsFromLibrary }
     val likely = songs.filter { it.source is Source.Likely }
@@ -171,6 +217,15 @@ fun PlaylistScreen(playlistId: String, open: (PageKey) -> Unit, back: () -> Unit
         .mapNotNull { byRow[it.position] }
     val playable = shown.mapNotNull { it.queueSong }
     val origin = "playlist:${p.id}"
+    val listState = rememberLazyListState()
+    val reorder = rememberDragReorder<PlaylistSong>(listState, keyOf = { it.row.position })
+    val rows = if (arranging) {
+        reorder.rows(shown) { from, to ->
+            viewModel.move(shown[from].row.position, shown[to].row.position, busy)
+        }
+    } else {
+        shown
+    }
 
     Column(Modifier.fillMaxSize()) {
         TopAppBar(
@@ -233,11 +288,29 @@ fun PlaylistScreen(playlistId: String, open: (PageKey) -> Unit, back: () -> Unit
                     onCopyTitle = { copy(p.name) },
                     onDuplicate = {
                         viewModel.duplicate { open(PageKey.LocalPlaylistPage(it)) }
-                    }.takeIf { songs.isNotEmpty() }
+                    }.takeIf { songs.isNotEmpty() },
+                    onChangeOrder = {
+                        viewModel.setSort(PlaylistSongSort.Custom)
+                        viewModel.setLibraryOnly(false)
+                        searching = false
+                        search = ""
+                        viewModel.hold(true)
+                        arranging = true
+                    }.takeIf { editable && !arranging && songs.size > 1 },
+                    onRenameOnSpotify = { renaming = true }.takeIf {
+                        editable && p.ownerId != null &&
+                            p.ownerId == userId
+                    }
                 )
             }
         )
-        LazyColumn(Modifier.fillMaxSize()) {
+        if (arranging) {
+            ArrangeBanner(sending = sendingNow) {
+                arranging = false
+                viewModel.hold(false)
+            }
+        }
+        LazyColumn(Modifier.fillMaxSize(), state = listState) {
             item {
                 Header(
                     p,
@@ -250,10 +323,30 @@ fun PlaylistScreen(playlistId: String, open: (PageKey) -> Unit, back: () -> Unit
                     onLibraryOnly = viewModel::setLibraryOnly
                 )
             }
+            if (sendingNow || waiting > 0) {
+                item(key = "changes") {
+                    Text(
+                        if (sendingNow) {
+                            stringResource(R.string.playlist_changes_sending)
+                        } else {
+                            pluralStringResource(R.plurals.playlist_changes_waiting, waiting, waiting)
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
+                    )
+                }
+            }
             if (likely.isNotEmpty() && !libraryOnly) item { LikelyBanner(likely.size) { reviewing = true } }
-            items(shown, key = { it.row.position }) { song ->
+            items(rows, key = { it.row.position }) { song ->
                 SongRow(
                     song,
+                    modifier = with(reorder) {
+                        (if (reorder.isDragged(song.row.position)) Modifier else Modifier.animateItem())
+                            .draggedRow(song.row.position)
+                    },
+                    dragHandle = if (arranging) with(reorder) { Modifier.dragHandle(song.row.position) } else null,
                     onClick = {
                         val start = shown.filter { it.queueSong != null }.indexOf(song)
                         if (start >= 0) player.playSongs(playable, start = start, origin = origin)
@@ -282,7 +375,8 @@ fun PlaylistScreen(playlistId: String, open: (PageKey) -> Unit, back: () -> Unit
                                     viewModel.playlists.keepStreaming(song.row.uri)
                                 }
                             }.takeIf { streamable },
-                            onOpenInSpotify = { SpotifyUris.open(context, song.row.uri) }.takeIf { !song.row.isLocal }
+                            onOpenInSpotify = { SpotifyUris.open(context, song.row.uri) }.takeIf { !song.row.isLocal },
+                            onRemoveFromPlaylist = { viewModel.remove(song.row.position, busy) }.takeIf { editable }
                         )
                     }
                 )
@@ -310,6 +404,17 @@ fun PlaylistScreen(playlistId: String, open: (PageKey) -> Unit, back: () -> Unit
         }
     }
 
+    if (renaming) {
+        PlaylistNameDialog(
+            R.string.playlist_rename_spotify_title,
+            p.name,
+            R.string.local_playlist_rename_confirm,
+            { renaming = false }
+        ) {
+            renaming = false
+            viewModel.rename(it, busy)
+        }
+    }
     if (reviewing) {
         LikelySheet(
             likely,
@@ -436,11 +541,19 @@ private fun LikelyBanner(count: Int, onReview: () -> Unit) {
 }
 
 @Composable
-private fun SongRow(song: PlaylistSong, onClick: () -> Unit, menu: @Composable () -> Unit) {
+private fun SongRow(
+    song: PlaylistSong,
+    modifier: Modifier = Modifier,
+    /** *Change Order on Spotify*: the row's handle. */
+    dragHandle: Modifier? = null,
+    onClick: () -> Unit,
+    menu: @Composable () -> Unit
+) {
     val row = song.row
     val coverKey = row.trackCoverKey.takeIf { song.source.playsFromLibrary }
     ListItem(
-        modifier = Modifier.clickable(enabled = song.source !is Source.Unavailable, onClick = onClick)
+        modifier = modifier.background(MaterialTheme.colorScheme.surface)
+            .clickable(enabled = song.source !is Source.Unavailable && dragHandle == null, onClick = onClick)
             .alpha(if (song.source is Source.Unavailable) 0.38f else 1f),
         leadingContent = { Cover(coverKey, RoundedCornerShape(8.dp), Modifier.size(44.dp), imageUrl = row.imageUrl) },
         supportingContent = {
@@ -450,8 +563,36 @@ private fun SongRow(song: PlaylistSong, onClick: () -> Unit, menu: @Composable (
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 SourceBadge(song.source)
                 Text(formatDuration(row.durationMs))
-                menu()
+                if (dragHandle == null) {
+                    menu()
+                } else {
+                    Icon(
+                        painterResource(R.drawable.ic_drag_handle),
+                        stringResource(R.string.player_reorder),
+                        modifier = dragHandle.size(24.dp)
+                    )
+                }
             }
         }
     ) { Text(row.title, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+}
+
+/** *Change Order on Spotify*: what to do, and Done (Jewelcase's banner). */
+@Composable
+private fun ArrangeBanner(sending: Boolean, onDone: () -> Unit) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.secondaryContainer)
+            .padding(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 4.dp)
+    ) {
+        Text(
+            stringResource(R.string.playlist_arrange_banner),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSecondaryContainer,
+            modifier = Modifier.weight(1f)
+        )
+        TextButton(onClick = onDone, enabled = !sending) {
+            Text(stringResource(if (sending) R.string.playlist_arrange_sending else R.string.playlist_arrange_done))
+        }
+    }
 }

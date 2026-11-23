@@ -1,5 +1,6 @@
 package io.github.sobakah.jewelcase.mobile.ui
 
+import android.widget.Toast
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
@@ -29,6 +30,7 @@ import androidx.compose.material3.ShortNavigationBarItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
@@ -49,6 +51,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -58,6 +61,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.sobakah.jewelcase.mobile.JewelcaseApplication
 import io.github.sobakah.jewelcase.mobile.R
 import io.github.sobakah.jewelcase.mobile.playback.QueueSong
+import io.github.sobakah.jewelcase.mobile.spotify.SpotifyEdits
 import io.github.sobakah.jewelcase.mobile.ui.components.EmptyState
 import io.github.sobakah.jewelcase.mobile.ui.player.FullPlayer
 import io.github.sobakah.jewelcase.mobile.ui.player.LocalPlayer
@@ -118,6 +122,18 @@ enum class Destination(
 @Composable
 fun JewelcaseApp() {
     val context = LocalContext.current
+    // What the changes to Spotify playlists have to say, wherever one is (DESIGN.md §5.5).
+    val resources = LocalResources.current
+    LaunchedEffect(Unit) {
+        val edits = (context.applicationContext as JewelcaseApplication).container.spotifyEdits
+        edits.messages.collect { message ->
+            val text = when (message) {
+                is SpotifyEdits.Message.Merged -> resources.getString(R.string.spotify_edit_merged, message.playlist)
+                is SpotifyEdits.Message.Refused -> resources.getString(R.string.spotify_edit_refused, message.playlist)
+            }
+            Toast.makeText(context, text, Toast.LENGTH_LONG).show()
+        }
+    }
     val container = (context.applicationContext as JewelcaseApplication).container
     val player = container.player
     val playerState by player.state.collectAsStateWithLifecycle()
