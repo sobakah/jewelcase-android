@@ -245,6 +245,7 @@ fun PlaylistScreen(playlistId: String, back: () -> Unit) {
                             ),
                             onPlayNext = queueSong?.let { { player.playNextSongs(listOf(it), origin) } },
                             onAddToQueue = queueSong?.let { { player.addSongsToQueue(listOf(it), origin) } },
+                            addSongs = queueSong?.let { listOf(it) },
                             onUseLibraryFile = { choosingFor = song.row.uri },
                             alwaysStream = song.row.decision == MatchDecisionEntity.SPOTIFY,
                             onAlwaysStream = {

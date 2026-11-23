@@ -1154,10 +1154,24 @@ listening time as bars (Jewelcase's buckets: days, months, years beyond three ye
 songs (*Play* makes them the queue; a tap plays from there) and 6 genres, each with ↑, ↓ or
 *New*. Tried on the emulator: four songs past the rule counted, one skipped after 5 s not.
 
+*As built (playlists on the phone, 2026-11-23; the owner's choice: local ones first, Spotify
+stays read-only):* as Jewelcase's local playlists, library files and Spotify songs mixed. Room
+version 13: `local_playlist` and `local_playlist_item` (in order; a library song's or Spotify
+song's details copied in, so a playlist still names a file that's gone and a Spotify song can
+play). A Spotify song plays from the file the user chose or a sure match points to, as in
+Spotify's playlists (`LocalSong.of`). The Playlists tab starts with *Your Playlists* (the
+latest changed first, a mosaic of the first covers, *New Playlist…*), also without Spotify;
+Spotify's follow under *From Spotify*. *Add to Playlist…* in every song menu (a Spotify song
+with its details) and in the album page's menu (the whole album) opens a sheet: *New
+Playlist…*, then the playlists, those already holding some of the songs first ("Has 1 of
+these 3"); added at the end. The playlist's page: Play, Shuffle, its songs (*Move Up*, *Move
+Down* and *Remove From Playlist* in each song's menu, the moves as TalkBack actions too),
+*Rename…* (the name selected, typing replaces it) and *Delete…* (asks first). Not built:
+dragging songs (the queue's drag handles), importing or exporting, publishing to Spotify.
+
 ## 11. Later, perhaps
 
-*The owner's list (2026-11-22), for after the desktop features below are built:* listening
-statistics (built, above), creating playlists, crossfade, syncing with the desktop Jewelcase (perhaps with
+*The owner's list (2026-11-22), for after the desktop features below are built:* listening statistics (built, above), creating playlists (local ones built, above), crossfade, syncing with the desktop Jewelcase (perhaps with
 the play statistics), a TalkBack pass; new releases of followed artists with low priority.
 
 - Editing Spotify playlists (add a song from the library or a search, remove, reorder) with

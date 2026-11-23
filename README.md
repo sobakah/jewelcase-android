@@ -36,6 +36,12 @@ music player, made for Android in Google's Material design. It is not a copy of 
   Settings; spelt letter by letter, so 사랑해 shows as "salanghae" rather than lyrembed's
   "saranghae"; lines with kanji stay as they are).
 
+Your own playlists live on the phone: *New Playlist…* at the top of the Playlists tab, or
+*Add to Playlist…* in any song's or album's ⋮ menu. They can mix your files and Spotify songs
+(Spotify songs play from your files where you have them); a song's menu moves it up or down or
+removes it, and the playlist's menu renames or deletes it. Your Spotify playlists stay as they
+are on Spotify.
+
 The Library's ⋮ menu has *Listening Statistics*: what you played most this week, month, year
 or ever, as on the desktop (a song counts once half of it, or 30 seconds, has played; Settings
 → Playback turns the log off or deletes it; nothing leaves the phone).

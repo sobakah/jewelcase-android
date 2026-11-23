@@ -45,6 +45,8 @@ import io.github.sobakah.jewelcase.mobile.R
 import io.github.sobakah.jewelcase.mobile.library.db.AlbumEntity
 import io.github.sobakah.jewelcase.mobile.library.db.TrackRow
 import io.github.sobakah.jewelcase.mobile.playback.MediaIds
+import io.github.sobakah.jewelcase.mobile.playback.QueueSong
+import io.github.sobakah.jewelcase.mobile.ui.LocalSongActions
 import io.github.sobakah.jewelcase.mobile.ui.PageKey
 import io.github.sobakah.jewelcase.mobile.ui.SongMenu
 import io.github.sobakah.jewelcase.mobile.ui.SongRef
@@ -90,11 +92,13 @@ fun AlbumScreen(albumKey: String, open: (PageKey) -> Unit, back: () -> Unit) {
             },
             actions = {
                 val copy = rememberCopy()
+                val actions = LocalSongActions.current
                 ItemMenu(
                     onPlayNext = { player.playNext(ids, origin) },
                     onAddToQueue = { player.addToQueue(ids, origin) },
                     onShowArtist = artistKey?.let { key -> { open(PageKey.ArtistPage(key)) } },
-                    onCopyTitle = { copy(a.title) }
+                    onCopyTitle = { copy(a.title) },
+                    onAddToPlaylist = actions?.let { act -> { act.addToPlaylist(ids.map(QueueSong::Library)) } }
                 )
             }
         )

@@ -1,0 +1,132 @@
+package io.github.sobakah.jewelcase.mobile.library.db
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.Query
+import androidx.room.Transaction
+import kotlinx.coroutines.flow.Flow
+
+/** A local playlist in the Playlists tab: its songs, length and covers (the mosaic). */
+data class LocalPlaylistRow(val id: Long, val name: String, val modified: Long, val songs: Int, val durationMs: Long)
+
+/** A cover of a local playlist's song, for the mosaic. */
+data class LocalPlaylistCover(val playlistId: Long, val coverKey: String?, val imageUrl: String?)
+
+/**
+ * A local playlist's song as shown and played: what was copied in, the library file's tags when it
+ * is still there, and for a Spotify song its match and the user's decision (as Spotify playlists).
+ */
+data class LocalPlaylistSongRow(
+    val id: Long,
+    val position: Int,
+    val trackId: Long?,
+    val spotifyUri: String?,
+    val title: String,
+    val artists: List<String>,
+    val album: String?,
+    val durationMs: Long,
+    val imageUrl: String?,
+    /** The library file, when it's there. */
+    val fileTitle: String?,
+    val fileArtist: String?,
+    val fileAlbum: String?,
+    val fileDurationMs: Long?,
+    val coverKey: String?,
+    /** A Spotify song's library copy (sure or likely), and the user's decision. */
+    val matchTrackId: Long?,
+    val matchSure: Boolean?,
+    val decision: String?,
+    val decisionTrackId: Long?
+)
+
+@Dao
+interface LocalPlaylistDao {
+    @Query(
+        """
+        SELECT p.id, p.name, p.modified, COUNT(i.id) AS songs, COALESCE(SUM(i.durationMs), 0) AS durationMs
+        FROM local_playlist p LEFT JOIN local_playlist_item i ON i.playlistId = p.id
+        GROUP BY p.id ORDER BY p.modified DESC
+        """
+    )
+    fun playlists(): Flow<List<LocalPlaylistRow>>
+
+    @Query(
+        """
+        SELECT i.playlistId, t.coverKey, i.imageUrl FROM local_playlist_item i LEFT JOIN track t ON t.id = i.trackId
+        ORDER BY i.playlistId, i.position
+        """
+    )
+    fun covers(): Flow<List<LocalPlaylistCover>>
+
+    @Query("SELECT * FROM local_playlist WHERE id = :id")
+    fun playlist(id: Long): Flow<LocalPlaylistEntity?>
+
+    @Query(
+        """
+        SELECT i.id, i.position, i.trackId, i.spotifyUri, i.title, i.artists, i.album, i.durationMs, i.imageUrl,
+               t.title AS fileTitle, t.artist AS fileArtist, t.album AS fileAlbum, t.durationMs AS fileDurationMs,
+               COALESCE(t.coverKey, mt.coverKey) AS coverKey,
+               m.trackId AS matchTrackId, m.sure AS matchSure, d.decision, d.trackId AS decisionTrackId
+        FROM local_playlist_item i
+        LEFT JOIN track t ON t.id = i.trackId
+        LEFT JOIN spotify_match m ON m.uri = i.spotifyUri
+        LEFT JOIN track mt ON mt.id = m.trackId AND m.sure = 1
+        LEFT JOIN match_decision d ON d.uri = i.spotifyUri
+        WHERE i.playlistId = :id ORDER BY i.position
+        """
+    )
+    fun songs(id: Long): Flow<List<LocalPlaylistSongRow>>
+
+    /** Which playlists hold any of these songs, and how many of them ("Add to Playlist…" lists those first). */
+    @Query(
+        """
+        SELECT playlistId, COUNT(DISTINCT COALESCE(CAST(trackId AS TEXT), spotifyUri)) AS songs FROM local_playlist_item
+        WHERE trackId IN (:trackIds) OR spotifyUri IN (:uris) GROUP BY playlistId
+        """
+    )
+    suspend fun holding(trackIds: List<Long>, uris: List<String>): List<Holding>
+
+    data class Holding(val playlistId: Long, val songs: Int)
+
+    @Insert
+    suspend fun insert(playlist: LocalPlaylistEntity): Long
+
+    @Query("UPDATE local_playlist SET name = :name, modified = :at WHERE id = :id")
+    suspend fun rename(id: Long, name: String, at: Long)
+
+    @Query("UPDATE local_playlist SET modified = :at WHERE id = :id")
+    suspend fun touch(id: Long, at: Long)
+
+    @Query("DELETE FROM local_playlist WHERE id = :id")
+    suspend fun delete(id: Long)
+
+    @Query("SELECT COALESCE(MAX(position) + 1, 0) FROM local_playlist_item WHERE playlistId = :id")
+    suspend fun nextPosition(id: Long): Int
+
+    @Insert
+    suspend fun insertItems(items: List<LocalPlaylistItemEntity>)
+
+    @Query("SELECT * FROM local_playlist_item WHERE playlistId = :id ORDER BY position")
+    suspend fun itemsNow(id: Long): List<LocalPlaylistItemEntity>
+
+    @Query("DELETE FROM local_playlist_item WHERE playlistId = :id")
+    suspend fun clearItems(id: Long)
+
+    /** Appends [items] (their positions set here) and marks the playlist changed. */
+    @Transaction
+    suspend fun append(id: Long, items: List<LocalPlaylistItemEntity>, at: Long) {
+        val start = nextPosition(id)
+        insertItems(items.mapIndexed { i, item -> item.copy(id = 0, playlistId = id, position = start + i) })
+        touch(id, at)
+    }
+
+    /** The songs in a new order (by item id), renumbered; for moves and removals. */
+    @Transaction
+    suspend fun reorder(id: Long, itemIds: List<Long>, at: Long) {
+        val byId = itemsNow(id).associateBy { it.id }
+        val kept = itemIds.mapNotNull(byId::get)
+        clearItems(id)
+        insertItems(kept.mapIndexed { i, item -> item.copy(position = i) })
+        touch(id, at)
+    }
+}

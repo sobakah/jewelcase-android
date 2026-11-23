@@ -24,6 +24,7 @@ import androidx.navigation3.ui.NavDisplay
 import io.github.sobakah.jewelcase.mobile.ui.library.AlbumScreen
 import io.github.sobakah.jewelcase.mobile.ui.library.ArtistScreen
 import io.github.sobakah.jewelcase.mobile.ui.library.LibraryScreen
+import io.github.sobakah.jewelcase.mobile.ui.playlists.LocalPlaylistScreen
 import io.github.sobakah.jewelcase.mobile.ui.playlists.PlaylistScreen
 import io.github.sobakah.jewelcase.mobile.ui.playlists.PlaylistsScreen
 import io.github.sobakah.jewelcase.mobile.ui.search.SearchScreen
@@ -50,6 +51,9 @@ sealed interface PageKey {
 
     data class SpotifyArtistPage(val artistId: String) : PageKey
 
+    /** A playlist kept on the phone. */
+    data class LocalPlaylistPage(val playlistId: Long) : PageKey
+
     /** Listening statistics (from the Library's menu). */
     data object StatisticsPage : PageKey
 }
@@ -67,6 +71,7 @@ private val backStackSaver = Saver<SnapshotStateList<PageKey>, List<String>>(
                 is PageKey.SpotifyAlbumPage -> "spotify-album:${it.albumId}"
                 is PageKey.SpotifyArtistPage -> "spotify-artist:${it.artistId}"
                 PageKey.StatisticsPage -> "statistics"
+                is PageKey.LocalPlaylistPage -> "local-playlist:${it.playlistId}"
             }
         }
     },
@@ -74,13 +79,24 @@ private val backStackSaver = Saver<SnapshotStateList<PageKey>, List<String>>(
         saved.mapTo(mutableStateListOf()) {
             when {
                 it.startsWith("spotify-album:") -> PageKey.SpotifyAlbumPage(it.removePrefix("spotify-album:"))
+
                 it.startsWith("spotify-artist:") -> PageKey.SpotifyArtistPage(it.removePrefix("spotify-artist:"))
+
                 it.startsWith("album:") -> PageKey.AlbumPage(it.removePrefix("album:"))
+
                 it.startsWith("artist:") -> PageKey.ArtistPage(it.removePrefix("artist:"))
+
                 it.startsWith("playlist:") -> PageKey.PlaylistPage(it.removePrefix("playlist:"))
+
                 it == "playlists" -> PageKey.PlaylistsHome
+
                 it == "statistics" -> PageKey.StatisticsPage
+
+                it.startsWith("local-playlist:") -> it.removePrefix("local-playlist:").toLongOrNull()
+                    ?.let(PageKey::LocalPlaylistPage) ?: PageKey.PlaylistsHome
+
                 it == "search" -> PageKey.SearchHome
+
                 else -> PageKey.Home
             }
         }
@@ -154,6 +170,7 @@ fun PageNav(
             entry<PageKey.SpotifyAlbumPage> { Page { SpotifyAlbumScreen(it.albumId, open = open, back = back) } }
             entry<PageKey.SpotifyArtistPage> { Page { SpotifyArtistScreen(it.artistId, open = open, back = back) } }
             entry<PageKey.StatisticsPage> { Page { StatisticsScreen(open = open, back = back) } }
+            entry<PageKey.LocalPlaylistPage> { Page { LocalPlaylistScreen(it.playlistId, back = back) } }
         }
     )
 }

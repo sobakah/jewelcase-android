@@ -185,3 +185,43 @@ data class PlayLogEntity(
     /** A Spotify song's album image (the statistics' covers). */
     val imageUrl: String?
 )
+
+/** A playlist kept on the phone (the owner: local ones first; Jewelcase's local playlists). */
+@Entity(tableName = "local_playlist")
+data class LocalPlaylistEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+    val created: Long,
+    /** When it last changed (ms): the Playlists tab lists the latest first. */
+    val modified: Long
+)
+
+/**
+ * A local playlist's song, in order: a library file ([trackId]) or a Spotify song ([spotifyUri]),
+ * with what it is copied in (shown when a file is gone; a Spotify song needs it to play).
+ */
+@Entity(
+    tableName = "local_playlist_item",
+    indices = [Index("playlistId")],
+    foreignKeys = [
+        androidx.room.ForeignKey(
+            entity = LocalPlaylistEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["playlistId"],
+            onDelete = androidx.room.ForeignKey.CASCADE
+        )
+    ]
+)
+data class LocalPlaylistItemEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val playlistId: Long,
+    val position: Int,
+    val trackId: Long?,
+    val spotifyUri: String?,
+    val title: String,
+    val artists: List<String>,
+    val album: String?,
+    val durationMs: Long,
+    val imageUrl: String?,
+    val added: Long
+)

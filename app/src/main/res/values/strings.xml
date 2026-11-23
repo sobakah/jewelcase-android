@@ -254,6 +254,8 @@
     </plurals>
     <string name="menu_play_next">Play Next</string>
     <string name="menu_add_to_queue">Add to Queue</string>
+    <string name="menu_add_to_playlist">Add to Playlist…</string>
+    <string name="menu_remove_from_playlist">Remove From Playlist</string>
     <string name="menu_show_album">Go to Album</string>
     <string name="menu_go_to_artist">Go to Artist</string>
     <string name="menu_details">Details</string>
@@ -425,4 +427,30 @@
         <item quantity="one">Down %1$d place %2$s</item>
         <item quantity="other">Down %1$d places %2$s</item>
     </plurals>
+    <!-- Playlists kept on the phone. -->
+    <string name="local_playlists">Your Playlists</string>
+    <string name="playlists_from_spotify">From Spotify</string>
+    <string name="local_playlist_new">New Playlist…</string>
+    <string name="local_playlist_new_title">New Playlist</string>
+    <string name="local_playlist_default_name">New Playlist</string>
+    <string name="local_playlist_name">Name</string>
+    <string name="local_playlist_create">Create</string>
+    <string name="local_playlist_add_title">Add to Playlist</string>
+    <string name="local_playlist_added">Added to %1$s</string>
+    <plurals name="local_playlist_songs">
+        <item quantity="one">%1$d song · %2$s</item>
+        <item quantity="other">%1$d songs · %2$s</item>
+    </plurals>
+    <plurals name="local_playlist_has">
+        <item quantity="one">Has %1$d of these %2$d</item>
+        <item quantity="other">Has %1$d of these %2$d</item>
+    </plurals>
+    <string name="local_playlist_empty">No songs yet. Add some with Add to Playlist… in a song\'s or album\'s menu.</string>
+    <string name="local_playlist_rename">Rename…</string>
+    <string name="local_playlist_rename_title">Rename Playlist</string>
+    <string name="local_playlist_rename_confirm">Rename</string>
+    <string name="local_playlist_delete">Delete…</string>
+    <string name="local_playlist_delete_title">Delete “%1$s”?</string>
+    <string name="local_playlist_delete_body">The playlist goes from this phone; its songs and files stay.</string>
+    <string name="local_playlist_delete_confirm">Delete</string>
 </resources>

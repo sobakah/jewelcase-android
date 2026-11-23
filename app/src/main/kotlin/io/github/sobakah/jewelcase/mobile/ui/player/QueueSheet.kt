@@ -49,6 +49,7 @@ import io.github.sobakah.jewelcase.mobile.R
 import io.github.sobakah.jewelcase.mobile.matching.Source
 import io.github.sobakah.jewelcase.mobile.playback.MediaIds
 import io.github.sobakah.jewelcase.mobile.playback.PlayerConnection
+import io.github.sobakah.jewelcase.mobile.playback.QueueSong
 import io.github.sobakah.jewelcase.mobile.ui.SongMenu
 import io.github.sobakah.jewelcase.mobile.ui.SongRef
 import io.github.sobakah.jewelcase.mobile.ui.components.SourceBadge
@@ -257,13 +258,19 @@ private fun QueueRow(
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (song.isStream) SourceBadge(Source.Spotify(pinned = false))
                 Text(formatDuration(song.durationMs), style = MaterialTheme.typography.labelMedium)
-                SongMenu(song.ref(), onPlayNext = null, onAddToQueue = null)
+                SongMenu(song.ref(), onPlayNext = null, onAddToQueue = null, addSongs = song.queueSong()?.let(::listOf))
                 dragHandle?.invoke()
             }
         },
         modifier = if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier
     ) { Text(song.title, maxLines = 1, overflow = TextOverflow.Ellipsis) }
 }
+
+/** A queue song as *Add to Playlist…* takes it: the library file, or the Spotify song with its details. */
+fun PlayerConnection.Song.queueSong(): QueueSong? = MediaIds.parse(mediaId)?.trackId?.let(QueueSong::Library)
+    ?: MediaIds.streamUri(mediaId)?.let { uri ->
+        QueueSong.Stream(uri, title, artist?.split(", ").orEmpty(), album, durationMs, imageUrl)
+    }
 
 /** A queue song as its menu sees it: the library file or the Spotify song, its first artist. */
 fun PlayerConnection.Song.ref() = SongRef(

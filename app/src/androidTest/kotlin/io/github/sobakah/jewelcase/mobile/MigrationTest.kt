@@ -241,6 +241,26 @@ class MigrationTest {
         }
     }
 
+    @Test
+    fun version12To13AddsLocalPlaylists() {
+        helper.createDatabase(DB13, 12).use { db ->
+            db.execSQL("INSERT INTO artist VALUES ('name:ive', 'IVE', 'ive')")
+        }
+        helper.runMigrationsAndValidate(DB13, 13, true).use { db ->
+            db.execSQL("INSERT INTO local_playlist (id, name, created, modified) VALUES (1, 'Mine', 1, 1)")
+            db.execSQL(
+                "INSERT INTO local_playlist_item (playlistId, position, trackId, spotifyUri, title, artists, album, " +
+                    "durationMs, imageUrl, added) VALUES (1, 0, NULL, 'spotify:track:x', 'T', 'A', NULL, 1000, NULL, 1)"
+            )
+            db.query("SELECT p.name, i.title FROM local_playlist p JOIN local_playlist_item i ON i.playlistId = p.id")
+                .use {
+                    it.moveToFirst()
+                    assertEquals("Mine", it.getString(0))
+                    assertEquals("T", it.getString(1))
+                }
+        }
+    }
+
     private companion object {
         const val DB = "migration-test"
         const val DB3 = "migration-test-3"
@@ -253,5 +273,6 @@ class MigrationTest {
         const val DB10 = "migration-test-10"
         const val DB11 = "migration-test-11"
         const val DB12 = "migration-test-12"
+        const val DB13 = "migration-test-13"
     }
 }

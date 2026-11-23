@@ -28,11 +28,16 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.AndroidViewModel
@@ -139,6 +144,22 @@ fun PlaylistsScreen(open: (PageKey) -> Unit, openSettings: () -> Unit, viewModel
     val showFollowed by viewModel.showFollowed.collectAsStateWithLifecycle()
     val sort by viewModel.sort.collectAsStateWithLifecycle()
     val online by viewModel.online.collectAsStateWithLifecycle()
+    // The phone's own playlists come first, also without Spotify.
+    val local: LocalPlaylistsViewModel = viewModel()
+    val localRows by local.rows.collectAsStateWithLifecycle()
+    val covers by local.covers.collectAsStateWithLifecycle()
+    var naming by rememberSaveable { mutableStateOf(false) }
+    if (naming) {
+        PlaylistNameDialog(
+            R.string.local_playlist_new_title,
+            stringResource(R.string.local_playlist_default_name),
+            R.string.local_playlist_create,
+            { naming = false }
+        ) { name ->
+            naming = false
+            local.create(name) { open(PageKey.LocalPlaylistPage(it)) }
+        }
+    }
 
     Column(Modifier.fillMaxSize()) {
         TopAppBar(
@@ -170,6 +191,15 @@ fun PlaylistsScreen(open: (PageKey) -> Unit, openSettings: () -> Unit, viewModel
                 LazyColumn(Modifier.fillMaxSize()) {
                     if (online == null) item { OnlineQuestion(viewModel::answerOnline) }
                     (sync as? SpotifyPlaylists.State.Failed)?.let { item { SyncProblem(it.problem) } }
+                    localPlaylists(localRows, covers, onNew = { naming = true }, open = open)
+                    item(key = "spotify-header") {
+                        Text(
+                            stringResource(R.string.playlists_from_spotify),
+                            style = MaterialTheme.typography.titleMedium,
+                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp)
+                                .semantics { heading() }
+                        )
+                    }
                     items(rows, key = { it.playlist.id }) { row ->
                         PlaylistListRow(row) { open(PageKey.PlaylistPage(row.playlist.id)) }
                     }
@@ -203,20 +233,24 @@ fun PlaylistsScreen(open: (PageKey) -> Unit, openSettings: () -> Unit, viewModel
                 }
             }
 
-            else -> EmptyState(
-                icon = painterResource(R.drawable.ic_queue_music),
-                title = stringResource(R.string.spotify_connect_title),
-                body = stringResource(
-                    if (state ==
-                        SpotifyAccount.State.LoggedOut
-                    ) {
-                        R.string.spotify_logged_out
-                    } else {
-                        R.string.playlists_connect_body
-                    }
-                ),
-                action = { Button(onClick = openSettings) { Text(stringResource(R.string.playlists_set_up)) } }
-            )
+            else -> LazyColumn(Modifier.fillMaxSize()) {
+                localPlaylists(localRows, covers, onNew = { naming = true }, open = open)
+                item(key = "connect") {
+                    EmptyState(
+                        icon = painterResource(R.drawable.ic_queue_music),
+                        title = stringResource(R.string.spotify_connect_title),
+                        body = stringResource(
+                            if (state == SpotifyAccount.State.LoggedOut) {
+                                R.string.spotify_logged_out
+                            } else {
+                                R.string.playlists_connect_body
+                            }
+                        ),
+                        action = { Button(onClick = openSettings) { Text(stringResource(R.string.playlists_set_up)) } },
+                        modifier = Modifier.fillParentMaxHeight(CONNECT_HEIGHT)
+                    )
+                }
+            }
         }
     }
 }
@@ -291,3 +325,6 @@ private fun SyncProblem(problem: SpotifyPlaylists.Problem) {
         modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
     )
 }
+
+/** The share of the tab the "connect Spotify" note takes below the phone's playlists. */
+private const val CONNECT_HEIGHT = 0.7f

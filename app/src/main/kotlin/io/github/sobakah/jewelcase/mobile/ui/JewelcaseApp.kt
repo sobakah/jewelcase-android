@@ -57,10 +57,12 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.sobakah.jewelcase.mobile.JewelcaseApplication
 import io.github.sobakah.jewelcase.mobile.R
+import io.github.sobakah.jewelcase.mobile.playback.QueueSong
 import io.github.sobakah.jewelcase.mobile.ui.components.EmptyState
 import io.github.sobakah.jewelcase.mobile.ui.player.FullPlayer
 import io.github.sobakah.jewelcase.mobile.ui.player.LocalPlayer
 import io.github.sobakah.jewelcase.mobile.ui.player.MiniPlayer
+import io.github.sobakah.jewelcase.mobile.ui.playlists.AddToPlaylistSheet
 import io.github.sobakah.jewelcase.mobile.ui.settings.SettingsScreen
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.roundToInt
@@ -128,6 +130,7 @@ fun JewelcaseApp() {
     // A page asked for from outside the tab (the player's menu): the tab's PageNav opens it.
     var pageAsked by remember { mutableStateOf<PageKey?>(null) }
     var detailsOf by rememberSaveable { mutableStateOf<Long?>(null) }
+    var adding by remember { mutableStateOf<List<QueueSong>?>(null) }
     val scope = rememberCoroutineScope()
     // How far the player is open: 0 the mini player, 1 the full player (DESIGN.md §7.1). Drags,
     // taps and the back gesture all move this one value.
@@ -173,6 +176,7 @@ fun JewelcaseApp() {
                 pageAsked = page
             },
             showDetails = { detailsOf = it },
+            addToPlaylist = { adding = it },
             unanswered = { unansweredToast(context) }
         )
     }
@@ -350,5 +354,6 @@ fun JewelcaseApp() {
         }
     }
     detailsOf?.let { SongDetailsSheet(it, onDismiss = { detailsOf = null }) }
+    adding?.let { AddToPlaylistSheet(it, onDismiss = { adding = null }) }
     if (!settingsOpen) settingsBack = 0f
 }

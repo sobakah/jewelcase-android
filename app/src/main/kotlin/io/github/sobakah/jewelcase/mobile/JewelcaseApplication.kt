@@ -14,6 +14,7 @@ import coil3.SingletonImageLoader
 import io.github.sobakah.jewelcase.mobile.library.ArtistPictures
 import io.github.sobakah.jewelcase.mobile.library.Deezer
 import io.github.sobakah.jewelcase.mobile.library.Library
+import io.github.sobakah.jewelcase.mobile.library.LocalPlaylists
 import io.github.sobakah.jewelcase.mobile.library.OwnArtistPictures
 import io.github.sobakah.jewelcase.mobile.library.RoomArtistPictureStore
 import io.github.sobakah.jewelcase.mobile.library.db.LibraryDatabase
@@ -135,6 +136,7 @@ class AppContainer(private val application: Application) {
     private val deezer = Deezer(userAgent())
     val ownArtistPictures = OwnArtistPictures(application)
     val statsDao = db.statsDao()
+    val localPlaylists = LocalPlaylists(db.localPlaylistDao(), library.dao)
     val playLog = PlayLog(
         scope,
         enabled = { settings.listeningStats.first() },

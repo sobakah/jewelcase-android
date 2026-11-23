@@ -375,7 +375,8 @@ fun SearchScreen(open: (PageKey) -> Unit) {
                                         onAddToQueue = queueSong?.let {
                                             { player.addSongsToQueue(listOf(it), origin) }
                                         },
-                                        onOpenInSpotify = { SpotifyUris.open(context, song.uri) }
+                                        onOpenInSpotify = { SpotifyUris.open(context, song.uri) },
+                                        addSongs = queueSong?.let { listOf(it) }
                                     )
                                 }
                             )

@@ -116,7 +116,8 @@ fun FullPlayer(
                         ref,
                         onPlayNext = null,
                         onAddToQueue = null,
-                        onOpenInSpotify = ref.spotifyUri?.let { uri -> { SpotifyUris.open(context, uri) } }
+                        onOpenInSpotify = ref.spotifyUri?.let { uri -> { SpotifyUris.open(context, uri) } },
+                        addSongs = song.queueSong()?.let(::listOf)
                     )
                 }
                 if (lyricsOpen) {

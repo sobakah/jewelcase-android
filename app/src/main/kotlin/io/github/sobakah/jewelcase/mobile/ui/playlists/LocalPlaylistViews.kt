@@ -1,0 +1,591 @@
+package io.github.sobakah.jewelcase.mobile.ui.playlists
+
+import android.app.Application
+import android.widget.Toast
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.compose.viewModel
+import io.github.sobakah.jewelcase.mobile.JewelcaseApplication
+import io.github.sobakah.jewelcase.mobile.R
+import io.github.sobakah.jewelcase.mobile.library.db.LocalPlaylistCover
+import io.github.sobakah.jewelcase.mobile.library.db.LocalPlaylistEntity
+import io.github.sobakah.jewelcase.mobile.library.db.LocalPlaylistRow
+import io.github.sobakah.jewelcase.mobile.library.db.LocalPlaylistSongRow
+import io.github.sobakah.jewelcase.mobile.library.db.MatchDecisionEntity
+import io.github.sobakah.jewelcase.mobile.matching.Source
+import io.github.sobakah.jewelcase.mobile.playback.QueueSong
+import io.github.sobakah.jewelcase.mobile.ui.PageKey
+import io.github.sobakah.jewelcase.mobile.ui.SongMenu
+import io.github.sobakah.jewelcase.mobile.ui.SongRef
+import io.github.sobakah.jewelcase.mobile.ui.components.SourceBadge
+import io.github.sobakah.jewelcase.mobile.ui.components.formatDuration
+import io.github.sobakah.jewelcase.mobile.ui.covers.Cover
+import io.github.sobakah.jewelcase.mobile.ui.player.LocalPlayer
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+// The Playlists tab's part --------------------------------------------------------------------
+
+/** "Your Playlists" at the top of the Playlists tab: *New Playlist…* and the phone's playlists, latest first. */
+fun LazyListScope.localPlaylists(
+    rows: List<LocalPlaylistRow>,
+    covers: Map<Long, List<Pair<String?, String?>>>,
+    onNew: () -> Unit,
+    open: (PageKey) -> Unit
+) {
+    item(key = "local-header") {
+        Text(
+            stringResource(R.string.local_playlists),
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp).semantics { heading() }
+        )
+    }
+    items(rows, key = { "local:${it.id}" }) { row ->
+        ListItem(
+            leadingContent = { Mosaic(covers[row.id].orEmpty(), 56.dp, RoundedCornerShape(8.dp)) },
+            supportingContent = {
+                Text(
+                    pluralStringResource(
+                        R.plurals.local_playlist_songs,
+                        row.songs,
+                        row.songs,
+                        formatDuration(row.durationMs)
+                    ),
+                    maxLines = 1
+                )
+            },
+            modifier = Modifier.clickable { open(PageKey.LocalPlaylistPage(row.id)) }
+        ) { Text(row.name, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+    }
+    item(key = "local-new") {
+        ListItem(
+            leadingContent = {
+                Box(Modifier.size(56.dp), contentAlignment = Alignment.Center) {
+                    Icon(painterResource(R.drawable.ic_add), contentDescription = null)
+                }
+            },
+            modifier = Modifier.clickable(onClick = onNew)
+        ) { Text(stringResource(R.string.local_playlist_new)) }
+    }
+}
+
+/** The covers of a playlist's first songs: one, or four in a square. */
+@Composable
+fun Mosaic(covers: List<Pair<String?, String?>>, size: Dp, shape: androidx.compose.ui.graphics.Shape) {
+    val distinct = covers.filter { it.first != null || it.second != null }.distinct()
+    if (distinct.size < 4) {
+        val first = distinct.firstOrNull()
+        Cover(
+            first?.first,
+            shape,
+            Modifier.size(size),
+            imageUrl = first?.second,
+            placeholder = R.drawable.ic_queue_music
+        )
+        return
+    }
+    Column(Modifier.size(size).clip(shape)) {
+        for (row in 0..1) {
+            Row {
+                for (col in 0..1) {
+                    val (key, url) = distinct[row * 2 + col]
+                    Cover(key, RoundedCornerShape(0.dp), Modifier.size(size / 2), imageUrl = url)
+                }
+            }
+        }
+    }
+}
+
+/** The tab's local playlists and their covers. */
+class LocalPlaylistsViewModel(application: Application) : AndroidViewModel(application) {
+    private val playlists = (application as JewelcaseApplication).container.localPlaylists
+    val rows: StateFlow<List<LocalPlaylistRow>> =
+        playlists.dao.playlists().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    val covers: StateFlow<Map<Long, List<Pair<String?, String?>>>> = playlists.dao.covers()
+        .map { all -> all.groupBy(LocalPlaylistCover::playlistId) { it.coverKey to it.imageUrl } }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
+
+    fun create(name: String, opened: (Long) -> Unit) {
+        viewModelScope.launch { opened(playlists.create(name)) }
+    }
+}
+
+// The name of a playlist ----------------------------------------------------------------------
+
+/** Asks for a playlist's name ([title]: New Playlist or Rename); an empty name can't be confirmed. */
+@Composable
+fun PlaylistNameDialog(title: Int, initial: String, confirm: Int, onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
+    // The whole name selected, so typing replaces it (as Google's apps rename).
+    var name by rememberSaveable(stateSaver = TextFieldValue.Saver) {
+        mutableStateOf(TextFieldValue(initial, TextRange(0, initial.length)))
+    }
+    val focus = remember { FocusRequester() }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(title)) },
+        text = {
+            OutlinedTextField(
+                value = name,
+                onValueChange = { name = it },
+                singleLine = true,
+                label = { Text(stringResource(R.string.local_playlist_name)) },
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                modifier = Modifier.fillMaxWidth().focusRequester(focus)
+            )
+            LaunchedEffect(Unit) { focus.requestFocus() }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                onConfirm(name.text)
+            }, enabled = name.text.isNotBlank()) { Text(stringResource(confirm)) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } }
+    )
+}
+
+// Add to Playlist… -----------------------------------------------------------------------------
+
+/**
+ * *Add to Playlist…* (Jewelcase's picker): *New Playlist…* first, then the phone's playlists,
+ * those already holding some of the songs on top (saying how many). A tap adds at the end.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun AddToPlaylistSheet(songs: List<QueueSong>, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    val playlists = (context.applicationContext as JewelcaseApplication).container.localPlaylists
+    val rows by playlists.dao.playlists().collectAsStateWithLifecycle(emptyList())
+    val covers by playlists.dao.covers().collectAsStateWithLifecycle(emptyList())
+    val holding by produceState(emptyMap<Long, Int>(), songs) {
+        value = playlists.dao.holding(
+            songs.filterIsInstance<QueueSong.Library>().map { it.trackId },
+            songs.filterIsInstance<QueueSong.Stream>().map { it.uri }
+        ).associate { it.playlistId to it.songs }
+    }
+    val scope = rememberCoroutineScope()
+    var naming by rememberSaveable { mutableStateOf(false) }
+    val addedText = stringResource(R.string.local_playlist_added)
+    val added = { name: String -> Toast.makeText(context, addedText.format(name), Toast.LENGTH_SHORT).show() }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ) {
+        Text(
+            stringResource(R.string.local_playlist_add_title),
+            style = MaterialTheme.typography.titleLarge,
+            modifier = Modifier.padding(horizontal = 24.dp)
+        )
+        LazyColumn(Modifier.navigationBarsPadding().padding(bottom = 16.dp)) {
+            item(key = "new") {
+                ListItem(
+                    leadingContent = {
+                        Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                            Icon(painterResource(R.drawable.ic_add), contentDescription = null)
+                        }
+                    },
+                    modifier = Modifier.clickable { naming = true }
+                ) { Text(stringResource(R.string.local_playlist_new)) }
+            }
+            items(rows.sortedByDescending { (holding[it.id] ?: 0) > 0 }, key = { it.id }) { row ->
+                ListItem(
+                    leadingContent = {
+                        Mosaic(
+                            covers.filter { it.playlistId == row.id }.map { it.coverKey to it.imageUrl },
+                            48.dp,
+                            RoundedCornerShape(8.dp)
+                        )
+                    },
+                    supportingContent = {
+                        val has = holding[row.id] ?: 0
+                        Text(
+                            if (has > 0) {
+                                pluralStringResource(R.plurals.local_playlist_has, has, has, songs.size)
+                            } else {
+                                pluralStringResource(
+                                    R.plurals.local_playlist_songs,
+                                    row.songs,
+                                    row.songs,
+                                    formatDuration(row.durationMs)
+                                )
+                            },
+                            maxLines = 1
+                        )
+                    },
+                    modifier = Modifier.clickable {
+                        scope.launch {
+                            playlists.add(row.id, songs)
+                            added(row.name)
+                            onDismiss()
+                        }
+                    }
+                ) { Text(row.name, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            }
+        }
+    }
+    if (naming) {
+        val initial = stringResource(R.string.local_playlist_default_name)
+        PlaylistNameDialog(R.string.local_playlist_new_title, initial, R.string.local_playlist_create, {
+            naming = false
+        }) { name ->
+            naming = false
+            scope.launch {
+                playlists.create(name, songs)
+                added(name.trim())
+                onDismiss()
+            }
+        }
+    }
+}
+
+// A local playlist's page ----------------------------------------------------------------------
+
+/** A local playlist's song and where it plays from (the file, or Spotify as its match says). */
+data class LocalSong(val row: LocalPlaylistSongRow, val source: Source) {
+    val title get() = row.fileTitle ?: row.title
+    val artist get() = row.fileArtist ?: row.artists.joinToString(", ").ifEmpty { null }
+    val album get() = row.fileAlbum ?: row.album
+    val durationMs get() = row.fileDurationMs ?: row.durationMs
+
+    val queueSong: QueueSong?
+        get() = when (source) {
+            is Source.Library -> QueueSong.Library(source.trackId)
+
+            is Source.Likely, is Source.Spotify ->
+                row.spotifyUri?.let {
+                    QueueSong.Stream(it, row.title, row.artists, row.album, row.durationMs, row.imageUrl)
+                }
+
+            is Source.Unavailable -> null
+        }
+
+    companion object {
+        /** A library song plays from its file while it's there; a Spotify song as in Spotify's playlists. */
+        fun of(row: LocalPlaylistSongRow): LocalSong {
+            val source = when {
+                row.trackId != null -> if (row.fileTitle != null || row.fileDurationMs != null) {
+                    Source.Library(row.trackId, chosen = false)
+                } else {
+                    Source.Unavailable(false)
+                }
+
+                row.decision == MatchDecisionEntity.LIBRARY && row.decisionTrackId != null ->
+                    Source.Library(row.decisionTrackId, chosen = true)
+
+                row.decision == MatchDecisionEntity.SPOTIFY -> Source.Spotify(true)
+
+                row.matchTrackId != null && row.matchSure == true -> Source.Library(row.matchTrackId, chosen = false)
+
+                row.matchTrackId != null -> Source.Likely(row.matchTrackId)
+
+                else -> Source.Spotify(false)
+            }
+            return LocalSong(row, source)
+        }
+    }
+}
+
+class LocalPlaylistViewModel(application: Application, private val id: Long) : AndroidViewModel(application) {
+    private val playlists = (application as JewelcaseApplication).container.localPlaylists
+    val playlist: StateFlow<LocalPlaylistEntity?> =
+        playlists.dao.playlist(id).stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    val songs: StateFlow<List<LocalSong>?> = playlists.dao.songs(id).map { rows -> rows.map(LocalSong::of) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    fun rename(name: String) {
+        viewModelScope.launch { playlists.rename(id, name) }
+    }
+
+    fun delete() {
+        viewModelScope.launch { playlists.delete(id) }
+    }
+
+    /** The songs in this order (their item ids); those left out are removed. */
+    fun reorder(itemIds: List<Long>) {
+        viewModelScope.launch { playlists.reorder(id, itemIds) }
+    }
+}
+
+/**
+ * A playlist on the phone: its mosaic, name, songs and length; Play and Shuffle; its songs, each
+ * moved by Move Up / Move Down (TalkBack's actions too) and removed from its menu; Rename… and
+ * Delete… in the bar's menu.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun LocalPlaylistScreen(playlistId: Long, back: () -> Unit) {
+    val app = LocalContext.current.applicationContext as Application
+    val viewModel = viewModel(key = "local-playlist-$playlistId") { LocalPlaylistViewModel(app, playlistId) }
+    val playlist by viewModel.playlist.collectAsStateWithLifecycle()
+    val songs by viewModel.songs.collectAsStateWithLifecycle()
+    val player = LocalPlayer.current
+    var menu by remember { mutableStateOf(false) }
+    var renaming by rememberSaveable { mutableStateOf(false) }
+    var deleting by rememberSaveable { mutableStateOf(false) }
+    val origin = "local-playlist:$playlistId"
+
+    Column(Modifier.fillMaxSize()) {
+        TopAppBar(
+            title = {},
+            navigationIcon = {
+                IconButton(onClick = back) {
+                    Icon(painterResource(R.drawable.ic_arrow_back), stringResource(R.string.back))
+                }
+            },
+            actions = {
+                Box {
+                    IconButton(onClick = { menu = true }) {
+                        Icon(painterResource(R.drawable.ic_more_vert), stringResource(R.string.more_options))
+                    }
+                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        DropdownMenuItem(text = { Text(stringResource(R.string.local_playlist_rename)) }, onClick = {
+                            menu = false
+                            renaming = true
+                        })
+                        DropdownMenuItem(text = { Text(stringResource(R.string.local_playlist_delete)) }, onClick = {
+                            menu = false
+                            deleting = true
+                        })
+                    }
+                }
+            }
+        )
+        val list = songs ?: return@Column
+        val shown = playlist ?: return@Column
+        val playable = list.mapNotNull { it.queueSong }
+        LazyColumn(state = rememberLazyListState(), modifier = Modifier.fillMaxSize()) {
+            item(key = "header") {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier.fillMaxWidth().padding(16.dp)
+                ) {
+                    Mosaic(
+                        list.map {
+                            it.row.coverKey to it.row.imageUrl
+                        }.take(MOSAIC),
+                        200.dp,
+                        RoundedCornerShape(16.dp)
+                    )
+                    Text(
+                        shown.name,
+                        style = MaterialTheme.typography.headlineSmallEmphasized,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(top = 16.dp)
+                    )
+                    Text(
+                        pluralStringResource(
+                            R.plurals.local_playlist_songs,
+                            list.size,
+                            list.size,
+                            formatDuration(list.sumOf { it.durationMs })
+                        ),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 12.dp)) {
+                        Button(onClick = {
+                            player.playSongs(playable, origin = origin)
+                        }, enabled = playable.isNotEmpty()) {
+                            Text(stringResource(R.string.album_play))
+                        }
+                        FilledTonalButton(
+                            onClick = { player.playSongs(playable, origin = origin, shuffle = true) },
+                            enabled = playable.isNotEmpty()
+                        ) { Text(stringResource(R.string.album_shuffle)) }
+                    }
+                }
+            }
+            if (list.isEmpty()) {
+                item(key = "empty") {
+                    Text(
+                        stringResource(R.string.local_playlist_empty),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth().padding(24.dp)
+                    )
+                }
+            }
+            itemsIndexed(list, key = { _, s -> s.row.id }) { index, song ->
+                val ids = list.map { it.row.id }
+                fun moved(to: Int) = ids.toMutableList().apply { add(to, removeAt(index)) }
+                LocalSongRow(
+                    song,
+                    onPlay = {
+                        val start = playable.indexOf(song.queueSong)
+                        if (start >= 0) player.playSongs(playable, start = start, origin = origin)
+                    },
+                    onMoveUp = if (index > 0) ({ viewModel.reorder(moved(index - 1)) }) else null,
+                    onMoveDown = if (index < list.lastIndex) ({ viewModel.reorder(moved(index + 1)) }) else null,
+                    onRemove = { viewModel.reorder(ids - song.row.id) },
+                    onPlayNext = song.queueSong?.let { s -> { player.playNextSongs(listOf(s), origin) } },
+                    onAddToQueue = song.queueSong?.let { s -> { player.addSongsToQueue(listOf(s), origin) } }
+                )
+            }
+        }
+    }
+    if (renaming) {
+        PlaylistNameDialog(
+            R.string.local_playlist_rename_title,
+            playlist?.name.orEmpty(),
+            R.string.local_playlist_rename_confirm,
+            { renaming = false }
+        ) {
+            renaming = false
+            viewModel.rename(it)
+        }
+    }
+    if (deleting) {
+        AlertDialog(
+            onDismissRequest = { deleting = false },
+            title = { Text(stringResource(R.string.local_playlist_delete_title, playlist?.name.orEmpty())) },
+            text = { Text(stringResource(R.string.local_playlist_delete_body)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    deleting = false
+                    viewModel.delete()
+                    back()
+                }) { Text(stringResource(R.string.local_playlist_delete_confirm)) }
+            },
+            dismissButton = { TextButton(onClick = { deleting = false }) { Text(stringResource(R.string.cancel)) } }
+        )
+    }
+}
+
+@Composable
+private fun LocalSongRow(
+    song: LocalSong,
+    onPlay: () -> Unit,
+    onMoveUp: (() -> Unit)?,
+    onMoveDown: (() -> Unit)?,
+    onRemove: () -> Unit,
+    onPlayNext: (() -> Unit)?,
+    onAddToQueue: (() -> Unit)?
+) {
+    val up = stringResource(R.string.player_move_up)
+    val down = stringResource(R.string.player_move_down)
+    val unavailable = song.source is Source.Unavailable
+    ListItem(
+        leadingContent = {
+            Cover(song.row.coverKey, RoundedCornerShape(8.dp), Modifier.size(48.dp), imageUrl = song.row.imageUrl)
+        },
+        supportingContent = {
+            Text(
+                listOfNotNull(song.artist, song.album).joinToString(" · "),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        },
+        trailingContent = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (!song.source.playsFromLibrary && !unavailable) SourceBadge(song.source)
+                Text(formatDuration(song.durationMs), style = MaterialTheme.typography.labelMedium)
+                SongMenu(
+                    SongRef(
+                        song.title,
+                        trackId = song.row.trackId,
+                        spotifyUri = song.row.spotifyUri,
+                        artist = song.artist
+                    ),
+                    onPlayNext = onPlayNext,
+                    onAddToQueue = onAddToQueue,
+                    onMoveUp = onMoveUp,
+                    onMoveDown = onMoveDown,
+                    onRemoveFromPlaylist = onRemove
+                )
+            }
+        },
+        modifier = Modifier
+            .clickable(enabled = !unavailable, onClick = onPlay)
+            .semantics {
+                customActions = listOfNotNull(
+                    onMoveUp?.let {
+                        CustomAccessibilityAction(up) {
+                            it()
+                            true
+                        }
+                    },
+                    onMoveDown?.let {
+                        CustomAccessibilityAction(down) {
+                            it()
+                            true
+                        }
+                    }
+                )
+            }
+    ) {
+        Text(
+            song.title,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            color = if (unavailable) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface
+        )
+    }
+}
+
+private const val MOSAIC = 16

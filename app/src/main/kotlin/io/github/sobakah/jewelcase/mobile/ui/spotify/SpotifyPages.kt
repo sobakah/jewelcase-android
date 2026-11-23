@@ -323,6 +323,7 @@ fun SpotifyAlbumScreen(albumId: String, open: (PageKey) -> Unit, back: () -> Uni
                                     ),
                                     onPlayNext = queueSong?.let { { player.playNextSongs(listOf(it), origin) } },
                                     onAddToQueue = queueSong?.let { { player.addSongsToQueue(listOf(it), origin) } },
+                                    addSongs = queueSong?.let { listOf(it) },
                                     showAlbum = false,
                                     onOpenInSpotify = { SpotifyUris.open(context, song.uri) }
                                 )

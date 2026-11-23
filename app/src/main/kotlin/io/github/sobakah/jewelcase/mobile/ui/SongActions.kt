@@ -32,6 +32,7 @@ import io.github.sobakah.jewelcase.mobile.R
 import io.github.sobakah.jewelcase.mobile.library.db.SpotifyPlaylistEntity
 import io.github.sobakah.jewelcase.mobile.library.db.TrackEntity
 import io.github.sobakah.jewelcase.mobile.lyrics.SidecarFiles
+import io.github.sobakah.jewelcase.mobile.playback.QueueSong
 import io.github.sobakah.jewelcase.mobile.ui.components.ItemMenu
 import io.github.sobakah.jewelcase.mobile.ui.components.formatDuration
 import io.github.sobakah.jewelcase.mobile.ui.components.rememberSheetScroll
@@ -52,6 +53,8 @@ class SongActions(
     private val scope: CoroutineScope,
     private val goTo: (PageKey) -> Unit,
     val showDetails: (Long) -> Unit,
+    /** *Add to Playlist…*: the picker for these songs. */
+    val addToPlaylist: (List<QueueSong>) -> Unit,
     private val unanswered: () -> Unit
 ) {
     fun goToAlbum(song: SongRef) = go { links.album(song) }
@@ -90,7 +93,12 @@ fun SongMenu(
     onUseLibraryFile: (() -> Unit)? = null,
     alwaysStream: Boolean = false,
     onAlwaysStream: (() -> Unit)? = null,
-    onOpenInSpotify: (() -> Unit)? = null
+    onOpenInSpotify: (() -> Unit)? = null,
+    /** What *Add to Playlist…* adds: a library song by default; a Spotify song's caller says (its details). */
+    addSongs: List<QueueSong>? = song.trackId?.let { listOf(QueueSong.Library(it)) },
+    onMoveUp: (() -> Unit)? = null,
+    onMoveDown: (() -> Unit)? = null,
+    onRemoveFromPlaylist: (() -> Unit)? = null
 ) {
     val actions = LocalSongActions.current
     val copy = rememberCopy()
@@ -104,7 +112,11 @@ fun SongMenu(
         onOpenInSpotify = onOpenInSpotify,
         onShowArtist = actions?.takeIf { it.links.hasArtist(song) }?.let { { it.goToArtist(song) } },
         onDetails = song.trackId?.let { id -> actions?.let { { it.showDetails(id) } } },
-        onCopyTitle = { copy(song.title) }
+        onCopyTitle = { copy(song.title) },
+        onAddToPlaylist = addSongs?.let { songs -> actions?.let { { it.addToPlaylist(songs) } } },
+        onMoveUp = onMoveUp,
+        onMoveDown = onMoveDown,
+        onRemoveFromPlaylist = onRemoveFromPlaylist
     )
 }
 

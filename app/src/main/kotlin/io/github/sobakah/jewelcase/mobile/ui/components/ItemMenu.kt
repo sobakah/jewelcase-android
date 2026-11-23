@@ -32,7 +32,11 @@ fun ItemMenu(
     onOpenInSpotify: (() -> Unit)? = null,
     onShowArtist: (() -> Unit)? = null,
     onDetails: (() -> Unit)? = null,
-    onCopyTitle: (() -> Unit)? = null
+    onCopyTitle: (() -> Unit)? = null,
+    onAddToPlaylist: (() -> Unit)? = null,
+    onMoveUp: (() -> Unit)? = null,
+    onMoveDown: (() -> Unit)? = null,
+    onRemoveFromPlaylist: (() -> Unit)? = null
 ) {
     var open by rememberSaveable { mutableStateOf(false) }
 
@@ -59,6 +63,10 @@ fun ItemMenu(
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             Item(R.string.menu_play_next, onPlayNext)
             Item(R.string.menu_add_to_queue, onAddToQueue)
+            Item(R.string.menu_add_to_playlist, onAddToPlaylist)
+            Item(R.string.player_move_up, onMoveUp)
+            Item(R.string.player_move_down, onMoveDown)
+            Item(R.string.menu_remove_from_playlist, onRemoveFromPlaylist)
             Item(R.string.menu_use_library_file, onUseLibraryFile)
             Item(R.string.menu_always_stream, onAlwaysStream, checked = alwaysStream)
             Item(R.string.menu_show_album, onShowAlbum)
