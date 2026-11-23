@@ -695,6 +695,20 @@ transform from the mini player. Swiping down or the back gesture closes it.
 (as Jewelcase's artist page does: a band member's solo track on the band's album is listed on
 the member's page). For a followed artist of the same name, "On Spotify" below (§5.3).
 
+*As built (artist pictures, 2026-11-23):* the artist page has the Spotify artist page's head
+(`ArtistHeader`: a 160 dp round picture, the name), and the Artists list (and Search) show the
+picture in each row. The picture is a followed Spotify artist's of the same name (free, no
+request; SQL in `LibraryDao`), else Deezer's: `library/ArtistPictures` with `library/Deezer`,
+Jewelcase's choice (`metadata/src/lib.rs` at 8544d30: `deezer_artists_named`, `album_overlap`,
+`pick_deezer`, `album_key`, ported to Kotlin as `DeezerPick`): exactly the name; of several
+(the first 3 compared), the one whose albums share the library's titles, else one with ten
+times the fans of the next, else none. Only with *Online* on; asked once a run for the whole
+Artists list (when it shows) and when an artist page opens; one request a second, one artist
+at a time; after Deezer refuses (its quota error, a 429 or 5xx) nothing for an hour, a
+network error ends the round. Room version 10: `artist_picture` (by artist key: the URL or
+none, the source, when checked), a found one asked again after 30 days, a miss after 7. The
+page credits "Picture from Deezer". Tried on the emulator against a stand-in Deezer.
+
 **Player** (full screen, the cover's colour scheme):
 - A large cover (rounded), the title and artist (marquee for long ones), the source badge.
 - A seek bar with a **wavy** active track while playing that flattens when paused, as in

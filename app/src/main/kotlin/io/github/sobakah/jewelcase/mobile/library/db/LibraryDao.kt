@@ -19,6 +19,14 @@ data class KnownFile(
     val documentUri: String
 )
 
+/** An artist's picture in SQL (`ar`: the artist): a followed Spotify artist's of the same name, else Deezer's. */
+private const val ARTIST_PICTURE = """
+    COALESCE(
+        (SELECT s.imageUrl FROM spotify_artist s WHERE s.followedPosition IS NOT NULL
+         AND s.name = ar.name COLLATE NOCASE AND s.imageUrl IS NOT NULL ORDER BY s.followedPosition LIMIT 1),
+        (SELECT p.url FROM artist_picture p WHERE p.artistKey = ar.key))
+"""
+
 /** An album artist with how many albums they have. */
 data class ArtistRow(
     val key: String,
@@ -26,7 +34,9 @@ data class ArtistRow(
     val albumCount: Int,
     val sortName: String = name.lowercase(),
     /** When their first album was added (Jewelcase's rule: a new album doesn't move them up). */
-    val added: Long = 0
+    val added: Long = 0,
+    /** Their picture: a followed Spotify artist's of the same name, else one found online. */
+    val imageUrl: String? = null
 )
 
 /** An artist's album and how it's theirs. */
@@ -147,7 +157,8 @@ interface LibraryDao {
     /** Album artists (compilations have none), with their albums, editions counted once. */
     @Query(
         """
-        SELECT ar.key, ar.name, COUNT(DISTINCT al.groupKey) AS albumCount, ar.sortName, MIN(al.added) AS added
+        SELECT ar.key, ar.name, COUNT(DISTINCT al.groupKey) AS albumCount, ar.sortName, MIN(al.added) AS added,
+               $ARTIST_PICTURE AS imageUrl
         FROM artist ar JOIN artist_album aa ON aa.artistKey = ar.key JOIN album al ON al.key = aa.albumKey
         GROUP BY ar.key ORDER BY ar.sortName
         """
@@ -177,7 +188,8 @@ interface LibraryDao {
 
     @Query(
         """
-        SELECT ar.key, ar.name, COUNT(DISTINCT al.groupKey) AS albumCount, ar.sortName, MIN(al.added) AS added
+        SELECT ar.key, ar.name, COUNT(DISTINCT al.groupKey) AS albumCount, ar.sortName, MIN(al.added) AS added,
+               $ARTIST_PICTURE AS imageUrl
         FROM artist ar JOIN artist_album aa ON aa.artistKey = ar.key JOIN album al ON al.key = aa.albumKey
         WHERE ar.name LIKE '%' || :query || '%'
         GROUP BY ar.key ORDER BY ar.sortName LIMIT 30
@@ -187,6 +199,52 @@ interface LibraryDao {
 
     @Query("SELECT * FROM artist WHERE key = :key")
     fun artist(key: String): Flow<ArtistEntity?>
+
+    // Artist pictures (DESIGN.md §7.3) ---------------------------------------------------------
+
+    /** The picture an artist page shows, as in [artists]. */
+    @Query("SELECT $ARTIST_PICTURE FROM artist ar WHERE ar.key = :key")
+    fun artistPicture(key: String): Flow<String?>
+
+    /** The online lookup's entry for an artist, found or not. */
+    @Query("SELECT * FROM artist_picture WHERE artistKey = :key")
+    fun pictureEntry(key: String): Flow<ArtistPictureEntity?>
+
+    @Query("SELECT * FROM artist_picture WHERE artistKey = :key")
+    suspend fun pictureEntryNow(key: String): ArtistPictureEntity?
+
+    @Upsert
+    suspend fun savePicture(picture: ArtistPictureEntity)
+
+    /** Whether a followed Spotify artist of this name has a picture (no need to ask Deezer). */
+    @Query(
+        "SELECT EXISTS(SELECT 1 FROM spotify_artist WHERE followedPosition IS NOT NULL " +
+            "AND name = :name COLLATE NOCASE AND imageUrl IS NOT NULL)"
+    )
+    suspend fun hasSpotifyPicture(name: String): Boolean
+
+    /**
+     * Album artists whose picture to look up: none from Spotify, and no entry, or a found one
+     * checked before [foundBefore], or a miss checked before [missedBefore]. In the list's order.
+     */
+    @Query(
+        """
+        SELECT ar.* FROM artist ar LEFT JOIN artist_picture p ON p.artistKey = ar.key
+        WHERE EXISTS(SELECT 1 FROM artist_album aa WHERE aa.artistKey = ar.key)
+          AND NOT EXISTS(SELECT 1 FROM spotify_artist s WHERE s.followedPosition IS NOT NULL
+                         AND s.name = ar.name COLLATE NOCASE AND s.imageUrl IS NOT NULL)
+          AND (p.artistKey IS NULL OR (p.url IS NOT NULL AND p.checkedAt < :foundBefore)
+               OR (p.url IS NULL AND p.checkedAt < :missedBefore))
+        ORDER BY ar.sortName
+        """
+    )
+    suspend fun artistsWithoutPicture(foundBefore: Long, missedBefore: Long): List<ArtistEntity>
+
+    /** The titles of an artist's albums (to tell artists of the same name apart on Deezer). */
+    @Query(
+        "SELECT DISTINCT al.title FROM artist_album aa JOIN album al ON al.key = aa.albumKey WHERE aa.artistKey = :key"
+    )
+    suspend fun artistAlbumTitles(key: String): List<String>
 
     /** The artist an album page links to: its first credited album artist. */
     @Query(

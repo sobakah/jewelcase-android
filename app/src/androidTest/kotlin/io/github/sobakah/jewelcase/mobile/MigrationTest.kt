@@ -193,6 +193,21 @@ class MigrationTest {
         }
     }
 
+    @Test
+    fun version9To10AddsArtistPictures() {
+        helper.createDatabase(DB10, 9).use { db ->
+            db.execSQL("INSERT INTO artist VALUES ('name:ive', 'IVE', 'ive')")
+        }
+        helper.runMigrationsAndValidate(DB10, 10, true).use { db ->
+            db.execSQL("INSERT INTO artist_picture VALUES ('name:ive', 'https://x', 'deezer', 1)")
+            db.query("SELECT a.name, p.url FROM artist a JOIN artist_picture p ON p.artistKey = a.key").use {
+                it.moveToFirst()
+                assertEquals("IVE", it.getString(0))
+                assertEquals("https://x", it.getString(1))
+            }
+        }
+    }
+
     private companion object {
         const val DB = "migration-test"
         const val DB3 = "migration-test-3"
@@ -202,5 +217,6 @@ class MigrationTest {
         const val DB7 = "migration-test-7"
         const val DB8 = "migration-test-8"
         const val DB9 = "migration-test-9"
+        const val DB10 = "migration-test-10"
     }
 }

@@ -33,9 +33,10 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         OnlineLyricsEntity::class,
         SpotifyAlbumEntity::class,
         SpotifyArtistEntity::class,
-        SpotifyArtistReleaseEntity::class
+        SpotifyArtistReleaseEntity::class,
+        ArtistPictureEntity::class
     ],
-    version = 9,
+    version = 10,
     exportSchema = true,
     autoMigrations = [
         // 2: the play queue (new tables only).
@@ -53,7 +54,9 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         // 8: a romanization from LRCLIB's other versions (new columns only).
         AutoMigration(from = 7, to = 8),
         // 9: Spotify's saved albums, followed artists and their releases (new tables only).
-        AutoMigration(from = 8, to = 9)
+        AutoMigration(from = 8, to = 9),
+        // 10: artists' pictures found online (a new table only).
+        AutoMigration(from = 9, to = 10)
     ]
 )
 @TypeConverters(Converters::class)

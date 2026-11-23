@@ -11,7 +11,10 @@ import androidx.lifecycle.ProcessLifecycleOwner
 import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
+import io.github.sobakah.jewelcase.mobile.library.ArtistPictures
+import io.github.sobakah.jewelcase.mobile.library.Deezer
 import io.github.sobakah.jewelcase.mobile.library.Library
+import io.github.sobakah.jewelcase.mobile.library.RoomArtistPictureStore
 import io.github.sobakah.jewelcase.mobile.library.db.LibraryDatabase
 import io.github.sobakah.jewelcase.mobile.lyrics.AndroidRomanizer
 import io.github.sobakah.jewelcase.mobile.lyrics.Lrclib
@@ -127,6 +130,12 @@ class AppContainer(private val application: Application) {
     )
     private val musicBrainz = MusicBrainz(userAgent())
     private val lrclib = Lrclib(userAgent())
+    private val deezer = Deezer(userAgent())
+    val artistPictures = ArtistPictures(
+        deezer,
+        RoomArtistPictureStore(library.dao),
+        online = { settings.onlineLookups.first() == true }
+    )
     val lyrics = LyricsFinder(
         folder = { settings.musicFolder.first()?.let { SafLyricsFolder(application.contentResolver, it.toUri()) } },
         track = { library.dao.tracksById(listOf(it)).firstOrNull() },
@@ -219,7 +228,7 @@ class AppContainer(private val application: Application) {
     }
 
     /**
-     * Debug builds only: Spotify and MusicBrainz at a stand-in server (`http://10.0.2.2:<port>`
+     * Debug builds only: Spotify, MusicBrainz, LRCLIB and Deezer at a stand-in server (`http://10.0.2.2:<port>`
      * from the emulator; CLAUDE.md, Testing), until the app stops. Started with
      * `adb shell am start … --es stand_in <url>`.
      */
@@ -231,9 +240,10 @@ class AppContainer(private val application: Application) {
         spotifyApi.apiBase = base
         musicBrainz.base = base
         lrclib.base = base
+        deezer.base = base
     }
 
-    /** MusicBrainz and LRCLIB ask for the app, its version and where it's from; nothing about the user. */
+    /** MusicBrainz, LRCLIB and Deezer get the app, its version and where it's from; nothing about the user. */
     private fun userAgent(): String {
         val version = application.packageManager.getPackageInfo(application.packageName, 0).versionName
         return "JewelcaseMobile/$version ( https://github.com/sobakah/jewelcase-android )"

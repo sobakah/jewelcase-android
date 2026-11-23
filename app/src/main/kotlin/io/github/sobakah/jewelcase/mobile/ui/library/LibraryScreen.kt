@@ -38,6 +38,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -45,16 +46,19 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import io.github.sobakah.jewelcase.mobile.JewelcaseApplication
 import io.github.sobakah.jewelcase.mobile.R
 import io.github.sobakah.jewelcase.mobile.library.AlbumSort
 import io.github.sobakah.jewelcase.mobile.library.ArtistSort
@@ -286,18 +290,21 @@ private fun ArtistList(artists: List<ArtistRow>?, open: (PageKey) -> Unit, after
         EmptyHint(stringResource(R.string.library_no_artists))
         return
     }
+    // Their pictures from Deezer, once while the app runs (with Online on; ArtistPictures).
+    val pictures = (LocalContext.current.applicationContext as JewelcaseApplication).container.artistPictures
+    LaunchedEffect(pictures) { pictures.lookUpAll() }
     LazyColumn(Modifier.fillMaxSize()) {
         items(artists, key = { it.key }) { artist -> ArtistItem(artist, open) }
         after()
     }
 }
 
-/** An artist in a list: the name and how many albums; opens the artist page. */
+/** An artist in a list: their picture, the name and how many albums; opens the artist page. */
 @Composable
 fun ArtistItem(artist: ArtistRow, open: (PageKey) -> Unit) = ArtistItem(
     artist.name,
     pluralStringResource(R.plurals.library_album_count, artist.albumCount, artist.albumCount),
-    imageUrl = null
+    imageUrl = artist.imageUrl
 ) { open(PageKey.ArtistPage(artist.key)) }
 
 /** The artist row's look, the same for the library's artists and Spotify's. */
@@ -315,6 +322,31 @@ fun ArtistItem(name: String, details: String?, imageUrl: String?, onClick: () ->
         },
         modifier = Modifier.clickable(onClick = onClick)
     ) { Text(name) }
+}
+
+/**
+ * An artist page's head, the same for the library's artists and Spotify's: the picture, the
+ * name, a line under it ([details]), and where the picture is from ([credit]).
+ */
+@Composable
+fun ArtistHeader(name: String, imageUrl: String?, details: String?, credit: String? = null) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+        Cover(null, CircleShape, Modifier.size(160.dp), imageUrl = imageUrl, placeholder = R.drawable.ic_person)
+        Text(
+            name,
+            style = MaterialTheme.typography.headlineSmallEmphasized,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(top = 16.dp)
+        )
+        for (line in listOfNotNull(details, credit)) {
+            Text(
+                line,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center
+            )
+        }
+    }
 }
 
 @Composable

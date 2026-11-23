@@ -70,6 +70,7 @@ import io.github.sobakah.jewelcase.mobile.ui.components.SourceBadge
 import io.github.sobakah.jewelcase.mobile.ui.components.formatDuration
 import io.github.sobakah.jewelcase.mobile.ui.covers.Cover
 import io.github.sobakah.jewelcase.mobile.ui.library.AlbumTile
+import io.github.sobakah.jewelcase.mobile.ui.library.ArtistHeader
 import io.github.sobakah.jewelcase.mobile.ui.player.LocalPlayer
 import io.github.sobakah.jewelcase.mobile.ui.rememberCopy
 import java.io.IOException
@@ -408,29 +409,11 @@ fun SpotifyArtistScreen(artistId: String, open: (PageKey) -> Unit, back: () -> U
             modifier = Modifier.fillMaxSize()
         ) {
             item(span = { GridItemSpan(maxLineSpan) }) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
-                    Cover(
-                        null,
-                        CircleShape,
-                        Modifier.size(160.dp),
-                        imageUrl = artist?.imageUrl,
-                        placeholder = R.drawable.ic_person
-                    )
-                    Text(
-                        artist?.name.orEmpty(),
-                        style = MaterialTheme.typography.headlineSmallEmphasized,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(top = 16.dp)
-                    )
-                    artist?.genres?.takeIf { it.isNotEmpty() }?.let {
-                        Text(
-                            it.joinToString(", "),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center
-                        )
-                    }
-                }
+                ArtistHeader(
+                    artist?.name.orEmpty(),
+                    artist?.imageUrl,
+                    artist?.genres?.takeIf { it.isNotEmpty() }?.joinToString(", ")
+                )
             }
             spotifyReleases(releases, artist, asked, open, onShowAll = { viewModel.read(all = true) }) {
                 viewModel.read(force = true)

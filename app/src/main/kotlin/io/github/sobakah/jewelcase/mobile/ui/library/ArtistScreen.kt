@@ -37,6 +37,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.sobakah.jewelcase.mobile.JewelcaseApplication
 import io.github.sobakah.jewelcase.mobile.R
+import io.github.sobakah.jewelcase.mobile.library.ArtistPictures
 import io.github.sobakah.jewelcase.mobile.library.db.ArtistAlbumRow
 import io.github.sobakah.jewelcase.mobile.library.db.ArtistEntity
 import io.github.sobakah.jewelcase.mobile.library.db.SpotifyAlbumEntity
@@ -55,6 +56,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
@@ -78,8 +80,15 @@ class ArtistViewModel(application: Application, key: String) : AndroidViewModel(
     private val _asked = MutableStateFlow<Asked>(Asked.Asking)
     val asked: StateFlow<Asked> = _asked.asStateFlow()
 
+    /** Their picture (a followed Spotify artist's, else Deezer's), and whether it is Deezer's. */
+    val picture: StateFlow<String?> = dao.artistPicture(key).stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    val pictureFromDeezer: StateFlow<Boolean> = combine(picture, dao.pictureEntry(key)) { url, entry ->
+        url != null && url == entry?.url && entry.source == ArtistPictures.SOURCE
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
     init {
         viewModelScope.launch { readFor(followed.filterNotNull().first().id, all = false, force = false) }
+        viewModelScope.launch { container.artistPictures.lookUp(artist.filterNotNull().first()) }
     }
 
     /** "On Spotify": every release ([all]), or as many again ([force]). */
@@ -119,13 +128,15 @@ fun ArtistScreen(key: String, open: (PageKey) -> Unit, back: () -> Unit) {
     val followed by viewModel.followed.collectAsStateWithLifecycle()
     val spotify by viewModel.spotifyReleases.collectAsStateWithLifecycle()
     val asked by viewModel.asked.collectAsStateWithLifecycle()
+    val picture by viewModel.picture.collectAsStateWithLifecycle()
+    val fromDeezer by viewModel.pictureFromDeezer.collectAsStateWithLifecycle()
     val player = LocalPlayer.current
     val own = albums.orEmpty().filter { it.role == "credit" }
     val joint = albums.orEmpty().filter { it.role != "credit" }
 
     Column(Modifier.fillMaxSize()) {
         TopAppBar(
-            title = { Text(artist?.name.orEmpty()) },
+            title = {},
             navigationIcon = {
                 IconButton(onClick = back) {
                     Icon(painterResource(R.drawable.ic_arrow_back), stringResource(R.string.back))
@@ -139,6 +150,14 @@ fun ArtistScreen(key: String, open: (PageKey) -> Unit, back: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(16.dp),
             modifier = Modifier.fillMaxSize()
         ) {
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                ArtistHeader(
+                    artist?.name.orEmpty(),
+                    picture,
+                    details = null,
+                    credit = if (fromDeezer) stringResource(R.string.artist_picture_deezer) else null
+                )
+            }
             albumSection(R.string.artist_albums, own, open, showHeader = joint.isNotEmpty() || appearsOn.isNotEmpty())
             albumSection(R.string.artist_collaborations, joint, open)
             if (appearsOn.isNotEmpty()) {

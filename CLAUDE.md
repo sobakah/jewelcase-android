@@ -137,7 +137,8 @@ app/        the Android app (Kotlin, src/main/kotlin/io/github/sobakah/jewelcase
             Go to Album / Artist, Details, Copy Title), library/ (home, album, artist), playlists/
             (tab, playlist page, sheets), search/, player/ (mini, full, lyrics, queue sheet),
             settings/),
-            library/ (MusicFolder: the SAF walk; Scanner; Library: folder and scans; db/: Room),
+            library/ (MusicFolder: the SAF walk; Scanner; Library: folder and scans;
+            ArtistPictures + Deezer: artists' pictures; db/: Room),
             playback/ (PlaybackService, MixedQueue: the queue and hand-over logic, MixedPlayer
             + ExoLocal: Media3's player over it, PlayerConnection, PlaybackStatus, ReplayGain,
             MediaIds), spotify/ (SpotifyAuth, SpotifyApi, KeystoreTokenStore, SpotifyAccount,
@@ -251,7 +252,7 @@ tools/make-test-media.py --copies 700 <scratchpad>/lib   # a library for timing 
 - **Spotify without the account**: the Web API client takes a base URL; tests and debug builds
   point it at a stand-in server (a throwaway Python script in the scratchpad, as Jewelcase does:
   `POST /api/token`, `GET /v1/me`, `/v1/me/playlists`, `/v1/playlists/<id>/items`,
-  `/v1/me/tracks`, `/v1/search`). From the emulator the host is `10.0.2.2`. App Remote can't be
+  `/v1/me/tracks`, `/v1/search`; Deezer's `/search/artist` and `/artist/<id>/albums`). From the emulator the host is `10.0.2.2`. App Remote can't be
   faked: real tests on the phone only with the owner.
 - Screenshots of the emulator: `adb -s emulator-5554 exec-out screencap -p > <scratchpad>/x.png`.
 
@@ -324,16 +325,8 @@ release.
 - Now (the owner, 2026-11-22): desktop features 1–9. Done: Spotify's saved albums and
   followed artists, sorting, more in the menus, others' playlists folded, the app icons,
   shuffle whole albums, recent searches and the lyrics kept open, search and sort in a
-  playlist. Open: artist pictures; then the mini player expanding into the full player, with
-  the shape-morphing play button. Later: DESIGN.md §11.
-  Plan for artist pictures (not started): followed artists' Spotify image for a library artist
-  of the same name (free, no request); else Deezer by name with *Online* on, ported to Kotlin
-  from Jewelcase's `metadata/src/lib.rs` (`deezer_artists_named`, `album_overlap`,
-  `pick_deezer`, `album_key`: exact name, several compared by the library's album titles, else
-  only a far better known one); kept in a new Room table (AutoMigration 9→10), found ones for
-  30 days, misses 7; about one request a second, an hour's pause after an error; asked when the
-  artist page opens and for the Artists list once per run; shown in `ArtistItem` and the artist
-  page; a Deezer route on the stand-in.
+  playlist, artist pictures (Deezer). Open: the mini player expanding into the full player,
+  with the shape-morphing play button. Later: DESIGN.md §11.
 - The owner's notes after trying 2d2f103 on the phone (2026-11-23), for later, after the
   items above:
   - LRCLIB's romanization (the second line) can come out Spanish-like (one song seen, named

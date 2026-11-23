@@ -6,6 +6,9 @@ import androidx.test.platform.app.InstrumentationRegistry
 import io.github.sobakah.jewelcase.mobile.library.db.AlbumArtistEntity
 import io.github.sobakah.jewelcase.mobile.library.db.AlbumEntity
 import io.github.sobakah.jewelcase.mobile.library.db.AlbumTrackEntity
+import io.github.sobakah.jewelcase.mobile.library.db.ArtistAlbumEntity
+import io.github.sobakah.jewelcase.mobile.library.db.ArtistEntity
+import io.github.sobakah.jewelcase.mobile.library.db.ArtistPictureEntity
 import io.github.sobakah.jewelcase.mobile.library.db.LibraryDatabase
 import io.github.sobakah.jewelcase.mobile.library.db.SpotifyAlbumEntity
 import io.github.sobakah.jewelcase.mobile.library.db.SpotifyArtistEntity
@@ -87,5 +90,49 @@ class ShelfDaoTest {
         assertEquals("8804775253576", facts.barcode)
         assertEquals(3, facts.trackCount)
         assertEquals(listOf("IVE"), shelf.libraryAlbumArtists().map { it.name })
+    }
+
+    @Test
+    fun artistPicturesComeFromAFollowedSpotifyArtistElseDeezer() = runBlocking {
+        val dao = db.dao()
+        fun albumOf(key: String, artist: String) = AlbumEntity(
+            key = key, groupKey = key, title = "Album $key", sortTitle = key, edition = null,
+            artistCredit = artist, artistSort = artist, year = 2023, releaseType = "album", soundtrack = false,
+            compilation = false, mbAlbumId = null, durationMs = 3000, trackCount = 1, coverKey = null, added = 1
+        )
+        dao.replaceLibrary(
+            listOf(albumOf("k1", "IVE"), albumOf("k2", "aespa"), albumOf("k3", "Nobody")),
+            emptyList(),
+            emptyList(),
+            listOf(
+                ArtistEntity("name:ive", "IVE", "ive"),
+                ArtistEntity("name:aespa", "aespa", "aespa"),
+                ArtistEntity("name:nobody", "Nobody", "nobody")
+            ),
+            listOf(
+                ArtistAlbumEntity("name:ive", "k1", "credit", 0),
+                ArtistAlbumEntity("name:aespa", "k2", "credit", 0),
+                ArtistAlbumEntity("name:nobody", "k3", "credit", 0)
+            ),
+            emptyList()
+        )
+        shelf.upsertArtists(listOf(SpotifyArtistEntity("x", "ive", "https://spotify/ive", emptyList(), 0)))
+        dao.savePicture(ArtistPictureEntity("name:ive", "https://deezer/ive", "deezer", 10))
+        dao.savePicture(ArtistPictureEntity("name:aespa", "https://deezer/aespa", "deezer", 10))
+        dao.savePicture(ArtistPictureEntity("name:nobody", null, null, 10))
+
+        val pictures = dao.artists().first().associate { it.name to it.imageUrl }
+        // The followed Spotify artist's picture wins over Deezer's.
+        assertEquals(
+            mapOf("IVE" to "https://spotify/ive", "aespa" to "https://deezer/aespa", "Nobody" to null),
+            pictures
+        )
+        assertEquals("https://deezer/aespa", dao.searchArtists("aes").first().single().imageUrl)
+        assertEquals("https://spotify/ive", dao.artistPicture("name:ive").first())
+        assertEquals(true, dao.hasSpotifyPicture("Ive"))
+        // Due: a found one checked before 20 and a miss before 5: only aespa (IVE has Spotify's).
+        assertEquals(listOf("aespa"), dao.artistsWithoutPicture(20, 5).map { it.name })
+        assertEquals(listOf("aespa", "Nobody"), dao.artistsWithoutPicture(20, 20).map { it.name })
+        assertEquals(listOf("Album k2"), dao.artistAlbumTitles("name:aespa"))
     }
 }

@@ -8,6 +8,8 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
 
 ### Added
 
+- **Artist pictures** in the Artists list and on artist pages: a followed Spotify artist's
+  picture, else one from Deezer with *Online* on, chosen as on the desktop.
 - **Search and sort in a playlist**: a search in the playlist's bar, and its songs by title,
   artist, album, date added or length, kept per playlist.
 - **Recent Searches**: an empty search field lists your last five searches.

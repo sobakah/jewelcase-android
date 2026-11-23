@@ -142,6 +142,19 @@ data class ArtistEntity(
 @Entity(tableName = "artist_album", primaryKeys = ["artistKey", "albumKey"], indices = [Index("albumKey")])
 data class ArtistAlbumEntity(val artistKey: String, val albumKey: String, val role: String, val position: Int)
 
+/**
+ * An artist's picture looked up online (Deezer), by the library's artist key; kept across
+ * scans. [url] null: none found (asked again after a week; a found one after 30 days).
+ */
+@Entity(tableName = "artist_picture")
+data class ArtistPictureEntity(
+    @PrimaryKey val artistKey: String,
+    val url: String?,
+    /** "deezer", for the credit on the artist page. */
+    val source: String?,
+    val checkedAt: Long
+)
+
 /** An artist's song on another artist's album ("Appears on"). */
 @Entity(tableName = "artist_track", primaryKeys = ["artistKey", "trackId"])
 data class ArtistTrackEntity(val artistKey: String, val trackId: Long)

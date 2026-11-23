@@ -151,7 +151,7 @@
     <string name="sync_rate_limited">Spotify asks to wait until %1$s before reading again.</string>
     <string name="sync_failed">Reading Spotify failed: %1$s</string>
     <string name="online_question_title">Look Things Up Online?</string>
-    <string name="online_question_body">Most of your songs carry no ISRC, the code that matches them to Spotify\'s for sure. Jewelcase can ask MusicBrainz for them, once per album, and LRCLIB for the lyrics of Spotify songs. Nothing about you is sent.</string>
+    <string name="online_question_body">Most of your songs carry no ISRC, the code that matches them to Spotify\'s for sure. Jewelcase can ask MusicBrainz for them, once per album, LRCLIB for the lyrics of Spotify songs, and Deezer for artists\' pictures. Nothing about you is sent.</string>
     <string name="online_not_now">Not Now</string>
     <string name="online_turn_on">Turn On</string>
 
@@ -192,8 +192,8 @@
     <string name="spotify_error_offline">The Spotify app is offline.</string>
     <string name="spotify_error_other">Spotify couldn\'t play it: %1$s</string>
     <string name="settings_online">Online</string>
-    <string name="settings_online_lookups">Look Up ISRCs and Lyrics Online</string>
-    <string name="settings_online_body">Asks MusicBrainz for the ISRCs of your albums, so more Spotify songs play from your files, and LRCLIB for the lyrics of Spotify songs</string>
+    <string name="settings_online_lookups">Look Up ISRCs, Lyrics and Pictures Online</string>
+    <string name="settings_online_body">Asks MusicBrainz for the ISRCs of your albums, so more Spotify songs play from your files, LRCLIB for the lyrics of Spotify songs, and Deezer for artists\' pictures</string>
     <string name="settings_lyrics">Lyrics</string>
     <string name="settings_lyrics_layout">Lyrics Layout</string>
     <string name="lyrics_layout_original_top">Original on Top</string>
@@ -304,6 +304,8 @@
         <item quantity="other">Show All %1$d Releases</item>
     </plurals>
     <string name="artist_on_spotify">On Spotify</string>
+    <!-- Under an artist page's picture when it came from Deezer. -->
+    <string name="artist_picture_deezer">Picture from Deezer</string>
 
     <string name="search_empty_title">Search</string>
     <string name="search_empty_body">Songs, albums and artists from your library and Spotify.</string>

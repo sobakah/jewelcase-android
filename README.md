@@ -20,7 +20,10 @@ music player, made for Android in Google's Material design. It is not a copy of 
   offers to bring it back to the phone.
 - Find your copies by ISRC, or by title, artist and length. When it isn't sure, it asks.
   If your files carry no ISRC, it can ask MusicBrainz for them (only if you allow it).
-- Browse your own albums and artists, and search them and Spotify in one place. A song's ⋮
+- Browse your own albums and artists, and search them and Spotify in one place. Artists show
+  their picture: a followed Spotify artist's of the same name, else Deezer's (with *Online* on;
+  asked once a run for the Artists list and when an artist page opens, kept for 30 days, and a
+  week when none was found). A song's ⋮
   menu goes to its album or artist (yours, or Spotify's when you don't have it), shows the
   file's details and copies its title.
 - Show synced lyrics from your files (`.lrc` files and lyrics in the tags), with the original
