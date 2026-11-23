@@ -42,6 +42,7 @@ import io.github.sobakah.jewelcase.mobile.settings.Settings
 import io.github.sobakah.jewelcase.mobile.spotify.KeystoreTokenStore
 import io.github.sobakah.jewelcase.mobile.spotify.LinkedPlaylists
 import io.github.sobakah.jewelcase.mobile.spotify.RoomEditStore
+import io.github.sobakah.jewelcase.mobile.spotify.RoomLinkStore
 import io.github.sobakah.jewelcase.mobile.spotify.RoomSpotifyStore
 import io.github.sobakah.jewelcase.mobile.spotify.RoomVersionStore
 import io.github.sobakah.jewelcase.mobile.spotify.ShelfMemory
@@ -219,8 +220,7 @@ class AppContainer(private val application: Application) {
 
     /** Local playlists linked with Spotify playlists (*Create on Spotify…*, DESIGN.md §5.5). */
     val linkedPlaylists = LinkedPlaylists(
-        db.localPlaylistDao(),
-        spotifyDao,
+        RoomLinkStore(db.localPlaylistDao(), spotifyDao),
         spotifyApi,
         spotifyEdits,
         spotifyVersions,
@@ -239,7 +239,8 @@ class AppContainer(private val application: Application) {
     val spotifySearch = SpotifySearch(spotifyApi, matcher)
 
     init {
-        localPlaylists.afterEdit = linkedPlaylists::localChanged
+        // Spotify follows also when the page or sheet that made the edit is gone.
+        localPlaylists.afterEdit = { id -> scope.runToEnd { linkedPlaylists.localChanged(id) } }
         spotifyEdits.afterSend = linkedPlaylists::refresh
         playlists.afterSync = linkedPlaylists::refresh
         spotifyEdits.afterCover = { playlists.refresh() }

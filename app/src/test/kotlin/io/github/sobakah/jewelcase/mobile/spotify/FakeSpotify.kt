@@ -145,6 +145,15 @@ class FakeSpotify : AutoCloseable {
                 send(exchange, 200, JSONObject().put("tracks", tracks).toString())
             }
 
+            path == "/v1/me/playlists" && exchange.requestMethod == "POST" -> {
+                val name = JSONObject(exchange.requestBody.readBytes().decodeToString()).getString("name")
+                val id = "made${playlists.size + 1}"
+                synchronized(requests) { changes += "POST $path" to JSONObject().put("name", name) }
+                playlists += playlist(id, "$id-s0").put("name", name)
+                items[id] = emptyList()
+                send(exchange, 200, JSONObject().put("id", id).put("snapshot_id", "$id-s0").toString())
+            }
+
             path == "/v1/me/playlists" -> send(exchange, 200, page(path, playlists, offset))
 
             path == "/v1/me/tracks" -> send(exchange, 200, page(path, liked, offset))

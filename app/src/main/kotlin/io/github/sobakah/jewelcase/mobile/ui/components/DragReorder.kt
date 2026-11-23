@@ -54,7 +54,8 @@ class DragReorder<T>(
         this.source = source
         this.moved = moved
         copy?.let { return it }
-        if (dropped != null && source !== droppedFrom) dropped = null
+        // A new list from the screen (not just the same one again): the move is saved.
+        if (dropped != null && source.map(keyOf) != droppedFrom?.map(keyOf)) dropped = null
         return dropped ?: source
     }
 
@@ -101,16 +102,15 @@ class DragReorder<T>(
 
     private fun drop() {
         val key = draggedKey ?: return
-        val from = source.indexOfFirst { keyOf(it) == key }
-        val to = copy?.indexOfFirst { keyOf(it) == key } ?: -1
-        if (from >= 0 && to >= 0 && from != to) {
+        val move = copy?.let { moveIn(source, it, key, keyOf) }
+        if (move != null) {
             dropped = copy
             droppedFrom = source
         }
         copy = null
         draggedKey = null
         offset = 0f
-        if (from >= 0 && to >= 0 && from != to) moved(from, to)
+        move?.let { (from, to) -> moved(from, to) }
     }
 
     private fun cancel() {
@@ -136,8 +136,27 @@ class DragReorder<T>(
         )
     }
 
-    private companion object {
-        const val EDGE_STEPS = 6f
+    companion object {
+        private const val EDGE_STEPS = 6f
+
+        /**
+         * The drop of row [key] as a move in [source], the screen's list now (it may have
+         * changed during the drag: a song ended in the queue): from its place there to after the
+         * row it was dropped after in [moved] (the dragged copy). Null: nothing to do.
+         */
+        fun <T> moveIn(source: List<T>, moved: List<T>, key: Any, keyOf: (T) -> Any): Pair<Int, Int>? {
+            val from = source.indexOfFirst { keyOf(it) == key }
+            val at = moved.indexOfFirst { keyOf(it) == key }
+            if (from < 0 || at < 0) return null
+            val rest = source.filter { keyOf(it) != key }
+            val to = if (at == 0) {
+                0
+            } else {
+                val after = keyOf(moved[at - 1])
+                rest.indexOfFirst { keyOf(it) == after }.takeIf { it >= 0 }?.plus(1) ?: return null
+            }
+            return (from to to).takeIf { from != to }
+        }
     }
 }
 

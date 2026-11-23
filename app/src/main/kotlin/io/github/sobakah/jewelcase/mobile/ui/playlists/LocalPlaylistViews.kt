@@ -236,8 +236,12 @@ class LocalPlaylistsViewModel(application: Application) : AndroidViewModel(appli
         viewModelScope.launch {
             val result = try {
                 val (name, entries) = withContext(Dispatchers.IO) {
-                    val text = resolver.openInputStream(file)?.use { it.readBytes().decodeToString() }
-                        ?: throw IOException("can't be read")
+                    val text = resolver.openInputStream(file)?.use { input ->
+                        // Not a whole video picked by mistake.
+                        val bytes = input.readNBytes(MAX_PLAYLIST_FILE_BYTES + 1)
+                        if (bytes.size > MAX_PLAYLIST_FILE_BYTES) throw IOException("too large for a playlist")
+                        bytes.decodeToString()
+                    } ?: throw IOException("can't be read")
                     PlaylistFiles.read(text, displayName(resolver, file))
                 }
                 val (id, matched) = playlists.import(name, entries)
@@ -248,11 +252,17 @@ class LocalPlaylistsViewModel(application: Application) : AndroidViewModel(appli
             } catch (e: org.xml.sax.SAXException) {
                 Log.w("JcPlaylists", "not imported: $e")
                 null
+            } catch (e: javax.xml.parsers.ParserConfigurationException) {
+                Log.w("JcPlaylists", "not imported: $e")
+                null
             }
             done(result)
         }
     }
 }
+
+/** A playlist file is read only up to this size (16 MB). */
+private const val MAX_PLAYLIST_FILE_BYTES = 16 * 1024 * 1024
 
 /** A document's name as the picker showed it ("Road Trip.m3u8"). */
 private fun displayName(resolver: android.content.ContentResolver, file: Uri): String =
@@ -934,7 +944,7 @@ fun LocalPlaylistScreen(playlistId: Long, back: () -> Unit) {
         }
     }
     if (exporting) {
-        val name = playlist?.name.orEmpty().ifEmpty { "Playlist" }
+        val name = playlist?.name.orEmpty().ifEmpty { stringResource(R.string.local_playlist_export_file) }
         AlertDialog(
             onDismissRequest = { exporting = false },
             title = { Text(stringResource(R.string.local_playlist_export_title)) },

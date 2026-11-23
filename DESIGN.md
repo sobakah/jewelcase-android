@@ -500,6 +500,19 @@ shown once. Jewelcase reads and writes the link too (its commit "Show a playlist
 Spotify once, also from the phone"): its own copy of a linked Spotify playlist goes, the songs
 keep their URIs.
 
+*After the code review (2026-11-23):* *Create on Spotify…* links the playlist as soon as Spotify
+made it and sends its songs through the outbox (`follow`), so a lost connection or a page left
+leaves no unlinked copy behind. An edit here and Spotify's version taken in share one lock, and
+an edit while the playlist's changes go out waits for them (it was dropped and then undone). A
+link from the desktop (no snapshot followed yet) has its Spotify playlist read again first,
+since the phone's copy may be older than the desktop's version. A Spotify playlist gone from
+the list unlinks its local playlist (as Jewelcase's `forget_spotify_playlists`). The sender:
+a new edit no longer cuts off a send under way (an addition went twice), the songs' own
+snapshot (`readSnapshotId`) decides whether the playlist changed elsewhere, an addition waits
+as ops of at most 100 songs, an edit and its ops are stored together, one playlist that can't be
+read no longer holds back the others, and a cover never answers busy. Left as on the desktop:
+a lost answer to an addition of a song the playlist already had drops it when found there.
+
 *As built (stage 3, 2026-11-23):* *Change Cover…* on one's own Spotify playlist (the owner's,
 `ownerId`) and on a linked one (with the phone's own cover): `PlaylistCovers.forSpotify`, at most
 640 px, quality lowered from 90 to 40 until 190 KB, queued as an outbox op (`cover`, the JPEG as

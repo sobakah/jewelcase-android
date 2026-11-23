@@ -116,10 +116,15 @@ interface SpotifyDao {
     @Query("DELETE FROM playlist_item WHERE playlistId IN (:ids)")
     suspend fun deleteItemsOf(ids: List<String>)
 
+    @Query("UPDATE local_playlist SET spotifyId = NULL, spotifySnapshot = NULL WHERE spotifyId IN (:ids)")
+    suspend fun unlinkLocal(ids: List<String>)
+
+    /** Gone from Spotify: their songs too, and local playlists linked with them are linked no more. */
     @Transaction
     suspend fun deletePlaylists(ids: List<String>) {
         deleteItemsOf(ids)
         deletePlaylistRows(ids)
+        unlinkLocal(ids)
     }
 
     @Insert
@@ -338,6 +343,10 @@ interface SpotifyDao {
 
     @Query("SELECT * FROM spotify_playlist WHERE id = :id")
     suspend fun playlistNow(id: String): SpotifyPlaylistEntity?
+
+    /** Its songs to be read again at the next sync (a link from the desktop, DESIGN.md §5.5). */
+    @Query("UPDATE spotify_playlist SET readSnapshotId = NULL WHERE id = :id")
+    suspend fun forgetRead(id: String)
 
     // A library song's Spotify version (DESIGN.md §5.5) ----------------------------------------
 

@@ -6,6 +6,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import io.github.sobakah.jewelcase.mobile.library.db.AlbumEntity
 import io.github.sobakah.jewelcase.mobile.library.db.AlbumTrackEntity
 import io.github.sobakah.jewelcase.mobile.library.db.LibraryDatabase
+import io.github.sobakah.jewelcase.mobile.library.db.LocalPlaylistEntity
 import io.github.sobakah.jewelcase.mobile.library.db.MatchDecisionEntity
 import io.github.sobakah.jewelcase.mobile.library.db.MbIsrcEntity
 import io.github.sobakah.jewelcase.mobile.library.db.MbReleaseEntity
@@ -179,5 +180,19 @@ class SpotifyDaoTest {
         db.dao().upsertTracks(listOf(track(1, "Butterfly"), track(2, "Run"), track(3, "Butterfly (Prologue Mix)")))
         assertEquals(listOf(1L, 3L), dao.searchSongs("butter").first().map { it.id })
         assertEquals(3, dao.searchSongs("").first().size)
+    }
+
+    @Test
+    fun aPlaylistGoneFromSpotifyUnlinksTheLocalPlaylistLinkedWithIt() = runBlocking {
+        dao.replaceItems(playlist("gone", 0), emptyList())
+        dao.replaceItems(playlist("kept", 1), emptyList())
+        val local = db.localPlaylistDao()
+        val a = local.insert(LocalPlaylistEntity(name = "A", created = 1, modified = 1, syncId = "a"))
+        val b = local.insert(LocalPlaylistEntity(name = "B", created = 1, modified = 1, syncId = "b"))
+        local.setLink(a, "gone", "s")
+        local.setLink(b, "kept", "s")
+        dao.deletePlaylists(listOf("gone"))
+        assertEquals(null to null, local.playlistNow(a)?.let { it.spotifyId to it.spotifySnapshot })
+        assertEquals("kept", local.playlistNow(b)?.spotifyId)
     }
 }

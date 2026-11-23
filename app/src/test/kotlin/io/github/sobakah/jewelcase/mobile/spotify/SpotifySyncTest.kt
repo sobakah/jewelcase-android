@@ -156,6 +156,30 @@ class SpotifySyncTest {
     }
 
     @Test
+    fun aPlaylistWithChangesWaitingStaysAlsoWhenTheListDoesntNameItYet() = runBlocking {
+        // Just made on Spotify (Create on Spotify…), its songs waiting to go there.
+        store.savePlaylists(
+            listOf(SpotifyPlaylistEntity("new", "New", "ME", true, false, "n0", "n0", 0, null, false, 0, "me"))
+        )
+        store.pending += "new"
+        sync.sync("me")
+        assertTrue("new" in store.playlists)
+    }
+
+    @Test
+    fun aPlaylistChangedHereDuringTheSyncKeepsItsChanges() = runBlocking {
+        spotify.playlists += FakeSpotify.playlist("a", "a1")
+        spotify.items["a"] = listOf(FakeSpotify.song("1"))
+        // An edit lands while the sync reads the songs: the store says so from then on.
+        var asked = 0
+        val edited = object : SpotifyStore by store {
+            override suspend fun pendingChanges() = if (asked++ == 0) emptySet() else setOf("a")
+        }
+        SpotifySync(api, edited).sync("me")
+        assertFalse("a" in store.items)
+    }
+
+    @Test
     fun likedSongsAreReadAgainOnlyWhenTheirFirstPageChanged() = runBlocking {
         repeat(5) { spotify.liked += FakeSpotify.song("l$it") }
         sync.sync("me")

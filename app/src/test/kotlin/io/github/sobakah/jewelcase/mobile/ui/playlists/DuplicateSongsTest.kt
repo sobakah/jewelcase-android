@@ -1,5 +1,6 @@
 package io.github.sobakah.jewelcase.mobile.ui.playlists
 
+import io.github.sobakah.jewelcase.mobile.library.PlaylistSongSort
 import io.github.sobakah.jewelcase.mobile.library.db.PlaylistItemRow
 import io.github.sobakah.jewelcase.mobile.matching.Source
 import io.github.sobakah.jewelcase.mobile.playback.QueueSong
@@ -7,8 +8,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class DuplicateSongsTest {
-    private fun row(uri: String, isLocal: Boolean = false) = PlaylistItemRow(
-        position = 0, uri = uri, title = "T $uri", artists = listOf("A"), album = "Al", durationMs = 1_000,
+    private fun row(uri: String, isLocal: Boolean = false, position: Int = 0) = PlaylistItemRow(
+        position = position, uri = uri, title = "T $uri", artists = listOf("A"), album = "Al", durationMs = 1_000,
         imageUrl = "img", isLocal = isLocal, isPlayable = !isLocal, decision = null, matchSure = null,
         trackId = null, trackTitle = null, trackArtist = null, trackAlbum = null, trackDurationMs = null,
         trackCoverKey = null, trackFormat = null, albumKey = null
@@ -30,6 +31,27 @@ class DuplicateSongsTest {
                 QueueSong.Library(9)
             ),
             duplicateSongs(songs)
+        )
+    }
+
+    @Test
+    fun arrangingShowsEverySongInSpotifysOrderWhateverTheSortAndFilter() {
+        // Spotify's order: z, a, m; z alone plays from the library.
+        val songs = listOf(
+            PlaylistSong(row("spotify:track:z", position = 0), Source.Library(1, chosen = false)),
+            PlaylistSong(row("spotify:track:a", position = 1), Source.Spotify(pinned = false)),
+            PlaylistSong(row("spotify:track:m", position = 2), Source.Spotify(pinned = false))
+        )
+        fun shown(arranging: Boolean) =
+            shownSongs(songs, arranging, libraryOnly = true, PlaylistSongSort.Title, search = "spotify:track:a")
+                .map { it.row.position }
+        assertEquals(emptyList<Int>(), shown(arranging = false))
+        assertEquals(listOf(0, 1, 2), shown(arranging = true))
+        assertEquals(
+            listOf(1, 2, 0),
+            shownSongs(songs, arranging = false, libraryOnly = false, PlaylistSongSort.Title, null).map {
+                it.row.position
+            }
         )
     }
 }

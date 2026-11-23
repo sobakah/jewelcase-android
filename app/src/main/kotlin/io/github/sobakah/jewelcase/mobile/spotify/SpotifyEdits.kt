@@ -10,6 +10,7 @@ import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -173,13 +174,18 @@ class SpotifyEdits(
 
     // Edits ------------------------------------------------------------------------------------
 
-    /** [songs] at the end of playlist [id]. */
-    suspend fun add(id: String, songs: List<PlaylistItemEntity>): Edit = edit(id) { slots ->
-        val after = slots.lastOrNull { it != null }?.uri
-        val at = slots.size
+    /**
+     * [songs] at the end of playlist [id]: an addition per [SpotifyApi.MAX_ITEMS] songs, so one
+     * that went out only in part is placed again by its own songs.
+     */
+    suspend fun add(id: String, songs: List<PlaylistItemEntity>): Edit = editAll(id) { slots ->
         val now = clock() / 1000
-        slots += songs.map { it.copy(playlistId = id, addedAt = now) }
-        Op.Add(songs.map { it.uri }, at, after)
+        songs.chunked(SpotifyApi.MAX_ITEMS).map { chunk ->
+            val after = slots.lastOrNull { it != null }?.uri
+            val at = slots.size
+            slots += chunk.map { it.copy(playlistId = id, addedAt = now) }
+            Op.Add(chunk.map { it.uri }, at, after)
+        }
     }
 
     /** The song at Spotify's [position]; its other copies stay (they come back on Spotify). */
@@ -201,9 +207,19 @@ class SpotifyEdits(
 
     suspend fun rename(id: String, name: String): Edit = edit(id, rename = name) { Op.Rename(name) }
 
-    /** A new cover for playlist [id] ([jpeg]: at most [MAX_COVER_BYTES]); Spotify's image shows after the next read. */
-    suspend fun cover(id: String, jpeg: ByteArray): Edit =
-        edit(id) { Op.Cover(java.util.Base64.getEncoder().encodeToString(jpeg)) }
+    /**
+     * A new cover for playlist [id] ([jpeg]: at most [MAX_COVER_BYTES]); Spotify's image shows
+     * after the next read. Never busy: it changes no songs, so it waits for the send under way.
+     */
+    suspend fun cover(id: String, jpeg: ByteArray): Edit = editing.withLock {
+        store.playlist(id) ?: return Edit.NotFound
+        val op = Op.Cover(java.util.Base64.getEncoder().encodeToString(jpeg))
+        withContext(NonCancellable) {
+            store.queue(SpotifyOutboxEntity(playlistId = id, op = op.json(), created = clock()))
+        }
+        schedule()
+        Edit.Done
+    }
 
     /** Its changes waiting are dropped (the playlist is removed from Spotify). */
     suspend fun forget(id: String) = editing.withLock { store.deleteOps(store.ops(id).map { it.id }) }
@@ -275,24 +291,30 @@ class SpotifyEdits(
         val slots = slotsOf(store.items(id))
         val ops = change(slots)
         if (ops.isEmpty()) return Edit.Done
-        store.replaceItems(
-            playlist.copy(name = rename ?: playlist.name, total = slots.count { it != null }),
-            slots.mapIndexedNotNull { i, item -> item?.copy(position = i) }
-        )
-        ops.forEach { store.queue(SpotifyOutboxEntity(playlistId = id, op = it.json(), created = clock())) }
+        // The songs shown and the changes waiting go together, also when the caller is gone.
+        withContext(NonCancellable) {
+            store.replaceItems(
+                playlist.copy(name = rename ?: playlist.name, total = slots.count { it != null }),
+                slots.mapIndexedNotNull { i, item -> item?.copy(position = i) }
+            )
+            ops.forEach { store.queue(SpotifyOutboxEntity(playlistId = id, op = it.json(), created = clock())) }
+        }
         schedule()
         Edit.Done
     }
 
     // Sending ----------------------------------------------------------------------------------
 
-    /** The changes go out [FLUSH_DELAY_MS] after the last edit. */
+    /**
+     * The changes go out [FLUSH_DELAY_MS] after the last edit. A send under way isn't cut off
+     * (a request Spotify took would be sent again): only the wait before it is.
+     */
     fun schedule(delayMs: Long = FLUSH_DELAY_MS) {
         synchronized(this) {
             timer?.cancel()
             timer = scope.launch {
                 delay(delayMs)
-                flush()
+                withContext(NonCancellable) { flush() }
             }
         }
     }
@@ -338,7 +360,8 @@ class SpotifyEdits(
         try {
             if (ops.any { it.second.positional || (it.second as? Op.Add)?.sent == true }) {
                 val now = api.playlistSnapshot(id)
-                if (now != playlist.snapshotId || ops.any { (it.second as? Op.Add)?.sent == true }) {
+                // The snapshot of the songs stored (the listing's may be newer than they are).
+                if (now != playlist.readSnapshotId || ops.any { (it.second as? Op.Add)?.sent == true }) {
                     remote = uriSlots(api.playlistItems(id))
                 }
                 snapshot = now
@@ -387,10 +410,10 @@ class SpotifyEdits(
                 store.deleteOps(rows.map { it.id })
                 return true
             }
-            // The snapshot or songs couldn't be read: later.
+            // The snapshot or songs couldn't be read: later, and the other playlists go on.
             log("$id: ${e.status} ${e.message}; trying again later")
             retryLater(RETRY_MS)
-            return false
+            return true
         } catch (e: IOException) {
             log("$id: offline ($e); trying again later")
             retryLater(RETRY_MS)
@@ -456,7 +479,7 @@ class SpotifyEdits(
             retry?.cancel()
             retry = scope.launch {
                 delay(delayMs)
-                flush()
+                withContext(NonCancellable) { flush() }
             }
         }
     }

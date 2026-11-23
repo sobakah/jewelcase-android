@@ -86,4 +86,27 @@ class PlaylistFilesTest {
             PlaylistFiles.read(text, "a.m3u8").second
         )
     }
+
+    @Test
+    fun m3uEntriesAreKeptWhenTheirLocationIsOddButTheyHaveATitle() {
+        val text = """
+            #EXTM3U
+            #EXTINF:200,RM - Yun
+            file:///C:/Music/RM/Indigo/01 Yun.flac
+            #EXTINF:100,AC/DC - Thunder
+            AC:DC/Album/01 Thunder.flac
+            #EXTINF:180,Someone - On the Radio
+            https://example.com/stream.mp3
+        """.trimIndent()
+        assertEquals(
+            listOf(
+                Entry("/C:/Music/RM/Indigo/01 Yun.flac", "Yun", "RM", durationMs = 200_000),
+                Entry("AC:DC/Album/01 Thunder.flac", "Thunder", "AC/DC", durationMs = 100_000),
+                // Found by title, artist and length, if at all.
+                Entry(null, "On the Radio", "Someone", durationMs = 180_000)
+            ),
+            PlaylistFiles.read(text, "x.m3u").second
+        )
+        assertEquals(1L, PlaylistFiles.matchPath("/C:/Music/RM/Indigo/01 Yun.flac", paths))
+    }
 }

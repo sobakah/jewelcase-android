@@ -23,9 +23,7 @@ class PlaylistCovers(private val dir: File, private val resolver: ContentResolve
         val source = ImageDecoder.createSource(resolver, picture)
         val bitmap = ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
             val scale = MAX_PX.toFloat() / maxOf(info.size.width, info.size.height)
-            if (scale < 1f) {
-                decoder.setTargetSize((info.size.width * scale).toInt(), (info.size.height * scale).toInt())
-            }
+            if (scale < 1f) decoder.setTargetSize(scaled(info.size.width, scale), scaled(info.size.height, scale))
             decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
         }
         dir.mkdirs()
@@ -67,21 +65,29 @@ class PlaylistCovers(private val dir: File, private val resolver: ContentResolve
             _
         ->
         val scale = MAX_PX.toFloat() / maxOf(info.size.width, info.size.height)
-        if (scale < 1f) decoder.setTargetSize((info.size.width * scale).toInt(), (info.size.height * scale).toInt())
+        if (scale < 1f) decoder.setTargetSize(scaled(info.size.width, scale), scaled(info.size.height, scale))
         decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
     }
 
-    /** Deletes the cover files not in [inUse] (a playlist deleted here or by the sync, a cover replaced). */
-    suspend fun prune(inUse: Collection<String>) = withContext(Dispatchers.IO) {
-        dir.listFiles()?.filter { it.name !in inUse }?.forEach { it.delete() }
+    /** A side scaled, at least a pixel (a picture 3000 × 2 is 640 × 1, not 640 × 0). */
+    private fun scaled(side: Int, scale: Float) = (side * scale).toInt().coerceAtLeast(1)
+
+    /**
+     * Deletes the cover files not in [inUse] (a playlist deleted here or by the sync, a cover
+     * replaced), but those of the last [FRESH_MS]: a cover being made isn't in use yet.
+     */
+    suspend fun prune(inUse: Collection<String>, now: Long = System.currentTimeMillis()) = withContext(Dispatchers.IO) {
+        dir.listFiles()?.filter { it.name !in inUse && now - it.lastModified() > FRESH_MS }?.forEach { it.delete() }
         Unit
     }
 
-    private companion object {
-        const val MAX_PX = 640
-        const val QUALITY = 90
-        const val MIN_QUALITY = 40
-        const val QUALITY_STEP = 10
-        const val MAX_SPOTIFY_BYTES = 190_000
+    companion object {
+        /** How long a new cover file is kept without a playlist (it's being made). */
+        const val FRESH_MS = 10 * 60_000L
+        private const val MAX_PX = 640
+        private const val QUALITY = 90
+        private const val MIN_QUALITY = 40
+        private const val QUALITY_STEP = 10
+        private const val MAX_SPOTIFY_BYTES = 190_000
     }
 }

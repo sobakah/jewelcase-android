@@ -81,7 +81,8 @@ class SpotifySync(
                     ownerId = p.ownerId
                 )
             }
-        val gone = known.keys - listed.map { it.id }.toSet() - LIKED_SONGS
+        // Not listed: gone (but one with changes waiting, which may be too new for the list).
+        val gone = known.keys - listed.map { it.id }.toSet() - LIKED_SONGS - pending
         if (gone.isNotEmpty()) store.deletePlaylists(gone.toList())
         store.savePlaylists(listed)
 
@@ -105,6 +106,8 @@ class SpotifySync(
                     else -> throw e
                 }
             }
+            // Changed here meanwhile: those changes win (read again after they went out).
+            if (playlist.id in store.pendingChanges()) continue
             val items = entries.toItems(playlist.id)
             store.replaceItems(
                 playlist.copy(readSnapshotId = playlist.snapshotId, itemsHidden = false, total = entries.size),

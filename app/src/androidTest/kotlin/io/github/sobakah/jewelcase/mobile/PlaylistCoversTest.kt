@@ -44,9 +44,27 @@ class PlaylistCoversTest {
         assertEquals(640 to 320, size.outWidth to size.outHeight)
 
         val second = covers.make(3, picture(100, 100), at = 20)
-        covers.prune(listOf(second))
+        // Later: the first is old enough to go.
+        covers.prune(listOf(second), now = System.currentTimeMillis() + PlaylistCovers.FRESH_MS + 1)
         assertFalse(File(dir, first).exists())
         assertTrue(File(dir, second).exists())
         assertEquals(Uri.fromFile(File(dir, second)).toString(), covers.uri(second))
+    }
+
+    @Test
+    fun aCoverJustMadeIsKeptByAPruneBeforeItsPlaylistHasIt() = runBlocking {
+        // The sync's prune can come between making the cover and saving it with the playlist.
+        val made = covers.make(4, picture(100, 100), at = 30)
+        covers.prune(emptyList())
+        assertTrue(File(dir, made).exists())
+    }
+
+    @Test
+    fun aLongThinPictureGivesACoverAtLeastAPixelHigh() = runBlocking {
+        val made = covers.make(5, picture(3000, 2), at = 40)
+        val size = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(File(dir, made).path, size)
+        assertEquals(640 to 1, size.outWidth to size.outHeight)
+        assertTrue(covers.forSpotify(picture(1, 3000)).isNotEmpty())
     }
 }

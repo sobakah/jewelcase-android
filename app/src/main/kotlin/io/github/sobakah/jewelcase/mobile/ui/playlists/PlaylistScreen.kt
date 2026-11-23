@@ -107,6 +107,26 @@ data class PlaylistSong(val row: PlaylistItemRow, val source: Source) {
 }
 
 /**
+ * The songs the page shows: while they're arranged (*Change Order on Spotify*) all of them in
+ * Spotify's order, since a drop is a move between Spotify's positions; otherwise only those in
+ * the library ([libraryOnly]), sorted, and matching [search].
+ */
+fun shownSongs(
+    songs: List<PlaylistSong>,
+    arranging: Boolean,
+    libraryOnly: Boolean,
+    sort: PlaylistSongSort,
+    search: String?
+): List<PlaylistSong> {
+    if (arranging) return songs.sortedBy { it.row.position }
+    val byRow = songs.associateBy { it.row.position }
+    val rows = (if (libraryOnly) songs.filter { it.source.playsFromLibrary } else songs).map { it.row }
+    return sortedPlaylistSongs(rows, sort)
+        .filter { search == null || matchesPlaylistSearch(it, search) }
+        .mapNotNull { byRow[it.position] }
+}
+
+/**
  * A Spotify playlist's songs as a local copy takes them: Spotify songs as themselves, Spotify's
  * "local files" as the library file they match, else left out.
  */
@@ -245,10 +265,7 @@ fun PlaylistScreen(playlistId: String, open: (PageKey) -> Unit, back: () -> Unit
 
     val fromLibrary = songs.filter { it.source.playsFromLibrary }
     val likely = songs.filter { it.source is Source.Likely }
-    val byRow = songs.associateBy { it.row.position }
-    val shown = sortedPlaylistSongs((if (libraryOnly) fromLibrary else songs).map { it.row }, sort)
-        .filter { searching.not() || matchesPlaylistSearch(it, search) }
-        .mapNotNull { byRow[it.position] }
+    val shown = shownSongs(songs, arranging, libraryOnly, sort, search.takeIf { searching })
     val playable = shown.mapNotNull { it.queueSong }
     val origin = "playlist:${p.id}"
     val listState = rememberLazyListState()
@@ -288,7 +305,9 @@ fun PlaylistScreen(playlistId: String, open: (PageKey) -> Unit, back: () -> Unit
                 }
             },
             actions = {
-                if (searching) {
+                if (arranging) {
+                    // Spotify's order, all songs: no search or sort while the songs are dragged.
+                } else if (searching) {
                     IconButton(onClick = {
                         searching = false
                         search = ""
@@ -300,19 +319,21 @@ fun PlaylistScreen(playlistId: String, open: (PageKey) -> Unit, back: () -> Unit
                         Icon(painterResource(R.drawable.ic_search), stringResource(R.string.playlist_search))
                     }
                 }
-                SortMenu(
-                    listOf(
-                        PlaylistSongSort.Custom to R.string.sort_spotify,
-                        PlaylistSongSort.Title to R.string.sort_title,
-                        PlaylistSongSort.Artist to R.string.sort_artist,
-                        PlaylistSongSort.Album to R.string.sort_album,
-                        PlaylistSongSort.Added to R.string.sort_added_oldest,
-                        PlaylistSongSort.AddedReversed to R.string.sort_added_newest,
-                        PlaylistSongSort.Duration to R.string.sort_length
-                    ),
-                    sort,
-                    viewModel::setSort
-                )
+                if (!arranging) {
+                    SortMenu(
+                        listOf(
+                            PlaylistSongSort.Custom to R.string.sort_spotify,
+                            PlaylistSongSort.Title to R.string.sort_title,
+                            PlaylistSongSort.Artist to R.string.sort_artist,
+                            PlaylistSongSort.Album to R.string.sort_album,
+                            PlaylistSongSort.Added to R.string.sort_added_oldest,
+                            PlaylistSongSort.AddedReversed to R.string.sort_added_newest,
+                            PlaylistSongSort.Duration to R.string.sort_length
+                        ),
+                        sort,
+                        viewModel::setSort
+                    )
+                }
                 val copy = rememberCopy()
                 ItemMenu(
                     onPlayNext = { player.playNextSongs(playable, origin) }.takeIf { playable.isNotEmpty() },

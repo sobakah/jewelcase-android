@@ -8,7 +8,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.After
@@ -19,29 +21,6 @@ import org.junit.Test
 
 /** Changes to Spotify playlists (DESIGN.md §5.5) against a stand-in Spotify. */
 class SpotifyEditsTest {
-    private class Memory : EditStore {
-        val playlists = mutableMapOf<String, SpotifyPlaylistEntity>()
-        val items = mutableMapOf<String, List<PlaylistItemEntity>>()
-        val outbox = mutableListOf<SpotifyOutboxEntity>()
-        private var nextId = 1L
-
-        override suspend fun playlist(id: String) = playlists[id]
-        override suspend fun items(playlistId: String) = items[playlistId].orEmpty().sortedBy { it.position }
-        override suspend fun replaceItems(playlist: SpotifyPlaylistEntity, items: List<PlaylistItemEntity>) {
-            playlists[playlist.id] = playlist
-            this.items[playlist.id] = items
-        }
-        override suspend fun ops(playlistId: String) = outbox.filter { it.playlistId == playlistId }
-        override suspend fun queue(op: SpotifyOutboxEntity) = (nextId++).also { outbox += op.copy(id = it) }
-        override suspend fun updateOp(id: Long, op: String) {
-            outbox.replaceAll { if (it.id == id) it.copy(op = op) else it }
-        }
-        override suspend fun deleteOps(ids: List<Long>) {
-            outbox.removeAll { it.id in ids }
-        }
-        override suspend fun pending() = outbox.map { it.playlistId }.distinct()
-    }
-
     private val spotify = FakeSpotify()
     private val api = SpotifyApi(
         object : TokenStore {
@@ -53,9 +32,11 @@ class SpotifyEditsTest {
         apiBase = spotify.base,
         sleep = {}
     ).apply { clientId = "client" }
-    private val store = Memory()
+    private val store = MemoryStore()
     private val scope = CoroutineScope(Job())
     private val edits = SpotifyEdits(api, store, scope, log = {})
+    private val said = mutableListOf<SpotifyEdits.Message>()
+    private val listening = scope.launch { edits.messages.collect { said += it } }
 
     @After
     fun stop() {
@@ -74,6 +55,14 @@ class SpotifyEditsTest {
     private fun song(id: String) = PlaylistItemEntity(
         "p", 0, "spotify:track:$id", "Song $id", listOf("Artist"), "Album", 200_000, null, null, null, false, true
     )
+
+    /** Until every change went out and nothing is sent, then a moment for a send to follow. */
+    private suspend fun settle() {
+        withTimeout(5_000) {
+            while (store.outbox.isNotEmpty() || edits.sending.value != null) delay(10)
+        }
+        delay(300)
+    }
 
     private fun mine() = runBlocking { store.items("p").map { it.uri.substringAfterLast(':') } }
     private fun theirs() = spotify.uris("p").map { it.substringAfterLast(':') }
@@ -95,7 +84,7 @@ class SpotifyEditsTest {
         assertTrue(store.outbox.isEmpty())
         // The read-back matched: the snapshot is the latest, and nothing was said.
         assertEquals(spotify.playlists.single().getString("snapshot_id"), store.playlist("p")?.readSnapshotId)
-        assertNull(edits.messages.replayCache.firstOrNull())
+        assertEquals(emptyList<SpotifyEdits.Message>(), said)
     }
 
     @Test
@@ -232,5 +221,99 @@ class SpotifyEditsTest {
             SpotifyEdits.Op.Add(listOf("u"), null, null),
             SpotifyEdits.Op.of("""{"op":"add","uris":["u"],"position":null,"after":null,"sent":false}""")
         )
+    }
+
+    @Test
+    fun anEditDuringASendDoesntCutItOffSoNothingGoesTwice() = runBlocking {
+        playlist("a")
+        edits.add("p", listOf(song("x")))
+        var once = true
+        store.onDelete = {
+            // Spotify took the addition; now an edit elsewhere (or the app coming back) schedules.
+            if (once) {
+                once = false
+                edits.schedule(50)
+                delay(20)
+            }
+        }
+        edits.schedule(0)
+        settle()
+        assertEquals(listOf("a", "x"), theirs())
+        assertTrue(store.outbox.isEmpty())
+    }
+
+    @Test
+    fun aListingNewerThanTheSongsStoredMakesTheChangesPlacedAgain() = runBlocking {
+        playlist("a", "b", "c")
+        // The desktop put z first; the sync listed the new snapshot but didn't read the songs yet.
+        spotify.changeElsewhere("p", listOf("spotify:track:z", "spotify:track:a", "spotify:track:b", "spotify:track:c"))
+        store.playlists["p"] = store.playlists.getValue("p")
+            .copy(snapshotId = spotify.playlists.single().getString("snapshot_id"))
+        edits.move("p", 2, 0)
+        edits.flush()
+        // c to the start, not b (Spotify's position 2 now).
+        assertEquals(listOf("c", "z", "a", "b"), theirs())
+    }
+
+    @Test
+    fun aLargeAdditionWaitsAsAdditionsOfAHundredSongs() = runBlocking {
+        playlist("a")
+        edits.add("p", (1..150).map { song("n$it") })
+        val adds = store.outbox.map { SpotifyEdits.Op.of(it.op) as SpotifyEdits.Op.Add }
+        assertEquals(listOf(100, 50), adds.map { it.uris.size })
+        assertEquals(listOf(1 to "spotify:track:a", 101 to "spotify:track:n100"), adds.map { it.position to it.after })
+        edits.flush()
+        assertEquals(listOf("a") + (1..150).map { "n$it" }, theirs())
+    }
+
+    @Test
+    fun anEditWhoseCallerIsGoneIsStillQueuedWhole() = runBlocking {
+        playlist("a", "b", "c")
+        store.onQueue = { delay(50) }
+        val caller = scope.launch { edits.follow("p", listOf(song("c"), song("b"), song("x"))) }
+        delay(20)
+        caller.cancel()
+        caller.join()
+        withTimeout(2_000) { while (store.outbox.size < 3) delay(10) }
+        store.onQueue = {}
+        edits.flush()
+        assertEquals(listOf("c", "b", "x"), theirs())
+    }
+
+    @Test
+    fun aPlaylistThatCantBeReadDoesntHoldBackTheOthers() = runBlocking {
+        playlist("a")
+        spotify.playlists += FakeSpotify.playlist("q", "q0")
+        spotify.items["q"] = listOf(FakeSpotify.song("b"))
+        store.replaceItems(
+            SpotifyPlaylistEntity("q", "Other", "ME", true, false, "q0", "q0", 1, null, false, 1, "me"),
+            api.playlistItems("q").toItems("q")
+        )
+        edits.add("p", listOf(song("x")))
+        edits.add("q", listOf(song("y")))
+        // p's snapshot can't be read now (403): q's changes go anyway.
+        spotify.interruptsFor["/v1/playlists/p"] = 403 to null
+        edits.flush()
+        assertEquals(listOf("b", "y"), spotify.uris("q").map { it.substringAfterLast(':') })
+        assertEquals(1, store.outbox.size)
+    }
+
+    @Test
+    fun aCoverDuringASendWaitsForItInsteadOfBeingDropped() = runBlocking {
+        playlist("a")
+        edits.add("p", listOf(song("x")))
+        var result: SpotifyEdits.Edit? = null
+        var once = true
+        store.onDelete = {
+            if (once) {
+                once = false
+                result = edits.cover("p", byteArrayOf(1, 2, 3))
+            }
+        }
+        edits.flush()
+        assertEquals(SpotifyEdits.Edit.Done, result)
+        edits.flush()
+        assertEquals("AQID", spotify.covers["p"])
+        assertEquals(listOf("a", "x"), theirs())
     }
 }

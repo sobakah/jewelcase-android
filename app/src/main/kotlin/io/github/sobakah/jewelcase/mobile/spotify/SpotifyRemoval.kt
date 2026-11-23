@@ -3,9 +3,11 @@ package io.github.sobakah.jewelcase.mobile.spotify
 import android.util.Log
 import io.github.sobakah.jewelcase.mobile.library.LocalPlaylists
 import io.github.sobakah.jewelcase.mobile.library.db.SpotifyDao
+import io.github.sobakah.jewelcase.mobile.library.db.SpotifyPlaylistEntity
 import io.github.sobakah.jewelcase.mobile.playback.QueueSong
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 
 /**
@@ -35,6 +37,12 @@ class SpotifyRemoval(
             Log.w(TAG, "not removed: $e")
             return@withContext Result.Failed
         }
+        // Gone on Spotify now: what follows here finishes, also when the page was left.
+        withContext(NonCancellable) { afterRemoval(spotifyId, playlist, keepAsLocal) }
+        Result.Removed
+    }
+
+    private suspend fun afterRemoval(spotifyId: String, playlist: SpotifyPlaylistEntity?, keepAsLocal: Boolean) {
         edits.forget(spotifyId)
         sync.removedJustNow(spotifyId)
         val linked = local.dao.linked().firstOrNull { it.spotifyId == spotifyId }
@@ -46,7 +54,6 @@ class SpotifyRemoval(
             local.create(playlist.name, songs)
         }
         dao.deletePlaylists(listOf(spotifyId))
-        Result.Removed
     }
 
     private companion object {

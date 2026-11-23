@@ -49,7 +49,10 @@ class SpotifyVersions(
 
     /** Its version, or null when Spotify has none. Throws [IOException] (offline, a wait). */
     suspend fun find(trackId: Long): Version? = withContext(Dispatchers.IO) {
-        store.knownUri(trackId)?.let { uri -> store.itemWithUri(uri)?.let { return@withContext Version(it, true) } }
+        // Not a Spotify "local file" (spotify:local:…): Spotify takes none in a playlist.
+        store.knownUri(trackId)?.takeIf { !it.startsWith(LOCAL_URI) }?.let { uri ->
+            store.itemWithUri(uri)?.takeIf { !it.isLocal }?.let { return@withContext Version(it, true) }
+        }
         store.version(trackId)?.let { cached ->
             if (cached.uri != null) return@withContext Version(cached.item(), cached.sure)
             if (clock() - cached.checked < RETRY_NOT_FOUND_MS) return@withContext null
@@ -139,5 +142,6 @@ class SpotifyVersions(
     companion object {
         const val PAUSE_MS = 250L
         const val RETRY_NOT_FOUND_MS = 30L * 24 * 3_600_000
+        const val LOCAL_URI = "spotify:local:"
     }
 }

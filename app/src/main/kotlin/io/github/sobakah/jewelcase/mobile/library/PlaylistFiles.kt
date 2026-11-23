@@ -68,7 +68,8 @@ object PlaylistFiles {
             entries += pending.copy(location = localPath(line, uri = false))
             pending = Entry()
         }
-        return entries.filter { it.location != null }
+        // A location that isn't a file (a stream's URL) still has its title to be found by.
+        return entries.filter { it.location != null || it.title != null }
     }
 
     /** XSPF version 1: its title and tracks (location, identifier, title, creator, album, duration). */
@@ -76,7 +77,9 @@ object PlaylistFiles {
         val factory = DocumentBuilderFactory.newInstance().apply {
             isNamespaceAware = false
             isExpandEntityReferences = false
-            setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
+            // The JDK's parser takes this; Android's knows only two features and refuses the rest
+            // (and reads no external entities anyway).
+            runCatching { setFeature("http://apache.org/xml/features/disallow-doctype-decl", true) }
         }
         val doc = factory.newDocumentBuilder().parse(InputSource(StringReader(text)))
         val root = doc.documentElement
@@ -164,10 +167,12 @@ object PlaylistFiles {
         if (text.isEmpty()) return null
         val scheme = Regex("^([A-Za-z][A-Za-z0-9+.-]+):").find(text)?.groupValues?.get(1)?.lowercase()
         val path = when {
+            // Also one written unencoded (file:///C:/Music/My Song.flac).
             scheme == "file" -> runCatching { URI(text).path }.getOrNull()
+                ?: text.removePrefix(text.substring(0, 5)).replace(Regex("^//[^/]*"), "")
 
-            // A drive letter (C:\Music\…) isn't a scheme.
-            scheme != null && scheme.length > 1 -> return null
+            // Remote; anything else with a colon is a path (a drive letter, "AC:DC/…").
+            scheme in REMOTE_SCHEMES -> return null
 
             uri -> runCatching { URLDecoder.decode(text.replace("+", "%2B"), "UTF-8") }.getOrDefault(text)
 
@@ -187,6 +192,10 @@ object PlaylistFiles {
             }
         }
     }
+
+    private val REMOTE_SCHEMES = setOf(
+        "http", "https", "ftp", "sftp", "smb", "rtsp", "rtmp", "mms", "spotify", "content", "data"
+    )
 
     private fun escape(text: String) = text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
         .replace("\"", "&quot;")

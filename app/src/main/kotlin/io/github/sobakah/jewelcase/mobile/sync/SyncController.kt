@@ -105,12 +105,13 @@ class SyncController(
                 _state.value = State.Syncing
                 _state.value = try {
                     val name = context.getString(R.string.sync_device_name)
-                    val result = DesktopSync(store, device(), name)
-                        .sync(SafSyncFolder(context.contentResolver, folder), settings.syncOff.first())
+                    val sync = SafSyncFolder(context.contentResolver, folder)
+                    // The dates before reading: a file written during the sync counts as unread.
+                    val seen = runCatching { sync.dates() }.getOrNull()
+                    val result = DesktopSync(store, device(), name).sync(sync, settings.syncOff.first())
                     settings.setLastSync(clock())
                     settings.setSyncDevices(encode(result.devices))
-                    val sync = SafSyncFolder(context.contentResolver, folder)
-                    runCatching { settings.setSyncSeen(encodeDates(sync.dates())) }
+                    seen?.let { settings.setSyncSeen(encodeDates(it)) }
                     // A playlist the sync deleted leaves its cover.
                     covers?.prune(db.localPlaylistDao().coversInUse())
                     State.Done(result.devices, result.skipped)

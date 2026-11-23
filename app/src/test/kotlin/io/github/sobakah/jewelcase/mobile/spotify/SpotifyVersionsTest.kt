@@ -99,4 +99,15 @@ class SpotifyVersionsTest {
         assertEquals("spotify:track:k", versions.find(7)?.item?.uri)
         assertEquals(0, searches())
     }
+
+    @Test
+    fun aSpotifyLocalFileIsNoVersionToAdd() = runBlocking {
+        // The file matches a "local file" of a Spotify playlist: Spotify takes no such URI.
+        known = 7L to PlaylistItemEntity(
+            "p", 3, "spotify:local:RM:Indigo:Yun:200", "Yun", listOf("RM"), "Indigo", 200_000, null, null, null,
+            true, false
+        )
+        spotify.found += FakeSpotify.song("y", "Yun", "RM", 200_000)
+        assertEquals("spotify:track:y", versions.find(7)?.item?.uri)
+    }
 }

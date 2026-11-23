@@ -447,6 +447,7 @@
     <string name="local_playlist_new">New Playlist…</string>
     <string name="local_playlist_new_title">New Playlist</string>
     <string name="local_playlist_default_name">New Playlist</string>
+    <string name="local_playlist_export_file">Playlist</string>
     <string name="local_playlist_name">Name</string>
     <string name="local_playlist_create">Create</string>
     <string name="local_playlist_add_title">Add to Playlist</string>
