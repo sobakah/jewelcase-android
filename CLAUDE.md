@@ -339,9 +339,6 @@ release.
     in the Spotify app, after a note that another app opens.
   - The back animation on the album and artist pages is broken: predictive back everywhere.
   - Search: filter chips (only my files, only Spotify, artists, …).
-  - *Shuffle Whole Albums*: the owner asked what it is for (shuffle on one album already
-    shuffles it). It orders a queue of several albums (a playlist, albums queued) by album,
-    each album's songs in order; make that clearer, or rethink it.
   - Details: a long sheet can't be scrolled, and it shows glitches.
   - The mini player gets a skip button (or a swipe).
 - Phase 5 (DESIGN.md §9): the polish is built (DESIGN.md §7.1, *As built*); TalkBack not

@@ -341,6 +341,17 @@ class MixedQueueTest {
     }
 
     @Test
+    fun oneAlbumIsShuffledSongBySongEvenWithWholeAlbums() {
+        val album = (1..8).map { "A/$it" }
+        queue.albumOf = { it.substringBefore('/') }
+        queue.setShuffle(true)
+        queue.setItems(album, 0, 0)
+        assertEquals("A/1", names()[0])
+        assertEquals(album.toSet(), names().toSet())
+        assertTrue(names() != album)
+    }
+
+    @Test
     fun repeatOneLinesUpTheSameSongAndTheEndStops() {
         start("a")
         assertEquals("local load a at 0, next null", calls.first())

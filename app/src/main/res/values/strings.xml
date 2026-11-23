@@ -15,7 +15,7 @@
     <string name="player_shuffle_on">Shuffle: Songs</string>
     <string name="player_shuffle_albums">Shuffle: Albums</string>
     <string name="settings_shuffle_albums">Shuffle Whole Albums</string>
-    <string name="settings_shuffle_albums_body">Shuffle plays albums in random order, each from start to end</string>
+    <string name="settings_shuffle_albums_body">For a queue of several albums (a playlist, albums you queued): shuffle plays the albums in random order, each from start to end. One album is still shuffled song by song</string>
     <string name="player_repeat_off">Repeat: Off</string>
     <string name="player_repeat_all">Repeat: All</string>
     <string name="player_repeat_one">Repeat: One</string>

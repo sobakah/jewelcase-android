@@ -527,13 +527,15 @@ to play, holds commands until then, passes every state to `EndDetector` through 
   queue's), and turning shuffle on shuffles only what follows the block, the songs played
   staying where they are; a new queue started shuffled plays its first song, then the rest at
   random. Off restores the order, moves made while shuffled included. A move keeps a song in
-  its part (Jewelcase's `move_item`); the list is always the
-  play order, so the queue sheet can be rearranged while shuffled. *Shuffle Whole Albums*
+  its part (Jewelcase's `move_item`); the list is always the play order, so the queue sheet can be rearranged while shuffled. *Shuffle Whole Albums*
   (Settings → Playback, off; Jewelcase's `shuffle-albums`): the albums in random order, each in
   its order, the rest of the playing album first, songs before the current one of its album as
   an album of their own (an album is its title and album artist, so a Spotify song and a file
   of the same album are two albums). Switching while shuffled shuffles again; the shuffle
-  button says *Shuffle: Songs* or *Shuffle: Albums*.
+  button says *Shuffle: Songs* or *Shuffle: Albums*. *(2026-11-23, after the owner asked what
+  it was for:)* only a queue of several albums is shuffled by album; one album's songs are
+  shuffled one by one all the same (before, its songs played in order), and the button says
+  *Albums* only then; the setting's text says what it's for.
 - Tested: `MixedQueueTest` (14 sequences), `MixedPlayerTest` on the emulator (a real ExoPlayer
   with the one-second test files and a fake Spotify side answering as the phone did:
   file → Spotify → Spotify → file to the end). By hand on the emulator (no Spotify app there):

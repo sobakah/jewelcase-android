@@ -55,8 +55,9 @@ interface SpotifySide {
  *   comes after the Next Up block, leaving the songs played and the block as they are; a new
  *   queue started shuffled plays its first song, then the rest at random. Turning it off
  *   restores the order, moves included. With [albumOf] set (*Shuffle Whole Albums*,
- *   Jewelcase's `shuffle-albums`) the albums come in random order, each in its order, the
- *   rest of the playing album first.
+ *   Jewelcase's `shuffle-albums`) and songs of several albums, the albums come in random
+ *   order, each in its order, the rest of the playing album first; one album's songs are
+ *   shuffled one by one all the same.
  * - A move keeps a song in its part, as on the desktop: Next Up songs within the block, the
  *   others after it.
  */
@@ -657,7 +658,10 @@ class MixedQueue<T>(
             val start = userBlockEnd(index + 1)
             entries.subList(0, start).toList() to entries.subList(start, entries.size).toList()
         }
-        val albumOf = albumOf
+        // Whole albums only when there are several: one album's songs are shuffled one by one.
+        val albumOf = albumOf?.takeIf { albumOf ->
+            (rest + listOfNotNull(first)).mapNotNullTo(HashSet()) { albumOf(it.item) }.size > 1
+        }
         val mixed = if (albumOf == null) rest.shuffled(random) else albumsShuffled(rest, first, albumOf)
         entries.clear()
         entries += kept

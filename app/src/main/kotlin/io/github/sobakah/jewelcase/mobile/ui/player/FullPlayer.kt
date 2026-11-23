@@ -304,7 +304,11 @@ private fun Controls(state: PlayerConnection.State, player: PlayerConnection, sh
                 stringResource(
                     when {
                         !state.shuffle -> R.string.player_shuffle_off
-                        shuffleAlbums -> R.string.player_shuffle_albums
+
+                        // Whole albums only shuffle a queue of several (MixedQueue).
+                        shuffleAlbums && state.queue.mapTo(HashSet()) { it.album }.size > 1 ->
+                            R.string.player_shuffle_albums
+
                         else -> R.string.player_shuffle_on
                     }
                 )
