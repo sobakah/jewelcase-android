@@ -48,6 +48,9 @@ side writes its own sync file there and reads the other's: your choices of which
 Spotify song, MusicBrainz's ISRCs, LRCLIB's lyrics, the listening statistics and your
 playlists end up the same on both, and the desktop's artist aliases make more matches sure.
 It syncs when you open and leave the app, and with *Sync Now*. Nothing goes anywhere else.
+The simplest folder is the phone's own Music, Download or Documents folder: when you connect
+the phone to the computer over USB (*File Transfer*), Jewelcase finds the sync file there and
+offers to sync.
 
 The Library's ⋮ menu has *Listening Statistics*: what you played most this week, month, year
 or ever, as on the desktop (a song counts once half of it, or 30 seconds, has played; Settings
