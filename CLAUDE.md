@@ -321,6 +321,10 @@ Its launcher name is *Jewelcase*; debug builds are *Jewelcase Dev* with a badge 
   `ktlintFormat`, re-read a file before editing it by exact text.
 - **`connectedDebugAndroidTest` uninstalls the app** when it ends: the emulator's folder
   choice and database are gone afterwards (choose the folder again).
+- **The phone has a Private Space** (a second Android user): `adb install` without `--user 0`
+  installs into it too, unseen, and a copy left there blocks installing a build signed with
+  another key (`INSTALL_FAILED_UPDATE_INCOMPATIBLE` after the owner uninstalled it). Install on
+  the phone with `adb -s <serial> install --user 0`.
 - **The phone may be connected too**: give every adb and Gradle device command a serial
   (`adb -s emulator-5554`, `ANDROID_SERIAL=emulator-5554`), or it may run on the phone.
 - kotlinx-serialization-core is named in the catalogue: the libraries bring 1.7.3, and
