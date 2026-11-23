@@ -42,19 +42,24 @@ Your own playlists live on the phone: *New Playlist…* at the top of the Playli
 removes it, and the playlist's menu renames or deletes it. Your Spotify playlists stay as they
 are on Spotify.
 
-To sync with the desktop Jewelcase, choose a folder in Settings → *Sync With the Desktop*
-that the desktop reaches too (a cloud folder kept in step, or one you copy over USB). Each
-side writes its own sync file there and reads the other's: your choices of which file plays a
-Spotify song, MusicBrainz's ISRCs, LRCLIB's lyrics, the listening statistics and your
+To sync with the desktop Jewelcase, choose a folder in Settings → *Sync With the Desktop*.
+Each side writes its own sync file there and reads the other's: your choices of which file
+plays a Spotify song, MusicBrainz's ISRCs, LRCLIB's lyrics, the listening statistics and your
 playlists end up the same on both, and the desktop's artist aliases make more matches sure.
-It syncs when you open and leave the app, and with *Sync Now*. Nothing goes anywhere else.
-The simplest folder is the phone's own Music, Download or Documents folder: when you connect
-the phone to the computer over USB (*File Transfer*), Jewelcase finds the sync file there and
-offers to sync.
+The phone syncs when you open and leave the app, and with *Sync Now*. Nothing goes anywhere
+else.
+
+The simplest folder is the phone's own Music, Download or Documents folder, and it needs no
+other app: when you connect the phone to the computer over USB (*File Transfer*), Jewelcase
+finds the sync file there and offers to sync (or syncs at once, with *Sync With a Connected
+Phone* in its Preferences). Then open Jewelcase Mobile, or tap *Sync Now*, to read what the
+desktop wrote. A cloud folder works too, if an app keeps it in step on the phone and on the
+computer (Syncthing, for example).
 
 The Library's ⋮ menu has *Listening Statistics*: what you played most this week, month, year
 or ever, as on the desktop (a song counts once half of it, or 30 seconds, has played; Settings
-→ Playback turns the log off or deletes it; nothing leaves the phone).
+→ Playback turns the log off or deletes it; nothing leaves the phone except through the sync
+with the desktop).
 
 Drag the mini player up (or tap it) for the full player, and flick it down (or go back) to
 close it. With the lyrics shown, dragging the seek bar ticks at each line.

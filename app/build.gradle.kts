@@ -15,6 +15,14 @@ val appVersionCode = appVersion.split(".").map(String::toInt).let { (major, mino
     major * 10_000 + minor * 100 + patch
 }
 
+// Release builds are arm64 only (the phone). `-PreleaseOnEmulator` adds x86_64, to try R8's
+// output on the emulator; such an APK isn't one to hand out.
+val releaseAbis = if (providers.gradleProperty("releaseOnEmulator").isPresent) {
+    listOf("arm64-v8a", "x86_64")
+} else {
+    listOf("arm64-v8a")
+}
+
 android {
     namespace = "io.github.sobakah.jewelcase.mobile"
     // 37.2: Compose 1.13 needs at least 37.1.
@@ -44,7 +52,7 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            ndk { abiFilters += listOf("arm64-v8a") }
+            ndk { abiFilters += releaseAbis }
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
@@ -189,7 +197,7 @@ androidComponents {
             crateDir = rootProject.layout.projectDirectory.dir("rust")
             ndkDir = androidComponents.sdkComponents.ndkDirectory
             // The phone is arm64; debug builds also run on the x86_64 emulator.
-            abis = if (release) listOf("arm64-v8a") else listOf("arm64-v8a", "x86_64")
+            abis = if (release) releaseAbis else listOf("arm64-v8a", "x86_64")
             this.release = release
             outputDir = layout.buildDirectory.dir("generated/rustJniLibs/${variant.name}")
         }

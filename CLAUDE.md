@@ -8,9 +8,10 @@ decision). Kotlin, Jetpack Compose with Material 3 Expressive, Media3, Room; a R
 (UniFFI) with code copied from Jewelcase for tags, matching and lyrics. User docs:
 [README.md](README.md); the design and its reasons: [DESIGN.md](DESIGN.md).
 
-**State (2026-11-22): phases 0 to 4 done and tried on the phone; phase 5's polish under way
-(cover colours, wavy seek bar, toolbar, licences). No public release: the app stays an APK
-(the owner, 2026-11-22).** Phase 0: the toolchain and three
+**State (2026-11-23): phases 0 to 5 done and tried on the phone; the owner's four features
+after them built (statistics, local playlists, crossfade, the desktop sync over USB). The
+release build runs R8 but isn't signed yet; the first release is another session's, with the
+owner. No public release: the app stays an APK (the owner, 2026-11-22).** Phase 0: the toolchain and three
 spikes (tags through UniFFI, the PKCE login, App Remote; the App Remote spike's code is in git
 history, its `EndDetector` stays for phase 3). Phase 1: the library (kept folder, incremental
 scan into Room, Jewelcase's album and artist model in Rust), its screens, Settings, and the
@@ -272,6 +273,16 @@ Nothing released yet. Planned (DESIGN.md §10): signed release APK built locally
 in `CLAUDE.local.md`), attached to a GitHub release. Write the exact steps here at the first
 release.
 
+What's known (2026-11-23; DESIGN.md §10, *As built*): `./gradlew assembleRelease` builds
+(R8, arm64, unsigned: no `signingConfig` yet) and the R8 output runs on the emulator with
+`-PreleaseOnEmulator` (adds x86_64; sign that copy with the debug key, by hand, and don't hand
+it out). Still to do at the first release: the key and its backup, a `signingConfig` that
+reads the password from the keyring without printing it, the release package's SHA-1 in
+Spotify's dashboard (App Remote refuses otherwise, Gotchas), and trying the Spotify login and
+App Remote with the release build on the phone (the owner's say-so). The release build's
+package is `io.github.sobakah.jewelcase.mobile`: its own data, so the folder, the Spotify
+login and the sync folder are set up again on the phone.
+
 ## Gotchas
 
 - **Spotify Development Mode (Feb/Mar 2026)**: Premium needed; `/playlists/{id}/items` only for
@@ -325,30 +336,22 @@ release.
   restores the order (not across a restart). `MixedPlayer` and the service are `@UnstableApi`.
 - The emulator has no Spotify app: Spotify songs stop there with "The Spotify app isn't
   installed." App Remote's paths are tested with fakes (`MixedQueueTest`, `MixedPlayerTest`).
+- **App Remote's `.aar` brings R8 rules that miss two classes** (its unused Jackson mapper,
+  an annotation): `app/proguard-rules.pro` silences them. Leave Gson's types to its own rules
+  (they keep `com.spotify.protocol.types`).
 - R128 gain tags are ignored when ReplayGain tags exist (some of the owner's cyanrip rips have
   R128 tags 10 dB too high). Some M4A files stop decoding partway on the desktop too: check the
   file before calling it a bug here.
 
 ## Open items
 
-- Now (the owner, 2026-11-22): desktop features 1–9. Done: Spotify's saved albums and
-  followed artists, sorting, more in the menus, others' playlists folded, the app icons,
-  shuffle whole albums, recent searches and the lyrics kept open, search and sort in a
-  playlist, artist pictures (Deezer), the mini player growing into the full player, the
-  shape-morphing play button.
-- The owner's plan of 2026-11-23 is built: a TalkBack pass (DESIGN.md §7.5; not yet tried with
-  TalkBack speaking, on the phone), then listening statistics, local playlists (the owner's
-  choice; Spotify's stay read-only), crossfade, and the desktop sync (both halves: here `sync/`,
-  Jewelcase's `core/src/db/sync.rs` and `app/src/sync.rs`; the format docs/SYNC.md). None of it
-  tried on the phone yet. Next: the release build (signed, R8; DESIGN.md §10), with the owner
-  (key backup, the release package's SHA-1 in Spotify's dashboard).
-- The owner's twelve notes after trying 2d2f103 on the phone (2026-11-23) are all done (the
-  commits of 2026-11-23); not yet tried on the phone.
-- Phase 5 (DESIGN.md §9): the polish is built (DESIGN.md §7.1, *As built*); TalkBack not
-  tried. No GitHub repository or release until the owner asks; a signed release build is the
-  owner's call (DESIGN.md §10). Not tried in phase 3: the gaps in milliseconds (they sounded clean).
-- No artist aliases on the phone (lyrembed's list): spelling differences make matches
-  *Likely* only. A desktop sync (DESIGN.md §11) could bring the list.
-- A release build has not run yet (R8 with JNA's keep rules is untested at runtime: the
-  emulator is x86_64 and release builds are arm64 only).
+- The owner's plan of 2026-11-23 is built. Tried on the phone (the owner, 2026-11-23): the
+  twelve notes on 2d2f103, the desktop sync (over USB with the phone's Music folder) and the
+  statistics (the desktop's plays arrived, the phone's own are logged). Not reported on yet:
+  local playlists, crossfade (heard), TalkBack speaking (DESIGN.md §7.5).
+- Next: the first release (signed, R8; DESIGN.md §10, Releasing above), in another session
+  with the owner.
+- Later (DESIGN.md §11): new releases of followed artists (low priority), editing Spotify
+  playlists, more for local playlists, a widget and Android Auto, a shared Rust crate.
+- Not measured: the gaps at the Spotify hand-overs in milliseconds (they sound clean).
 - DESIGN.md §12 (risks and questions for the owner).

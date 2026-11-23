@@ -404,8 +404,9 @@ that lacked one.
 *As built (phase 2):* Jewelcase's `matching.rs` copied unchanged (`rust/UPSTREAM.md`); Rust
 `LibraryIndex` (its `MatchIndex`) is built from every library song with the file's ISRC, else
 MusicBrainz's, and finds the best copy for each Spotify song in one call (`find_all`). **No
-aliases on the phone**: lyrembed's list isn't there, so "TXT" for "TOMORROW X TOGETHER" is
-*Likely* at best (the user confirms once; a desktop sync could bring the list, §11). The
+aliases on the phone** at first: lyrembed's list isn't there, so "TXT" for "TOMORROW X
+TOGETHER" is *Likely* at best (the user confirms once). *Later:* the desktop sync brings the
+list (§10, the desktop sync). The
 playlist page has the *Likely* banner and sheet (*Play From Library* / *Keep Streaming*), and
 per song ⋮ *Use Library File…* (a library search starting from the Spotify title; *Use
 Automatic Match* forgets the choice) and *Always Stream From Spotify* (checked while on).
@@ -1063,8 +1064,9 @@ mode), the queue sheet, *Play Next* / *Add to Queue* in one shared ⋮ menu, and
 Material3 1.5: `ToggleButton`, the connected shapes, `FilledIconButton` with
 `IconButtonDefaults.shapes()` need no opt-in; `ModalBottomSheet` is still
 `ExperimentalMaterial3Api`; Media3's `onPlaybackResumption(…, isForPlayback)` is
-`@UnstableApi`. Left for later: the cover colour scheme (phase 5), artist aliases (lyrembed's
-list isn't on the phone), a positive-gain processor if quiet songs bother the owner.
+`@UnstableApi`. Left for later: the cover colour scheme (phase 5, built), artist aliases
+(lyrembed's list; the desktop sync brings it), a positive-gain processor if quiet songs bother
+the owner.
 
 **Phase 2: Spotify playlists**: Settings → Spotify (client ID guide, login), playlist and
 Liked Songs reading with snapshots, MusicBrainz ISRCs (§5.4), matching, the Playlists tab and
@@ -1131,6 +1133,18 @@ error states, accessibility pass, release signing, the first release (§10).
   outside the repository (path in `CLAUDE.local.md`); its SHA-1 is registered with Spotify
   (§5.2). An update check like Jewelcase's banner could come later (tags on GitHub releases);
   sideloaded updates install over the old APK when signed with the same key.
+
+*As built (the release build, 2026-11-23, not yet signed):* `assembleRelease` runs R8
+(`isMinifyEnabled`, `isShrinkResources`) and gives an arm64 APK of 8.6 MB. App Remote's own
+rules miss two classes it refers to but doesn't bring (its unused Jackson mapper, an
+annotation): `app/proguard-rules.pro` has `-dontwarn` for them. R8 keeps the Spotify types'
+names and fields, which App Remote maps with Gson. `-PreleaseOnEmulator` adds x86_64 to try a
+release build on the emulator (signed with the debug key, by hand): the scan, covers, album
+grouping, tags, lyrics (in the file and LRC, romanized), search, playback, the play log and the
+statistics all ran there with no exception, so UniFFI's JNA calls survive R8. Everything reads
+JSON with `org.json` (no reflection). Not tried: the Spotify login and App Remote in a release
+build (the stand-in is for debug builds, App Remote needs the phone), and no signing config
+yet: the key, its backup and its SHA-1 with Spotify come with the first release.
 
 *Decided (the owner, 2026-11-22):* **no public release for now**; the app stays an APK built
 here and installed on the phone over adb: no GitHub repository, tags or GitHub releases until
@@ -1201,24 +1215,25 @@ phone's own file next to it. The desktop's half is Jewelcase's.
 
 ## 11. Later, perhaps
 
-*The owner's list (2026-11-22), for after the desktop features below are built:* listening statistics (built, above), creating playlists (local ones built, above), crossfade (built, above), syncing with the desktop Jewelcase (perhaps with
-the play statistics), a TalkBack pass; new releases of followed artists with low priority.
+*The owner's list (2026-11-22)*, for after the desktop features: listening statistics, local
+playlists, crossfade, the desktop sync and a TalkBack pass are built (§7.5, §10); the sync and
+the statistics tried on the phone (the owner, 2026-11-23). What's left:
 
+- New releases of followed artists *(low priority, the owner)*.
 - Editing Spotify playlists (add a song from the library or a search, remove, reorder) with
-  Jewelcase's sync model (CONCEPT.md §9.6).
-- Local playlists, and mixed ones.
-- Saved albums and followed artists from Spotify, kept apart from the library as in Jewelcase.
-- Crossfade between local songs.
+  Jewelcase's sync model (CONCEPT.md §9.6). Local playlists came first; Spotify's stay
+  read-only until this is designed.
+- Local playlists: dragging songs (the queue's drag handles), importing and exporting,
+  publishing to Spotify.
 - A home screen widget, and Android Auto (Media3 makes the library browsable there).
-- Romanization with ICU (§8).
 - ISRCs **in the files** *(the owner's idea, 2026-11-22)*: written by lyrembed (existing files)
   and cdport (new rips), noted in their CLAUDE.md, Open items. Jewelcase itself never writes
   music files. This app's own lookup (§5.4) stays useful for files without them.
-- **Syncing with the desktop Jewelcase** *(the owner's idea, 2026-11-22)*: bring both to the
-  same state: match decisions, MusicBrainz ISRCs, play counts, LRCLIB lyrics, perhaps the
-  queue. Not designed. Note for any design: Android 17 blocks local network access for apps
-  targeting 37 unless permitted (§2), and nothing may be written into the music folder.
-- A shared Rust crate with Jewelcase instead of copies (§3.2).
+- The desktop sync: the queue isn't synced. The owner syncs over USB (docs/SYNC.md) rather
+  than install an app that keeps a cloud folder in step on the phone (2026-11-23).
+- A shared Rust crate with Jewelcase instead of copies (§3.2): the copies in `rust/` haven't
+  drifted (none of the copied files changed in Jewelcase since, checked 2026-11-23), so it
+  isn't urgent; it's a change in Jewelcase, only when the owner asks.
 
 ## 12. Risks and open questions
 

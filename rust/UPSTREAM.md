@@ -44,15 +44,15 @@ media). `matching.rs` sits at the crate root as in Jewelcase's `core`, so its
 
 ### `src/library/titles.rs`, `src/library/grouping.rs`, `src/library/artists.rs`
 
-- Unchanged. `artists.rs` runs with empty `Aliases` here (lyrembed's alias list isn't on the
-  phone); its `tracing` lines go nowhere. `TrackRecord.path` holds the path below the music
+- Unchanged. `artists.rs` gets lyrembed's alias list from the desktop's sync file
+  (docs/SYNC.md; empty until a sync brought one); its `tracing` lines go nowhere. `TrackRecord.path` holds the path below the music
   folder (grouping uses only its folders).
 
 ### `src/matching.rs`
 
-- Unchanged. `lib.rs` wraps its `MatchIndex` as `LibraryIndex`, always with empty `Aliases`:
-  an artist spelt another way ("TXT" for "TOMORROW X TOGETHER") makes a match *Likely* at
-  best, and the user decides. The ISRCs passed in are the file's, else MusicBrainz's.
+- Unchanged. `lib.rs` wraps its `MatchIndex` as `LibraryIndex`, with the aliases from the
+  desktop's sync file. Without them an artist spelt another way ("TXT" for "TOMORROW X
+  TOGETHER") makes a match *Likely* at best, and the user decides. The ISRCs passed in are the file's, else MusicBrainz's.
 
 ### `src/lyrics/` (Jewelcase's `jewelcase-lyrics` crate)
 
