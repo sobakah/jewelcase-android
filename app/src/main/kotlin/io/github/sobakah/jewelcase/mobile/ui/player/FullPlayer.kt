@@ -48,6 +48,8 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
@@ -149,6 +151,11 @@ fun FullPlayer(
                 val duration = state.durationMs.coerceAtLeast(1)
                 val fraction = dragging ?: (state.positionMs.toFloat() / duration).coerceIn(0f, 1f)
                 val slider = rememberSliderState()
+                val position = stringResource(
+                    R.string.player_position,
+                    formatDuration((fraction * duration).toLong()),
+                    formatDuration(state.durationMs)
+                )
                 if (dragging == null) slider.value = fraction
                 WavySeekBar(
                     state = slider,
@@ -165,7 +172,10 @@ fun FullPlayer(
                         dragging?.let { player.seekTo((it * duration).toLong()) }
                         dragging = null
                     },
-                    modifier = Modifier.fillMaxWidth().padding(top = 16.dp)
+                    // TalkBack says where the song is ("0:23 of 3:41"), not a percentage.
+                    modifier = Modifier.fillMaxWidth().padding(top = 16.dp).semantics {
+                        stateDescription = position
+                    }
                 )
                 Row(Modifier.fillMaxWidth()) {
                     val shownMs = (fraction * duration).toLong()

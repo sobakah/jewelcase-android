@@ -8,6 +8,9 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
 
 ### Added
 
+- **TalkBack**: settings' switches read with their names, section titles are headings, queue
+  songs can be moved and removed from TalkBack's actions menu, the seek bar reads the time,
+  and the artist picture and album artist link are named and large enough to tap.
 - The app opens on the **Library** tab, and Back on another tab returns there before closing
   the app.
 - The mini player has a **Next** button.

@@ -38,6 +38,10 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
@@ -87,6 +91,9 @@ fun QueueSheet(state: PlayerConnection.State, player: PlayerConnection, onDismis
             stringResource(R.string.player_next_from, it)
         } ?: stringResource(if (nextUp.isEmpty()) R.string.player_next_up else R.string.player_next_section)
         val nextUpTitle = stringResource(R.string.player_next_up)
+        val moveUp = stringResource(R.string.player_move_up)
+        val moveDown = stringResource(R.string.player_move_down)
+        val removeLabel = stringResource(R.string.player_remove)
 
         fun drag(uid: Long, dy: Float) {
             offset += dy
@@ -141,7 +148,7 @@ fun QueueSheet(state: PlayerConnection.State, player: PlayerConnection, onDismis
                             title,
                             style = MaterialTheme.typography.titleSmall,
                             color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(1f).semantics { heading() }
                         )
                         if (clear) {
                             TextButton(onClick = player::clearUpNext) {
@@ -184,7 +191,32 @@ fun QueueSheet(state: PlayerConnection.State, player: PlayerConnection, onDismis
                                 }
                             )
                         }
-                        Box(Modifier.background(MaterialTheme.colorScheme.surfaceContainerLow)) {
+                        // TalkBack can't drag or swipe: the same as actions in its menu.
+                        val at = rows.indexOfFirst { it.uid == song.uid }
+                        val above = rows.getOrNull(at - 1)?.takeIf { it.nextUp == song.nextUp }
+                        val below = rows.getOrNull(at + 1)?.takeIf { it.nextUp == song.nextUp }
+                        val actions = listOfNotNull(
+                            above?.let {
+                                CustomAccessibilityAction(moveUp) {
+                                    player.move(firstUpNextIndex + at, firstUpNextIndex + at - 1)
+                                    true
+                                }
+                            },
+                            below?.let {
+                                CustomAccessibilityAction(moveDown) {
+                                    player.move(firstUpNextIndex + at, firstUpNextIndex + at + 1)
+                                    true
+                                }
+                            },
+                            CustomAccessibilityAction(removeLabel) {
+                                player.remove(song.index)
+                                true
+                            }
+                        )
+                        Box(
+                            Modifier.background(MaterialTheme.colorScheme.surfaceContainerLow)
+                                .semantics { customActions = actions }
+                        ) {
                             QueueRow(
                                 song,
                                 dragHandle = {

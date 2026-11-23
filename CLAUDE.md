@@ -255,6 +255,9 @@ tools/make-test-media.py --copies 700 <scratchpad>/lib   # a library for timing 
   `/v1/me/tracks`, `/v1/search`; Deezer's `/search/artist` and `/artist/<id>/albums`). From
   the emulator the host is `10.0.2.2`. App Remote can't be faked: real tests on the phone
   only with the owner.
+- Accessibility: `AccessibilityTest` (Google's Accessibility Test Framework through Compose)
+  fails on unnamed controls, small touch targets and low contrast; new screens reachable
+  without data belong in it.
 - Screenshots of the emulator: `adb -s emulator-5554 exec-out screencap -p > <scratchpad>/x.png`.
 
 ## Releasing
@@ -328,8 +331,8 @@ release.
   shuffle whole albums, recent searches and the lyrics kept open, search and sort in a
   playlist, artist pictures (Deezer), the mini player growing into the full player, the
   shape-morphing play button.
-- Next (the owner, 2026-11-23), in this order: a TalkBack pass; then DESIGN.md §11's first
-  four: listening statistics, creating playlists, crossfade, syncing with the desktop
+- Next (the owner, 2026-11-23), in this order: a TalkBack pass (done 2026-11-23, DESIGN.md
+  §7.5; not yet tried with TalkBack speaking, on the phone); then DESIGN.md §11's first four: listening statistics, creating playlists, crossfade, syncing with the desktop
   Jewelcase. The release build (signed, R8; DESIGN.md §10) after those, with the owner (key
   backup, the release package's SHA-1 in Spotify's dashboard).
 - The owner's twelve notes after trying 2d2f103 on the phone (2026-11-23) are all done (the

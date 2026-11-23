@@ -878,6 +878,20 @@ Touch targets of at least 48 dp. Every icon button has a content description. Co
 scaling up to 200 % (the lyrics too), and with the system's *Remove animations* (springs
 become instant).
 
+*As built (the TalkBack pass, 2026-11-23; the owner's order: before the next features):* every
+screen's accessibility tree checked on the emulator (what TalkBack reads: names, touch targets),
+and `AccessibilityTest` runs Google's Accessibility Test Framework (Compose's
+`enableAccessibilityChecks`) over the screens a test reaches without data (Library, Playlists,
+Search, Settings). Fixed: Settings' switches were unnamed controls beside their text (now the
+whole row is the switch, `SwitchRow`); Settings' list was drawn over its bar's lower edge,
+cutting the Back button to 32 dp (now a `Scaffold`); the artist page's picture had no name; the
+album page's artist link was 40 dp high; album tiles cut off at the screen's edge had no name
+(now their own label). Added: section titles are headings (TalkBack can jump between them);
+the queue's rows have *Move Up*, *Move Down* and *Remove From Queue* as actions (TalkBack
+can't drag or swipe); the seek bar says "0:23 of 3:41"; the mini player says it opens the
+player. Not tried with TalkBack speaking (the emulator can't be listened to): for the owner on
+the phone.
+
 ### 7.6 Spotify attribution
 
 Spotify's design guidelines ask apps showing Spotify content to use Spotify's logo or icon

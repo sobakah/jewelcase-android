@@ -44,7 +44,7 @@ fun MiniPlayer(
         modifier = modifier
             .fillMaxWidth()
             .testTag("mini_player")
-            .clickable(onClick = onOpen)
+            .clickable(onClickLabel = stringResource(R.string.player_open), onClick = onOpen)
     ) {
         Column {
             LinearProgressIndicator(

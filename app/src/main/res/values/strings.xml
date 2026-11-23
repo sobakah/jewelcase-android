@@ -32,6 +32,14 @@
     <string name="player_next_section">Next</string>
     <string name="player_clear">Clear</string>
     <string name="player_reorder">Reorder</string>
+    <!-- The queue rows' actions for TalkBack (instead of dragging and swiping). -->
+    <string name="player_move_up">Move Up</string>
+    <string name="player_move_down">Move Down</string>
+    <string name="player_remove">Remove From Queue</string>
+    <!-- The seek bar as TalkBack says it: "0:23 of 3:41". -->
+    <string name="player_position">%1$s of %2$s</string>
+    <!-- What a tap on the mini player does, for TalkBack. -->
+    <string name="player_open">Open Player</string>
     <!-- The queue let go after another song was chosen in the Spotify app (DESIGN.md §6.1). -->
     <string name="player_playing_in_spotify">Playing in Spotify</string>
     <string name="player_playing_in_spotify_body">You chose another song in the Spotify app. Play goes back to this queue.</string>

@@ -63,6 +63,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
@@ -398,7 +399,8 @@ fun AlbumRow(coverKey: String?, imageUrl: String?, title: String, details: Strin
 /** The album tile's look, the same for the library's albums and Spotify's. */
 @Composable
 fun AlbumTile(coverKey: String?, imageUrl: String?, title: String, subtitle: String, onClick: () -> Unit) {
-    Column(Modifier.clickable(onClick = onClick)) {
+    // Its own label, so TalkBack names a tile whose title is scrolled out of sight too.
+    Column(Modifier.clickable(onClick = onClick).semantics { contentDescription = "$title, $subtitle" }) {
         Cover(coverKey, CoverShape, Modifier.fillMaxWidth().aspectRatio(1f), imageUrl = imageUrl)
         Text(
             title,
@@ -486,9 +488,15 @@ fun ArtistHeader(
                 if (onPictureClick == null) {
                     Modifier
                 } else {
-                    Modifier.clip(
-                        CircleShape
-                    ).clickable(onClickLabel = stringResource(R.string.artist_picture_change), onClick = onPictureClick)
+                    // Named for TalkBack: "Artist Picture, button, double-tap to change picture".
+                    val label = stringResource(R.string.artist_picture_title)
+                    Modifier.clip(CircleShape)
+                        .clickable(
+                            onClickLabel = stringResource(R.string.artist_picture_change),
+                            role = Role.Button,
+                            onClick = onPictureClick
+                        )
+                        .semantics { contentDescription = label }
                 }
             ),
             imageUrl = imageUrl,

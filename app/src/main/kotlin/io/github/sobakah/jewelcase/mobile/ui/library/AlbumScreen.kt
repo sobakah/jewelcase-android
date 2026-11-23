@@ -8,8 +8,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -28,6 +30,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -123,9 +128,13 @@ fun AlbumScreen(albumKey: String, open: (PageKey) -> Unit, back: () -> Unit) {
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.primary,
                         textAlign = TextAlign.Center,
-                        modifier = Modifier.clickable(enabled = artistKey != null) {
-                            artistKey?.let { open(PageKey.ArtistPage(it)) }
-                        }
+                        // A link: a touch target of at least 48 dp, and a button to TalkBack.
+                        modifier = Modifier
+                            .clickable(enabled = artistKey != null, role = Role.Button) {
+                                artistKey?.let { open(PageKey.ArtistPage(it)) }
+                            }
+                            .heightIn(min = 48.dp)
+                            .wrapContentHeight()
                     )
                     Text(
                         albumFacts(a),
@@ -159,7 +168,9 @@ fun AlbumScreen(albumKey: String, open: (PageKey) -> Unit, back: () -> Unit) {
                             stringResource(R.string.album_disc, disc),
                             style = MaterialTheme.typography.titleSmall,
                             color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 4.dp)
+                            modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 4.dp).semantics {
+                                heading()
+                            }
                         )
                     }
                 }

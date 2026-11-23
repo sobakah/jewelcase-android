@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -28,6 +29,7 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -53,6 +55,8 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -154,8 +158,10 @@ fun SettingsScreen(onClose: () -> Unit, viewModel: SettingsViewModel = viewModel
         context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
     }
 
-    Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize()) {
+    // A Scaffold lays the list out below the bar: in a plain Column the scrolled rows were drawn
+    // over the bar's lower edge, which also cut the Back button's touch area to 32 dp.
+    Scaffold(
+        topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.settings_title)) },
                 navigationIcon = {
@@ -164,128 +170,107 @@ fun SettingsScreen(onClose: () -> Unit, viewModel: SettingsViewModel = viewModel
                     }
                 }
             )
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                Section(R.string.settings_library)
-                ListItem(
-                    supportingContent = {
-                        Text(
-                            folderName(folder, stringResource(R.string.settings_internal_storage))
-                                ?: stringResource(R.string.settings_no_folder)
+        },
+        modifier = Modifier.fillMaxSize()
+    ) { padding ->
+        Column(Modifier.padding(padding).verticalScroll(rememberScrollState())) {
+            Section(R.string.settings_library)
+            ListItem(
+                supportingContent = {
+                    Text(
+                        folderName(folder, stringResource(R.string.settings_internal_storage))
+                            ?: stringResource(R.string.settings_no_folder)
+                    )
+                },
+                modifier = Modifier.clickable {
+                    chooseFolder.launch(
+                        DocumentsContract.buildDocumentUri(
+                            "com.android.externalstorage.documents",
+                            "primary:${Environment.DIRECTORY_MUSIC}"
                         )
-                    },
-                    modifier = Modifier.clickable {
-                        chooseFolder.launch(
-                            DocumentsContract.buildDocumentUri(
-                                "com.android.externalstorage.documents",
-                                "primary:${Environment.DIRECTORY_MUSIC}"
-                            )
-                        )
-                    }
-                ) { Text(stringResource(R.string.settings_music_folder)) }
-                ListItem(
-                    supportingContent = {
-                        Text(
-                            if (scan is Library.State.Scanning) {
-                                stringResource(R.string.settings_scanning)
-                            } else {
-                                pluralStringResource(R.plurals.library_songs, songs, songs)
-                            }
-                        )
-                    },
-                    modifier = Modifier.clickable(enabled = folder != null) { viewModel.library.rescan() }
-                ) { Text(stringResource(R.string.library_rescan)) }
-
-                Section(R.string.settings_spotify)
-                SpotifySettings(
-                    account = account,
-                    clientId = clientId,
-                    needsReconnect = needsReconnect,
-                    onEditClientId = { editingClientId = true },
-                    onConnect = {
-                        clientId?.let { id ->
-                            CustomTabsIntent.Builder().build().launchUrl(context, viewModel.account.begin(id).toUri())
+                    )
+                }
+            ) { Text(stringResource(R.string.settings_music_folder)) }
+            ListItem(
+                supportingContent = {
+                    Text(
+                        if (scan is Library.State.Scanning) {
+                            stringResource(R.string.settings_scanning)
+                        } else {
+                            pluralStringResource(R.plurals.library_songs, songs, songs)
                         }
-                    },
-                    onDisconnect = viewModel.account::disconnect
-                )
+                    )
+                },
+                modifier = Modifier.clickable(enabled = folder != null) { viewModel.library.rescan() }
+            ) { Text(stringResource(R.string.library_rescan)) }
 
-                Section(R.string.settings_playback)
-                ListItem(
-                    supportingContent = { Text(stringResource(replayGain.label())) },
-                    modifier = Modifier.clickable { choosingGain = true }
-                ) { Text(stringResource(R.string.settings_replay_gain)) }
-                ListItem(
-                    supportingContent = { Text(stringResource(R.string.settings_restore_queue_body)) },
-                    trailingContent = {
-                        Switch(
-                            checked = restoreQueue,
-                            onCheckedChange = { on -> scope.launch { viewModel.settings.setRestoreQueue(on) } }
-                        )
-                    },
-                    modifier = Modifier.clickable { scope.launch { viewModel.settings.setRestoreQueue(!restoreQueue) } }
-                ) { Text(stringResource(R.string.settings_restore_queue)) }
-                ListItem(
-                    supportingContent = { Text(stringResource(R.string.settings_shuffle_albums_body)) },
-                    trailingContent = {
-                        Switch(
-                            checked = shuffleAlbums,
-                            onCheckedChange = { on -> scope.launch { viewModel.settings.setShuffleAlbums(on) } }
-                        )
-                    },
-                    modifier = Modifier.clickable {
-                        scope.launch { viewModel.settings.setShuffleAlbums(!shuffleAlbums) }
+            Section(R.string.settings_spotify)
+            SpotifySettings(
+                account = account,
+                clientId = clientId,
+                needsReconnect = needsReconnect,
+                onEditClientId = { editingClientId = true },
+                onConnect = {
+                    clientId?.let { id ->
+                        CustomTabsIntent.Builder().build().launchUrl(context, viewModel.account.begin(id).toUri())
                     }
-                ) { Text(stringResource(R.string.settings_shuffle_albums)) }
+                },
+                onDisconnect = viewModel.account::disconnect
+            )
 
-                Section(R.string.settings_lyrics)
-                ListItem(
-                    supportingContent = { Text(stringResource(lyricsLayout.label())) },
-                    modifier = Modifier.clickable { choosingLayout = true }
-                ) { Text(stringResource(R.string.settings_lyrics_layout)) }
-                ListItem(
-                    supportingContent = { Text(stringResource(R.string.settings_lyrics_romanize_body)) },
-                    trailingContent = {
-                        Switch(
-                            checked = lyricsRomanize,
-                            onCheckedChange = { on -> scope.launch { viewModel.settings.setLyricsRomanize(on) } }
-                        )
-                    },
-                    modifier = Modifier.clickable {
-                        scope.launch { viewModel.settings.setLyricsRomanize(!lyricsRomanize) }
-                    }
-                ) { Text(stringResource(R.string.settings_lyrics_romanize)) }
-                ListItem(
-                    supportingContent = { Text(stringResource(R.string.settings_lyrics_lrclib_body)) },
-                    trailingContent = {
-                        Switch(
-                            checked = lyricsLrclib,
-                            onCheckedChange = { on -> scope.launch { viewModel.settings.setLyricsLrclib(on) } }
-                        )
-                    },
-                    modifier = Modifier.clickable { scope.launch { viewModel.settings.setLyricsLrclib(!lyricsLrclib) } }
-                ) { Text(stringResource(R.string.settings_lyrics_lrclib)) }
-
-                Section(R.string.settings_appearance)
-                ListItem(
-                    leadingContent = { AppIconImage(appIcon, 40.dp) },
-                    supportingContent = { Text(stringResource(appIcon.title)) },
-                    modifier = Modifier.clickable { choosingIcon = true }
-                ) { Text(stringResource(R.string.settings_app_icon)) }
-
-                Section(R.string.settings_online)
-                ListItem(
-                    supportingContent = { Text(stringResource(R.string.settings_online_body)) },
-                    trailingContent = { Switch(checked = online == true, onCheckedChange = viewModel::setOnline) },
-                    modifier = Modifier.clickable { viewModel.setOnline(online != true) }
-                ) { Text(stringResource(R.string.settings_online_lookups)) }
-
-                Section(R.string.settings_about)
-                ListItem(supportingContent = { Text(version) }) { Text(stringResource(R.string.settings_version)) }
-                ListItem(
-                    supportingContent = { Text(stringResource(R.string.settings_licences_body)) },
-                    modifier = Modifier.clickable { showingLicences = true }
-                ) { Text(stringResource(R.string.settings_licences)) }
+            Section(R.string.settings_playback)
+            ListItem(
+                supportingContent = { Text(stringResource(replayGain.label())) },
+                modifier = Modifier.clickable { choosingGain = true }
+            ) { Text(stringResource(R.string.settings_replay_gain)) }
+            SwitchRow(R.string.settings_restore_queue, R.string.settings_restore_queue_body, restoreQueue) { on ->
+                scope.launch { viewModel.settings.setRestoreQueue(on) }
             }
+            SwitchRow(
+                R.string.settings_shuffle_albums,
+                R.string.settings_shuffle_albums_body,
+                shuffleAlbums
+            ) { on ->
+                scope.launch { viewModel.settings.setShuffleAlbums(on) }
+            }
+
+            Section(R.string.settings_lyrics)
+            ListItem(
+                supportingContent = { Text(stringResource(lyricsLayout.label())) },
+                modifier = Modifier.clickable { choosingLayout = true }
+            ) { Text(stringResource(R.string.settings_lyrics_layout)) }
+            SwitchRow(
+                R.string.settings_lyrics_romanize,
+                R.string.settings_lyrics_romanize_body,
+                lyricsRomanize
+            ) { on ->
+                scope.launch { viewModel.settings.setLyricsRomanize(on) }
+            }
+            SwitchRow(R.string.settings_lyrics_lrclib, R.string.settings_lyrics_lrclib_body, lyricsLrclib) { on ->
+                scope.launch { viewModel.settings.setLyricsLrclib(on) }
+            }
+
+            Section(R.string.settings_appearance)
+            ListItem(
+                leadingContent = { AppIconImage(appIcon, 40.dp) },
+                supportingContent = { Text(stringResource(appIcon.title)) },
+                modifier = Modifier.clickable { choosingIcon = true }
+            ) { Text(stringResource(R.string.settings_app_icon)) }
+
+            Section(R.string.settings_online)
+            SwitchRow(
+                R.string.settings_online_lookups,
+                R.string.settings_online_body,
+                online == true,
+                viewModel::setOnline
+            )
+
+            Section(R.string.settings_about)
+            ListItem(supportingContent = { Text(version) }) { Text(stringResource(R.string.settings_version)) }
+            ListItem(
+                supportingContent = { Text(stringResource(R.string.settings_licences_body)) },
+                modifier = Modifier.clickable { showingLicences = true }
+            ) { Text(stringResource(R.string.settings_licences)) }
         }
     }
 
@@ -411,7 +396,7 @@ private fun Section(title: Int) {
         stringResource(title),
         style = MaterialTheme.typography.titleSmall,
         color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(start = 16.dp, top = 24.dp, bottom = 8.dp)
+        modifier = Modifier.padding(start = 16.dp, top = 24.dp, bottom = 8.dp).semantics { heading() }
     )
 }
 
@@ -488,4 +473,17 @@ private fun AppIconImage(icon: AppIcon, size: Dp) {
             ?.asImageBitmap()
     }
     image?.let { Image(it, contentDescription = null, modifier = Modifier.size(size)) }
+}
+
+/**
+ * A setting that is on or off: the whole row is the switch (TalkBack reads its title, text and
+ * state as one; a tap anywhere on it toggles).
+ */
+@Composable
+private fun SwitchRow(title: Int, body: Int, checked: Boolean, onChange: (Boolean) -> Unit) {
+    ListItem(
+        supportingContent = { Text(stringResource(body)) },
+        trailingContent = { Switch(checked = checked, onCheckedChange = null) },
+        modifier = Modifier.toggleable(value = checked, role = Role.Switch, onValueChange = onChange)
+    ) { Text(stringResource(title)) }
 }
