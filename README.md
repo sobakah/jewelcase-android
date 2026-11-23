@@ -38,8 +38,9 @@ music player, made for Android in Google's Material design. It is not a copy of 
 
 Your own playlists live on the phone: *New Playlist…* at the top of the Playlists tab, or
 *Add to Playlist…* in any song's or album's ⋮ menu. They can mix your files and Spotify songs
-(Spotify songs play from your files where you have them); a song's menu moves it up or down or
-removes it, and the playlist's menu renames or deletes it. Your Spotify playlists stay as they
+(Spotify songs play from your files where you have them); drag a song by its handle to move
+it (as in the queue), or use its menu to move it up or down or remove it, and the playlist's
+menu renames or deletes it. Your Spotify playlists stay as they
 are on Spotify.
 
 To sync with the desktop Jewelcase, choose a folder in Settings → *Sync With the Desktop*.

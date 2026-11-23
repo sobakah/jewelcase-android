@@ -54,6 +54,7 @@ import io.github.sobakah.jewelcase.mobile.ui.SongMenu
 import io.github.sobakah.jewelcase.mobile.ui.SongRef
 import io.github.sobakah.jewelcase.mobile.ui.components.SourceBadge
 import io.github.sobakah.jewelcase.mobile.ui.components.formatDuration
+import io.github.sobakah.jewelcase.mobile.ui.components.rememberDragReorder
 import io.github.sobakah.jewelcase.mobile.ui.components.rememberSheetScroll
 import io.github.sobakah.jewelcase.mobile.ui.components.sheetScroll
 import io.github.sobakah.jewelcase.mobile.ui.covers.Cover
@@ -68,7 +69,6 @@ import io.github.sobakah.jewelcase.mobile.ui.covers.Cover
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun QueueSheet(state: PlayerConnection.State, player: PlayerConnection, onDismiss: () -> Unit) {
-    val haptics = LocalHapticFeedback.current
     ModalBottomSheet(onDismissRequest = onDismiss) {
         val current = state.current ?: return@ModalBottomSheet
         Text(
@@ -79,13 +79,17 @@ fun QueueSheet(state: PlayerConnection.State, player: PlayerConnection, onDismis
         )
         QueueRow(current)
 
-        // A local copy while dragging, so the rows move under the finger before the player knows.
-        var rows by remember(state.upNext) { mutableStateOf(state.upNext) }
-        var dragged by remember { mutableStateOf<Long?>(null) }
-        var offset by remember { mutableFloatStateOf(0f) }
         val listState = rememberLazyListState()
-        val edge = with(LocalDensity.current) { EDGE.toPx() }
+        // The rows move under the finger before the player knows (DragReorder).
+        val reorder = rememberDragReorder<PlayerConnection.Song>(
+            listState,
+            keyOf = { it.uid },
+            canSwap = { a, b -> a.nextUp == b.nextUp }
+        )
         val firstUpNextIndex = current.index + 1
+        val rows = reorder.rows(state.upNext) { from, to ->
+            player.move(firstUpNextIndex + from, firstUpNextIndex + to)
+        }
         val nextUp = rows.takeWhile { it.nextUp }
         val later = rows.drop(nextUp.size)
         val laterTitle = later.mapTo(HashSet()) { it.album }.singleOrNull()?.let {
@@ -95,43 +99,6 @@ fun QueueSheet(state: PlayerConnection.State, player: PlayerConnection, onDismis
         val moveUp = stringResource(R.string.player_move_up)
         val moveDown = stringResource(R.string.player_move_down)
         val removeLabel = stringResource(R.string.player_remove)
-
-        fun drag(uid: Long, dy: Float) {
-            offset += dy
-            val info = listState.layoutInfo
-            val me = info.visibleItemsInfo.firstOrNull { it.key == uid } ?: return
-            val part = rows.firstOrNull { it.uid == uid }?.nextUp ?: return
-            val center = me.offset + me.size / 2f + offset
-            val target = info.visibleItemsInfo.firstOrNull { item ->
-                val key = item.key as? Long ?: return@firstOrNull false
-                key != uid && center >= item.offset && center <= item.offset + item.size &&
-                    rows.firstOrNull { it.uid == key }?.nextUp == part
-            }
-            if (target != null) {
-                val from = rows.indexOfFirst { it.uid == uid }
-                val to = rows.indexOfFirst { it.uid == target.key }
-                rows = rows.toMutableList().apply { add(to, removeAt(from)) }
-                offset += me.offset - target.offset
-                haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-            }
-            // Near an edge the list scrolls, the row staying under the finger.
-            val top = me.offset + offset
-            val step = when {
-                top + me.size > info.viewportEndOffset - edge -> edge / EDGE_STEPS
-                top < info.viewportStartOffset + edge -> -edge / EDGE_STEPS
-                else -> 0f
-            }
-            if (step != 0f) offset += listState.dispatchRawDelta(step)
-        }
-
-        fun dropped() {
-            val uid = dragged ?: return
-            val from = state.upNext.indexOfFirst { it.uid == uid }
-            val to = rows.indexOfFirst { it.uid == uid }
-            if (from >= 0 && to >= 0 && from != to) player.move(firstUpNextIndex + from, firstUpNextIndex + to)
-            dragged = null
-            offset = 0f
-        }
 
         val atTop = { listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0 }
         LazyColumn(
@@ -160,38 +127,19 @@ fun QueueSheet(state: PlayerConnection.State, player: PlayerConnection, onDismis
                 }
                 items(songs, key = { it.uid }) { song ->
                     val dismiss = rememberSwipeToDismissBoxState()
-                    val isDragged = dragged == song.uid
+                    val isDragged = reorder.isDragged(song.uid)
                     SwipeToDismissBox(
                         state = dismiss,
                         backgroundContent = {
                             Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.errorContainer))
                         },
                         onDismiss = { player.remove(song.index) },
-                        gesturesEnabled = dragged == null,
-                        modifier = Modifier
-                            .then(if (isDragged) Modifier else Modifier.animateItem())
-                            .zIndex(if (isDragged) 1f else 0f)
-                            .graphicsLayer { translationY = if (isDragged) offset else 0f }
-                    ) {
-                        val handle = Modifier.pointerInput(song.uid) {
-                            detectDragGestures(
-                                onDragStart = {
-                                    dragged = song.uid
-                                    offset = 0f
-                                    haptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
-                                },
-                                onDrag = { change, amount ->
-                                    change.consume()
-                                    drag(song.uid, amount.y)
-                                },
-                                onDragEnd = { dropped() },
-                                onDragCancel = {
-                                    rows = state.upNext
-                                    dragged = null
-                                    offset = 0f
-                                }
-                            )
+                        gesturesEnabled = !reorder.dragging,
+                        modifier = with(reorder) {
+                            Modifier.then(if (isDragged) Modifier else Modifier.animateItem()).draggedRow(song.uid)
                         }
+                    ) {
+                        val handle = with(reorder) { Modifier.dragHandle(song.uid) }
                         // TalkBack can't drag or swipe: the same as actions in its menu.
                         val at = rows.indexOfFirst { it.uid == song.uid }
                         val above = rows.getOrNull(at - 1)?.takeIf { it.nextUp == song.nextUp }
@@ -238,10 +186,6 @@ fun QueueSheet(state: PlayerConnection.State, player: PlayerConnection, onDismis
         }
     }
 }
-
-/** How close to the list's edge a dragged row makes it scroll, and by how much of that a move. */
-private val EDGE = 56.dp
-private const val EDGE_STEPS = 6f
 
 @Composable
 private fun QueueRow(

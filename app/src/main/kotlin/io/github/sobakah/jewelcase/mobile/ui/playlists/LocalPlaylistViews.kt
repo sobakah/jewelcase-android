@@ -2,6 +2,7 @@ package io.github.sobakah.jewelcase.mobile.ui.playlists
 
 import android.app.Application
 import android.widget.Toast
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -82,6 +83,7 @@ import io.github.sobakah.jewelcase.mobile.ui.SongMenu
 import io.github.sobakah.jewelcase.mobile.ui.SongRef
 import io.github.sobakah.jewelcase.mobile.ui.components.SourceBadge
 import io.github.sobakah.jewelcase.mobile.ui.components.formatDuration
+import io.github.sobakah.jewelcase.mobile.ui.components.rememberDragReorder
 import io.github.sobakah.jewelcase.mobile.ui.covers.Cover
 import io.github.sobakah.jewelcase.mobile.ui.player.LocalPlayer
 import kotlinx.coroutines.flow.SharingStarted
@@ -377,8 +379,8 @@ class LocalPlaylistViewModel(application: Application, private val id: Long) : A
 
 /**
  * A playlist on the phone: its mosaic, name, songs and length; Play and Shuffle; its songs, each
- * moved by Move Up / Move Down (TalkBack's actions too) and removed from its menu; Rename… and
- * Delete… in the bar's menu.
+ * dragged by its handle (as in the queue), moved by Move Up / Move Down (TalkBack's actions too)
+ * and removed from its menu; Rename… and Delete… in the bar's menu.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -419,10 +421,15 @@ fun LocalPlaylistScreen(playlistId: Long, back: () -> Unit) {
                 }
             }
         )
-        val list = songs ?: return@Column
+        val saved = songs ?: return@Column
         val shown = playlist ?: return@Column
+        val listState = rememberLazyListState()
+        val reorder = rememberDragReorder<LocalSong>(listState, keyOf = { it.row.id })
+        val list = reorder.rows(saved) { from, to ->
+            viewModel.reorder(saved.map { it.row.id }.toMutableList().apply { add(to, removeAt(from)) })
+        }
         val playable = list.mapNotNull { it.queueSong }
-        LazyColumn(state = rememberLazyListState(), modifier = Modifier.fillMaxSize()) {
+        LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
             item(key = "header") {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -479,6 +486,11 @@ fun LocalPlaylistScreen(playlistId: Long, back: () -> Unit) {
                 fun moved(to: Int) = ids.toMutableList().apply { add(to, removeAt(index)) }
                 LocalSongRow(
                     song,
+                    modifier = with(reorder) {
+                        (if (reorder.isDragged(song.row.id)) Modifier else Modifier.animateItem())
+                            .draggedRow(song.row.id)
+                    },
+                    dragHandle = with(reorder) { Modifier.dragHandle(song.row.id) },
                     onPlay = {
                         val start = playable.indexOf(song.queueSong)
                         if (start >= 0) player.playSongs(playable, start = start, origin = origin)
@@ -523,6 +535,8 @@ fun LocalPlaylistScreen(playlistId: Long, back: () -> Unit) {
 @Composable
 private fun LocalSongRow(
     song: LocalSong,
+    modifier: Modifier,
+    dragHandle: Modifier,
     onPlay: () -> Unit,
     onMoveUp: (() -> Unit)?,
     onMoveDown: (() -> Unit)?,
@@ -561,9 +575,15 @@ private fun LocalSongRow(
                     onMoveDown = onMoveDown,
                     onRemoveFromPlaylist = onRemove
                 )
+                Icon(
+                    painterResource(R.drawable.ic_drag_handle),
+                    stringResource(R.string.player_reorder),
+                    modifier = dragHandle.padding(start = 4.dp).size(24.dp)
+                )
             }
         },
-        modifier = Modifier
+        modifier = modifier
+            .background(MaterialTheme.colorScheme.surface)
             .clickable(enabled = !unavailable, onClick = onPlay)
             .semantics {
                 customActions = listOfNotNull(

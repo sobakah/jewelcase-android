@@ -22,8 +22,8 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
   fades into the next, as on the desktop; albums playing in order stay gapless unless you
   choose *Crossfade Within Albums*.
 - **Your own playlists** on the phone, mixing your files and Spotify songs: *New Playlist…*
-  on the Playlists tab, *Add to Playlist…* in every song's and album's menu; move songs up and
-  down, remove them, rename or delete the playlist. Spotify songs play from your files where
+  on the Playlists tab, *Add to Playlist…* in every song's and album's menu; drag songs by
+  their handles or move them up and down, remove them, rename or delete the playlist. Spotify songs play from your files where
   you have them.
 - **Listening Statistics** (the Library's menu), as on the desktop: a week, a month, a year or
   all time; time listened, plays, your top artists, albums, songs and genres, and how they
