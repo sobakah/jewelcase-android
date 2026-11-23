@@ -17,6 +17,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
@@ -33,6 +34,8 @@ import io.github.sobakah.jewelcase.mobile.library.db.TrackEntity
 import io.github.sobakah.jewelcase.mobile.lyrics.SidecarFiles
 import io.github.sobakah.jewelcase.mobile.ui.components.ItemMenu
 import io.github.sobakah.jewelcase.mobile.ui.components.formatDuration
+import io.github.sobakah.jewelcase.mobile.ui.components.rememberSheetScroll
+import io.github.sobakah.jewelcase.mobile.ui.components.sheetScroll
 import io.github.sobakah.jewelcase.mobile.ui.playlists.playlistName
 import java.util.Locale
 import kotlin.coroutines.cancellation.CancellationException
@@ -141,7 +144,15 @@ fun SongDetailsSheet(trackId: Long, onDismiss: () -> Unit) {
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ) {
         val track = shown.track
-        Column(Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 16.dp)) {
+        val scroll = rememberScrollState()
+        val atTop = { scroll.value == 0 }
+        Column(
+            Modifier
+                .sheetScroll(rememberSheetScroll(atTop), atTop)
+                .verticalScroll(scroll)
+                .navigationBarsPadding()
+                .padding(bottom = 16.dp)
+        ) {
             Text(
                 track.title ?: track.relativePath.substringAfterLast('/'),
                 style = MaterialTheme.typography.titleLarge,

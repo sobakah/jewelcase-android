@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
@@ -42,6 +43,8 @@ import io.github.sobakah.jewelcase.mobile.R
 import io.github.sobakah.jewelcase.mobile.core.searchTitle
 import io.github.sobakah.jewelcase.mobile.library.db.MatchDecisionEntity
 import io.github.sobakah.jewelcase.mobile.ui.components.formatDuration
+import io.github.sobakah.jewelcase.mobile.ui.components.rememberSheetScroll
+import io.github.sobakah.jewelcase.mobile.ui.components.sheetScroll
 import io.github.sobakah.jewelcase.mobile.ui.covers.Cover
 
 /**
@@ -70,7 +73,9 @@ fun LikelySheet(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp)
         )
-        LazyColumn {
+        val list = rememberLazyListState()
+        val atTop = { list.firstVisibleItemIndex == 0 && list.firstVisibleItemScrollOffset == 0 }
+        LazyColumn(state = list, modifier = Modifier.sheetScroll(rememberSheetScroll(atTop), atTop)) {
             items(songs, key = { it.row.uri }) { song ->
                 val row = song.row
                 Column(Modifier.padding(vertical = 8.dp)) {
@@ -159,7 +164,9 @@ fun ChooseFileSheet(song: PlaylistSong, onChoose: (Long) -> Unit, onAutomatic: (
                 Text(stringResource(R.string.choose_file_automatic))
             }
         }
-        LazyColumn {
+        val list = rememberLazyListState()
+        val atTop = { list.firstVisibleItemIndex == 0 && list.firstVisibleItemScrollOffset == 0 }
+        LazyColumn(state = list, modifier = Modifier.sheetScroll(rememberSheetScroll(atTop), atTop)) {
             items(results, key = { it.id }) { choice ->
                 SongLine(
                     choice.coverKey,

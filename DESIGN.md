@@ -706,6 +706,10 @@ broken):* the details sheet opened before its details were read, empty and half-
 grew; Back first lowered it to half height. It now opens once the details are read, at its
 full height without the half-open state (`skipPartiallyExpanded`), scrolls when longer than
 the screen (tried at 200 % font size), and one Back closes it.
+*(Later, the owner's report that the content jumped at the top:)* what was left of a swipe or
+fling that reached the top moved the sheet down and back (or closed it). A list in a sheet
+(`SheetScroll`: details, queue, the playlist sheets) now moves the sheet only by a drag that
+starts with the list at its top, as Google's apps do.
 
 *As built (2026-11-23, the owner's wish):* **Search's filter chips** under the field: All,
 Songs (the library's), Albums, Artists, Spotify; one at a time, a second tap shows all again.

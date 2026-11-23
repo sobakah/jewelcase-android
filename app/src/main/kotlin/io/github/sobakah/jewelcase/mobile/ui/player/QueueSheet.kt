@@ -49,6 +49,8 @@ import io.github.sobakah.jewelcase.mobile.ui.SongMenu
 import io.github.sobakah.jewelcase.mobile.ui.SongRef
 import io.github.sobakah.jewelcase.mobile.ui.components.SourceBadge
 import io.github.sobakah.jewelcase.mobile.ui.components.formatDuration
+import io.github.sobakah.jewelcase.mobile.ui.components.rememberSheetScroll
+import io.github.sobakah.jewelcase.mobile.ui.components.sheetScroll
 import io.github.sobakah.jewelcase.mobile.ui.covers.Cover
 
 /**
@@ -123,7 +125,11 @@ fun QueueSheet(state: PlayerConnection.State, player: PlayerConnection, onDismis
             offset = 0f
         }
 
-        LazyColumn(state = listState, modifier = Modifier.fillMaxWidth()) {
+        val atTop = { listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0 }
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxWidth().sheetScroll(rememberSheetScroll(atTop), atTop)
+        ) {
             fun section(key: String, title: String, songs: List<PlayerConnection.Song>, clear: Boolean) {
                 if (songs.isEmpty()) return
                 item(key = key) {
