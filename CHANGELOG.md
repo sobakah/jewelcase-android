@@ -6,6 +6,10 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.2.0] — 2026-11-24
+
+The player, Search and the Playlists tab reworked after a day with 0.1.0 on the phone.
+
 ### Added
 
 - **Lyrics and details by swiping the cover**: to the left for the lyrics, to the right for the
