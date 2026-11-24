@@ -164,24 +164,34 @@ sealed interface SongDetails {
     ) : SongDetails
 }
 
-/** The song's details, read when shown; `null` until then, or for a file that is gone. */
+/**
+ * A song's details: its library file's, else (no file, or the file is gone since a search or
+ * a match found it) the Spotify song's; `null` for neither.
+ */
+suspend fun loadSongDetails(
+    song: SongRef,
+    file: suspend (Long) -> SongDetails.File?,
+    stream: suspend (String) -> SongDetails.Stream
+): SongDetails? = song.trackId?.let { file(it) } ?: song.spotifyUri?.let { stream(it) }
+
+/** The song's details, read when shown; `null` until then, or for neither a file nor a Spotify song. */
 @Composable
 fun rememberSongDetails(song: SongRef): SongDetails? {
     val container = (LocalContext.current.applicationContext as JewelcaseApplication).container
     val details by produceState<SongDetails?>(null, song) {
-        val trackId = song.trackId
-        val uri = song.spotifyUri
-        value = when {
-            trackId != null -> container.library.dao.tracksById(listOf(trackId)).firstOrNull()?.let { track ->
-                SongDetails.File(
-                    track,
-                    container.spotifyDao.playlistsWith(trackId),
-                    container.localPlaylists.dao.namesHolding(listOf(trackId), emptyList()),
-                    container.lyrics.sidecars(track)
-                )
-            }
-
-            uri != null -> {
+        value = loadSongDetails(
+            song,
+            file = { trackId ->
+                container.library.dao.tracksById(listOf(trackId)).firstOrNull()?.let { track ->
+                    SongDetails.File(
+                        track,
+                        container.spotifyDao.playlistsWith(trackId),
+                        container.localPlaylists.dao.namesHolding(listOf(trackId), emptyList()),
+                        container.lyrics.sidecars(track)
+                    )
+                }
+            },
+            stream = { uri ->
                 val item = container.spotifyDao.itemWithUri(uri)
                 val kept = if (item == null) container.localPlaylists.dao.itemWithUri(uri) else null
                 SongDetails.Stream(
@@ -195,9 +205,7 @@ fun rememberSongDetails(song: SongRef): SongDetails? {
                     localPlaylists = container.localPlaylists.dao.namesHolding(emptyList(), listOf(uri))
                 )
             }
-
-            else -> null
-        }
+        )
     }
     return details
 }

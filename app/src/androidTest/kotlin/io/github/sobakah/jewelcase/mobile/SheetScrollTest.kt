@@ -18,6 +18,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -129,6 +130,26 @@ class SheetScrollTest {
         flickDown()
         compose.waitForIdle()
         assertTrue("the sheet should close", dismissed)
+    }
+
+    @Test
+    fun aGestureThatScrolledTheListKeepsTheSheetWhenItsFlickReachesTheTop() {
+        showSheet(rows = 60)
+        // From the top: up a little (the list scrolls), then a flick down without lifting.
+        compose.onNodeWithTag("list").performTouchInput {
+            down(center)
+            repeat(10) {
+                advanceEventTime(16)
+                moveBy(Offset(0f, -30f))
+            }
+            repeat(6) {
+                advanceEventTime(8)
+                moveBy(Offset(0f, 80f))
+            }
+            up()
+        }
+        compose.waitForIdle()
+        assertFalse("the sheet should stay open", dismissed)
     }
 
     @Test

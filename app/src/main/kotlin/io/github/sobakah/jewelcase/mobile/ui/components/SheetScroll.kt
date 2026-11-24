@@ -24,17 +24,30 @@ import androidx.compose.ui.unit.Velocity
 class SheetScroll(private val atTop: () -> Boolean) : NestedScrollConnection {
     internal var startedAtTop = true
 
-    /** A flick down from the top, which belongs to the sheet. */
-    private fun pullsTheSheet(downwards: Float) = startedAtTop && downwards > 0f && atTop()
+    /** The list moved in this gesture (its fling included): what is left of it stays with the list. */
+    internal var scrolled = false
+
+    /**
+     * A flick down from the top that never moved the list, which belongs to the sheet; one that
+     * scrolled the list and came back to the top doesn't (a code review's find).
+     */
+    private fun pullsTheSheet(downwards: Float) = startedAtTop && !scrolled && downwards > 0f && atTop()
 
     override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset = when {
+        consumed.y != 0f -> {
+            scrolled = true
+            if (source == NestedScrollSource.SideEffect || !startedAtTop) available else Offset.Zero
+        }
+
         !startedAtTop -> available
+
         source == NestedScrollSource.SideEffect && !pullsTheSheet(available.y) -> available
+
         else -> Offset.Zero
     }
 
     override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity =
-        if (pullsTheSheet(available.y) || (startedAtTop && atTop() && consumed == Velocity.Zero)) {
+        if (pullsTheSheet(available.y) || (startedAtTop && !scrolled && atTop() && consumed == Velocity.Zero)) {
             Velocity.Zero
         } else {
             available
@@ -49,5 +62,6 @@ fun Modifier.sheetScroll(scroll: SheetScroll, atTop: () -> Boolean): Modifier = 
     awaitEachGesture {
         awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
         scroll.startedAtTop = atTop()
+        scroll.scrolled = false
     }
 }.nestedScroll(scroll)

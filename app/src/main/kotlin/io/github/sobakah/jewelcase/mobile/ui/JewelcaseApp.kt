@@ -146,7 +146,7 @@ fun JewelcaseApp() {
     var settingsOpen by rememberSaveable { mutableStateOf(false) }
     // A page asked for from outside the tab (the player's menu): the tab's PageNav opens it.
     var pageAsked by remember { mutableStateOf<PageKey?>(null) }
-    var detailsOf by remember { mutableStateOf<SongRef?>(null) }
+    var detailsOf by rememberSaveable(stateSaver = SongRefSaver) { mutableStateOf<SongRef?>(null) }
     var adding by remember { mutableStateOf<List<QueueSong>?>(null) }
     val scope = rememberCoroutineScope()
     // How far the player is open: 0 the mini player, 1 the full player (DESIGN.md §7.1). Drags,
@@ -319,6 +319,8 @@ fun JewelcaseApp() {
                         settingsOpen = false
                     } catch (e: CancellationException) {
                         settingsBack = 0f
+                        // Taken back: Settings' own arrow then closes it to the right again.
+                        settingsEdge = BackEventCompat.EDGE_LEFT
                         throw e
                     }
                 }

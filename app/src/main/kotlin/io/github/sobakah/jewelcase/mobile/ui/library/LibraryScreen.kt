@@ -2,8 +2,6 @@ package io.github.sobakah.jewelcase.mobile.ui.library
 
 import android.os.Environment
 import android.provider.DocumentsContract
-import android.widget.Toast
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
@@ -62,7 +60,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -112,11 +109,6 @@ val CoverShape = RoundedCornerShape(16.dp)
 /** The Library tab's home: Albums or Artists (DESIGN.md §7.2). */
 @Composable
 fun LibraryScreen(open: (PageKey) -> Unit, openSettings: () -> Unit, viewModel: LibraryViewModel = viewModel()) {
-    val desktopSync = (LocalContext.current.applicationContext as JewelcaseApplication).container.desktopSync
-    val syncFolder by (LocalContext.current.applicationContext as JewelcaseApplication).container.settings.syncFolder
-        .collectAsStateWithLifecycle(null)
-    val context = LocalContext.current
-    val resources = LocalResources.current
     val state by viewModel.state.collectAsStateWithLifecycle()
     val chooseFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) viewModel.folderChosen(uri)

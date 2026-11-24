@@ -1,5 +1,7 @@
 package io.github.sobakah.jewelcase.mobile.ui
 
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.listSaver
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifyApi
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifyShelves
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifyTrackLinks
@@ -21,6 +23,42 @@ data class SongRef(
     /** For a Spotify song's Details when the app has nothing kept of it (the player's song). */
     val album: String? = null,
     val durationMs: Long? = null
+)
+
+/** A [SongRef] kept across the activity's restarts (Details stays open when the phone turns). */
+val SongRefSaver: Saver<SongRef?, Any> = listSaver(
+    save = { song ->
+        if (song == null) {
+            emptyList()
+        } else {
+            listOf(
+                song.title,
+                song.trackId,
+                song.spotifyUri,
+                song.artist,
+                song.spotifyAlbumId,
+                song.spotifyArtistId,
+                song.album,
+                song.durationMs
+            )
+        }
+    },
+    restore = { saved ->
+        if (saved.isEmpty()) {
+            null
+        } else {
+            SongRef(
+                saved[0] as String,
+                saved[1] as Long?,
+                saved[2] as String?,
+                saved[3] as String?,
+                saved[4] as String?,
+                saved[5] as String?,
+                saved[6] as String?,
+                saved[7] as Long?
+            )
+        }
+    }
 )
 
 /** The library's part of [SongLinks] ([io.github.sobakah.jewelcase.mobile.library.db.LibraryDao]). */

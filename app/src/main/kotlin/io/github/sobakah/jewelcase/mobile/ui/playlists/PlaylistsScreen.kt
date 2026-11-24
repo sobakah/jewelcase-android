@@ -283,14 +283,15 @@ fun PlaylistsScreen(open: (PageKey) -> Unit, openSettings: () -> Unit, viewModel
                     }
                     if (shownFollowed.isNotEmpty()) {
                         item(key = "followed-header") {
+                            // Open while searching, so a match is seen, and the header says so
+                            // (folding it then would change the setting unseen).
                             ShelfHeader(
                                 stringResource(R.string.playlists_followed, shownFollowed.size),
-                                showFollowed,
-                                viewModel::toggleFollowed,
+                                showFollowed || searching,
+                                if (searching) ({}) else viewModel::toggleFollowed,
                                 Modifier.padding(horizontal = 12.dp)
                             )
                         }
-                        // Open while searching, so a match is seen.
                         if (showFollowed || searching) {
                             items(shownFollowed, key = { it.playlist.id }) { row ->
                                 PlaylistListRow(row) { open(PageKey.PlaylistPage(row.playlist.id)) }

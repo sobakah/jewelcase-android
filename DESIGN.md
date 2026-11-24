@@ -998,6 +998,13 @@ length, format, playlists, lyrics, ReplayGain, channels, artist, album, ISRC, Sp
 the rest. A tap on the time after the seek bar switches between what is left and the song's
 length (the desktop's `show-remaining-time`; on the phone what is left stays the default, as it
 was).
+*(A code review before 0.2.0:)* a gesture that scrolled a sheet's list and flicked it back
+to the top gave its speed to the sheet, which closed (`SheetScroll` now keeps a gesture that
+moved the list with the list); the player keeps clear of side insets again (landscape); a
+file gone since a search or match shows the Spotify song's details; Details stays open when
+the activity restarts (`SongRefSaver`); Search keeps only Spotify's answer and finds the
+library's copies anew each time; while searching, the Playlists tab's *Others' Playlists*
+header shows open and doesn't fold.
 
 **Settings** (Material settings list, grouped):
 - *Library*: the music folder (change, rescan), the number of songs, the last scan.

@@ -65,4 +65,21 @@ class SpotifySearchTest {
         search.search("RM")
         assertEquals(1, searches())
     }
+
+    @Test
+    fun theLibrarysCopiesAreFoundAgainWithoutAskingSpotifyAgain() = runBlocking {
+        spotify.foundAlbums += FakeSpotify.album("indigo", name = "Indigo", artist = "RM")
+        var albumKey: String? = "album-key"
+        val search = SpotifySearch(
+            api,
+            matcher,
+            libraryAlbums = { albums -> albums.map { albumKey } },
+            log = {}
+        )
+        assertEquals(listOf("album-key"), search.search("indigo").albums.map { it.libraryAlbumKey })
+        // The album left the library (a rescan, another folder): the same query no longer opens it.
+        albumKey = null
+        assertEquals(listOf(null), search.search("indigo").albums.map { it.libraryAlbumKey })
+        assertEquals(1, searches())
+    }
 }

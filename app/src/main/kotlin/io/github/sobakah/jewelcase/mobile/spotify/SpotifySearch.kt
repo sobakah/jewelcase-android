@@ -35,15 +35,19 @@ class SpotifySearch(
 
     data class Found(val songs: List<Result>, val albums: List<AlbumResult>, val artists: List<ArtistResult>)
 
-    private val answers = mutableMapOf<String, Found>()
+    /** Spotify's answers, kept while the app runs; the library's copies are found anew each time (it may change). */
+    private val answers = mutableMapOf<String, SpotifyFound>()
 
     /** Throws [IOException] (offline, [SpotifyException.RateLimited], …). */
     suspend fun search(query: String): Found {
         val key = query.trim().lowercase()
         if (key.isEmpty()) return Found(emptyList(), emptyList(), emptyList())
-        synchronized(answers) { answers[key] }?.let { return it }
-        val found = withContext(Dispatchers.IO) { api.search(query.trim()) }
-        api.takeRequestCounts()?.let { log("search: $it") }
+        val found = synchronized(answers) { answers[key] } ?: withContext(Dispatchers.IO) {
+            api.search(query.trim())
+        }.also { answer ->
+            api.takeRequestCounts()?.let { log("search: $it") }
+            synchronized(answers) { answers[key] = answer }
+        }
         val matches = matcher.find(
             found.songs.map {
                 RemoteSong(it.title, it.artists, it.album, it.durationMs.coerceAtLeast(0).toULong(), it.isrc)
@@ -54,8 +58,6 @@ class SpotifySearch(
         }
         val albums = found.albums.zip(libraryAlbums(found.albums), ::AlbumResult)
         val artists = found.artists.map { ArtistResult(it, libraryArtist(it.name)) }
-        val answer = Found(songs, albums, artists)
-        synchronized(answers) { answers[key] = answer }
-        return answer
+        return Found(songs, albums, artists)
     }
 }
