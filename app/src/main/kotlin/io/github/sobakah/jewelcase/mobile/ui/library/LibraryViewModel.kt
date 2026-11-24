@@ -59,6 +59,14 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         viewModelScope.launch { settings.setAlbumsAsList(on) }
     }
 
+    /** Artists as a list (as at first) or a grid of pictures (kept in the settings). */
+    val artistsAsList: StateFlow<Boolean> =
+        settings.artistsAsList.stateIn(viewModelScope, SharingStarted.Eagerly, true)
+
+    fun setArtistsAsList(on: Boolean) {
+        viewModelScope.launch { settings.setArtistsAsList(on) }
+    }
+
     fun setAlbumSort(sort: AlbumSort) {
         viewModelScope.launch { settings.setAlbumSort(sort) }
     }

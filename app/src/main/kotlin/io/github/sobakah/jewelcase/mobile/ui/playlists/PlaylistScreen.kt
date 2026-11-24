@@ -88,6 +88,7 @@ import io.github.sobakah.jewelcase.mobile.ui.rememberCopy
 import java.io.IOException
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -138,6 +139,17 @@ fun duplicateSongs(songs: List<PlaylistSong>): List<QueueSong> = songs.mapNotNul
     }
 }
 
+/** A playlist's sorts and their names: its ⋮ sort menu, and the default in Settings. */
+val PlaylistSongSortChoices = listOf(
+    PlaylistSongSort.Custom to R.string.sort_spotify,
+    PlaylistSongSort.Title to R.string.sort_title,
+    PlaylistSongSort.Artist to R.string.sort_artist,
+    PlaylistSongSort.Album to R.string.sort_album,
+    PlaylistSongSort.Added to R.string.sort_added_oldest,
+    PlaylistSongSort.AddedReversed to R.string.sort_added_newest,
+    PlaylistSongSort.Duration to R.string.sort_length
+)
+
 class PlaylistViewModel(application: Application, private val playlistId: String) : AndroidViewModel(application) {
     private val container = (application as JewelcaseApplication).container
     val playlists = container.playlists
@@ -150,7 +162,9 @@ class PlaylistViewModel(application: Application, private val playlistId: String
         .stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
     val sort: StateFlow<PlaylistSongSort> =
-        container.settings.playlistSongSorts.map { it[playlistId] ?: PlaylistSongSort.Custom }
+        combine(container.settings.playlistSongSorts, container.settings.playlistSongSortDefault) { sorts, default ->
+            sorts[playlistId] ?: default
+        }
             .stateIn(viewModelScope, SharingStarted.Eagerly, PlaylistSongSort.Custom)
 
     fun setSort(sort: PlaylistSongSort) {
@@ -321,15 +335,7 @@ fun PlaylistScreen(playlistId: String, open: (PageKey) -> Unit, back: () -> Unit
                 }
                 if (!arranging) {
                     SortMenu(
-                        listOf(
-                            PlaylistSongSort.Custom to R.string.sort_spotify,
-                            PlaylistSongSort.Title to R.string.sort_title,
-                            PlaylistSongSort.Artist to R.string.sort_artist,
-                            PlaylistSongSort.Album to R.string.sort_album,
-                            PlaylistSongSort.Added to R.string.sort_added_oldest,
-                            PlaylistSongSort.AddedReversed to R.string.sort_added_newest,
-                            PlaylistSongSort.Duration to R.string.sort_length
-                        ),
+                        PlaylistSongSortChoices,
                         sort,
                         viewModel::setSort
                     )

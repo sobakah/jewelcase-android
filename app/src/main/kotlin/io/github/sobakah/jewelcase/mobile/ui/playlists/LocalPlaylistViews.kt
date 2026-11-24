@@ -128,8 +128,11 @@ fun LazyListScope.localPlaylists(
     covers: Map<Long, List<Pair<String?, String?>>>,
     onNew: () -> Unit,
     onImport: () -> Unit,
-    open: (PageKey) -> Unit
+    open: (PageKey) -> Unit,
+    /** *New Playlist…* and *Import Playlist…* after them (not while searching). */
+    showActions: Boolean = true
 ) {
+    if (rows.isEmpty() && !showActions) return
     item(key = "local-header") {
         Text(
             stringResource(R.string.local_playlists),
@@ -156,6 +159,7 @@ fun LazyListScope.localPlaylists(
             modifier = Modifier.clickable { open(PageKey.LocalPlaylistPage(row.id)) }
         ) { Text(row.name, maxLines = 1, overflow = TextOverflow.Ellipsis) }
     }
+    if (!showActions) return
     item(key = "local-new") {
         ListItem(
             leadingContent = {
@@ -305,6 +309,26 @@ fun PlaylistNameDialog(title: Int, initial: String, confirm: Int, onDismiss: () 
 
 // Add to Playlist… -----------------------------------------------------------------------------
 
+/** What a playlist in the picker has of the songs: `null` when none. */
+@Composable
+private fun holdingText(has: Int, of: Int): String? = when {
+    has <= 0 -> null
+    of == 1 -> stringResource(R.string.playlist_has_song)
+    has >= of -> stringResource(R.string.playlist_has_all)
+    else -> pluralStringResource(R.plurals.local_playlist_has, has, has, of)
+}
+
+/** A check after a playlist that has all of the songs already. */
+@Composable
+private fun HoldingMark(has: Int, of: Int) {
+    if (has <= 0 || has < of) return
+    Icon(
+        painterResource(R.drawable.ic_check),
+        stringResource(R.string.playlist_has_marked),
+        tint = MaterialTheme.colorScheme.primary
+    )
+}
+
 /**
  * *Add to Playlist…* (Jewelcase's picker): *New Playlist…* first, then the phone's playlists,
  * those already holding some of the songs on top (saying how many). A tap adds at the end.
@@ -318,6 +342,13 @@ fun AddToPlaylistSheet(songs: List<QueueSong>, onDismiss: () -> Unit) {
     val covers by playlists.dao.covers().collectAsStateWithLifecycle(emptyList())
     val holding by produceState(emptyMap<Long, Int>(), songs) {
         value = playlists.dao.holding(
+            songs.filterIsInstance<QueueSong.Library>().map { it.trackId },
+            songs.filterIsInstance<QueueSong.Stream>().map { it.uri }
+        ).associate { it.playlistId to it.songs }
+    }
+    // One's own Spotify playlists that have them already (as the desktop's tooltip says).
+    val spotifyHolding by produceState(emptyMap<String, Int>(), songs) {
+        value = (context.applicationContext as JewelcaseApplication).container.spotifyDao.holding(
             songs.filterIsInstance<QueueSong.Library>().map { it.trackId },
             songs.filterIsInstance<QueueSong.Stream>().map { it.uri }
         ).associate { it.playlistId to it.songs }
@@ -404,19 +435,17 @@ fun AddToPlaylistSheet(songs: List<QueueSong>, onDismiss: () -> Unit) {
                     supportingContent = {
                         val has = holding[row.id] ?: 0
                         Text(
-                            if (has > 0) {
-                                pluralStringResource(R.plurals.local_playlist_has, has, has, songs.size)
-                            } else {
-                                pluralStringResource(
+                            holdingText(has, songs.size)
+                                ?: pluralStringResource(
                                     R.plurals.local_playlist_songs,
                                     row.songs,
                                     row.songs,
                                     formatDuration(row.durationMs)
-                                )
-                            },
+                                ),
                             maxLines = 1
                         )
                     },
+                    trailingContent = { HoldingMark(holding[row.id] ?: 0, songs.size) },
                     modifier = Modifier.clickable {
                         scope.launch {
                             playlists.add(row.id, songs)
@@ -436,7 +465,11 @@ fun AddToPlaylistSheet(songs: List<QueueSong>, onDismiss: () -> Unit) {
                             .semantics { heading() }
                     )
                 }
-                items(editable, key = { "spotify:${it.id}" }) { playlist ->
+                items(
+                    editable.sortedByDescending { (spotifyHolding[it.id] ?: 0) > 0 },
+                    key = { "spotify:${it.id}" }
+                ) { playlist ->
+                    val has = spotifyHolding[playlist.id] ?: 0
                     ListItem(
                         leadingContent = {
                             Cover(
@@ -447,6 +480,8 @@ fun AddToPlaylistSheet(songs: List<QueueSong>, onDismiss: () -> Unit) {
                                 placeholder = R.drawable.ic_queue_music
                             )
                         },
+                        supportingContent = holdingText(has, songs.size)?.let { { Text(it, maxLines = 1) } },
+                        trailingContent = { HoldingMark(has, songs.size) },
                         modifier = Modifier.clickable(enabled = !finding) { chooseSpotify(playlist) }
                     ) { Text(playlist.name, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                 }

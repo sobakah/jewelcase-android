@@ -103,6 +103,20 @@ class SpotifyDaoTest {
         assertEquals(listOf("p"), dao.playlistsWith(2).map { it.id }) // s4 chosen; s1 is only Likely
         assertEquals(listOf("p"), dao.playlistsWith(3).map { it.id }) // s2 chosen; s3 pinned to Spotify
 
+        // Add to Playlist…: which playlists have a file (as Details) or a Spotify song already.
+        assertEquals(
+            mapOf(SpotifyPlaylistEntity.LIKED_SONGS to 1, "p" to 1),
+            dao.holding(listOf(1), emptyList()).associate { it.playlistId to it.songs }
+        )
+        // s4 is chosen for file 2; s1 is only a Likely match of it.
+        assertEquals(mapOf("p" to 1), dao.holding(listOf(2), emptyList()).associate { it.playlistId to it.songs })
+        assertEquals(mapOf("p" to 2), dao.holding(listOf(2, 3), emptyList()).associate { it.playlistId to it.songs })
+        assertEquals(
+            mapOf("p" to 2),
+            dao.holding(listOf(3), listOf("spotify:track:s3")).associate { it.playlistId to it.songs }
+        )
+        assertEquals(emptyList<Any>(), dao.holding(emptyList(), listOf("spotify:track:none")))
+
         val items = dao.items("p").first()
         assertEquals(
             listOf(

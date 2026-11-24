@@ -72,6 +72,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.sobakah.jewelcase.mobile.JewelcaseApplication
 import io.github.sobakah.jewelcase.mobile.R
 import io.github.sobakah.jewelcase.mobile.library.Library
+import io.github.sobakah.jewelcase.mobile.library.PlaylistSongSort
 import io.github.sobakah.jewelcase.mobile.playback.Crossfade
 import io.github.sobakah.jewelcase.mobile.playback.ReplayGainMode
 import io.github.sobakah.jewelcase.mobile.settings.AppIcon
@@ -80,6 +81,7 @@ import io.github.sobakah.jewelcase.mobile.settings.LyricsLayout
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifyAuth
 import io.github.sobakah.jewelcase.mobile.sync.DesktopSync
 import io.github.sobakah.jewelcase.mobile.sync.SyncController
+import io.github.sobakah.jewelcase.mobile.ui.playlists.PlaylistSongSortChoices
 import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -153,6 +155,8 @@ fun SettingsScreen(onClose: () -> Unit, viewModel: SettingsViewModel = viewModel
     val scope = rememberCoroutineScope()
     var choosingGain by rememberSaveable { mutableStateOf(false) }
     var choosingLayout by rememberSaveable { mutableStateOf(false) }
+    var choosingPlaylistSort by rememberSaveable { mutableStateOf(false) }
+    val playlistSort by viewModel.settings.playlistSongSortDefault.collectAsStateWithLifecycle(PlaylistSongSort.Custom)
     var showingLicences by rememberSaveable { mutableStateOf(false) }
     var choosingIcon by rememberSaveable { mutableStateOf(false) }
     val lyricsLayout by viewModel.lyricsLayout.collectAsStateWithLifecycle()
@@ -237,6 +241,18 @@ fun SettingsScreen(onClose: () -> Unit, viewModel: SettingsViewModel = viewModel
                 },
                 onDisconnect = viewModel.account::disconnect
             )
+
+            Section(R.string.settings_playlists)
+            ListItem(
+                supportingContent = {
+                    Text(
+                        stringResource(
+                            PlaylistSongSortChoices.first { it.first == playlistSort }.second
+                        )
+                    )
+                },
+                modifier = Modifier.clickable { choosingPlaylistSort = true }
+            ) { Text(stringResource(R.string.settings_playlist_sort)) }
 
             Section(R.string.settings_playback)
             ListItem(
@@ -473,6 +489,20 @@ fun SettingsScreen(onClose: () -> Unit, viewModel: SettingsViewModel = viewModel
         )
     }
 
+    if (choosingPlaylistSort) {
+        ChoiceDialog(
+            R.string.settings_playlist_sort,
+            PlaylistSongSortChoices.map { it.first },
+            playlistSort,
+            label = { sort -> PlaylistSongSortChoices.first { it.first == sort }.second },
+            description = null,
+            onChoose = { sort ->
+                scope.launch { viewModel.settings.setPlaylistSongSortDefault(sort) }
+                choosingPlaylistSort = false
+            },
+            onDismiss = { choosingPlaylistSort = false }
+        )
+    }
     if (choosingLayout) {
         ChoiceDialog(
             R.string.settings_lyrics_layout,

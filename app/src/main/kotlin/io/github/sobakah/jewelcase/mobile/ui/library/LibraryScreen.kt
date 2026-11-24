@@ -32,18 +32,21 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonGroupDefaults
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.ripple
+import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -87,7 +90,11 @@ import io.github.sobakah.jewelcase.mobile.sync.SyncController
 import io.github.sobakah.jewelcase.mobile.ui.PageKey
 import io.github.sobakah.jewelcase.mobile.ui.components.EmptyState
 import io.github.sobakah.jewelcase.mobile.ui.components.SortMenu
+import io.github.sobakah.jewelcase.mobile.ui.components.TabMenuItem
+import io.github.sobakah.jewelcase.mobile.ui.components.TabTopBar
 import io.github.sobakah.jewelcase.mobile.ui.components.formatDuration
+import io.github.sobakah.jewelcase.mobile.ui.components.pressScale
+import io.github.sobakah.jewelcase.mobile.ui.components.rememberPressScale
 import io.github.sobakah.jewelcase.mobile.ui.covers.Cover
 import io.github.sobakah.jewelcase.mobile.ui.player.LocalPlayer
 import io.github.sobakah.jewelcase.mobile.ui.spotify.followedArtistsShelf
@@ -137,39 +144,23 @@ fun LibraryScreen(open: (PageKey) -> Unit, openSettings: () -> Unit, viewModel: 
     var view by rememberSaveable { mutableIntStateOf(0) }
     // The tab's own search (null: closed); switching between Albums and Artists closes it.
     var query by rememberSaveable(view) { mutableStateOf<String?>(null) }
-    BackHandler(enabled = query != null) { query = null }
     val asList by viewModel.albumsAsList.collectAsStateWithLifecycle()
+    val artistsAsList by viewModel.artistsAsList.collectAsStateWithLifecycle()
     Column(Modifier.fillMaxSize()) {
         val albumSort by viewModel.albumSort.collectAsStateWithLifecycle()
         val artistSort by viewModel.artistSort.collectAsStateWithLifecycle()
-        LibraryTopBar(
+        val searchHint = if (view == 0) R.string.library_search_albums else R.string.library_search_artists
+        TabTopBar(
+            title = stringResource(R.string.nav_library),
             query = query,
             onQuery = { query = it },
-            searchHint = stringResource(
-                if (view ==
-                    0
-                ) {
-                    R.string.library_search_albums
-                } else {
-                    R.string.library_search_artists
-                }
-            ),
-            onRescan = viewModel::rescan,
-            onSettings = openSettings,
+            searchHint = stringResource(searchHint),
+            menu = listOf(TabMenuItem(R.string.library_rescan, viewModel::rescan)),
             onStatistics = { open(PageKey.StatisticsPage) },
-            onSync = {
-                desktopSync.syncNow { state ->
-                    Toast.makeText(context, syncSaid(resources, state), Toast.LENGTH_SHORT).show()
-                }
-            }.takeIf { syncFolder != null }
+            onSettings = openSettings
         ) {
             if (view == 0) {
-                IconButton(onClick = { viewModel.setAlbumsAsList(!asList) }) {
-                    Icon(
-                        painterResource(if (asList) R.drawable.ic_grid_view else R.drawable.ic_view_list),
-                        stringResource(if (asList) R.string.library_show_grid else R.string.library_show_list)
-                    )
-                }
+                GridOrListButton(asList) { viewModel.setAlbumsAsList(!asList) }
                 SortMenu(
                     listOf(
                         AlbumSort.Artist to R.string.sort_artist,
@@ -181,6 +172,7 @@ fun LibraryScreen(open: (PageKey) -> Unit, openSettings: () -> Unit, viewModel: 
                     viewModel::setAlbumSort
                 )
             } else {
+                GridOrListButton(artistsAsList) { viewModel.setArtistsAsList(!artistsAsList) }
                 SortMenu(
                     listOf(ArtistSort.Name to R.string.sort_name, ArtistSort.Added to R.string.sort_added),
                     artistSort,
@@ -225,15 +217,23 @@ fun LibraryScreen(open: (PageKey) -> Unit, openSettings: () -> Unit, viewModel: 
                     val shown by viewModel.showSpotifyArtists.collectAsStateWithLifecycle()
                     val needsPermission by viewModel.needsFollowPermission.collectAsStateWithLifecycle()
                     val q = query.orEmpty()
-                    ArtistList(
+                    ArtistGrid(
                         viewModel.artists.collectAsStateWithLifecycle().value?.filter {
                             matchesWords(q, listOf(it.name))
                         },
                         open,
+                        asList = artistsAsList,
                         emptyText = if (q.isBlank()) null else stringResource(R.string.library_no_matches)
                     ) {
                         val found = followed.filter { matchesWords(q, listOf(it.name)) }
-                        followedArtistsShelf(found, needsPermission, shown, viewModel::toggleSpotifyArtists, open)
+                        followedArtistsShelf(
+                            found,
+                            needsPermission,
+                            shown,
+                            viewModel::toggleSpotifyArtists,
+                            open,
+                            artistsAsList
+                        )
                     }
                 }
             }
@@ -243,105 +243,15 @@ fun LibraryScreen(open: (PageKey) -> Unit, openSettings: () -> Unit, viewModel: 
     }
 }
 
-/**
- * The Library's bar: its title, or the open search's field (with Back to close it); the
- * search, the view's own buttons ([actions]: sort, grid or list) and the menu.
- */
+/** Grid or list: the button shows the one it switches to. */
 @Composable
-private fun LibraryTopBar(
-    query: String?,
-    onQuery: (String?) -> Unit,
-    searchHint: String,
-    onRescan: () -> Unit,
-    onSettings: () -> Unit,
-    onStatistics: () -> Unit,
-    /** With a sync folder set: the desktop sync now. */
-    onSync: (() -> Unit)?,
-    actions: @Composable () -> Unit
-) {
-    var menu by rememberSaveable { mutableStateOf(false) }
-    val focus = remember { FocusRequester() }
-    val keyboard = LocalSoftwareKeyboardController.current
-    TopAppBar(
-        title = {
-            if (query == null) {
-                Text(stringResource(R.string.nav_library))
-            } else {
-                TextField(
-                    value = query,
-                    onValueChange = { onQuery(it) },
-                    placeholder = { Text(searchHint, maxLines = 1) },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                    keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
-                    colors = TextFieldDefaults.colors(
-                        focusedContainerColor = Color.Transparent,
-                        unfocusedContainerColor = Color.Transparent,
-                        focusedIndicatorColor = Color.Transparent,
-                        unfocusedIndicatorColor = Color.Transparent
-                    ),
-                    modifier = Modifier.fillMaxWidth().focusRequester(focus)
-                )
-                LaunchedEffect(Unit) { focus.requestFocus() }
-            }
-        },
-        navigationIcon = {
-            if (query != null) {
-                IconButton(onClick = { onQuery(null) }) {
-                    Icon(painterResource(R.drawable.ic_arrow_back), stringResource(R.string.library_search_close))
-                }
-            }
-        },
-        actions = {
-            if (query == null) {
-                IconButton(onClick = { onQuery("") }) {
-                    Icon(painterResource(R.drawable.ic_search), searchHint)
-                }
-            } else if (query.isNotEmpty()) {
-                IconButton(onClick = { onQuery("") }) {
-                    Icon(painterResource(R.drawable.ic_close), stringResource(R.string.search_clear))
-                }
-            }
-            actions()
-            Box {
-                IconButton(onClick = { menu = true }) {
-                    Icon(painterResource(R.drawable.ic_more_vert), stringResource(R.string.more_options))
-                }
-                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.library_rescan)) },
-                        onClick = {
-                            menu = false
-                            onRescan()
-                        }
-                    )
-                    onSync?.let { sync ->
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.settings_sync)) },
-                            onClick = {
-                                menu = false
-                                sync()
-                            }
-                        )
-                    }
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.stats_title)) },
-                        onClick = {
-                            menu = false
-                            onStatistics()
-                        }
-                    )
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.settings_title)) },
-                        onClick = {
-                            menu = false
-                            onSettings()
-                        }
-                    )
-                }
-            }
-        }
-    )
+private fun GridOrListButton(asList: Boolean, onClick: () -> Unit) {
+    IconButton(onClick = onClick) {
+        Icon(
+            painterResource(if (asList) R.drawable.ic_grid_view else R.drawable.ic_view_list),
+            stringResource(if (asList) R.string.library_show_grid else R.string.library_show_list)
+        )
+    }
 }
 
 /** Albums / Artists as a connected button group. */
@@ -433,7 +343,13 @@ fun AlbumRow(coverKey: String?, imageUrl: String?, title: String, details: Strin
 @Composable
 fun AlbumTile(coverKey: String?, imageUrl: String?, title: String, subtitle: String, onClick: () -> Unit) {
     // Its own label, so TalkBack names a tile whose title is scrolled out of sight too.
-    Column(Modifier.clickable(onClick = onClick).semantics { contentDescription = "$title, $subtitle" }) {
+    val press = rememberPressScale()
+    Column(
+        Modifier
+            .pressScale(press)
+            .clickable(press.interaction, ripple(), onClick = onClick)
+            .semantics { contentDescription = "$title, $subtitle" }
+    ) {
         Cover(coverKey, CoverShape, Modifier.fillMaxWidth().aspectRatio(1f), imageUrl = imageUrl)
         Text(
             title,
@@ -452,13 +368,15 @@ fun AlbumTile(coverKey: String?, imageUrl: String?, title: String, subtitle: Str
     }
 }
 
+/** The library's artists as a grid of pictures, or a list ([asList]), as the albums. */
 @Composable
-private fun ArtistList(
+private fun ArtistGrid(
     artists: List<ArtistRow>?,
     open: (PageKey) -> Unit,
+    asList: Boolean,
     /** Instead of "No album artists" (a search found nothing). */
     emptyText: String? = null,
-    after: LazyListScope.() -> Unit = {}
+    after: LazyGridScope.() -> Unit = {}
 ) {
     if (artists == null) return
     if (artists.isEmpty() && emptyText == null) {
@@ -468,9 +386,19 @@ private fun ArtistList(
     // Their pictures from Deezer, once while the app runs (with Online on; ArtistPictures).
     val pictures = (LocalContext.current.applicationContext as JewelcaseApplication).container.artistPictures
     LaunchedEffect(pictures) { pictures.lookUpAll() }
-    LazyColumn(Modifier.fillMaxSize()) {
-        if (artists.isEmpty() && emptyText != null) item { EmptyHint(emptyText) }
-        items(artists, key = { it.key }) { artist -> ArtistItem(artist, open) }
+    LazyVerticalGrid(
+        columns = if (asList) GridCells.Fixed(1) else GridCells.Adaptive(minSize = 156.dp),
+        contentPadding = if (asList) PaddingValues(vertical = 8.dp) else PaddingValues(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(if (asList) 0.dp else 16.dp),
+        modifier = Modifier.fillMaxSize()
+    ) {
+        if (artists.isEmpty() && emptyText != null) {
+            item(span = { GridItemSpan(maxLineSpan) }) { EmptyHint(emptyText) }
+        }
+        items(artists, key = { it.key }) { artist ->
+            if (asList) ArtistItem(artist, open) else ArtistTile(artist, open)
+        }
         after()
     }
 }
@@ -483,27 +411,75 @@ fun ArtistItem(artist: ArtistRow, open: (PageKey) -> Unit) = ArtistItem(
     imageUrl = artist.imageUrl
 ) { open(PageKey.ArtistPage(artist.key)) }
 
-/** The artist row's look, the same for the library's artists and Spotify's. */
+/** An artist in a grid: as [ArtistItem], the picture as large as an album's cover. */
+@Composable
+fun ArtistTile(artist: ArtistRow, open: (PageKey) -> Unit) = ArtistTile(
+    artist.name,
+    pluralStringResource(R.plurals.library_album_count, artist.albumCount, artist.albumCount),
+    imageUrl = artist.imageUrl
+) { open(PageKey.ArtistPage(artist.key)) }
+
+/**
+ * The artist row's look, the same for the library's artists and Spotify's: as high as an
+ * album's row ([AlbumRow]), the picture round.
+ */
 @Composable
 fun ArtistItem(name: String, details: String?, imageUrl: String?, onClick: () -> Unit) {
     ListItem(
         supportingContent = details?.let { { Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis) } },
         leadingContent = {
-            Box(
-                Modifier.size(48.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Cover(null, CircleShape, Modifier.size(48.dp), imageUrl = imageUrl, placeholder = R.drawable.ic_person)
-            }
+            Cover(null, CircleShape, Modifier.size(56.dp), imageUrl = imageUrl, placeholder = R.drawable.ic_person)
         },
         modifier = Modifier.clickable(onClick = onClick)
-    ) { Text(name) }
+    ) { Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+}
+
+/** The artist tile's look, the same for the library's artists and Spotify's: as an album tile, round. */
+@Composable
+fun ArtistTile(name: String, details: String?, imageUrl: String?, onClick: () -> Unit) {
+    val press = rememberPressScale()
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier
+            .pressScale(press)
+            .clickable(press.interaction, ripple(), onClick = onClick)
+            .semantics { contentDescription = listOfNotNull(name, details).joinToString(", ") }
+    ) {
+        Cover(
+            null,
+            CircleShape,
+            Modifier.fillMaxWidth().aspectRatio(1f),
+            imageUrl = imageUrl,
+            placeholder = R.drawable.ic_person
+        )
+        Text(
+            name,
+            style = MaterialTheme.typography.titleSmall,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(top = 8.dp)
+        )
+        details?.let {
+            Text(
+                it,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center
+            )
+        }
+    }
 }
 
 /**
- * An artist page's head, the same for the library's artists and Spotify's: the picture, the
- * name, a line under it ([details]), and where the picture is from ([credit]).
+ * An artist page's head, the same for the library's artists and Spotify's: the picture in
+ * Material's twelve-sided cookie (an expressive shape for the page's one large picture), the
+ * name, a line under it ([details]), and where the picture is from ([credit]). `MaterialShapes`
+ * and `toShape` are `ExperimentalMaterial3ExpressiveApi` in Material3 1.5.
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ArtistHeader(
     name: String,
@@ -513,17 +489,18 @@ fun ArtistHeader(
     /** The library's artists: a tap on the picture chooses another. */
     onPictureClick: (() -> Unit)? = null
 ) {
+    val shape = MaterialShapes.Cookie12Sided.toShape()
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
         Cover(
             null,
-            CircleShape,
-            Modifier.size(160.dp).then(
+            shape,
+            Modifier.size(180.dp).then(
                 if (onPictureClick == null) {
                     Modifier
                 } else {
                     // Named for TalkBack: "Artist Picture, button, double-tap to change picture".
                     val label = stringResource(R.string.artist_picture_title)
-                    Modifier.clip(CircleShape)
+                    Modifier.clip(shape)
                         .clickable(
                             onClickLabel = stringResource(R.string.artist_picture_change),
                             role = Role.Button,
@@ -557,17 +534,4 @@ fun EmptyHint(text: String) {
     Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
         Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
-}
-
-/** How a sync from the menu went, as a toast says it (Settings' words). */
-private fun syncSaid(resources: android.content.res.Resources, state: SyncController.State): String = when (state) {
-    is SyncController.State.Done -> when {
-        state.devices.isEmpty() -> resources.getString(R.string.settings_sync_alone)
-        state.synced.isEmpty() -> resources.getString(R.string.settings_sync_all_off)
-        else -> resources.getString(R.string.settings_sync_done, state.synced.joinToString(", "))
-    }
-
-    is SyncController.State.Failed -> resources.getString(R.string.settings_sync_failed, state.reason)
-
-    else -> ""
 }

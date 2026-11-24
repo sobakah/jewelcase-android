@@ -8,31 +8,54 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * Spotify's songs for the Search tab (DESIGN.md §7.2), as Jewelcase asks (CONCEPT.md, *Spotify
- * in search*): each query once while the app runs, 10 songs (Development Mode's limit), each
- * with its library copy when the matcher is sure of one. A failed search is no answer: it is
- * asked again next time.
+ * Spotify's part of the Search tab (DESIGN.md §7.2), as Jewelcase asks (CONCEPT.md, *Spotify in
+ * search*): one request for songs, albums and artists, each query once while the app runs, 10
+ * of each (Development Mode's limit); each with the library's copy when there is one (a song
+ * the matcher is sure of, the same release, an artist of that name). A failed search is no
+ * answer: it is asked again next time.
  */
-class SpotifySearch(private val api: SpotifyApi, private val matcher: Matcher) {
+class SpotifySearch(
+    private val api: SpotifyApi,
+    private val matcher: Matcher,
+    /** The library's album key of each album (the same release), or `null`. */
+    private val libraryAlbums: suspend (List<SpotifyAlbum>) -> List<String?> = { albums -> albums.map { null } },
+    /** The library's artist of this name, or `null`. */
+    private val libraryArtist: suspend (String) -> String? = { null },
+    /** Where the request counts go (Android's log; nowhere in the JVM tests). */
+    private val log: (String) -> Unit = { android.util.Log.i("JcSpotify", it) }
+) {
     /** A Spotify song, with the library song it surely is (it then plays from the file). */
     data class Result(val song: SpotifySong, val libraryTrackId: Long?)
 
-    private val answers = mutableMapOf<String, List<Result>>()
+    /** A Spotify album, with the library's album that is the same release. */
+    data class AlbumResult(val album: SpotifyAlbum, val libraryAlbumKey: String?)
+
+    /** A Spotify artist, with the library's artist of that name. */
+    data class ArtistResult(val artist: SpotifyArtist, val libraryArtistKey: String?)
+
+    data class Found(val songs: List<Result>, val albums: List<AlbumResult>, val artists: List<ArtistResult>)
+
+    private val answers = mutableMapOf<String, Found>()
 
     /** Throws [IOException] (offline, [SpotifyException.RateLimited], …). */
-    suspend fun songs(query: String): List<Result> {
+    suspend fun search(query: String): Found {
         val key = query.trim().lowercase()
-        if (key.isEmpty()) return emptyList()
+        if (key.isEmpty()) return Found(emptyList(), emptyList(), emptyList())
         synchronized(answers) { answers[key] }?.let { return it }
-        val songs = withContext(Dispatchers.IO) { api.searchSongs(query.trim()) }
-        api.takeRequestCounts()?.let { android.util.Log.i("JcSpotify", "search: $it") }
+        val found = withContext(Dispatchers.IO) { api.search(query.trim()) }
+        api.takeRequestCounts()?.let { log("search: $it") }
         val matches = matcher.find(
-            songs.map { RemoteSong(it.title, it.artists, it.album, it.durationMs.coerceAtLeast(0).toULong(), it.isrc) }
+            found.songs.map {
+                RemoteSong(it.title, it.artists, it.album, it.durationMs.coerceAtLeast(0).toULong(), it.isrc)
+            }
         )
-        val results = songs.zip(matches) { song, match ->
+        val songs = found.songs.zip(matches) { song, match ->
             Result(song, match?.takeIf { it.confidence == MatchConfidence.SURE }?.trackId)
         }
-        synchronized(answers) { answers[key] = results }
-        return results
+        val albums = found.albums.zip(libraryAlbums(found.albums), ::AlbumResult)
+        val artists = found.artists.map { ArtistResult(it, libraryArtist(it.name)) }
+        val answer = Found(songs, albums, artists)
+        synchronized(answers) { answers[key] = answer }
+        return answer
     }
 }

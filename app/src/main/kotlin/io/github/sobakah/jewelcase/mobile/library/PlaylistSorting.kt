@@ -21,6 +21,20 @@ enum class PlaylistSongSort(val key: String) {
 }
 
 /**
+ * The kept sort choices (`id=key`) once [sort] is chosen for [playlistId]: the [default]'s sort
+ * isn't kept, so that playlist follows the default from then on, also when it changes.
+ */
+fun withPlaylistSort(
+    kept: Set<String>,
+    playlistId: String,
+    sort: PlaylistSongSort,
+    default: PlaylistSongSort
+): Set<String> {
+    val others = kept.filterNot { it.substringBeforeLast('=') == playlistId }.toSet()
+    return if (sort == default) others else others + "$playlistId=${sort.key}"
+}
+
+/**
  * [rows] in [sort]'s order (Jewelcase's `sort_entries`): the file's tags where the song plays
  * from a file, else Spotify's; an album's songs in album order; ties in the playlist's order;
  * songs without a date first when oldest first.

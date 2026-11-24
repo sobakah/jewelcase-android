@@ -6,6 +6,42 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Lyrics and details by a flick of the cover**: to the left for the lyrics, to the right for
+  the song's details; labels on the cover show the way when the player opens. Flick the lyrics
+  to the right, or tap their small cover, to bring the cover back.
+- **Spotify's albums and artists in Search**, with its songs (still one request per search).
+  Albums and artists you have open your own pages.
+- **Search filters by source**: *Library* or *Spotify* narrows whatever kind is chosen (for
+  example only Spotify's artists).
+- **Artists as a grid**, as albums: the same grid or list button in the bar.
+- A search and a ⋮ menu on the Playlists tab, as on the Library: search your playlists by
+  name; the menu has *New Playlist…*, *Import Playlist…*, *Read Spotify Again*, *Listening
+  Statistics* and *Settings*.
+- Settings → Playlists → *Sort Songs in Playlists*: how playlists you haven't sorted are
+  sorted.
+- *Add to Playlist…* shows which playlists have the song already, Spotify's too.
+
+### Changed
+
+- **The player's controls**: repeat and shuffle fill and turn square while on, so they show in
+  any cover's colours; repeat is now on the left, shuffle on the right.
+- The queue is a bar along the bottom of the player, showing the next song (or *Queue*); tap it
+  or flick it up. The output switcher moved to the top, beside ⋮.
+- The back gesture moves the page, Settings and the tab the way your finger goes, also from the
+  right edge.
+- Artists in lists are as tall as albums.
+- A livelier look: tiles give a little when pressed, the cover shrinks while paused, artist
+  pictures have a scalloped shape on their page, and empty screens a shaped symbol.
+- Settings is in the Playlists tab's ⋮ menu instead of behind the account symbol.
+
+### Fixed
+
+- Sheets (Details, the queue, the playlist sheets) close with a flick down on their content,
+  not only by their handle.
+- Tapping the top of *Close Player* sometimes opened the player again instead of closing it.
+
 ## [0.1.0] — 2026-11-23
 
 The first version: Jewelcase's idea on the phone, as an APK.

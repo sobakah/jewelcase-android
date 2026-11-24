@@ -63,6 +63,9 @@ data class SpotifyAlbum(
 /** An artist on Spotify (followed, or opened from a Spotify album). */
 data class SpotifyArtist(val id: String, val name: String, val imageUrl: String?, val genres: List<String>)
 
+/** What a search found ([SpotifyApi.search]), in Spotify's order. */
+data class SpotifyFound(val songs: List<SpotifySong>, val albums: List<SpotifyAlbum>, val artists: List<SpotifyArtist>)
+
 /** One of an album's songs (`GET /albums/{id}`: no ISRC in these). */
 data class SpotifyAlbumSong(val song: SpotifySong, val disc: Int, val number: Int)
 
@@ -220,6 +223,19 @@ class SpotifyApi(
     fun searchSongs(query: String): List<SpotifySong> {
         val json = get("$apiBase/v1/search?type=track&limit=10&q=${encode(query)}")
         return json.optJSONObject("tracks")?.optJSONArray("items").objects().mapNotNull { parseSong(it, false) }
+    }
+
+    /**
+     * The Search tab's one request (Jewelcase's *Spotify in search*): up to 10 songs, albums and
+     * artists for [query] (Development Mode's most each).
+     */
+    fun search(query: String): SpotifyFound {
+        val json = get("$apiBase/v1/search?type=track,album,artist&limit=10&q=${encode(query)}")
+        return SpotifyFound(
+            songs = json.optJSONObject("tracks")?.optJSONArray("items").objects().mapNotNull { parseSong(it, false) },
+            albums = json.optJSONObject("albums")?.optJSONArray("items").objects().mapNotNull { parseAlbum(it) },
+            artists = json.optJSONObject("artists")?.optJSONArray("items").objects().mapNotNull { parseArtist(it) }
+        )
     }
 
     /**

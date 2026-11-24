@@ -844,6 +844,37 @@ The **mini player** sits above the navigation bar: cover, title and artist, play
 thin progress line. Tapping it or swiping it up opens the full player, with a container
 transform from the mini player. Swiping down or the back gesture closes it.
 
+*As built (2026-11-24, the owner's notes from using the app):*
+- The **Playlists bar is the Library's** (`ui/components/TabTopBar`): the title, a search that
+  filters the phone's and Spotify's playlists by name (others' playlists unfold while
+  searching), sort, and ⋮ with *New Playlist…*, *Import Playlist…*, *Read Spotify Again*, then
+  as on the Library the desktop sync, *Listening Statistics* and *Settings*. The account symbol
+  is gone; Settings is in ⋮ on both tabs.
+- **Artists** have a grid as Albums do (the same toggle, kept in the settings, a list at
+  first): round pictures as large as the album covers (`ArtistTile`). In lists an artist's row
+  is as high as an album's (a 56 dp picture), in Search and on the Spotify shelf too.
+- **Predictive back follows the edge** the gesture comes from: from the right edge the page,
+  Settings and a tab going back to the Library move left, from the left edge right (Navigation
+  3 passes the edge to `predictivePopTransitionSpec`; `BackEventCompat.swipeEdge` for the
+  others). Checked on the emulator with gestures held halfway.
+- **Search**: Spotify's albums and artists come with its songs, in the same single request
+  (`type=track,album,artist`, 10 each, as the desktop's search card); an album that is the
+  library's release (Rust `library_albums_for`, as *Go to Album*) opens the library's page and
+  isn't listed twice, an artist of a library artist's name likewise; a Spotify artist found is
+  kept as a known artist when opened, so its page asks nothing more. The chips are two groups:
+  Songs, Albums, Artists (one or none), then Library and Spotify (one or none: both); the kind
+  applies to both sources, and with Library alone Spotify isn't asked.
+- **Sheets close with a flick down** on their list too: `SheetScroll` took the fling's
+  steps (to keep what is left of a scroll in the list), so the fling looked used up and the
+  sheet sprang back. A flick down that starts at the top now leaves its speed to the sheet.
+  The first adb swipes on the emulator showed no fling at all: `input swipe` sends too few
+  moves for a speed; slower swipes and the instrumented tests do.
+- *Add to Playlist…* marks the playlists that have the songs already, Spotify's too
+  (`SpotifyDao.holding`: a file where it plays the playlist's song, a Spotify song by URI),
+  as the desktop's tooltip names them: "Already in this playlist" and a check.
+- Settings → Playlists: **Sort Songs in Playlists**, the sort of playlists without one of
+  their own; choosing that sort on a playlist makes it follow the default again.
+
 ### 7.3 Screens
 
 **Playlist** (large flexible top app bar collapsing to the title):
@@ -918,6 +949,27 @@ second artist, a photo, and back to Automatic.
 
 **Queue** (a sheet over the player): the current song, then *Next Up* with drag handles and
 swipe to remove, and *Clear*.
+
+*As built (2026-11-24, the owner's notes):* the **player** lost its floating toolbar. The
+output switcher sits in the top row before ⋮; the **queue is a bar along the whole bottom**
+(edge to edge, a sheet's handle on top), saying *Next* and the next song with its cover, or
+*Queue* when nothing follows; a tap or a flick up opens the queue. **Lyrics and Details are
+flicks of the cover**: to the left the lyrics (the cover and lyrics slide past each other), to
+the right the file's details (library songs only: a streamed song has none). The cover follows
+the finger, leaning a little; past the line a tick, and the side's label grows. Labels on the
+cover's sides (*Details ›*, *‹ Lyrics*) show for 3.5 s when the player opens, and the first
+player of a run nudges its cover to the left. A flick to the right on the lyrics, or a tap on
+their small cover, brings the large one back; TalkBack has *Show Lyrics* and *Show Details* as
+the cover's actions. **Repeat is first and shuffle last** (the owner's order); both are
+`FilledIconToggleButton`s that fill (primary container) and turn from round to square while
+on: with a white accent on the dark theme the old colour-only change couldn't be seen. The
+cover shrinks a little while paused, as Google's players do.
+Fixed on the way: the unseen mini player inside the opened player took taps at the top of the
+screen, so the upper half of *Close Player* opened the player again (`PlayerLayers` removes it
+once the full player shows; `PlayerLayersTest`).
+**Playfulness, within Material 3 Expressive:** album and artist tiles give under the finger
+and spring back (`PressScale`); the artist page's picture is Material's twelve-sided cookie,
+180 dp; empty states put their symbol on Material's "sunny" shape in the primary container.
 
 **Settings** (Material settings list, grouped):
 - *Library*: the music folder (change, rescan), the number of songs, the last scan.

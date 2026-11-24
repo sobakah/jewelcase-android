@@ -236,7 +236,12 @@ class AppContainer(private val application: Application) {
     private var clientId: String? = null
 
     val spotifyRemote = SpotifyRemote(application) { clientId }
-    val spotifySearch = SpotifySearch(spotifyApi, matcher)
+    val spotifySearch = SpotifySearch(
+        spotifyApi,
+        matcher,
+        libraryAlbums = shelves::libraryAlbumKeys,
+        libraryArtist = { library.dao.artistKeyNamed(it) }
+    )
 
     init {
         // Spotify follows also when the page or sheet that made the edit is gone.

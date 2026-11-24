@@ -113,6 +113,25 @@ class SpotifyShelves(
     }
 
     /**
+     * The library's album that is each of these Spotify albums (a search's), by the saved
+     * albums' rule; `null` where none is.
+     */
+    suspend fun libraryAlbumKeys(albums: List<SpotifyAlbum>): List<String?> {
+        if (albums.isEmpty()) return emptyList()
+        return withContext(Dispatchers.Default) {
+            val (keys, library) = libraryFacts()
+            val facts = albums.map { AlbumFacts(it.name, it.artists, it.year, it.trackCount.toUInt(), it.upc) }
+            libraryAlbumsFor(library, facts, aliases()).map { index -> index?.let { keys[it.toInt()] } }
+        }
+    }
+
+    /** An artist found by a search, kept as a known artist before its page opens (no request there). */
+    suspend fun remember(artist: SpotifyArtist) {
+        if (dao.artistNow(artist.id) != null) return
+        dao.upsertArtists(listOf(SpotifyArtistEntity(artist.id, artist.name, artist.imageUrl, artist.genres, null)))
+    }
+
+    /**
      * Spotify's artists of exactly this name (one search, when asked for: choosing a picture),
      * kept as known artists (a followed one's entry stays as it is). Throws as [SpotifyApi].
      */

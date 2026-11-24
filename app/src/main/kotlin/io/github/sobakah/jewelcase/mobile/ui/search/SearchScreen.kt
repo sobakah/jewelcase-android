@@ -10,11 +10,13 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -22,6 +24,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
@@ -30,6 +33,7 @@ import androidx.compose.material3.SearchBarDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -38,6 +42,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -54,6 +59,7 @@ import io.github.sobakah.jewelcase.mobile.library.db.SongChoiceRow
 import io.github.sobakah.jewelcase.mobile.matching.Source
 import io.github.sobakah.jewelcase.mobile.playback.QueueSong
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifyAccount
+import io.github.sobakah.jewelcase.mobile.spotify.SpotifyArtist
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifySearch
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifyUris
 import io.github.sobakah.jewelcase.mobile.ui.PageKey
@@ -83,18 +89,29 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.launch
 
-/** What a search shows (the chips under the field): everything, or one kind. */
-enum class SearchFilter(@androidx.annotation.StringRes val label: Int) {
-    All(R.string.search_filter_all),
+/** What kind of results a search shows (the first chips under the field): all, or one kind. */
+enum class SearchKind(@androidx.annotation.StringRes val label: Int?) {
+    All(null),
     Songs(R.string.search_filter_songs),
     Albums(R.string.search_filter_albums),
-    Artists(R.string.search_filter_artists),
-    Spotify(R.string.search_filter_spotify);
+    Artists(R.string.search_filter_artists);
 
     val songs get() = this == All || this == Songs
     val albums get() = this == All || this == Albums
     val artists get() = this == All || this == Artists
-    val spotify get() = this == All || this == Spotify
+}
+
+/**
+ * Where a search's results come from (the last chips): both, only the library, or only
+ * Spotify; it narrows whatever kind is chosen (the owner's wish).
+ */
+enum class SearchSource(@androidx.annotation.StringRes val label: Int?) {
+    Everywhere(null),
+    Library(R.string.search_filter_library),
+    Spotify(R.string.search_filter_spotify);
+
+    val library get() = this != Spotify
+    val spotify get() = this != Library
 }
 
 /** Spotify's part of a search. */
@@ -105,7 +122,7 @@ sealed interface SpotifyResults {
 
     data object Loading : SpotifyResults
 
-    data class Done(val results: List<SpotifySearch.Result>) : SpotifyResults
+    data class Done(val found: SpotifySearch.Found) : SpotifyResults
 
     data class Failed(val reason: String) : SpotifyResults
 }
@@ -116,7 +133,8 @@ class SearchViewModel(application: Application) : AndroidViewModel(application) 
     private val dao = container.library.dao
 
     val query = MutableStateFlow("")
-    val filter = MutableStateFlow(SearchFilter.All)
+    val kind = MutableStateFlow(SearchKind.All)
+    val source = MutableStateFlow(SearchSource.Everywhere)
     val recent: StateFlow<List<String>> =
         container.settings.recentSearches.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
@@ -143,11 +161,12 @@ class SearchViewModel(application: Application) : AndroidViewModel(application) 
 
     /**
      * Spotify is asked 450 ms after typing stops (Jewelcase's rule), each query once while the
-     * app runs, and not while a filter leaves its songs out.
+     * app runs (songs, albums and artists in one request), and not while only the library is
+     * shown.
      */
     val spotify: StateFlow<SpotifyResults> =
-        combine(trimmed, container.spotifyAccount.state, filter) { q, account, filter ->
-            Triple(q, account is SpotifyAccount.State.Connected, filter.spotify)
+        combine(trimmed, container.spotifyAccount.state, source) { q, account, source ->
+            Triple(q, account is SpotifyAccount.State.Connected, source.spotify)
         }
             .distinctUntilChanged()
             .transformLatest { (q, connected, wanted) ->
@@ -161,7 +180,7 @@ class SearchViewModel(application: Application) : AndroidViewModel(application) 
                         emit(SpotifyResults.Loading)
                         emit(
                             try {
-                                SpotifyResults.Done(container.spotifySearch.songs(q))
+                                SpotifyResults.Done(container.spotifySearch.search(q))
                             } catch (e: IOException) {
                                 SpotifyResults.Failed(e.message ?: e.javaClass.simpleName)
                             }
@@ -171,6 +190,14 @@ class SearchViewModel(application: Application) : AndroidViewModel(application) 
             }
             .stateIn(viewModelScope, SharingStarted.Eagerly, SpotifyResults.Idle)
 
+    /** A Spotify artist found: kept as a known one, then its page opens (asking nothing more). */
+    fun openArtist(artist: SpotifyArtist, open: () -> Unit) {
+        viewModelScope.launch {
+            container.shelves.remember(artist)
+            open()
+        }
+    }
+
     private companion object {
         const val TYPING_PAUSE_MS = 450L
     }
@@ -178,8 +205,9 @@ class SearchViewModel(application: Application) : AndroidViewModel(application) 
 
 /**
  * The Search tab (DESIGN.md §7.2): one field; the library's songs, albums and artists as you
- * type, then Spotify's songs, each marked by where it plays from. A Spotify song the matcher is
- * sure of plays from the file and isn't listed twice.
+ * type, then Spotify's songs, albums and artists, each marked by where it plays from. What the
+ * library has (a song the matcher is sure of, the same release, an artist of that name) opens
+ * the library's and isn't listed twice. The chips narrow it by kind and by source.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -187,7 +215,8 @@ fun SearchScreen(open: (PageKey) -> Unit) {
     val app = LocalContext.current.applicationContext as Application
     val viewModel = viewModel { SearchViewModel(app) }
     val query by viewModel.query.collectAsStateWithLifecycle()
-    val filter by viewModel.filter.collectAsStateWithLifecycle()
+    val kind by viewModel.kind.collectAsStateWithLifecycle()
+    val source by viewModel.source.collectAsStateWithLifecycle()
     val songs by viewModel.songs.collectAsStateWithLifecycle()
     val albums by viewModel.albums.collectAsStateWithLifecycle()
     val artists by viewModel.artists.collectAsStateWithLifecycle()
@@ -237,27 +266,22 @@ fun SearchScreen(open: (PageKey) -> Unit) {
             )
             return@Column
         }
-        // One kind of result, or all (a second tap on a chip shows all again).
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp)
-        ) {
-            SearchFilter.entries.forEach { chip ->
-                FilterChip(
-                    selected = filter == chip,
-                    onClick = { viewModel.filter.value = if (filter == chip) SearchFilter.All else chip },
-                    label = { Text(stringResource(chip.label)) }
-                )
-            }
-        }
+        // One kind of result, or all, and from where (a second tap on a chip lets go of it).
+        FilterChips(
+            kind,
+            source,
+            onKind = { viewModel.kind.value = if (kind == it) SearchKind.All else it },
+            onSource = { viewModel.source.value = if (source == it) SearchSource.Everywhere else it }
+        )
         val origin = "search"
         val openUsed: (PageKey) -> Unit = { page ->
             viewModel.used()
             open(page)
         }
+        val inLibrary = source.library
         LazyColumn(Modifier.fillMaxSize()) {
-            if (filter.songs && songs.isNotEmpty()) {
-                if (filter == SearchFilter.All) item { Heading(R.string.search_songs) }
+            if (inLibrary && kind.songs && songs.isNotEmpty()) {
+                if (kind == SearchKind.All) item { Heading(R.string.search_songs) }
                 items(songs, key = { "song:${it.id}" }) { song ->
                     ResultRow(
                         title = song.title.orEmpty(),
@@ -280,41 +304,33 @@ fun SearchScreen(open: (PageKey) -> Unit) {
                     )
                 }
             }
-            if (filter == SearchFilter.Albums) {
-                items(albums, key = { it.key }) { album ->
-                    AlbumRow(
-                        album.coverKey,
-                        null,
-                        album.title,
-                        listOfNotNull(album.artistCredit, album.year?.toString()).joinToString(" · ")
-                    ) {
-                        openUsed(PageKey.AlbumPage(album.key))
-                    }
-                }
-            } else if (filter.albums && albums.isNotEmpty()) {
-                item { Heading(R.string.search_albums) }
-                item {
-                    LazyRow(
-                        contentPadding = PaddingValues(horizontal = 16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        items(albums, key = { it.key }) { album ->
-                            Box(Modifier.width(140.dp)) { AlbumTile(album, openUsed) }
-                        }
-                    }
-                }
+            if (inLibrary && kind.albums && albums.isNotEmpty()) {
+                if (kind == SearchKind.All) item { Heading(R.string.search_albums) }
+                albumResults(
+                    albums.map { album ->
+                        AlbumFound(
+                            "album:${album.key}",
+                            album.coverKey,
+                            null,
+                            album.title,
+                            album.artistCredit,
+                            album.year
+                        ) { openUsed(PageKey.AlbumPage(album.key)) }
+                    },
+                    asRow = kind == SearchKind.All
+                )
             }
-            if (filter.artists && artists.isNotEmpty()) {
-                if (filter == SearchFilter.All) item { Heading(R.string.search_artists) }
+            if (inLibrary && kind.artists && artists.isNotEmpty()) {
+                if (kind == SearchKind.All) item { Heading(R.string.search_artists) }
                 items(artists, key = { "artist:${it.key}" }) { ArtistItem(it, openUsed) }
             }
-            val nothing = (!filter.songs || songs.isEmpty()) && (!filter.albums || albums.isEmpty()) &&
-                (!filter.artists || artists.isEmpty())
-            if (filter != SearchFilter.Spotify && nothing) {
+            val nothing = (!kind.songs || songs.isEmpty()) && (!kind.albums || albums.isEmpty()) &&
+                (!kind.artists || artists.isEmpty())
+            if (inLibrary && nothing) {
                 item { Note(stringResource(R.string.search_nothing)) }
             }
-            if (filter.spotify) item { Heading(R.string.search_on_spotify) }
-            if (filter.spotify) {
+            if (source.spotify) item { Heading(R.string.search_on_spotify) }
+            if (source.spotify) {
                 when (val s = spotify) {
                     SpotifyResults.Idle -> Unit
 
@@ -329,63 +345,238 @@ fun SearchScreen(open: (PageKey) -> Unit) {
                     is SpotifyResults.Failed -> item { Note(stringResource(R.string.search_spotify_failed, s.reason)) }
 
                     is SpotifyResults.Done -> {
-                        // A song the library has is listed once, among the library's (when they're shown).
-                        val listed = if (filter.songs) songs.map { it.id }.toSet() else emptySet()
-                        val results = s.results.filter { it.libraryTrackId == null || it.libraryTrackId !in listed }
-                        if (results.isEmpty()) item { Note(stringResource(R.string.search_spotify_nothing)) }
-                        items(results, key = { "spotify:${it.song.uri}" }) { result ->
-                            val song = result.song
-                            val queueSong: QueueSong? = when {
-                                result.libraryTrackId != null -> QueueSong.Library(result.libraryTrackId)
-
-                                song.isPlayable && !song.isLocal -> QueueSong.Stream(
-                                    song.uri,
-                                    song.title,
-                                    song.artists,
-                                    song.album,
-                                    song.durationMs,
-                                    song.imageUrl
-                                )
-
-                                else -> null
+                        // What the library has is listed once, among the library's (when they're shown).
+                        val listedSongs = if (inLibrary && kind.songs) songs.map { it.id }.toSet() else emptySet()
+                        val listedAlbums = if (inLibrary && kind.albums) albums.map { it.key }.toSet() else emptySet()
+                        val listedArtists = if (inLibrary &&
+                            kind.artists
+                        ) {
+                            artists.map { it.key }.toSet()
+                        } else {
+                            emptySet()
+                        }
+                        val results = if (!kind.songs) {
+                            emptyList()
+                        } else {
+                            s.found.songs.filter { it.libraryTrackId == null || it.libraryTrackId !in listedSongs }
+                        }
+                        val foundAlbums = if (!kind.albums) {
+                            emptyList()
+                        } else {
+                            s.found.albums.filter { it.libraryAlbumKey == null || it.libraryAlbumKey !in listedAlbums }
+                        }
+                        val foundArtists = if (!kind.artists) {
+                            emptyList()
+                        } else {
+                            s.found.artists.filter {
+                                it.libraryArtistKey == null || it.libraryArtistKey !in listedArtists
                             }
-                            ResultRow(
-                                title = song.title,
-                                details = listOfNotNull(song.artists.joinToString(", ").ifEmpty { null }, song.album)
-                                    .joinToString(" · "),
-                                coverKey = null,
-                                imageUrl = song.imageUrl,
-                                durationMs = song.durationMs,
-                                stream = result.libraryTrackId == null,
-                                onClick = {
-                                    queueSong?.let {
-                                        viewModel.used()
-                                        player.playSongs(listOf(it), origin = origin)
+                        }
+                        if (results.isEmpty() && foundAlbums.isEmpty() && foundArtists.isEmpty()) {
+                            item { Note(stringResource(R.string.search_spotify_nothing)) }
+                        }
+                        val headed = kind == SearchKind.All
+                        if (results.isNotEmpty() && headed) item { SubHeading(R.string.search_songs) }
+                        items(results, key = { "spotify:${it.song.uri}" }) { result ->
+                            SpotifySongRow(result, origin, onUsed = viewModel::used)
+                        }
+                        if (foundAlbums.isNotEmpty()) {
+                            if (headed) item { SubHeading(R.string.search_albums) }
+                            albumResults(
+                                foundAlbums.map { found ->
+                                    val album = found.album
+                                    AlbumFound(
+                                        "spotify-album:${album.id}",
+                                        null,
+                                        album.imageUrl,
+                                        album.name,
+                                        album.artists.joinToString(", "),
+                                        album.year
+                                    ) {
+                                        openUsed(
+                                            found.libraryAlbumKey?.let(PageKey::AlbumPage)
+                                                ?: PageKey.SpotifyAlbumPage(album.id)
+                                        )
                                     }
                                 },
-                                menu = {
-                                    SongMenu(
-                                        SongRef(
-                                            song.title,
-                                            trackId = result.libraryTrackId,
-                                            spotifyUri = song.uri,
-                                            artist = song.artists.firstOrNull()
-                                        ),
-                                        onPlayNext = queueSong?.let { { player.playNextSongs(listOf(it), origin) } },
-                                        onAddToQueue = queueSong?.let {
-                                            { player.addSongsToQueue(listOf(it), origin) }
-                                        },
-                                        onOpenInSpotify = { SpotifyUris.open(context, song.uri) },
-                                        addSongs = queueSong?.let { listOf(it) }
-                                    )
-                                }
+                                asRow = headed
                             )
+                        }
+                        if (foundArtists.isNotEmpty()) {
+                            if (headed) item { SubHeading(R.string.search_artists) }
+                            items(foundArtists, key = { "spotify-artist:${it.artist.id}" }) { found ->
+                                val artist = found.artist
+                                ArtistItem(
+                                    artist.name,
+                                    artist.genres.take(2).joinToString(", ").ifEmpty { null },
+                                    artist.imageUrl
+                                ) {
+                                    val key = found.libraryArtistKey
+                                    if (key != null) {
+                                        openUsed(PageKey.ArtistPage(key))
+                                    } else {
+                                        viewModel.openArtist(artist) { openUsed(PageKey.SpotifyArtistPage(artist.id)) }
+                                    }
+                                }
+                            }
                         }
                     }
                 }
             }
         }
     }
+}
+
+/**
+ * The filters, in one row: the kinds, then (after a line) the sources. One of each is chosen at
+ * most; none chosen shows everything.
+ */
+@Composable
+private fun FilterChips(
+    kind: SearchKind,
+    source: SearchSource,
+    onKind: (SearchKind) -> Unit,
+    onSource: (SearchSource) -> Unit
+) {
+    val kindLabel = stringResource(R.string.search_filter_kind)
+    val sourceLabel = stringResource(R.string.search_filter_source)
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp)
+    ) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.semantics { contentDescription = kindLabel }
+        ) {
+            SearchKind.entries.forEach { chip ->
+                val label = chip.label ?: return@forEach
+                FilterChip(
+                    selected = kind == chip,
+                    onClick = { onKind(chip) },
+                    label = { Text(stringResource(label)) }
+                )
+            }
+        }
+        VerticalDivider(Modifier.height(24.dp))
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.semantics { contentDescription = sourceLabel }
+        ) {
+            SearchSource.entries.forEach { chip ->
+                val label = chip.label ?: return@forEach
+                FilterChip(
+                    selected = source == chip,
+                    onClick = { onSource(chip) },
+                    label = { Text(stringResource(label)) },
+                    leadingIcon = if (chip == SearchSource.Spotify) {
+                        { SourceBadge(Source.Spotify(pinned = false), Modifier.size(FilterChipDefaults.IconSize)) }
+                    } else {
+                        null
+                    }
+                )
+            }
+        }
+    }
+}
+
+/** An album found, the library's or Spotify's, as the search lists it. */
+private class AlbumFound(
+    val key: String,
+    val coverKey: String?,
+    val imageUrl: String?,
+    val title: String,
+    val artist: String?,
+    val year: Int?,
+    val onClick: () -> Unit
+)
+
+/** Albums found: tiles in a row among the other kinds ([asRow]), else one row each. */
+private fun LazyListScope.albumResults(albums: List<AlbumFound>, asRow: Boolean) {
+    if (asRow) {
+        item(key = albums.first().key + ":row") {
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                items(albums, key = { it.key }) { album ->
+                    Box(Modifier.width(140.dp)) {
+                        AlbumTile(album.coverKey, album.imageUrl, album.title, album.artist.orEmpty(), album.onClick)
+                    }
+                }
+            }
+        }
+    } else {
+        items(albums, key = { it.key }) { album ->
+            AlbumRow(
+                album.coverKey,
+                album.imageUrl,
+                album.title,
+                listOfNotNull(album.artist, album.year?.toString()).joinToString(" · "),
+                album.onClick
+            )
+        }
+    }
+}
+
+/** A song Spotify found: plays from the library's file when the matcher is sure of one. */
+@Composable
+private fun SpotifySongRow(result: SpotifySearch.Result, origin: String, onUsed: () -> Unit) {
+    val player = LocalPlayer.current
+    val context = LocalContext.current
+    val song = result.song
+    val queueSong: QueueSong? = when {
+        result.libraryTrackId != null -> QueueSong.Library(result.libraryTrackId)
+
+        song.isPlayable && !song.isLocal -> QueueSong.Stream(
+            song.uri,
+            song.title,
+            song.artists,
+            song.album,
+            song.durationMs,
+            song.imageUrl
+        )
+
+        else -> null
+    }
+    ResultRow(
+        title = song.title,
+        details = listOfNotNull(song.artists.joinToString(", ").ifEmpty { null }, song.album).joinToString(" · "),
+        coverKey = null,
+        imageUrl = song.imageUrl,
+        durationMs = song.durationMs,
+        stream = result.libraryTrackId == null,
+        onClick = {
+            queueSong?.let {
+                onUsed()
+                player.playSongs(listOf(it), origin = origin)
+            }
+        },
+        menu = {
+            SongMenu(
+                SongRef(
+                    song.title,
+                    trackId = result.libraryTrackId,
+                    spotifyUri = song.uri,
+                    artist = song.artists.firstOrNull()
+                ),
+                onPlayNext = queueSong?.let { { player.playNextSongs(listOf(it), origin) } },
+                onAddToQueue = queueSong?.let { { player.addSongsToQueue(listOf(it), origin) } },
+                onOpenInSpotify = { SpotifyUris.open(context, song.uri) },
+                addSongs = queueSong?.let { listOf(it) }
+            )
+        }
+    )
+}
+
+@Composable
+private fun SubHeading(text: Int) {
+    Text(
+        stringResource(text),
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 4.dp).semantics { heading() }
+    )
 }
 
 @Composable

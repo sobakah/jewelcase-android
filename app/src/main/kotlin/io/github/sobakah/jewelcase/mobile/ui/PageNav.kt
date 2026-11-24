@@ -1,5 +1,6 @@
 package io.github.sobakah.jewelcase.mobile.ui
 
+import androidx.activity.BackEventCompat
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.LinearEasing
@@ -152,11 +153,13 @@ fun PageNav(
                 targetContentZIndex = -1f
             )
         },
-        // Under the back gesture the page moves with the finger (linear), then finishes.
-        predictivePopTransitionSpec = {
+        // Under the back gesture the page moves with the finger (linear), then finishes: to the
+        // right from the left edge, to the left from the right edge (the owner's wish).
+        predictivePopTransitionSpec = { edge ->
+            val sign = if (edge == BackEventCompat.EDGE_RIGHT) -1 else 1
             ContentTransform(
-                slideInHorizontally(follow) { -it / 4 },
-                slideOutHorizontally(follow) { it },
+                slideInHorizontally(follow) { -sign * it / 4 },
+                slideOutHorizontally(follow) { sign * it },
                 targetContentZIndex = -1f
             )
         },

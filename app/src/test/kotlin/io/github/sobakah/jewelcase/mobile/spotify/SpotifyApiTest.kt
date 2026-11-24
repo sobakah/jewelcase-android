@@ -219,6 +219,23 @@ class SpotifyApiTest {
     }
 
     @Test
+    fun theSearchTabAsksForSongsAlbumsAndArtistsAtOnce() {
+        spotify.found += FakeSpotify.song("s1", title = "Wildflower")
+        spotify.foundAlbums += FakeSpotify.album("al1", name = "Indigo", artist = "RM", year = 2022, tracks = 10)
+        spotify.foundArtists += FakeSpotify.artist("a1", "RM")
+        val found = api.search("rm")
+        assertEquals("rm", spotify.lastQuery)
+        assertEquals("track,album,artist", spotify.lastSearchTypes)
+        assertEquals(listOf("spotify:track:s1"), found.songs.map { it.uri })
+        assertEquals(listOf("Indigo"), found.albums.map { it.name })
+        assertEquals(listOf("RM"), found.albums[0].artists)
+        assertEquals(2022, found.albums[0].year)
+        assertEquals(listOf("a1"), found.artists.map { it.id })
+        // One request for all three.
+        assertEquals(1, spotify.requests.count { it.startsWith("GET /v1/search") })
+    }
+
+    @Test
     fun anArtistSearchKeepsTheArtistsOfExactlyThatName() {
         spotify.foundArtists += FakeSpotify.artist("a1", "IVE")
         spotify.foundArtists += FakeSpotify.artist("a2", "IVE (아이브) Tribute")

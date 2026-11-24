@@ -21,7 +21,9 @@ music player, made for Android in Google's Material design. It is not a copy of 
   offers to bring it back to the phone.
 - Finds your copies by ISRC, or by title, artist and length. When it isn't sure, it asks.
   If your files carry no ISRC, it can ask MusicBrainz for them (only if you allow it).
-- Lets you browse your own albums and artists, and search them and Spotify in one place. Artists show
+- Lets you browse your own albums and artists (each as a grid or a list), and search them and
+  Spotify's songs, albums and artists in one place; the chips under the field show one kind,
+  only your library or only Spotify, or both together. Artists show
   their picture: a followed Spotify artist's of the same name, else Deezer's (with *Online* on;
   asked once a run for the Artists list and when an artist page opens, kept for 30 days, and a
   week when none was found). Tap an artist's picture to choose another: Spotify's, one of
@@ -88,13 +90,23 @@ it off on each. Then open Jewelcase Mobile, or tap *Sync Now*, to read what the
 desktop wrote. A cloud folder works too, if an app keeps it in step on the phone and on the
 computer (Syncthing, for example).
 
-The Library's ⋮ menu has *Listening Statistics*: what you played most this week, month, year
+The Library and the Playlists tab share their bar: a search of that tab (albums, artists or
+playlists by name), sort, and a ⋮ menu with *Listening Statistics* and *Settings*. *Listening
+Statistics* shows what you played most this week, month, year
 or ever, as on the desktop (a song counts once half of it, or 30 seconds, has played; Settings
 → Playback turns the log off or deletes it; nothing leaves the phone except through the sync
 with the desktop).
 
 Drag the mini player up (or tap it) for the full player, and flick it down (or go back) to
-close it. With the lyrics shown, dragging the seek bar ticks at each line.
+close it. Flick the cover to the left for the lyrics, to the right for the file's details
+(labels on the cover say so when the player opens); flick the lyrics to the right, or tap their
+small cover, to go back. The bar along the bottom shows the next song; tap it or flick it up for
+the queue. The output switcher is at the top, beside ⋮. With the lyrics shown, dragging the
+seek bar ticks at each line. Back gestures move the page the way your finger goes, from
+either edge.
+
+Settings → Playlists → *Sort Songs in Playlists* sorts every playlist you haven't sorted
+yourself; choose that same sort on a playlist to make it follow the setting again.
 
 Settings → Appearance → *App Icon* picks the disc of the app icon, from the desktop's nine.
 Android removes a home screen shortcut when the icon changes; add it again from the app list.

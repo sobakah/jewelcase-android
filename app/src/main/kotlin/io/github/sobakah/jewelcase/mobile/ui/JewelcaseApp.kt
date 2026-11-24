@@ -1,6 +1,7 @@
 package io.github.sobakah.jewelcase.mobile.ui
 
 import android.widget.Toast
+import androidx.activity.BackEventCompat
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
@@ -66,6 +67,7 @@ import io.github.sobakah.jewelcase.mobile.ui.components.EmptyState
 import io.github.sobakah.jewelcase.mobile.ui.player.FullPlayer
 import io.github.sobakah.jewelcase.mobile.ui.player.LocalPlayer
 import io.github.sobakah.jewelcase.mobile.ui.player.MiniPlayer
+import io.github.sobakah.jewelcase.mobile.ui.player.PlayerLayers
 import io.github.sobakah.jewelcase.mobile.ui.playlists.AddToPlaylistSheet
 import io.github.sobakah.jewelcase.mobile.ui.settings.SettingsScreen
 import kotlin.coroutines.cancellation.CancellationException
@@ -81,12 +83,11 @@ private val DRAG_DISTANCE = 56.dp
 /** How much a tab shrinks under the back gesture that leads to the Library. */
 private const val TAB_BACK_SHRINK = 0.08f
 
+/** How far a tab moves the finger's way under that gesture. */
+private val TAB_BACK_SHIFT = 24.dp
+
 /** How far the back gesture pulls the full player before letting go (of the way to the mini player). */
 private const val BACK_PULL = 0.2f
-
-/** The full player fades in from this far open, over this much, and the mini player out before it. */
-private const val FADE_START = 0.15f
-private const val FADE_LENGTH = 0.5f
 
 /** The navigation bar's destinations (DESIGN.md §7.2), in the bar's order. */
 enum class Destination(
@@ -197,12 +198,19 @@ fun JewelcaseApp() {
         )
     }
     var settingsBack by remember { mutableFloatStateOf(0f) }
+    // The edge the back gesture came from: what it moves goes the finger's way.
+    var settingsEdge by remember { mutableIntStateOf(BackEventCompat.EDGE_LEFT) }
+    var tabEdge by remember { mutableIntStateOf(BackEventCompat.EDGE_LEFT) }
+    LaunchedEffect(settingsOpen) { if (settingsOpen) settingsEdge = BackEventCompat.EDGE_LEFT }
     // Back on another tab's first page goes to the Library, and only there closes the app (the
     // owner's wish). Registered before the tabs' pages, so a page's own back comes first.
     var tabBack by remember { mutableFloatStateOf(0f) }
     PredictiveBackHandler(enabled = current != Destination.Library) { progress ->
         try {
-            progress.collect { tabBack = it.progress }
+            progress.collect {
+                tabBack = it.progress
+                tabEdge = it.swipeEdge
+            }
             current = Destination.Library
         } finally {
             tabBack = 0f
@@ -278,6 +286,9 @@ fun JewelcaseApp() {
                                     val scale = 1f - tabBack * TAB_BACK_SHRINK
                                     scaleX = scale
                                     scaleY = scale
+                                    // …and leans the finger's way.
+                                    val sign = if (tabEdge == BackEventCompat.EDGE_RIGHT) -1 else 1
+                                    translationX = sign * tabBack * TAB_BACK_SHIFT.toPx()
                                 }
                                 .testTag("screen_${current.name}")
                         )
@@ -294,19 +305,29 @@ fun JewelcaseApp() {
             AnimatedVisibility(
                 visible = settingsOpen,
                 enter = slideInHorizontally(MaterialTheme.motionScheme.defaultSpatialSpec()) { it },
-                exit = slideOutHorizontally(MaterialTheme.motionScheme.defaultSpatialSpec()) { it }
+                exit = slideOutHorizontally(MaterialTheme.motionScheme.defaultSpatialSpec()) {
+                    if (settingsEdge == BackEventCompat.EDGE_RIGHT) -it else it
+                }
             ) {
-                // Predictive back: Settings slides right with the gesture, like the Library's pages.
+                // Predictive back: Settings slides with the gesture, the way the finger goes, like the pages.
                 PredictiveBackHandler(enabled = settingsOpen) { progress ->
                     try {
-                        progress.collect { settingsBack = it.progress }
+                        progress.collect {
+                            settingsBack = it.progress
+                            settingsEdge = it.swipeEdge
+                        }
                         settingsOpen = false
                     } catch (e: CancellationException) {
                         settingsBack = 0f
                         throw e
                     }
                 }
-                Box(Modifier.graphicsLayer { translationX = settingsBack * size.width }) {
+                Box(
+                    Modifier.graphicsLayer {
+                        val sign = if (settingsEdge == BackEventCompat.EDGE_RIGHT) -1 else 1
+                        translationX = sign * settingsBack * size.width
+                    }
+                ) {
                     SettingsScreen(onClose = { settingsOpen = false })
                 }
             }
@@ -343,27 +364,27 @@ fun JewelcaseApp() {
                             onDragStopped = { settle(it) }
                         )
                 ) {
-                    Box(
-                        Modifier
-                            .fillMaxWidth()
-                            .wrapContentHeight(Alignment.Top, unbounded = true)
-                            .height(with(density) { windowHeight.toDp() })
-                            .graphicsLayer { alpha = ((p - FADE_START) / FADE_LENGTH).coerceIn(0f, 1f) }
-                    ) {
-                        FullPlayer(
-                            playerState,
-                            player,
-                            onClose = { setOpen(false) },
-                            lyricsOpen = lyricsOpen,
-                            onLyricsOpen = { open -> scope.launch { container.settings.setLyricsOpen(open) } }
-                        )
-                    }
-                    MiniPlayer(
-                        playerState,
-                        onOpen = { setOpen(true) },
-                        onPlayPause = player::playPause,
-                        onNext = { player.next() },
-                        modifier = Modifier.graphicsLayer { alpha = (1f - p / FADE_START).coerceIn(0f, 1f) }
+                    PlayerLayers(
+                        progress = { expansion.value },
+                        windowHeight = with(density) { windowHeight.toDp() },
+                        full = {
+                            FullPlayer(
+                                playerState,
+                                player,
+                                onClose = { setOpen(false) },
+                                lyricsOpen = lyricsOpen,
+                                onLyricsOpen = { open -> scope.launch { container.settings.setLyricsOpen(open) } }
+                            )
+                        },
+                        mini = { modifier ->
+                            MiniPlayer(
+                                playerState,
+                                onOpen = { setOpen(true) },
+                                onPlayPause = player::playPause,
+                                onNext = { player.next() },
+                                modifier = modifier
+                            )
+                        }
                     )
                 }
             }

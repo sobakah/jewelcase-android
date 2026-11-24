@@ -54,12 +54,15 @@ import io.github.sobakah.jewelcase.mobile.core.sortKey
 import io.github.sobakah.jewelcase.mobile.library.PlaylistsSort
 import io.github.sobakah.jewelcase.mobile.library.db.PlaylistRow
 import io.github.sobakah.jewelcase.mobile.library.db.SpotifyPlaylistEntity
+import io.github.sobakah.jewelcase.mobile.library.matchesWords
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifyAccount
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifyPlaylists
 import io.github.sobakah.jewelcase.mobile.ui.PageKey
 import io.github.sobakah.jewelcase.mobile.ui.components.DelayedLoadingIndicator
 import io.github.sobakah.jewelcase.mobile.ui.components.EmptyState
 import io.github.sobakah.jewelcase.mobile.ui.components.SortMenu
+import io.github.sobakah.jewelcase.mobile.ui.components.TabMenuItem
+import io.github.sobakah.jewelcase.mobile.ui.components.TabTopBar
 import io.github.sobakah.jewelcase.mobile.ui.covers.Cover
 import io.github.sobakah.jewelcase.mobile.ui.spotify.ShelfHeader
 import java.util.Date
@@ -188,25 +191,55 @@ fun PlaylistsScreen(open: (PageKey) -> Unit, openSettings: () -> Unit, viewModel
         }
     }
 
-    Column(Modifier.fillMaxSize()) {
-        TopAppBar(
-            title = { Text(stringResource(R.string.nav_playlists)) },
-            actions = {
-                if (account is SpotifyAccount.State.Connected) {
-                    SortMenu(
-                        listOf(
-                            PlaylistsSort.Spotify to R.string.sort_spotify,
-                            PlaylistsSort.Name to R.string.sort_name
-                        ),
-                        sort,
-                        viewModel::setSort
-                    )
+    // The tab's own search (null: closed), by name, as the Library's.
+    var query by rememberSaveable { mutableStateOf<String?>(null) }
+    val q = query.orEmpty()
+    val searching = q.isNotBlank()
+    val likedName = stringResource(R.string.liked_songs)
+    val named = { row: PlaylistRow ->
+        matchesWords(
+            q,
+            listOf(
+                if (row.playlist.id ==
+                    SpotifyPlaylistEntity.LIKED_SONGS
+                ) {
+                    likedName
+                } else {
+                    row.playlist.name
                 }
-                IconButton(onClick = openSettings) {
-                    Icon(painterResource(R.drawable.ic_account_circle), stringResource(R.string.settings_title))
-                }
-            }
+            )
         )
+    }
+    val shownLocal = localRows.filter { matchesWords(q, listOf(it.name)) }
+    val shownRows = rows.filter(named)
+    val shownFollowed = followed.filter(named)
+    val connected = account is SpotifyAccount.State.Connected
+
+    Column(Modifier.fillMaxSize()) {
+        TabTopBar(
+            title = stringResource(R.string.nav_playlists),
+            query = query,
+            onQuery = { query = it },
+            searchHint = stringResource(R.string.playlists_search),
+            menu = listOfNotNull(
+                TabMenuItem(R.string.local_playlist_new) { naming = true },
+                TabMenuItem(R.string.local_playlist_import, importFile),
+                TabMenuItem(R.string.playlists_refresh, viewModel::refresh).takeIf { connected }
+            ),
+            onStatistics = { open(PageKey.StatisticsPage) },
+            onSettings = openSettings
+        ) {
+            if (connected) {
+                SortMenu(
+                    listOf(
+                        PlaylistsSort.Spotify to R.string.sort_spotify,
+                        PlaylistsSort.Name to R.string.sort_name
+                    ),
+                    sort,
+                    viewModel::setSort
+                )
+            }
+        }
         when (val state = account) {
             SpotifyAccount.State.Starting -> Unit
 
@@ -218,34 +251,53 @@ fun PlaylistsScreen(open: (PageKey) -> Unit, openSettings: () -> Unit, viewModel
                 LazyColumn(Modifier.fillMaxSize()) {
                     if (online == null) item { OnlineQuestion(viewModel::answerOnline) }
                     (sync as? SpotifyPlaylists.State.Failed)?.let { item { SyncProblem(it.problem) } }
-                    localPlaylists(localRows, covers, onNew = { naming = true }, onImport = importFile, open = open)
-                    item(key = "spotify-header") {
-                        Text(
-                            stringResource(R.string.playlists_from_spotify),
-                            style = MaterialTheme.typography.titleMedium,
-                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp)
-                                .semantics { heading() }
-                        )
+                    localPlaylists(
+                        shownLocal,
+                        covers,
+                        onNew = { naming = true },
+                        onImport = importFile,
+                        open = open,
+                        showActions = !searching
+                    )
+                    if (searching && shownLocal.isEmpty() && shownRows.isEmpty() && shownFollowed.isEmpty()) {
+                        item(key = "no-matches") {
+                            Text(
+                                stringResource(R.string.playlists_no_matches),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(16.dp)
+                            )
+                        }
                     }
-                    items(rows, key = { it.playlist.id }) { row ->
+                    if (!searching || shownRows.isNotEmpty()) {
+                        item(key = "spotify-header") {
+                            Text(
+                                stringResource(R.string.playlists_from_spotify),
+                                style = MaterialTheme.typography.titleMedium,
+                                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp)
+                                    .semantics { heading() }
+                            )
+                        }
+                    }
+                    items(shownRows, key = { it.playlist.id }) { row ->
                         PlaylistListRow(row) { open(PageKey.PlaylistPage(row.playlist.id)) }
                     }
-                    if (followed.isNotEmpty()) {
+                    if (shownFollowed.isNotEmpty()) {
                         item(key = "followed-header") {
                             ShelfHeader(
-                                stringResource(R.string.playlists_followed, followed.size),
+                                stringResource(R.string.playlists_followed, shownFollowed.size),
                                 showFollowed,
                                 viewModel::toggleFollowed,
                                 Modifier.padding(horizontal = 12.dp)
                             )
                         }
-                        if (showFollowed) {
-                            items(followed, key = { it.playlist.id }) { row ->
+                        // Open while searching, so a match is seen.
+                        if (showFollowed || searching) {
+                            items(shownFollowed, key = { it.playlist.id }) { row ->
                                 PlaylistListRow(row) { open(PageKey.PlaylistPage(row.playlist.id)) }
                             }
                         }
                     }
-                    if (rows.isEmpty() && followed.isEmpty() && sync !is SpotifyPlaylists.State.Syncing) {
+                    if (!searching && rows.isEmpty() && followed.isEmpty() && sync !is SpotifyPlaylists.State.Syncing) {
                         item {
                             Text(
                                 stringResource(R.string.playlists_none),
@@ -261,21 +313,41 @@ fun PlaylistsScreen(open: (PageKey) -> Unit, openSettings: () -> Unit, viewModel
             }
 
             else -> LazyColumn(Modifier.fillMaxSize()) {
-                localPlaylists(localRows, covers, onNew = { naming = true }, onImport = importFile, open = open)
-                item(key = "connect") {
-                    EmptyState(
-                        icon = painterResource(R.drawable.ic_queue_music),
-                        title = stringResource(R.string.spotify_connect_title),
-                        body = stringResource(
-                            if (state == SpotifyAccount.State.LoggedOut) {
-                                R.string.spotify_logged_out
-                            } else {
-                                R.string.playlists_connect_body
-                            }
-                        ),
-                        action = { Button(onClick = openSettings) { Text(stringResource(R.string.playlists_set_up)) } },
-                        modifier = Modifier.fillParentMaxHeight(CONNECT_HEIGHT)
-                    )
+                localPlaylists(
+                    shownLocal,
+                    covers,
+                    onNew = { naming = true },
+                    onImport = importFile,
+                    open = open,
+                    showActions = !searching
+                )
+                if (searching && shownLocal.isEmpty()) {
+                    item(key = "no-matches") {
+                        Text(
+                            stringResource(R.string.playlists_no_matches),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(16.dp)
+                        )
+                    }
+                }
+                if (!searching) {
+                    item(key = "connect") {
+                        EmptyState(
+                            icon = painterResource(R.drawable.ic_queue_music),
+                            title = stringResource(R.string.spotify_connect_title),
+                            body = stringResource(
+                                if (state == SpotifyAccount.State.LoggedOut) {
+                                    R.string.spotify_logged_out
+                                } else {
+                                    R.string.playlists_connect_body
+                                }
+                            ),
+                            action = {
+                                Button(onClick = openSettings) { Text(stringResource(R.string.playlists_set_up)) }
+                            },
+                            modifier = Modifier.fillParentMaxHeight(CONNECT_HEIGHT)
+                        )
+                    }
                 }
             }
         }

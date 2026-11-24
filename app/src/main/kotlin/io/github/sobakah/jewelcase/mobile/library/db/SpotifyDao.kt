@@ -104,6 +104,25 @@ interface SpotifyDao {
     )
     suspend fun playlistsWith(trackId: Long): List<SpotifyPlaylistEntity>
 
+    /**
+     * How many of these songs each Spotify playlist has (*Add to Playlist…*, as the desktop's
+     * tooltip): a library file where it plays the playlist's song (a sure match or the user's
+     * choice), a Spotify song by its URI.
+     */
+    @Query(
+        """
+        SELECT i.playlistId AS playlistId,
+               COUNT(DISTINCT CASE WHEN i.uri IN (:uris) THEN i.uri ELSE $LOCAL_TRACK END) AS songs
+        FROM playlist_item i
+        LEFT JOIN match_decision d ON d.uri = i.uri LEFT JOIN spotify_match m ON m.uri = i.uri
+        WHERE i.uri IN (:uris)
+           OR (d.decision = 'library' AND d.trackId IN (:trackIds))
+           OR (d.decision IS NULL AND m.sure AND m.trackId IN (:trackIds))
+        GROUP BY i.playlistId
+        """
+    )
+    suspend fun holding(trackIds: List<Long>, uris: List<String>): List<SpotifyHolding>
+
     @Query("SELECT * FROM spotify_playlist")
     suspend fun playlists(): List<SpotifyPlaylistEntity>
 
@@ -372,3 +391,6 @@ interface SpotifyDao {
 
 /** Changes waiting to be sent to one Spotify playlist. */
 data class WaitingChanges(val playlistId: String, val waiting: Int)
+
+/** How many of the songs asked about a Spotify playlist has ([SpotifyDao.holding]). */
+data class SpotifyHolding(val playlistId: String, val songs: Int)

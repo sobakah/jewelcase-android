@@ -12,6 +12,7 @@ import io.github.sobakah.jewelcase.mobile.library.AlbumSort
 import io.github.sobakah.jewelcase.mobile.library.ArtistSort
 import io.github.sobakah.jewelcase.mobile.library.PlaylistSongSort
 import io.github.sobakah.jewelcase.mobile.library.PlaylistsSort
+import io.github.sobakah.jewelcase.mobile.library.withPlaylistSort
 import io.github.sobakah.jewelcase.mobile.playback.ReplayGainMode
 import io.github.sobakah.jewelcase.mobile.ui.stats.StatsPeriod
 import kotlinx.coroutines.flow.Flow
@@ -45,19 +46,28 @@ class Settings(private val context: Context) {
         context.dataStore.edit { it[REPLAY_GAIN] = mode.key }
     }
 
-    /** Each playlist's chosen sort, by playlist ID (Spotify's order when none was chosen). */
+    /** Each playlist's chosen sort, by playlist ID (the default sort when none was chosen). */
     val playlistSongSorts: Flow<Map<String, PlaylistSongSort>> = context.dataStore.data.map { prefs ->
         prefs[PLAYLIST_SONG_SORTS].orEmpty().associate {
             it.substringBeforeLast('=') to PlaylistSongSort.fromKey(it.substringAfterLast('='))
         }
     }
 
+    /** A playlist's sort; choosing the default's sort makes it follow the default again. */
     suspend fun setPlaylistSongSort(playlistId: String, sort: PlaylistSongSort) {
         context.dataStore.edit { prefs ->
-            val others = prefs[PLAYLIST_SONG_SORTS].orEmpty().filterNot { it.substringBeforeLast('=') == playlistId }
+            val default = PlaylistSongSort.fromKey(prefs[PLAYLIST_SONG_SORT_DEFAULT])
             prefs[PLAYLIST_SONG_SORTS] =
-                if (sort == PlaylistSongSort.Custom) others.toSet() else others.toSet() + "$playlistId=${sort.key}"
+                withPlaylistSort(prefs[PLAYLIST_SONG_SORTS].orEmpty(), playlistId, sort, default)
         }
+    }
+
+    /** How playlists without a sort of their own are sorted (Settings; Spotify's order at first). */
+    val playlistSongSortDefault: Flow<PlaylistSongSort> =
+        context.dataStore.data.map { PlaylistSongSort.fromKey(it[PLAYLIST_SONG_SORT_DEFAULT]) }
+
+    suspend fun setPlaylistSongSortDefault(sort: PlaylistSongSort) {
+        context.dataStore.edit { it[PLAYLIST_SONG_SORT_DEFAULT] = sort.key }
     }
 
     /** *Shuffle Whole Albums* (Jewelcase's `shuffle-albums`, off): albums in random order, each in order. */
@@ -319,6 +329,13 @@ class Settings(private val context: Context) {
         context.dataStore.edit { it[ALBUMS_AS_LIST] = on }
     }
 
+    /** Artists as a list (as at first) or a grid of pictures, as albums (the owner's wish). */
+    val artistsAsList: Flow<Boolean> = context.dataStore.data.map { it[ARTISTS_AS_LIST] ?: true }
+
+    suspend fun setArtistsAsList(on: Boolean) {
+        context.dataStore.edit { it[ARTISTS_AS_LIST] = on }
+    }
+
     /** Others' playlists, folded at the end of the Playlists tab (Jewelcase's `show-followed-playlists`: closed). */
     val showFollowedPlaylists: Flow<Boolean> = context.dataStore.data.map { it[SHOW_FOLLOWED_PLAYLISTS] ?: false }
 
@@ -329,6 +346,7 @@ class Settings(private val context: Context) {
     private companion object {
         val ALBUM_SORT = stringPreferencesKey("album_sort")
         val ALBUMS_AS_LIST = booleanPreferencesKey("albums_as_list")
+        val ARTISTS_AS_LIST = booleanPreferencesKey("artists_as_list")
         val LISTENING_STATS = booleanPreferencesKey("listening_stats")
         val STATISTICS_PERIOD = stringPreferencesKey("statistics_period")
         val CROSSFADE = intPreferencesKey("crossfade")
@@ -355,6 +373,7 @@ class Settings(private val context: Context) {
         val RESTORE_QUEUE = booleanPreferencesKey("restore_queue")
         val SHUFFLE_ALBUMS = booleanPreferencesKey("shuffle_albums")
         val PLAYLIST_SONG_SORTS = stringSetPreferencesKey("playlist_song_sorts")
+        val PLAYLIST_SONG_SORT_DEFAULT = stringPreferencesKey("playlist_song_sort_default")
         val RECENT_SEARCHES = stringPreferencesKey("recent_searches")
         val LYRICS_OPEN = booleanPreferencesKey("lyrics_open")
         val SPOTIFY_USER_ID = stringPreferencesKey("spotify_user_id")

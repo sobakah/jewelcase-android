@@ -61,4 +61,21 @@ class PlaylistSortingTest {
         assertEquals(true, matchesWords("  ", listOf("anything")))
         assertEquals(true, matchesWords("ive", listOf(null, "I've IVE")))
     }
+
+    @Test
+    fun aChosenSortIsKeptUnlessItIsTheDefault() {
+        val kept = setOf("a=title", "b=duration")
+        // Another sort than the default's: kept, replacing the playlist's earlier one.
+        assertEquals(
+            setOf("a=artist", "b=duration"),
+            withPlaylistSort(kept, "a", PlaylistSongSort.Artist, PlaylistSongSort.Custom)
+        )
+        // The default's: the playlist follows the default again.
+        assertEquals(setOf("b=duration"), withPlaylistSort(kept, "a", PlaylistSongSort.Title, PlaylistSongSort.Title))
+        // Spotify's order is kept when another default is set.
+        assertEquals(
+            setOf("a=title", "b=duration", "c=custom"),
+            withPlaylistSort(kept, "c", PlaylistSongSort.Custom, PlaylistSongSort.Added)
+        )
+    }
 }

@@ -16,16 +16,29 @@ import androidx.compose.ui.unit.Velocity
 /**
  * A scrolling list in a bottom sheet moves the sheet only by a drag that starts with the list
  * at its top, as Google's apps do: what is left of a scroll or fling that reaches the top stays
- * with the list (it moved the sheet down and back, or closed it; the owner's report).
+ * with the list (it moved the sheet down and back, or closed it; the owner's report). A flick
+ * down that starts at the top goes to the sheet, which closes: the fling's steps aren't taken
+ * here, so the list's fling stops at once and its speed is left for the sheet (taking them made
+ * the fling look used up, and the sheet sprang back; the owner's report).
  */
 class SheetScroll(private val atTop: () -> Boolean) : NestedScrollConnection {
     internal var startedAtTop = true
 
-    override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset =
-        if (source == NestedScrollSource.SideEffect || !startedAtTop) available else Offset.Zero
+    /** A flick down from the top, which belongs to the sheet. */
+    private fun pullsTheSheet(downwards: Float) = startedAtTop && downwards > 0f && atTop()
+
+    override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset = when {
+        !startedAtTop -> available
+        source == NestedScrollSource.SideEffect && !pullsTheSheet(available.y) -> available
+        else -> Offset.Zero
+    }
 
     override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity =
-        if (startedAtTop && atTop() && consumed == Velocity.Zero) Velocity.Zero else available
+        if (pullsTheSheet(available.y) || (startedAtTop && atTop() && consumed == Velocity.Zero)) {
+            Velocity.Zero
+        } else {
+            available
+        }
 }
 
 @Composable

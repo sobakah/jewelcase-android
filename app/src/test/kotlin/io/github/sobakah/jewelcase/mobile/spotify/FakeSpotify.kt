@@ -40,7 +40,11 @@ class FakeSpotify : AutoCloseable {
 
     /** `GET /search?type=track`: the songs found, whatever the query; the last query asked. */
     val found = mutableListOf<JSONObject>()
+
+    /** `GET /search?type=…,album`: the albums found. */
+    val foundAlbums = mutableListOf<JSONObject>()
     var lastQuery: String? = null
+    var lastSearchTypes: String? = null
 
     /** Status and Retry-After for the next requests, first come first served. */
     val interrupts = ArrayDeque<Pair<Int, Long?>>()
@@ -141,8 +145,13 @@ class FakeSpotify : AutoCloseable {
 
             path == "/v1/search" -> {
                 lastQuery = query["q"]
+                lastSearchTypes = query["type"]
+                val types = query["type"].orEmpty().split(',')
                 val tracks = JSONObject().put("items", JSONArray(found.map { it.getJSONObject("item") }))
-                send(exchange, 200, JSONObject().put("tracks", tracks).toString())
+                val answer = JSONObject().put("tracks", tracks)
+                if ("album" in types) answer.put("albums", JSONObject().put("items", JSONArray(foundAlbums)))
+                if ("artist" in types) answer.put("artists", JSONObject().put("items", JSONArray(foundArtists)))
+                send(exchange, 200, answer.toString())
             }
 
             path == "/v1/me/playlists" && exchange.requestMethod == "POST" -> {

@@ -5,11 +5,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -30,6 +28,7 @@ import io.github.sobakah.jewelcase.mobile.ui.PageKey
 import io.github.sobakah.jewelcase.mobile.ui.library.AlbumRow
 import io.github.sobakah.jewelcase.mobile.ui.library.AlbumTile
 import io.github.sobakah.jewelcase.mobile.ui.library.ArtistItem
+import io.github.sobakah.jewelcase.mobile.ui.library.ArtistTile
 
 /**
  * A shelf's heading at the end of a library view (CONCEPT.md §9.8): "Saved on Spotify (12)",
@@ -89,25 +88,27 @@ fun LazyGridScope.savedAlbumsShelf(
  * Followed artists that aren't in the library, after the artist list; with a note to connect
  * again when the login lacks the permission.
  */
-fun LazyListScope.followedArtistsShelf(
+fun LazyGridScope.followedArtistsShelf(
     artists: List<SpotifyArtistEntity>,
     needsPermission: Boolean,
     expanded: Boolean,
     onToggle: () -> Unit,
-    open: (PageKey) -> Unit
+    open: (PageKey) -> Unit,
+    /** As rows, when the library's artists are a list. */
+    asList: Boolean = true
 ) {
     if (artists.isEmpty() && !needsPermission) return
-    item(key = "followed-header") {
+    item(key = "followed-header", span = { GridItemSpan(maxLineSpan) }) {
         ShelfHeader(
             stringResource(R.string.shelf_followed_artists, artists.size),
             expanded,
             onToggle,
-            Modifier.padding(horizontal = 12.dp)
+            if (asList) Modifier.padding(horizontal = 12.dp) else Modifier
         )
     }
     if (!expanded) return
     if (needsPermission) {
-        item(key = "followed-permission") {
+        item(key = "followed-permission", span = { GridItemSpan(maxLineSpan) }) {
             Text(
                 stringResource(R.string.shelf_followed_connect_again),
                 style = MaterialTheme.typography.bodyMedium,
@@ -117,8 +118,12 @@ fun LazyListScope.followedArtistsShelf(
         }
     }
     items(artists, key = { "spotify:${it.id}" }) { artist ->
-        ArtistItem(artist.name, artist.genres.take(2).joinToString(", ").ifEmpty { null }, artist.imageUrl) {
-            open(PageKey.SpotifyArtistPage(artist.id))
+        val details = artist.genres.take(2).joinToString(", ").ifEmpty { null }
+        val onClick = { open(PageKey.SpotifyArtistPage(artist.id)) }
+        if (asList) {
+            ArtistItem(artist.name, details, artist.imageUrl, onClick)
+        } else {
+            ArtistTile(artist.name, details, artist.imageUrl, onClick)
         }
     }
 }
