@@ -69,6 +69,8 @@
     <string name="player_open_queue">Open Queue</string>
     <string name="player_close_queue">Close Queue</string>
     <string name="player_show_cover">Show Cover</string>
+    <string name="player_show_length">Show Song Length</string>
+    <string name="player_show_remaining">Show Remaining Time</string>
     <string name="player_show_hints">Show Where to Swipe</string>
     <string name="player_queue_next">Next</string>
 
@@ -319,6 +321,7 @@
     <string name="details_none">None</string>
     <string name="details_plays_from">Plays From</string>
     <string name="details_plays_from_spotify">Spotify</string>
+    <string name="details_plays_from_library">Your Library</string>
     <string name="details_spotify_uri">Spotify URI</string>
     <string name="artist_albums">Albums</string>
     <string name="artist_collaborations">Collaborations</string>

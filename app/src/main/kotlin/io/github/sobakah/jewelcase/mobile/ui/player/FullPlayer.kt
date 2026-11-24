@@ -51,6 +51,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TooltipAnchorPosition
 import androidx.compose.material3.TooltipBox
 import androidx.compose.material3.TooltipDefaults
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberBottomSheetScaffoldState
 import androidx.compose.material3.rememberSliderState
 import androidx.compose.material3.rememberStandardBottomSheetState
@@ -135,6 +136,7 @@ fun FullPlayer(
     val song = state.current ?: return
     val settings = (LocalContext.current.applicationContext as JewelcaseApplication).container.settings
     val shuffleAlbums by settings.shuffleAlbums.collectAsStateWithLifecycle(false)
+    val remaining by settings.showRemainingTime.collectAsStateWithLifecycle(true)
     // While the thumb is dragged, the bar shows where it is, not where the song is.
     var dragging by remember { mutableStateOf<Float?>(null) }
     // The shown lyrics' line starts: dragging the seek bar past one ticks (DESIGN.md §7.1).
@@ -176,7 +178,8 @@ fun FullPlayer(
             BottomSheetScaffold(
                 scaffoldState = scaffold,
                 sheetPeekHeight = QUEUE_PEEK + navigationBar,
-                sheetContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                sheetContainerColor = QueueSheetColor(),
+                sheetTonalElevation = 0.dp,
                 sheetDragHandle = { QueueHandle() },
                 sheetSwipeEnabled = true,
                 containerColor = Color.Transparent,
@@ -244,13 +247,14 @@ fun FullPlayer(
                                 stateDescription = position
                             }
                         )
-                        Row(Modifier.fillMaxWidth()) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             val shownMs = (fraction * duration).toLong()
                             Text(formatDuration(shownMs), style = MaterialTheme.typography.labelMedium)
                             Spacer(Modifier.weight(1f))
-                            Text(
-                                "−" + formatDuration(state.durationMs - shownMs),
-                                style = MaterialTheme.typography.labelMedium
+                            EndTime(
+                                endTime(shownMs, state.durationMs, remaining),
+                                remaining,
+                                onToggle = { scope.launch { settings.setShowRemainingTime(!remaining) } }
                             )
                         }
                         Controls(state, player, shuffleAlbums)
@@ -260,6 +264,33 @@ fun FullPlayer(
         }
     }
 }
+
+/**
+ * The time after the seek bar: the song's length, or what is left ("−1:23"); a tap switches
+ * (the desktop's `show-remaining-time`, kept in the settings).
+ */
+@Composable
+private fun EndTime(text: String, remaining: Boolean, onToggle: () -> Unit) {
+    Box(
+        contentAlignment = Alignment.CenterEnd,
+        modifier = Modifier
+            .minimumInteractiveComponentSize()
+            .clickable(
+                interactionSource = null,
+                indication = null,
+                onClickLabel = stringResource(
+                    if (remaining) R.string.player_show_length else R.string.player_show_remaining
+                ),
+                onClick = onToggle
+            )
+    ) {
+        Text(text, style = MaterialTheme.typography.labelMedium)
+    }
+}
+
+/** The length, or what is left of it after [positionMs] ("−1:23"; Jewelcase's `end_time`). */
+internal fun endTime(positionMs: Long, durationMs: Long, remaining: Boolean): String =
+    if (remaining) "−" + formatDuration((durationMs - positionMs).coerceAtLeast(0)) else formatDuration(durationMs)
 
 /** The sheet's offset from the top, or the bottom (closed) before it is laid out. */
 @OptIn(ExperimentalMaterial3Api::class)

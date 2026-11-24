@@ -19,6 +19,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.Text
@@ -32,6 +33,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -163,7 +165,8 @@ fun QueueList(state: PlayerConnection.State, player: PlayerConnection, modifier:
                             }
                         )
                         Box(
-                            Modifier.background(MaterialTheme.colorScheme.surfaceContainerLow)
+                            // The sheet's own colour: it hides the swipe's red behind the row.
+                            Modifier.background(QueueSheetColor())
                                 .semantics { customActions = actions }
                         ) {
                             QueueRow(
@@ -190,7 +193,7 @@ fun QueueList(state: PlayerConnection.State, player: PlayerConnection, modifier:
 }
 
 @Composable
-private fun QueueRow(
+internal fun QueueRow(
     song: PlayerConnection.Song,
     dragHandle: (@Composable () -> Unit)? = null,
     onClick: (() -> Unit)? = null
@@ -208,9 +211,15 @@ private fun QueueRow(
                 dragHandle?.invoke()
             }
         },
+        // On the sheet's colour, not a darker box of their own (the owner's report).
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         modifier = if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier
     ) { Text(song.title, maxLines = 1, overflow = TextOverflow.Ellipsis) }
 }
+
+/** The colour of the player's queue sheet, and so of its rows. */
+@Composable
+fun QueueSheetColor() = MaterialTheme.colorScheme.surfaceContainerHigh
 
 /** A queue song as *Add to Playlist…* takes it: the library file, or the Spotify song with its details. */
 fun PlayerConnection.Song.queueSong(): QueueSong? = MediaIds.parse(mediaId)?.trackId?.let(QueueSong::Library)

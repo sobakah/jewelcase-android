@@ -95,6 +95,16 @@ class Settings(private val context: Context) {
         context.dataStore.edit { it.remove(RECENT_SEARCHES) }
     }
 
+    /**
+     * The player's time after the seek bar: what is left (as at first) or the song's length (the
+     * desktop's `show-remaining-time`, a tap on it switches).
+     */
+    val showRemainingTime: Flow<Boolean> = context.dataStore.data.map { it[SHOW_REMAINING_TIME] ?: true }
+
+    suspend fun setShowRemainingTime(on: Boolean) {
+        context.dataStore.edit { it[SHOW_REMAINING_TIME] = on }
+    }
+
     /** Whether the player shows the lyrics, kept across restarts (Jewelcase's `lyrics-pane-open`). */
     val lyricsOpen: Flow<Boolean> = context.dataStore.data.map { it[LYRICS_OPEN] ?: false }
 
@@ -376,6 +386,7 @@ class Settings(private val context: Context) {
         val PLAYLIST_SONG_SORT_DEFAULT = stringPreferencesKey("playlist_song_sort_default")
         val RECENT_SEARCHES = stringPreferencesKey("recent_searches")
         val LYRICS_OPEN = booleanPreferencesKey("lyrics_open")
+        val SHOW_REMAINING_TIME = booleanPreferencesKey("show_remaining_time")
         val SPOTIFY_USER_ID = stringPreferencesKey("spotify_user_id")
         val SPOTIFY_USER_NAME = stringPreferencesKey("spotify_user_name")
         val SPOTIFY_LAST_SYNC = longPreferencesKey("spotify_last_sync")

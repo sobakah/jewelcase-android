@@ -992,6 +992,12 @@ handle and the next song (or *Queue*), turning to *Queue* when open; it opens to
 height below the status bar, the list fading in as it comes up, so there is no separate bar
 to hand over from (closing by the handle left that bar half-open). Back closes it first. Page
 slides are 300 ms, and a back gesture let go finishes in at most 250 ms (the owner: too slow).
+*(Then:)* the queue's rows lie on the sheet's colour (they had a darker box of their own;
+`QueueRowTest`). Details come in the owner's order: plays from (Spotify or *Your Library*),
+length, format, playlists, lyrics, ReplayGain, channels, artist, album, ISRC, Spotify URI, then
+the rest. A tap on the time after the seek bar switches between what is left and the song's
+length (the desktop's `show-remaining-time`; on the phone what is left stays the default, as it
+was).
 
 **Settings** (Material settings list, grouped):
 - *Library*: the music folder (change, rescan), the number of songs, the last scan.

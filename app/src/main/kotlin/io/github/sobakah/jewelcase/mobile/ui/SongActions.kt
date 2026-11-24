@@ -254,26 +254,26 @@ fun DetailRows(details: SongDetails, modifier: Modifier = Modifier, horizontalPa
     }
 }
 
+/**
+ * The rows, the most useful first (the owner's order): where it plays from, length, format,
+ * playlists, lyrics, ReplayGain, channels, artist, album, ISRC, Spotify URI, then the rest.
+ */
 @Composable
 private fun detailRows(details: SongDetails): List<Pair<Int, String>> {
     val rows = mutableListOf<Pair<Int, String>>()
     fun add(label: Int, value: String?) {
         if (!value.isNullOrBlank()) rows += label to value
     }
-    val playlists = details.spotifyPlaylists.map { playlistName(it) } + details.localPlaylists
+    val playlists = (details.spotifyPlaylists.map { playlistName(it) } + details.localPlaylists)
+        .joinToString(", ").ifEmpty { stringResource(R.string.details_none) }
     when (details) {
         is SongDetails.Stream -> {
+            add(R.string.details_plays_from, stringResource(R.string.details_plays_from_spotify))
+            add(R.string.details_length, details.durationMs?.takeIf { it > 0 }?.let(::formatDuration))
+            add(R.string.details_playlists, playlists)
             add(R.string.details_artist, details.artists.joinToString(", "))
             add(R.string.details_album, details.album)
-            add(R.string.details_length, details.durationMs?.takeIf { it > 0 }?.let(::formatDuration))
             add(R.string.details_isrc, details.isrc)
-            add(R.string.details_plays_from, stringResource(R.string.details_plays_from_spotify))
-            add(
-                R.string.details_playlists,
-                playlists.joinToString(", ").ifEmpty {
-                    stringResource(R.string.details_none)
-                }
-            )
             add(R.string.details_spotify_uri, details.uri)
         }
 
@@ -283,57 +283,15 @@ private fun detailRows(details: SongDetails): List<Pair<Int, String>> {
 }
 
 @Composable
-private fun fileRows(details: SongDetails.File, playlists: List<String>, add: (Int, String?) -> Unit) {
+private fun fileRows(details: SongDetails.File, playlists: String, add: (Int, String?) -> Unit) {
     val track = details.track
-    add(R.string.details_artist, track.artist)
-    add(R.string.details_album, track.album)
-    add(R.string.details_album_artist, track.albumArtist?.takeIf { it != track.artist })
-    add(
-        R.string.details_number,
-        when {
-            track.number == null -> null
-
-            track.disc != null && track.disc > 1 -> stringResource(
-                R.string.details_disc_track,
-                track.disc,
-                track.number
-            )
-
-            else -> stringResource(R.string.details_track, track.number)
-        }
-    )
-    add(R.string.details_released, track.year?.toString())
-    add(R.string.details_release_type, track.releaseType)
-    add(R.string.details_genre, track.genres.joinToString(", "))
+    add(R.string.details_plays_from, stringResource(R.string.details_plays_from_library))
     add(R.string.details_length, formatDuration(track.durationMs))
     add(
         R.string.details_format,
-        audioFormat(
-            track,
-            track.bitDepth?.let {
-                pluralStringResource(R.plurals.details_bit_depth, it, it)
-            }
-        )
+        audioFormat(track, track.bitDepth?.let { pluralStringResource(R.plurals.details_bit_depth, it, it) })
     )
-    add(
-        R.string.details_channels,
-        when (track.channels) {
-            null -> null
-            1 -> stringResource(R.string.details_mono)
-            2 -> stringResource(R.string.details_stereo)
-            else -> track.channels.toString()
-        }
-    )
-    track.gainTrackDb?.let { gain ->
-        val value = gainText(gain)
-        add(
-            R.string.details_replaygain,
-            track.gainAlbumDb?.let { stringResource(R.string.details_replaygain_album, value, gainText(it)) } ?: value
-        )
-    }
-    add(R.string.details_isrc, track.isrcs.ifEmpty { listOfNotNull(track.isrc) }.joinToString(", "))
-    add(R.string.details_barcode, track.barcode)
-    add(R.string.details_playlists, playlists.joinToString(", ").ifEmpty { stringResource(R.string.details_none) })
+    add(R.string.details_playlists, playlists)
     val lyrics = buildList {
         if (track.hasLyrics) {
             add(
@@ -352,6 +310,45 @@ private fun fileRows(details: SongDetails.File, playlists: List<String>, add: (I
         }
     }
     add(R.string.details_lyrics, lyrics.joinToString("; ").ifEmpty { stringResource(R.string.details_none) })
+    track.gainTrackDb?.let { gain ->
+        val value = gainText(gain)
+        add(
+            R.string.details_replaygain,
+            track.gainAlbumDb?.let { stringResource(R.string.details_replaygain_album, value, gainText(it)) } ?: value
+        )
+    }
+    add(
+        R.string.details_channels,
+        when (track.channels) {
+            null -> null
+            1 -> stringResource(R.string.details_mono)
+            2 -> stringResource(R.string.details_stereo)
+            else -> track.channels.toString()
+        }
+    )
+    add(R.string.details_artist, track.artist)
+    add(R.string.details_album, track.album)
+    add(R.string.details_isrc, track.isrcs.ifEmpty { listOfNotNull(track.isrc) }.joinToString(", "))
+    // The rest.
+    add(R.string.details_album_artist, track.albumArtist?.takeIf { it != track.artist })
+    add(
+        R.string.details_number,
+        when {
+            track.number == null -> null
+
+            track.disc != null && track.disc > 1 -> stringResource(
+                R.string.details_disc_track,
+                track.disc,
+                track.number
+            )
+
+            else -> stringResource(R.string.details_track, track.number)
+        }
+    )
+    add(R.string.details_released, track.year?.toString())
+    add(R.string.details_release_type, track.releaseType)
+    add(R.string.details_genre, track.genres.joinToString(", "))
+    add(R.string.details_barcode, track.barcode)
     add(R.string.details_file, track.relativePath)
 }
 

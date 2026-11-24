@@ -102,7 +102,8 @@ Drag the mini player up (or tap it) for the full player, and flick it down (or g
 close it. Swipe the cover to the left for the lyrics, to the right for the song's details
 (tap the cover to see which way is which); swipe back, or tap the small cover, to return. The
 queue's top shows below the controls with the next song; drag it up or tap it to open the queue.
-The output switcher is at the top, beside ⋮. With the lyrics shown, dragging the
+The output switcher is at the top, beside ⋮. Tap the time after the seek bar to switch between
+the time left and the song's length. With the lyrics shown, dragging the
 seek bar ticks at each line. Back gestures move the page the way your finger goes, from
 either edge.
 

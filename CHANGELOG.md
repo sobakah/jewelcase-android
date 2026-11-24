@@ -24,6 +24,8 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
 - Settings → Playlists → *Sort Songs in Playlists*: how playlists you haven't sorted are
   sorted.
 - *Add to Playlist…* shows which playlists have the song already, Spotify's too.
+- Tap the time after the player's seek bar to switch between the time left and the song's
+  length.
 
 ### Changed
 
@@ -33,6 +35,8 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
   drag it up or tap it to open the queue. The output switcher moved to the top, beside ⋮.
 - The back gesture moves the page, Settings and the tab the way your finger goes, also from the
   right edge, and pages slide a little faster.
+- Details list the most useful first: where the song plays from, its length, format, playlists
+  and lyrics.
 - Artists in lists are as tall as albums.
 - A livelier look: tiles give a little when pressed, the cover shrinks while paused and leans
   as it's swiped, artist
@@ -44,6 +48,7 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
 - Sheets (Details, the queue, the playlist sheets) close with a flick down on their content,
   not only by their handle.
 - Tapping the top of *Close Player* sometimes opened the player again instead of closing it.
+- The queue's songs no longer sit on a darker background than the queue.
 
 ## [0.1.0] — 2026-11-23
 
