@@ -17,7 +17,10 @@ data class SongRef(
     val spotifyUri: String? = null,
     val artist: String? = null,
     val spotifyAlbumId: String? = null,
-    val spotifyArtistId: String? = null
+    val spotifyArtistId: String? = null,
+    /** For a Spotify song's Details when the app has nothing kept of it (the player's song). */
+    val album: String? = null,
+    val durationMs: Long? = null
 )
 
 /** The library's part of [SongLinks] ([io.github.sobakah.jewelcase.mobile.library.db.LibraryDao]). */

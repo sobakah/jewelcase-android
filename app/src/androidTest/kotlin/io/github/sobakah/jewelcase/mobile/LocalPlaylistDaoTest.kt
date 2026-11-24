@@ -92,6 +92,12 @@ class LocalPlaylistDaoTest {
         val holding = dao.holding(emptyList(), listOf("spotify:track:a", "spotify:track:c"))
             .associate { it.playlistId to it.songs }
         assertEquals(mapOf(mine to 2, other to 1), holding)
+        // Details: the names of those that have a song, and what is kept of a Spotify song.
+        assertEquals(listOf("Mine", "Other"), dao.namesHolding(emptyList(), listOf("spotify:track:a")))
+        assertEquals(listOf("Mine"), dao.namesHolding(emptyList(), listOf("spotify:track:c")))
+        assertEquals(emptyList<String>(), dao.namesHolding(listOf(999), listOf("spotify:track:none")))
+        assertEquals("Song c", dao.itemWithUri("spotify:track:c")?.title)
+        assertEquals(null, dao.itemWithUri("spotify:track:none"))
 
         // c to the top, b out: renumbered.
         val ids = songs.map { it.id }

@@ -131,7 +131,8 @@ fun PageNav(
     // bounces past the edge (showing a strip of the page below) and couldn't be seeked by
     // the back gesture, so the page didn't follow the finger.
     val slide = tween<IntOffset>(PAGE_MS, easing = EMPHASIZED)
-    val follow = tween<IntOffset>(PAGE_MS, easing = LinearEasing)
+    // After letting go, the rest of the way at this pace (the owner found 400 ms slow).
+    val follow = tween<IntOffset>(FOLLOW_MS, easing = LinearEasing)
     NavDisplay(
         backStack = backStack,
         modifier = modifier,
@@ -184,7 +185,8 @@ private fun Page(content: @Composable () -> Unit) {
     Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxSize()) { content() }
 }
 
-private const val PAGE_MS = 400
+private const val PAGE_MS = 300
+private const val FOLLOW_MS = 250
 
 /** Material 3's emphasized easing (decelerating). */
 private val EMPHASIZED = CubicBezierEasing(0.2f, 0f, 0f, 1f)

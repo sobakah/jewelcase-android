@@ -65,9 +65,11 @@
     <string name="player_lyrics">Lyrics</string>
     <string name="player_output">Output</string>
     <string name="player_show_lyrics">Show Lyrics</string>
-    <string name="player_hide_lyrics">Hide Lyrics</string>
     <string name="player_show_details">Show Details</string>
     <string name="player_open_queue">Open Queue</string>
+    <string name="player_close_queue">Close Queue</string>
+    <string name="player_show_cover">Show Cover</string>
+    <string name="player_show_hints">Show Where to Swipe</string>
     <string name="player_queue_next">Next</string>
 
     <!-- Lyrics (DESIGN.md §8); the source labels are Jewelcase's -->
@@ -315,6 +317,9 @@
     <string name="details_lyrics_txt">Plain, separate file (.txt)</string>
     <string name="details_file">File</string>
     <string name="details_none">None</string>
+    <string name="details_plays_from">Plays From</string>
+    <string name="details_plays_from_spotify">Spotify</string>
+    <string name="details_spotify_uri">Spotify URI</string>
     <string name="artist_albums">Albums</string>
     <string name="artist_collaborations">Collaborations</string>
     <string name="artist_appears_on">Appears On</string>

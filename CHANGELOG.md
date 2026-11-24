@@ -8,9 +8,11 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
 
 ### Added
 
-- **Lyrics and details by a flick of the cover**: to the left for the lyrics, to the right for
-  the song's details; labels on the cover show the way when the player opens. Flick the lyrics
-  to the right, or tap their small cover, to bring the cover back.
+- **Lyrics and details by swiping the cover**: to the left for the lyrics, to the right for the
+  song's details, laid out like the lyrics; a short swipe is enough. Tap the cover to see which
+  way is which.
+- **Details for Spotify songs**: what's known of the song and the playlists that have it. Details
+  also list the phone's playlists.
 - **Spotify's albums and artists in Search**, with its songs (still one request per search).
   Albums and artists you have open your own pages.
 - **Search filters by source**: *Library* or *Spotify* narrows whatever kind is chosen (for
@@ -27,12 +29,13 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
 
 - **The player's controls**: repeat and shuffle fill and turn square while on, so they show in
   any cover's colours; repeat is now on the left, shuffle on the right.
-- The queue is a bar along the bottom of the player, showing the next song (or *Queue*); tap it
-  or flick it up. The output switcher moved to the top, beside ⋮.
+- The queue's top always shows at the bottom of the player, with the next song (or *Queue*);
+  drag it up or tap it to open the queue. The output switcher moved to the top, beside ⋮.
 - The back gesture moves the page, Settings and the tab the way your finger goes, also from the
-  right edge.
+  right edge, and pages slide a little faster.
 - Artists in lists are as tall as albums.
-- A livelier look: tiles give a little when pressed, the cover shrinks while paused, artist
+- A livelier look: tiles give a little when pressed, the cover shrinks while paused and leans
+  as it's swiped, artist
   pictures have a scalloped shape on their page, and empty screens a shaped symbol.
 - Settings is in the Playlists tab's ⋮ menu instead of behind the account symbol.
 

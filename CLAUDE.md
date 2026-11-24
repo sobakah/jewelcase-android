@@ -137,8 +137,9 @@ app/        the Android app (Kotlin, src/main/kotlin/io/github/sobakah/jewelcase
             bar, SheetScroll, PressScale), covers/ (Coil fetcher),
             PageNav (Navigation 3, all tabs), SongActions + SongLinks (every song's ⋮:
             Go to Album / Artist, Details, Copy Title), library/ (home, album, artist), playlists/
-            (tab, playlist page, sheets), search/, player/ (mini, full, lyrics, queue sheet,
-            PlayerLayers: the growing player's two layers),
+            (tab, playlist page, sheets), search/, player/ (mini, full, lyrics, QueueList (in the
+            full player's sheet), PlayerPager (details, cover, lyrics), PlayerLayers: the growing
+            player's two layers),
             settings/),
             library/ (MusicFolder: the SAF walk; Scanner; Library: folder and scans;
             ArtistPictures + Deezer + OwnArtistPictures: artists' pictures; db/: Room),

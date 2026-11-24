@@ -97,6 +97,19 @@ interface LocalPlaylistDao {
 
     data class Holding(val playlistId: Long, val songs: Int)
 
+    /** The phone's playlists that have these songs, by name (Details). */
+    @Query(
+        """
+        SELECT DISTINCT p.name FROM local_playlist_item i JOIN local_playlist p ON p.id = i.playlistId
+        WHERE i.trackId IN (:trackIds) OR i.spotifyUri IN (:uris) ORDER BY p.name COLLATE NOCASE
+        """
+    )
+    suspend fun namesHolding(trackIds: List<Long>, uris: List<String>): List<String>
+
+    /** A Spotify song kept in one of the phone's playlists: what is known of it (Details). */
+    @Query("SELECT * FROM local_playlist_item WHERE spotifyUri = :uri LIMIT 1")
+    suspend fun itemWithUri(uri: String): LocalPlaylistItemEntity?
+
     @Insert
     suspend fun insert(playlist: LocalPlaylistEntity): Long
 

@@ -104,6 +104,15 @@ interface SpotifyDao {
     )
     suspend fun playlistsWith(trackId: Long): List<SpotifyPlaylistEntity>
 
+    /** The playlists that have this Spotify song (Details of a song streamed from Spotify). */
+    @Query(
+        """
+        SELECT DISTINCT p.* FROM playlist_item i JOIN spotify_playlist p ON p.id = i.playlistId
+        WHERE i.uri = :uri ORDER BY p.position
+        """
+    )
+    suspend fun playlistsWithUri(uri: String): List<SpotifyPlaylistEntity>
+
     /**
      * How many of these songs each Spotify playlist has (*Add to Playlist…*, as the desktop's
      * tooltip): a library file where it plays the playlist's song (a sure match or the user's

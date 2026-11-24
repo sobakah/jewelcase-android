@@ -29,8 +29,9 @@ music player, made for Android in Google's Material design. It is not a copy of 
   week when none was found). Tap an artist's picture to choose another: Spotify's, one of
   Deezer's artists of that name, or a photo of your own (kept in the app, not in your music
   folder), or go back to *Automatic*. A song's ⋮
-  menu goes to its album or artist (yours, or Spotify's when you don't have it), shows the
-  file's details and copies its title.
+  menu goes to its album or artist (yours, or Spotify's when you don't have it), shows its
+  details (a file's tags, or what's known of a Spotify song, and the playlists that have it)
+  and copies its title.
 - Shows synced lyrics from your files (`.lrc` files and lyrics in the tags), with the original
   and its romanization on two lines, and lyrics from LRCLIB for Spotify songs (with *Online*
   on in Settings; asked only while the lyrics are on screen). Romanizations come from your
@@ -98,10 +99,10 @@ or ever, as on the desktop (a song counts once half of it, or 30 seconds, has pl
 with the desktop).
 
 Drag the mini player up (or tap it) for the full player, and flick it down (or go back) to
-close it. Flick the cover to the left for the lyrics, to the right for the file's details
-(labels on the cover say so when the player opens); flick the lyrics to the right, or tap their
-small cover, to go back. The bar along the bottom shows the next song; tap it or flick it up for
-the queue. The output switcher is at the top, beside ⋮. With the lyrics shown, dragging the
+close it. Swipe the cover to the left for the lyrics, to the right for the song's details
+(tap the cover to see which way is which); swipe back, or tap the small cover, to return. The
+queue's top shows below the controls with the next song; drag it up or tap it to open the queue.
+The output switcher is at the top, beside ⋮. With the lyrics shown, dragging the
 seek bar ticks at each line. Back gestures move the page the way your finger goes, from
 either edge.
 

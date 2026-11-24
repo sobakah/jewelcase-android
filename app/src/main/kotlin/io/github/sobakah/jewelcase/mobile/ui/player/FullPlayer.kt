@@ -1,42 +1,40 @@
 package io.github.sobakah.jewelcase.mobile.ui.player
 
 import android.media.MediaRouter2
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.Orientation
-import androidx.compose.foundation.gestures.draggable
-import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.pager.PagerState
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.BottomSheetScaffold
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledIconToggleButton
@@ -45,28 +43,35 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PlainTooltip
+import androidx.compose.material3.SheetState
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TooltipAnchorPosition
 import androidx.compose.material3.TooltipBox
 import androidx.compose.material3.TooltipDefaults
+import androidx.compose.material3.rememberBottomSheetScaffoldState
 import androidx.compose.material3.rememberSliderState
+import androidx.compose.material3.rememberStandardBottomSheetState
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -84,7 +89,6 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withLink
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.Player
@@ -94,31 +98,41 @@ import io.github.sobakah.jewelcase.mobile.lyrics.crossesLine
 import io.github.sobakah.jewelcase.mobile.matching.Source
 import io.github.sobakah.jewelcase.mobile.playback.PlayerConnection
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifyUris
+import io.github.sobakah.jewelcase.mobile.ui.DetailRows
 import io.github.sobakah.jewelcase.mobile.ui.LocalSongActions
 import io.github.sobakah.jewelcase.mobile.ui.SongMenu
 import io.github.sobakah.jewelcase.mobile.ui.components.SourceBadge
 import io.github.sobakah.jewelcase.mobile.ui.components.formatDuration
 import io.github.sobakah.jewelcase.mobile.ui.covers.Cover
+import io.github.sobakah.jewelcase.mobile.ui.rememberSongDetails
+import kotlin.math.abs
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 
+/** The player's pages, left to right: the details, the cover, the lyrics. */
+private const val DETAILS = 0
+private const val COVER = 1
+private const val LYRICS = 2
+
 /**
- * The full player (DESIGN.md §7.3): output and ⋮ at the top, the cover, title, seek bar, the
- * controls, and the queue's bar along the bottom. A flick of the cover to the left shows the
- * lyrics in its place (a flick to the right, or a tap on the small cover, brings it back); a
- * flick to the right shows a library song's details (the owner's wishes).
+ * The full player (DESIGN.md §7.3): output and ⋮ at the top; the cover with the title, the
+ * lyrics to its right and the song's details to its left, as pages swiped between; the seek
+ * bar and the controls; and the queue in a sheet whose top always shows along the bottom
+ * (the owner's wishes). `BottomSheetScaffold` is `ExperimentalMaterial3Api` in Material3 1.5.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FullPlayer(
     state: PlayerConnection.State,
     player: PlayerConnection,
     onClose: () -> Unit,
-    /** Kept by the caller, so the player opens again as it was left. */
+    /** The setting: the player opens on the lyrics when they were shown last. */
     lyricsOpen: Boolean,
     onLyricsOpen: (Boolean) -> Unit
 ) {
     val song = state.current ?: return
-    var queueOpen by rememberSaveable { mutableStateOf(false) }
     val settings = (LocalContext.current.applicationContext as JewelcaseApplication).container.settings
     val shuffleAlbums by settings.shuffleAlbums.collectAsStateWithLifecycle(false)
     // While the thumb is dragged, the bar shows where it is, not where the song is.
@@ -126,125 +140,177 @@ fun FullPlayer(
     // The shown lyrics' line starts: dragging the seek bar past one ticks (DESIGN.md §7.1).
     var lineTimes by remember(song.mediaId) { mutableStateOf(emptyList<Long>()) }
     val haptics = LocalHapticFeedback.current
-    val actions = LocalSongActions.current
-    val ref = song.ref()
-    // Details are a library file's (Jewelcase's track details): a song streamed from Spotify has none.
-    val showDetails = ref.trackId?.let { id -> actions?.let { { it.showDetails(id) } } }
+    val scope = rememberCoroutineScope()
+    val pager = rememberPagerState(initialPage = if (lyricsOpen) LYRICS else COVER) { 3 }
+    // The page shown is the player's own state, kept in the setting after it settles: waiting
+    // for the setting to come back made the lyrics stop short before they slid in.
+    var swiped by remember { mutableStateOf(false) }
+    LaunchedEffect(pager) {
+        snapshotFlow { pager.settledPage }.distinctUntilChanged().drop(1).collect { page ->
+            swiped = true
+            if (page != DETAILS) onLyricsOpen(page == LYRICS)
+        }
+    }
+    // The setting read late (just after the app started): follows it until the user swipes.
+    LaunchedEffect(lyricsOpen) {
+        if (!swiped && lyricsOpen && pager.settledPage == COVER) pager.scrollToPage(LYRICS)
+    }
+    val goTo: (Int) -> Unit = { page -> scope.launch { pager.animateScrollToPage(page) } }
+    // Back from the details goes to the cover (the details are a look aside).
+    BackHandler(enabled = pager.settledPage == DETAILS) { goTo(COVER) }
+
+    val queue = rememberStandardBottomSheetState(skipHiddenState = true)
+    val scaffold = rememberBottomSheetScaffoldState(bottomSheetState = queue)
+    BackHandler(enabled = queue.targetValue == SheetValue.Expanded) { scope.launch { queue.partialExpand() } }
+    val navigationBar = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    var height by remember { mutableIntStateOf(0) }
+    val peek = with(LocalDensity.current) { QUEUE_PEEK.toPx() + navigationBar.toPx() }
+    // How far the queue is pulled up: 0 at its top showing, 1 open.
+    val opened = {
+        val travel = height - peek
+        if (travel <= 0f) 0f else (1f - queue.requireOffsetOrNull() / travel).coerceIn(0f, 1f)
+    }
 
     CoverTheme(song.coverKey, song.imageUrl) {
         Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxSize().testTag("full_player")) {
-            Column(Modifier.fillMaxSize()) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth()
-                        .windowInsetsPadding(
-                            WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
-                        )
-                        .padding(horizontal = 24.dp)
-                ) {
-                    TopRow(song, onClose)
-                    // The cover and the lyrics take turns, sliding the way the flick went.
-                    AnimatedContent(
-                        targetState = lyricsOpen,
-                        transitionSpec = {
-                            val spec = spring<IntOffset>(dampingRatio = SLIDE_DAMPING, stiffness = SLIDE_STIFFNESS)
-                            if (targetState) {
-                                (slideInHorizontally(spec) { it } + fadeIn()) togetherWith
-                                    (slideOutHorizontally(spec) { -it } + fadeOut())
-                            } else {
-                                (slideInHorizontally(spec) { -it } + fadeIn()) togetherWith
-                                    (slideOutHorizontally(spec) { it } + fadeOut())
+            BottomSheetScaffold(
+                scaffoldState = scaffold,
+                sheetPeekHeight = QUEUE_PEEK + navigationBar,
+                sheetContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                sheetDragHandle = { QueueHandle() },
+                sheetSwipeEnabled = true,
+                containerColor = Color.Transparent,
+                sheetContent = {
+                    QueueTop(
+                        next = state.upNext.firstOrNull(),
+                        open = queue.targetValue == SheetValue.Expanded,
+                        onClick = {
+                            scope.launch {
+                                if (queue.targetValue == SheetValue.Expanded) queue.partialExpand() else queue.expand()
                             }
-                        },
-                        label = "cover or lyrics",
+                        }
+                    )
+                    // Open, the sheet takes the whole height (a short queue too); the list fades
+                    // in as it comes up, so its top alone shows below the controls.
+                    QueueList(
+                        state,
+                        player,
+                        Modifier.weight(1f).graphicsLayer { alpha = opened() }
+                    )
+                },
+                modifier = Modifier.statusBarsPadding().onSizeChanged { height = it.height }
+            ) {
+                Column(Modifier.fillMaxSize().padding(bottom = QUEUE_PEEK + navigationBar)) {
+                    TopRow(song, onClose, onDetails = { goTo(DETAILS) }, Modifier.padding(horizontal = 24.dp))
+                    PlayerPages(
+                        pager,
+                        song,
+                        state,
+                        player,
+                        onLineTimes = { lineTimes = it },
+                        goTo = goTo,
                         modifier = Modifier.weight(1f).fillMaxWidth()
-                    ) { lyrics ->
-                        if (lyrics) {
-                            Column(Modifier.fillMaxSize()) {
-                                LyricsHeader(song, onClose = { onLyricsOpen(false) })
-                                FlickBack(onBack = { onLyricsOpen(false) }, modifier = Modifier.weight(1f)) {
-                                    LyricsView(
-                                        song,
-                                        state.positionMs,
-                                        onSeek = player::seekTo,
-                                        modifier = Modifier.fillMaxSize(),
-                                        onLineTimes = { lineTimes = it }
-                                    )
-                                }
-                            }
-                        } else {
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                modifier = Modifier.fillMaxSize()
-                            ) {
-                                Spacer(Modifier.weight(1f))
-                                SwipeCover(
-                                    song,
-                                    playing = state.showsPause,
-                                    onLyrics = { onLyricsOpen(true) },
-                                    onDetails = showDetails
-                                )
-                                Spacer(Modifier.weight(1f))
-                                TitleAndArtist(song)
-                            }
-                        }
-                    }
-                    PlayerNotes(state, song, onPlayOnThisPhone = player::playOnThisPhone)
-                    val duration = state.durationMs.coerceAtLeast(1)
-                    val fraction = dragging ?: (state.positionMs.toFloat() / duration).coerceIn(0f, 1f)
-                    val slider = rememberSliderState()
-                    val position = stringResource(
-                        R.string.player_position,
-                        formatDuration((fraction * duration).toLong()),
-                        formatDuration(state.durationMs)
                     )
-                    if (dragging == null) slider.value = fraction
-                    WavySeekBar(
-                        state = slider,
-                        playing = state.isPlaying,
-                        onValueChange = {
-                            val from = ((dragging ?: fraction) * duration).toLong()
-                            if (lyricsOpen && crossesLine(lineTimes, from, (it * duration).toLong())) {
-                                haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                            }
-                            dragging = it
-                            slider.value = it
-                        },
-                        onValueChangeFinished = {
-                            dragging?.let { player.seekTo((it * duration).toLong()) }
-                            dragging = null
-                        },
-                        // TalkBack says where the song is ("0:23 of 3:41"), not a percentage.
-                        modifier = Modifier.fillMaxWidth().padding(top = 16.dp).semantics {
-                            stateDescription = position
-                        }
-                    )
-                    Row(Modifier.fillMaxWidth()) {
-                        val shownMs = (fraction * duration).toLong()
-                        Text(formatDuration(shownMs), style = MaterialTheme.typography.labelMedium)
-                        Spacer(Modifier.weight(1f))
-                        Text(
-                            "−" + formatDuration(state.durationMs - shownMs),
-                            style = MaterialTheme.typography.labelMedium
+                    Column(Modifier.padding(horizontal = 24.dp)) {
+                        PlayerNotes(state, song, onPlayOnThisPhone = player::playOnThisPhone)
+                        val duration = state.durationMs.coerceAtLeast(1)
+                        val fraction = dragging ?: (state.positionMs.toFloat() / duration).coerceIn(0f, 1f)
+                        val slider = rememberSliderState()
+                        val position = stringResource(
+                            R.string.player_position,
+                            formatDuration((fraction * duration).toLong()),
+                            formatDuration(state.durationMs)
                         )
+                        if (dragging == null) slider.value = fraction
+                        WavySeekBar(
+                            state = slider,
+                            playing = state.isPlaying,
+                            onValueChange = {
+                                val from = ((dragging ?: fraction) * duration).toLong()
+                                if (pager.currentPage == LYRICS &&
+                                    crossesLine(lineTimes, from, (it * duration).toLong())
+                                ) {
+                                    haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                                }
+                                dragging = it
+                                slider.value = it
+                            },
+                            onValueChangeFinished = {
+                                dragging?.let { player.seekTo((it * duration).toLong()) }
+                                dragging = null
+                            },
+                            // TalkBack says where the song is ("0:23 of 3:41"), not a percentage.
+                            modifier = Modifier.fillMaxWidth().padding(top = 16.dp).semantics {
+                                stateDescription = position
+                            }
+                        )
+                        Row(Modifier.fillMaxWidth()) {
+                            val shownMs = (fraction * duration).toLong()
+                            Text(formatDuration(shownMs), style = MaterialTheme.typography.labelMedium)
+                            Spacer(Modifier.weight(1f))
+                            Text(
+                                "−" + formatDuration(state.durationMs - shownMs),
+                                style = MaterialTheme.typography.labelMedium
+                            )
+                        }
+                        Controls(state, player, shuffleAlbums)
                     }
-                    Controls(state, player, shuffleAlbums)
                 }
-                QueueBar(state.upNext.firstOrNull(), onOpen = { queueOpen = true })
             }
         }
-        if (queueOpen) QueueSheet(state, player, onDismiss = { queueOpen = false })
+    }
+}
+
+/** The sheet's offset from the top, or the bottom (closed) before it is laid out. */
+@OptIn(ExperimentalMaterial3Api::class)
+private fun SheetState.requireOffsetOrNull(): Float = try {
+    requireOffset()
+} catch (_: IllegalStateException) {
+    Float.MAX_VALUE
+}
+
+/** The details, the cover and the lyrics as pages ([PlayerPager]). */
+@Composable
+private fun PlayerPages(
+    pager: PagerState,
+    song: PlayerConnection.Song,
+    state: PlayerConnection.State,
+    player: PlayerConnection,
+    onLineTimes: (List<Long>) -> Unit,
+    goTo: (Int) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    PlayerPager(pager, modifier) { page ->
+        Box(Modifier.fillMaxSize().padding(horizontal = 24.dp)) {
+            when (page) {
+                DETAILS -> Column(Modifier.fillMaxSize()) {
+                    PageHeader(song, onBack = { goTo(COVER) })
+                    SongDetailsPage(song, Modifier.weight(1f))
+                }
+
+                COVER -> CoverPage(pager, song, playing = state.showsPause, goTo = goTo)
+
+                else -> Column(Modifier.fillMaxSize()) {
+                    PageHeader(song, onBack = { goTo(COVER) })
+                    LyricsView(
+                        song,
+                        state.positionMs,
+                        onSeek = player::seekTo,
+                        modifier = Modifier.weight(1f),
+                        onLineTimes = onLineTimes
+                    )
+                }
+            }
+        }
     }
 }
 
 /** Close, "Now Playing", the system's output switcher (`MediaRouter2`, API 34) and the song's ⋮. */
 @Composable
-private fun TopRow(song: PlayerConnection.Song, onClose: () -> Unit) {
+private fun TopRow(song: PlayerConnection.Song, onClose: () -> Unit, onDetails: () -> Unit, modifier: Modifier) {
     val context = LocalContext.current
     val ref = song.ref()
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = onClose) {
             Icon(painterResource(R.drawable.ic_keyboard_arrow_down), stringResource(R.string.player_close))
         }
@@ -264,14 +330,16 @@ private fun TopRow(song: PlayerConnection.Song, onClose: () -> Unit) {
             onPlayNext = null,
             onAddToQueue = null,
             onOpenInSpotify = ref.spotifyUri?.let { uri -> { SpotifyUris.open(context, uri) } },
-            addSongs = song.queueSong()?.let(::listOf)
+            addSongs = song.queueSong()?.let(::listOf),
+            // The player's details are its page to the left, not the sheet.
+            onDetails = onDetails
         )
     }
 }
 
-/** Above the lyrics: the small cover (a tap brings the large one back), title and artist. */
+/** Above the lyrics and the details: the small cover (a tap brings the large one back), title and artist. */
 @Composable
-private fun LyricsHeader(song: PlayerConnection.Song, onClose: () -> Unit) {
+private fun PageHeader(song: PlayerConnection.Song, onBack: () -> Unit) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -280,167 +348,131 @@ private fun LyricsHeader(song: PlayerConnection.Song, onClose: () -> Unit) {
         Cover(
             song.coverKey,
             RoundedCornerShape(12.dp),
-            Modifier.size(64.dp).clickable(
-                onClickLabel = stringResource(R.string.player_hide_lyrics),
-                onClick = onClose
-            ),
+            Modifier.size(64.dp).clickable(onClickLabel = stringResource(R.string.player_show_cover), onClick = onBack),
             imageUrl = song.imageUrl
         )
         Column(Modifier.weight(1f)) { TitleAndArtist(song) }
     }
 }
 
-/** A flick to the right (from the lyrics back to the cover): the content follows the finger a little. */
+/** The song's details as the lyrics show: a column of labels and values (the file's, or Spotify's). */
 @Composable
-private fun FlickBack(onBack: () -> Unit, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    val scope = rememberCoroutineScope()
-    val offset = remember { Animatable(0f) }
-    val far = with(LocalDensity.current) { FLICK_DISTANCE.toPx() }
-    val fast = with(LocalDensity.current) { FLICK_VELOCITY.toPx() }
-    val spring = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
-    Box(
-        modifier
-            .graphicsLayer { translationX = offset.value }
-            .draggable(
-                rememberDraggableState { dx ->
-                    scope.launch { offset.snapTo((offset.value + dx * FOLLOW).coerceAtLeast(0f)) }
-                },
-                Orientation.Horizontal,
-                onDragStopped = { velocity ->
-                    if (offset.value > far * FOLLOW || velocity > fast) onBack()
-                    offset.animateTo(0f, spring)
-                }
-            )
-    ) { content() }
+private fun SongDetailsPage(song: PlayerConnection.Song, modifier: Modifier = Modifier) {
+    val details = rememberSongDetails(song.ref()) ?: return
+    DetailRows(details, modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 16.dp))
 }
 
 /**
- * The cover, which follows a sideways drag and springs back: far or fast enough to the left
- * shows the lyrics, to the right the details. Labels on its sides say so when the player
- * opens (and when it comes back from the lyrics) and while it is dragged; the first time in a
- * run of the app it nudges to the left. It
- * shrinks a little while paused, as Google's players do. TalkBack has both as actions.
+ * The cover page: the cover, which leans a little as it is swiped away and shrinks a little
+ * while paused (as Google's players do), and the title. Labels at the cover's bottom corners
+ * say which way leads where: after a tap on the cover, and while it is swiped; past the line
+ * a tick, and the label grows (letting go turns the page). TalkBack has both as actions.
  */
 @Composable
-private fun SwipeCover(song: PlayerConnection.Song, playing: Boolean, onLyrics: () -> Unit, onDetails: (() -> Unit)?) {
-    val scope = rememberCoroutineScope()
-    val offset = remember { Animatable(0f) }
-    val density = LocalDensity.current
-    val far = with(density) { FLICK_DISTANCE.toPx() }
-    val fast = with(density) { FLICK_VELOCITY.toPx() }
-    val nudge = with(density) { NUDGE.toPx() }
+private fun CoverPage(pager: PagerState, song: PlayerConnection.Song, playing: Boolean, goTo: (Int) -> Unit) {
     val motion = MaterialTheme.motionScheme
     val haptics = LocalHapticFeedback.current
-    var hinting by remember { mutableStateOf(true) }
-    LaunchedEffect(Unit) {
-        if (!nudged) {
-            nudged = true
-            delay(NUDGE_DELAY_MS)
-            offset.animateTo(-nudge, motion.fastSpatialSpec())
-            offset.animateTo(0f, motion.defaultSpatialSpec())
-        }
+    // Where the cover is: 0 in place, towards 1 swiped to the lyrics, towards -1 to the details.
+    val position = { pager.currentPage - COVER + pager.currentPageOffsetFraction }
+    var tapped by remember { mutableIntStateOf(0) }
+    var hinting by remember { mutableStateOf(false) }
+    LaunchedEffect(tapped) {
+        if (tapped == 0) return@LaunchedEffect
+        hinting = true
         delay(HINT_MS)
         hinting = false
     }
-    val hint by animateFloatAsState(if (hinting) 1f else 0f, motion.slowEffectsSpec(), label = "hint")
+    val swiping = pager.isScrollInProgress && pager.settledPage == COVER
+    val hint by animateFloatAsState(if (hinting || swiping) 1f else 0f, motion.fastEffectsSpec(), label = "hint")
+    // Past the line one way or the other: a tick when it is crossed.
+    var armed by remember { mutableIntStateOf(0) }
+    LaunchedEffect(pager) {
+        snapshotFlow {
+            val at = position()
+            when {
+                pager.settledPage != COVER || !pager.isScrollInProgress -> 0
+                at >= SNAP_THRESHOLD -> 1
+                at <= -SNAP_THRESHOLD -> -1
+                else -> 0
+            }
+        }.distinctUntilChanged().collect { side ->
+            if (side != 0) haptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
+            armed = side
+        }
+    }
     val size by animateFloatAsState(if (playing) 1f else PAUSED_SCALE, motion.slowSpatialSpec(), label = "cover size")
-    // Past the line, a tick: letting go now opens it.
-    var armed by remember { mutableFloatStateOf(0f) }
     val lyricsLabel = stringResource(R.string.player_show_lyrics)
     val detailsLabel = stringResource(R.string.player_show_details)
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = Modifier
-            .widthIn(max = 400.dp)
-            .fillMaxWidth()
-            .aspectRatio(1f)
-            .semantics {
-                customActions = listOfNotNull(
-                    CustomAccessibilityAction(lyricsLabel) {
-                        onLyrics()
-                        true
-                    },
-                    onDetails?.let {
+    val hintLabel = stringResource(R.string.player_show_hints)
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxSize()) {
+        Spacer(Modifier.weight(1f))
+        Box(
+            Modifier
+                .widthIn(max = 400.dp)
+                .fillMaxWidth()
+                .aspectRatio(1f)
+                .graphicsLayer {
+                    val at = position()
+                    rotationZ = -at * TILT
+                    val scale = size * (1f - abs(at) * SWIPE_SHRINK)
+                    scaleX = scale
+                    scaleY = scale
+                }
+                .clickable(interactionSource = null, indication = null, onClickLabel = hintLabel) { tapped++ }
+                .semantics {
+                    customActions = listOf(
+                        CustomAccessibilityAction(lyricsLabel) {
+                            goTo(LYRICS)
+                            true
+                        },
                         CustomAccessibilityAction(detailsLabel) {
-                            it()
+                            goTo(DETAILS)
                             true
                         }
-                    }
-                )
-            }
-            .draggable(
-                rememberDraggableState { dx ->
-                    // Towards the details only when there are some; the cover lags the finger.
-                    val step = if (onDetails == null && offset.value + dx > 0f) dx * RESIST else dx * FOLLOW
-                    val next = offset.value + step
-                    val side = when {
-                        next <= -far * FOLLOW -> -1f
-                        next >= far * FOLLOW && onDetails != null -> 1f
-                        else -> 0f
-                    }
-                    if (side != armed) {
-                        if (side != 0f) haptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
-                        armed = side
-                    }
-                    scope.launch { offset.snapTo(next) }
-                },
-                Orientation.Horizontal,
-                onDragStopped = { velocity ->
-                    when {
-                        offset.value <= -far * FOLLOW || velocity < -fast -> onLyrics()
-                        onDetails != null && (offset.value >= far * FOLLOW || velocity > fast) -> onDetails()
-                    }
-                    armed = 0f
-                    offset.animateTo(0f, motion.defaultSpatialSpec(), initialVelocity = velocity * FOLLOW)
+                    )
                 }
+        ) {
+            Cover(
+                song.coverKey,
+                RoundedCornerShape(28.dp),
+                Modifier.fillMaxSize(),
+                imageUrl = song.imageUrl,
+                large = true
             )
-    ) {
-        Cover(
-            song.coverKey,
-            RoundedCornerShape(28.dp),
-            Modifier.fillMaxSize().graphicsLayer {
-                translationX = offset.value
-                rotationZ = offset.value / this.size.width * TILT
-                scaleX = size
-                scaleY = size
-            },
-            imageUrl = song.imageUrl,
-            large = true
-        )
-        val pull = { sign: Float -> (offset.value * sign / (far * FOLLOW)).coerceIn(0f, 1f) }
-        CoverHint(
-            R.string.player_lyrics,
-            R.drawable.ic_keyboard_arrow_left,
-            iconFirst = true,
-            shown = { maxOf(hint, pull(-1f)) },
-            armed = { armed < 0f },
-            modifier = Modifier.align(Alignment.CenterEnd).padding(end = 12.dp)
-        )
-        if (onDetails != null) {
             CoverHint(
                 R.string.menu_details,
                 R.drawable.ic_keyboard_arrow_right,
                 iconFirst = false,
-                shown = { maxOf(hint, pull(1f)) },
-                armed = { armed > 0f },
-                modifier = Modifier.align(Alignment.CenterStart).padding(start = 12.dp)
+                shown = { hint },
+                armed = armed < 0,
+                modifier = Modifier.align(Alignment.BottomStart).padding(12.dp)
+            )
+            CoverHint(
+                R.string.player_lyrics,
+                R.drawable.ic_keyboard_arrow_left,
+                iconFirst = true,
+                shown = { hint },
+                armed = armed > 0,
+                modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp)
             )
         }
+        Spacer(Modifier.weight(1f))
+        TitleAndArtist(song)
     }
 }
 
-/** A label on the cover's side: which way to flick, and what comes. Grows a little once armed. */
+/** A label on the cover: which way to swipe, and what comes. Grows a little once armed. */
 @Composable
 private fun CoverHint(
     label: Int,
     arrow: Int,
     iconFirst: Boolean,
     shown: () -> Float,
-    armed: () -> Boolean,
+    armed: Boolean,
     modifier: Modifier = Modifier
 ) {
     val grow by animateFloatAsState(
-        if (armed()) ARMED_SCALE else 1f,
+        if (armed) ARMED_SCALE else 1f,
         MaterialTheme.motionScheme.fastSpatialSpec(),
         label = "hint armed"
     )
@@ -470,58 +502,57 @@ private fun CoverHint(
     }
 }
 
+/** The queue sheet's handle. */
+@Composable
+private fun QueueHandle() {
+    Box(
+        Modifier
+            .padding(top = 8.dp, bottom = 4.dp)
+            .size(width = 32.dp, height = 4.dp)
+            .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = HANDLE_ALPHA), CircleShape)
+    )
+}
+
 /**
- * Along the bottom of the player, edge to edge: the queue, saying which song comes next (or
- * just *Queue* when none does). A tap or a flick up opens it.
+ * The queue sheet's top, which always shows along the bottom of the player: the next song
+ * with its cover (or just *Queue* when none follows); *Queue* once the sheet is open. A tap
+ * opens or closes the sheet; so does dragging it.
  */
 @Composable
-private fun QueueBar(next: PlayerConnection.Song?, onOpen: () -> Unit) {
-    val scope = rememberCoroutineScope()
-    val pull = remember { Animatable(0f) }
-    val fast = with(LocalDensity.current) { FLICK_VELOCITY.toPx() }
-    val far = with(LocalDensity.current) { QUEUE_PULL.toPx() }
-    val spring = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
-    Surface(
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+private fun QueueTop(next: PlayerConnection.Song?, open: Boolean, onClick: () -> Unit) {
+    val turn by animateFloatAsState(
+        if (open) 180f else 0f,
+        MaterialTheme.motionScheme.defaultSpatialSpec(),
+        label = "chevron"
+    )
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
         modifier = Modifier
             .fillMaxWidth()
-            .graphicsLayer { translationY = pull.value }
-            .clickable(onClickLabel = stringResource(R.string.player_open_queue), onClick = onOpen)
-            .draggable(
-                rememberDraggableState { dy ->
-                    scope.launch { pull.snapTo((pull.value + dy * FOLLOW).coerceAtMost(0f)) }
-                },
-                Orientation.Vertical,
-                onDragStopped = { velocity ->
-                    if (pull.value < -far * FOLLOW || velocity < -fast) onOpen()
-                    pull.animateTo(0f, spring)
-                }
+            .height(QUEUE_TOP)
+            .clickable(
+                onClickLabel = stringResource(if (open) R.string.player_close_queue else R.string.player_open_queue),
+                onClick = onClick
             )
-            .testTag("queue_bar")
+            .padding(start = 24.dp, end = 16.dp)
+            .testTag("queue_top")
     ) {
-        Column(Modifier.navigationBarsPadding()) {
-            // A sheet's handle: the queue comes up from here.
-            Box(
-                Modifier
-                    .align(Alignment.CenterHorizontally)
-                    .padding(top = 8.dp)
-                    .size(width = 32.dp, height = 4.dp)
-                    .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = HANDLE_ALPHA), CircleShape)
-            )
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                modifier = Modifier.fillMaxWidth().padding(start = 24.dp, end = 16.dp, top = 8.dp, bottom = 12.dp)
-            ) {
-                Icon(painterResource(R.drawable.ic_queue_music), contentDescription = null)
-                if (next == null) {
-                    Text(
-                        stringResource(R.string.player_queue),
-                        style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.weight(1f)
-                    )
-                } else {
+        Icon(painterResource(R.drawable.ic_queue_music), contentDescription = null)
+        AnimatedContent(
+            targetState = if (open) null else next,
+            transitionSpec = { fadeIn() togetherWith fadeOut() },
+            contentKey = { it?.uid },
+            label = "queue top",
+            modifier = Modifier.weight(1f)
+        ) { shown ->
+            if (shown == null) {
+                Text(stringResource(R.string.player_queue), style = MaterialTheme.typography.titleMedium)
+            } else {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
                     Column(Modifier.weight(1f)) {
                         Text(
                             stringResource(R.string.player_queue_next),
@@ -529,17 +560,21 @@ private fun QueueBar(next: PlayerConnection.Song?, onOpen: () -> Unit) {
                             color = MaterialTheme.colorScheme.primary
                         )
                         Text(
-                            listOfNotNull(next.title, next.artist).joinToString(" · "),
+                            listOfNotNull(shown.title, shown.artist).joinToString(" · "),
                             style = MaterialTheme.typography.bodyLarge,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
-                    Cover(next.coverKey, RoundedCornerShape(8.dp), Modifier.size(40.dp), imageUrl = next.imageUrl)
+                    Cover(shown.coverKey, RoundedCornerShape(8.dp), Modifier.size(40.dp), imageUrl = shown.imageUrl)
                 }
-                Icon(painterResource(R.drawable.ic_keyboard_arrow_up), contentDescription = null)
             }
         }
+        Icon(
+            painterResource(R.drawable.ic_keyboard_arrow_up),
+            contentDescription = null,
+            modifier = Modifier.rotate(turn)
+        )
     }
 }
 
@@ -727,30 +762,15 @@ private fun ModeToggle(checked: Boolean, onToggle: () -> Unit, icon: Int, descri
     }
 }
 
-/** The first player opened in a run of the app nudges its cover (the hint to flick it). */
-private var nudged = false
+/** The queue sheet's top: its handle (16 dp) and the row below it. */
+private val QUEUE_TOP = 64.dp
+private val QUEUE_PEEK = 16.dp + QUEUE_TOP
 
-/** How far, or how fast (per second), a flick has to go. */
-private val FLICK_DISTANCE = 96.dp
-private val FLICK_VELOCITY = 600.dp
-
-/** How far up the queue's bar has to be pulled. */
-private val QUEUE_PULL = 48.dp
-private val NUDGE = 28.dp
-
-/** How much of the finger's way the cover follows (and towards no details). */
-private const val FOLLOW = 0.6f
-private const val RESIST = 0.15f
-
-/** Degrees the cover leans at a whole width's drag. */
-private const val TILT = 10f
+/** Degrees the cover leans, and how much it shrinks, swiped a whole page away. */
+private const val TILT = 8f
+private const val SWIPE_SHRINK = 0.12f
 private const val PAUSED_SCALE = 0.9f
 private const val ARMED_SCALE = 1.12f
 private const val HINT_ALPHA = 0.9f
 private const val HANDLE_ALPHA = 0.4f
-private const val NUDGE_DELAY_MS = 700L
-private const val HINT_MS = 3500L
-
-/** The cover and the lyrics swap with a spring that settles without bouncing far. */
-private const val SLIDE_DAMPING = 0.8f
-private const val SLIDE_STIFFNESS = 380f
+private const val HINT_MS = 2500L

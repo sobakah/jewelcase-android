@@ -146,7 +146,7 @@ fun JewelcaseApp() {
     var settingsOpen by rememberSaveable { mutableStateOf(false) }
     // A page asked for from outside the tab (the player's menu): the tab's PageNav opens it.
     var pageAsked by remember { mutableStateOf<PageKey?>(null) }
-    var detailsOf by rememberSaveable { mutableStateOf<Long?>(null) }
+    var detailsOf by remember { mutableStateOf<SongRef?>(null) }
     var adding by remember { mutableStateOf<List<QueueSong>?>(null) }
     val scope = rememberCoroutineScope()
     // How far the player is open: 0 the mini player, 1 the full player (DESIGN.md §7.1). Drags,
@@ -305,7 +305,7 @@ fun JewelcaseApp() {
             AnimatedVisibility(
                 visible = settingsOpen,
                 enter = slideInHorizontally(MaterialTheme.motionScheme.defaultSpatialSpec()) { it },
-                exit = slideOutHorizontally(MaterialTheme.motionScheme.defaultSpatialSpec()) {
+                exit = slideOutHorizontally(MaterialTheme.motionScheme.fastSpatialSpec()) {
                     if (settingsEdge == BackEventCompat.EDGE_RIGHT) -it else it
                 }
             ) {

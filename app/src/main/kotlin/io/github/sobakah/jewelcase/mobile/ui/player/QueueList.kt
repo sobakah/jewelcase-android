@@ -5,20 +5,21 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -60,17 +61,16 @@ import io.github.sobakah.jewelcase.mobile.ui.components.sheetScroll
 import io.github.sobakah.jewelcase.mobile.ui.covers.Cover
 
 /**
- * The queue over the player (DESIGN.md §7.3): the current song, then *Next Up* (songs added
- * with Play Next or Add to Queue) and *Next From: <album>* (the rest), as on the desktop; drag
- * handles move a song within its part (the list scrolls at its edges), a swipe removes it,
- * Clear empties both. Rows are keyed by the queue entry, so a removed or moved row's state
- * never passes to another. `ModalBottomSheet` is still experimental in Material3 1.5.
+ * The queue (DESIGN.md §7.3), in the player's sheet below its top: the current song, then
+ * *Next Up* (songs added with Play Next or Add to Queue) and *Next From: <album>* (the rest), as
+ * on the desktop; drag handles move a song within its part (the list scrolls at its edges), a
+ * swipe removes it, Clear empties both. Rows are keyed by the queue entry, so a removed or
+ * moved row's state never passes to another.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun QueueSheet(state: PlayerConnection.State, player: PlayerConnection, onDismiss: () -> Unit) {
-    ModalBottomSheet(onDismissRequest = onDismiss) {
-        val current = state.current ?: return@ModalBottomSheet
+fun QueueList(state: PlayerConnection.State, player: PlayerConnection, modifier: Modifier = Modifier) {
+    val current = state.current ?: return
+    Column(modifier) {
         Text(
             stringResource(R.string.player_now_playing),
             style = MaterialTheme.typography.titleSmall,
@@ -183,6 +183,8 @@ fun QueueSheet(state: PlayerConnection.State, player: PlayerConnection, onDismis
             }
             section("next-up", nextUpTitle, nextUp, clear = true)
             section("later", laterTitle, later, clear = nextUp.isEmpty())
+            // Clear of the gesture bar at the end.
+            item(key = "end") { Spacer(Modifier.navigationBarsPadding()) }
         }
     }
 }
@@ -221,5 +223,7 @@ fun PlayerConnection.Song.ref() = SongRef(
     title,
     trackId = MediaIds.parse(mediaId)?.trackId,
     spotifyUri = MediaIds.streamUri(mediaId),
-    artist = if (isStream) artist?.substringBefore(", ") else artist
+    artist = if (isStream) artist?.substringBefore(", ") else artist,
+    album = album,
+    durationMs = durationMs
 )

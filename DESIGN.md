@@ -971,6 +971,28 @@ once the full player shows; `PlayerLayersTest`).
 and spring back (`PressScale`); the artist page's picture is Material's twelve-sided cookie,
 180 dp; empty states put their symbol on Material's "sunny" shape in the primary container.
 
+*As built (later on 2026-11-24, the owner's notes from the phone):* the hand-made cover flick
+is replaced by a **pager** (`PlayerPager`): the details, the cover and the lyrics are pages,
+swiped with the pager's own physics; a slow swipe turns the page once it has gone a fifth of
+the width (`snapPositionalThreshold` 0.2; at half the owner's short swipes didn't count, and the
+hand-made one could stop halfway). The short stop before the lyrics came from waiting for the
+*lyrics open* setting to be written and read back; the page is now the player's own state,
+written to the setting once it settles (the details page isn't kept). The cover leans and
+shrinks a little as it is swiped away. The labels sit at the cover's bottom corners and show
+only after a tap on the cover or while it is swiped (no nudge, nothing at opening); the tick
+and the growing label at the line stay. **Details are the page to the left**, laid out as the
+lyrics (the small cover and title above, labels and values below), also from the player's ⋮;
+Back from it goes to the cover. **Details for Spotify songs** too, everywhere (as the desktop):
+what a playlist (Spotify's or the phone's) or the player knows of it (artists, album, length,
+ISRC), *Plays From: Spotify*, the playlists that have it (`SpotifyDao.playlistsWithUri`;
+the phone's by name for every song now, `LocalPlaylistDao.namesHolding`) and its Spotify URI;
+the sheet stays for the menus outside the player. **The queue is a standard bottom sheet**
+(`BottomSheetScaffold`, `@OptIn` experimental) whose top always shows below the controls: the
+handle and the next song (or *Queue*), turning to *Queue* when open; it opens to the whole
+height below the status bar, the list fading in as it comes up, so there is no separate bar
+to hand over from (closing by the handle left that bar half-open). Back closes it first. Page
+slides are 300 ms, and a back gesture let go finishes in at most 250 ms (the owner: too slow).
+
 **Settings** (Material settings list, grouped):
 - *Library*: the music folder (change, rescan), the number of songs, the last scan.
 - *Spotify*: client ID with step-by-step setup instructions, Connect/Disconnect, the account
