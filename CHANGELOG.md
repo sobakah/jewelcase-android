@@ -6,6 +6,11 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.3.0] — 2026-11-25
+
+Pages in their covers' colours, a song menu that's quicker to use, and more from the desktop:
+an artist's text and links, sorting your own playlists, romanized Japanese and Chinese lyrics.
+
 ### Added
 
 - **Album, artist and playlist pages in their cover's colours**, with a nod to the disc: fine
