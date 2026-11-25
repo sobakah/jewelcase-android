@@ -69,10 +69,13 @@ import io.github.sobakah.jewelcase.mobile.playback.QueueSong
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifyAlbumSong
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifyException
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifyUris
+import io.github.sobakah.jewelcase.mobile.ui.ChosenMark
 import io.github.sobakah.jewelcase.mobile.ui.LocalSongActions
 import io.github.sobakah.jewelcase.mobile.ui.PageKey
+import io.github.sobakah.jewelcase.mobile.ui.SelectionBar
 import io.github.sobakah.jewelcase.mobile.ui.SongMenu
 import io.github.sobakah.jewelcase.mobile.ui.SongRef
+import io.github.sobakah.jewelcase.mobile.ui.SwipeToQueue
 import io.github.sobakah.jewelcase.mobile.ui.components.CoverPage
 import io.github.sobakah.jewelcase.mobile.ui.components.DelayedLoadingIndicator
 import io.github.sobakah.jewelcase.mobile.ui.components.ItemMenu
@@ -88,6 +91,9 @@ import io.github.sobakah.jewelcase.mobile.ui.library.ArtistAboutState
 import io.github.sobakah.jewelcase.mobile.ui.library.ArtistHeader
 import io.github.sobakah.jewelcase.mobile.ui.player.LocalPlayer
 import io.github.sobakah.jewelcase.mobile.ui.rememberCopy
+import io.github.sobakah.jewelcase.mobile.ui.rememberSongSelection
+import io.github.sobakah.jewelcase.mobile.ui.songClicks
+import io.github.sobakah.jewelcase.mobile.ui.songRowColors
 import java.io.IOException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -180,41 +186,58 @@ fun SpotifyAlbumScreen(albumId: String, open: (PageKey) -> Unit, back: () -> Uni
     val origin = "spotify-album:$albumId"
     val playable = songs.mapNotNull { it.queueSong }
     val multiDisc = songs.map { it.song.disc }.distinct().size > 1
+    // Songs chosen with a long press (by place); the bar then acts on them all.
+    val selection = rememberSongSelection<Int>()
 
     CoverPage(null, album?.imageUrl) { sheen ->
         Column(Modifier.fillMaxSize()) {
-            TopAppBar(
-                colors = sheenBarColors(),
-                title = {},
-                navigationIcon = {
-                    IconButton(onClick = back) {
-                        Icon(painterResource(R.drawable.ic_arrow_back), stringResource(R.string.back))
-                    }
-                },
-                actions = {
-                    val actions = LocalSongActions.current
-                    val copy = rememberCopy()
-                    ItemMenu(
-                        onPlayNext = { player.playNextSongs(playable, origin) }.takeIf { playable.isNotEmpty() },
-                        onAddToQueue = { player.addSongsToQueue(playable, origin) }.takeIf { playable.isNotEmpty() },
-                        onOpenInSpotify = { SpotifyUris.open(context, "spotify:album:$albumId") },
-                        onShowArtist = album?.takeIf { it.artistIds.isNotEmpty() }?.let { a ->
-                            actions?.let {
-                                {
-                                    it.goToArtist(
-                                        SongRef(
-                                            a.name,
-                                            artist = a.artists.firstOrNull(),
-                                            spotifyArtistId = a.artistIds.first()
+            if (selection.active) {
+                val chosenSongs = songs.filterIndexed { i, _ -> i in selection.keys }.mapNotNull { it.queueSong }
+                val songActions = LocalSongActions.current
+                SelectionBar(
+                    selection.keys.size,
+                    onClose = selection::clear,
+                    onPlayNext = { player.playNextSongs(chosenSongs, origin) }.takeIf { chosenSongs.isNotEmpty() },
+                    onAddToQueue = { player.addSongsToQueue(chosenSongs, origin) }.takeIf { chosenSongs.isNotEmpty() },
+                    onAddToPlaylist = songActions?.let { act -> { act.addToPlaylist(chosenSongs) } }
+                        ?.takeIf { chosenSongs.isNotEmpty() }
+                )
+            } else {
+                TopAppBar(
+                    colors = sheenBarColors(),
+                    title = {},
+                    navigationIcon = {
+                        IconButton(onClick = back) {
+                            Icon(painterResource(R.drawable.ic_arrow_back), stringResource(R.string.back))
+                        }
+                    },
+                    actions = {
+                        val actions = LocalSongActions.current
+                        val copy = rememberCopy()
+                        ItemMenu(
+                            onPlayNext = { player.playNextSongs(playable, origin) }.takeIf { playable.isNotEmpty() },
+                            onAddToQueue = {
+                                player.addSongsToQueue(playable, origin)
+                            }.takeIf { playable.isNotEmpty() },
+                            onOpenInSpotify = { SpotifyUris.open(context, "spotify:album:$albumId") },
+                            onShowArtist = album?.takeIf { it.artistIds.isNotEmpty() }?.let { a ->
+                                actions?.let {
+                                    {
+                                        it.goToArtist(
+                                            SongRef(
+                                                a.name,
+                                                artist = a.artists.firstOrNull(),
+                                                spotifyArtistId = a.artistIds.first()
+                                            )
                                         )
-                                    )
+                                    }
                                 }
-                            }
-                        },
-                        onCopyTitle = album?.let { a -> { copy(a.name) } }
-                    )
-                }
-            )
+                            },
+                            onCopyTitle = album?.let { a -> { copy(a.name) } }
+                        )
+                    }
+                )
+            }
             val a = album ?: return@Column
             LazyColumn(Modifier.fillMaxSize()) {
                 item {
@@ -311,52 +334,70 @@ fun SpotifyAlbumScreen(albumId: String, open: (PageKey) -> Unit, back: () -> Uni
                     item(key = "song-$index") {
                         val queueSong = row.queueSong
                         val start = songs.take(index).count { it.queueSong != null }
-                        ListItem(
-                            modifier = Modifier.clickable(enabled = queueSong != null) {
-                                player.playSongs(playable, start = start, origin = origin)
-                            },
-                            leadingContent = {
-                                Text(
-                                    row.song.number.toString(),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.widthIn(min = 24.dp),
-                                    textAlign = TextAlign.End
-                                )
-                            },
-                            supportingContent = row.song.song.artists.takeIf { it != a.artists }?.let {
-                                { Text(it.joinToString(", "), maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                            },
-                            trailingContent = {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    if (row.libraryTrackId == null) SourceBadge(Source.Spotify(pinned = false))
-                                    Text(formatDuration(row.song.song.durationMs))
-                                    val song = row.song.song
-                                    SongMenu(
-                                        SongRef(
-                                            song.title,
-                                            trackId = row.libraryTrackId,
-                                            spotifyUri = song.uri,
-                                            artist = song.artists.firstOrNull(),
-                                            spotifyAlbumId = a.id,
-                                            spotifyArtistId = a.artistIds.firstOrNull()?.takeIf {
-                                                song.artists == a.artists
+                        val chosen = index in selection.keys
+                        SwipeToQueue(queueSong?.let { q -> { player.addSongsToQueue(listOf(q), origin) } }) {
+                            ListItem(
+                                modifier = Modifier.songClicks(selection, index, enabled = queueSong != null) {
+                                    player.playSongs(playable, start = start, origin = origin)
+                                },
+                                colors = songRowColors(chosen),
+                                leadingContent = {
+                                    if (chosen) {
+                                        ChosenMark(true) {}
+                                    } else {
+                                        Text(
+                                            row.song.number.toString(),
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.widthIn(min = 24.dp),
+                                            textAlign = TextAlign.End
+                                        )
+                                    }
+                                },
+                                supportingContent = row.song.song.artists.takeIf { it != a.artists }?.let {
+                                    { Text(it.joinToString(", "), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                                },
+                                trailingContent = {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        if (row.libraryTrackId == null) SourceBadge(Source.Spotify(pinned = false))
+                                        Text(formatDuration(row.song.song.durationMs))
+                                        val song = row.song.song
+                                        SongMenu(
+                                            SongRef(
+                                                song.title,
+                                                trackId = row.libraryTrackId,
+                                                spotifyUri = song.uri,
+                                                artist = song.artists.firstOrNull(),
+                                                spotifyAlbumId = a.id,
+                                                spotifyArtistId = a.artistIds.firstOrNull()?.takeIf {
+                                                    song.artists == a.artists
+                                                }
+                                            ),
+                                            onPlayNext = queueSong?.let {
+                                                { player.playNextSongs(listOf(it), origin) }
+                                            },
+                                            onAddToQueue = queueSong?.let {
+                                                { player.addSongsToQueue(listOf(it), origin) }
+                                            },
+                                            addSongs = queueSong?.let { listOf(it) },
+                                            showAlbum = false,
+                                            onOpenInSpotify = { SpotifyUris.open(context, song.uri) },
+                                            imageUrl = a.imageUrl,
+                                            source = if (row.libraryTrackId ==
+                                                null
+                                            ) {
+                                                Source.Spotify(pinned = false)
+                                            } else {
+                                                null
                                             }
-                                        ),
-                                        onPlayNext = queueSong?.let { { player.playNextSongs(listOf(it), origin) } },
-                                        onAddToQueue = queueSong?.let {
-                                            { player.addSongsToQueue(listOf(it), origin) }
-                                        },
-                                        addSongs = queueSong?.let { listOf(it) },
-                                        showAlbum = false,
-                                        onOpenInSpotify = { SpotifyUris.open(context, song.uri) }
-                                    )
+                                        )
+                                    }
                                 }
-                            }
-                        ) { Text(row.song.song.title, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                            ) { Text(row.song.song.title, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                        }
                     }
                 }
             }

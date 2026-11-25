@@ -431,6 +431,13 @@
     <string name="search_nothing">Nothing found in your library.</string>
     <string name="search_spotify_nothing">Nothing found on Spotify.</string>
     <string name="search_spotify_more">More From Spotify</string>
+    <string name="song_added_to_queue">Added to the queue</string>
+    <string name="song_select">Select</string>
+    <string name="selection_close">Clear Selection</string>
+    <plurals name="songs_selected">
+        <item quantity="one">%d Selected</item>
+        <item quantity="other">%d Selected</item>
+    </plurals>
     <string name="search_spotify_failed">Spotify\'s results aren\'t available: %1$s</string>
     <string name="search_spotify_not_connected">Connect Spotify in Settings to search it too.</string>
     <!-- Listening statistics (Jewelcase's, CONCEPT.md §6.3). -->

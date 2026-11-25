@@ -46,10 +46,14 @@ import io.github.sobakah.jewelcase.mobile.library.db.AlbumEntity
 import io.github.sobakah.jewelcase.mobile.library.db.TrackRow
 import io.github.sobakah.jewelcase.mobile.playback.MediaIds
 import io.github.sobakah.jewelcase.mobile.playback.QueueSong
+import io.github.sobakah.jewelcase.mobile.ui.ChosenMark
 import io.github.sobakah.jewelcase.mobile.ui.LocalSongActions
 import io.github.sobakah.jewelcase.mobile.ui.PageKey
+import io.github.sobakah.jewelcase.mobile.ui.SelectionBar
 import io.github.sobakah.jewelcase.mobile.ui.SongMenu
 import io.github.sobakah.jewelcase.mobile.ui.SongRef
+import io.github.sobakah.jewelcase.mobile.ui.SongSelection
+import io.github.sobakah.jewelcase.mobile.ui.SwipeToQueue
 import io.github.sobakah.jewelcase.mobile.ui.components.CoverPage
 import io.github.sobakah.jewelcase.mobile.ui.components.ItemMenu
 import io.github.sobakah.jewelcase.mobile.ui.components.SheenHeader
@@ -58,6 +62,9 @@ import io.github.sobakah.jewelcase.mobile.ui.components.sheenBarColors
 import io.github.sobakah.jewelcase.mobile.ui.covers.Cover
 import io.github.sobakah.jewelcase.mobile.ui.player.LocalPlayer
 import io.github.sobakah.jewelcase.mobile.ui.rememberCopy
+import io.github.sobakah.jewelcase.mobile.ui.rememberSongSelection
+import io.github.sobakah.jewelcase.mobile.ui.songClicks
+import io.github.sobakah.jewelcase.mobile.ui.songRowColors
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
@@ -84,29 +91,43 @@ fun AlbumScreen(albumKey: String, open: (PageKey) -> Unit, back: () -> Unit) {
     val ids = tracks.map { it.id }
     val origin = MediaIds.album(a.key)
     val multiDisc = tracks.map { it.disc }.distinct().size > 1
+    // Songs chosen with a long press; the bar then acts on them all.
+    val selection = rememberSongSelection<Long>()
 
     CoverPage(a.coverKey, null) { sheen ->
         Column(Modifier.fillMaxSize()) {
-            TopAppBar(
-                colors = sheenBarColors(),
-                title = {},
-                navigationIcon = {
-                    IconButton(onClick = back) {
-                        Icon(painterResource(R.drawable.ic_arrow_back), stringResource(R.string.back))
+            val actions = LocalSongActions.current
+            val chosenIds = ids.filter { it in selection.keys }
+            if (selection.active) {
+                SelectionBar(
+                    selection.keys.size,
+                    onClose = selection::clear,
+                    onPlayNext = { player.playNext(chosenIds, origin) },
+                    onAddToQueue = { player.addToQueue(chosenIds, origin) },
+                    onAddToPlaylist = actions?.let { act -> { act.addToPlaylist(chosenIds.map(QueueSong::Library)) } }
+                )
+            } else {
+                TopAppBar(
+                    colors = sheenBarColors(),
+                    title = {},
+                    navigationIcon = {
+                        IconButton(onClick = back) {
+                            Icon(painterResource(R.drawable.ic_arrow_back), stringResource(R.string.back))
+                        }
+                    },
+                    actions = {
+                        val copy = rememberCopy()
+                        val actions = LocalSongActions.current
+                        ItemMenu(
+                            onPlayNext = { player.playNext(ids, origin) },
+                            onAddToQueue = { player.addToQueue(ids, origin) },
+                            onShowArtist = artistKey?.let { key -> { open(PageKey.ArtistPage(key)) } },
+                            onCopyTitle = { copy(a.title) },
+                            onAddToPlaylist = actions?.let { act -> { act.addToPlaylist(ids.map(QueueSong::Library)) } }
+                        )
                     }
-                },
-                actions = {
-                    val copy = rememberCopy()
-                    val actions = LocalSongActions.current
-                    ItemMenu(
-                        onPlayNext = { player.playNext(ids, origin) },
-                        onAddToQueue = { player.addToQueue(ids, origin) },
-                        onShowArtist = artistKey?.let { key -> { open(PageKey.ArtistPage(key)) } },
-                        onCopyTitle = { copy(a.title) },
-                        onAddToPlaylist = actions?.let { act -> { act.addToPlaylist(ids.map(QueueSong::Library)) } }
-                    )
-                }
-            )
+                )
+            }
             LazyColumn(Modifier.fillMaxSize()) {
                 item {
                     SheenHeader(sheen) {
@@ -191,19 +212,23 @@ fun AlbumScreen(albumKey: String, open: (PageKey) -> Unit, back: () -> Unit) {
                     lastDisc = track.disc
                     val index = tracks.indexOf(track)
                     item(key = track.id) {
-                        AlbumTrack(
-                            track,
-                            showArtist = track.artist != a.artistCredit,
-                            onClick = { player.play(ids, start = index, origin = origin) },
-                            menu = {
-                                SongMenu(
-                                    SongRef(track.title.orEmpty(), trackId = track.id, artist = track.artist),
-                                    onPlayNext = { player.playNext(listOf(track.id), origin) },
-                                    onAddToQueue = { player.addToQueue(listOf(track.id), origin) },
-                                    showAlbum = false
-                                )
-                            }
-                        )
+                        SwipeToQueue({ player.addToQueue(listOf(track.id), origin) }) {
+                            AlbumTrack(
+                                track,
+                                showArtist = track.artist != a.artistCredit,
+                                selection = selection,
+                                onClick = { player.play(ids, start = index, origin = origin) },
+                                menu = {
+                                    SongMenu(
+                                        SongRef(track.title.orEmpty(), trackId = track.id, artist = track.artist),
+                                        onPlayNext = { player.playNext(listOf(track.id), origin) },
+                                        onAddToQueue = { player.addToQueue(listOf(track.id), origin) },
+                                        showAlbum = false,
+                                        coverKey = a.coverKey
+                                    )
+                                }
+                            )
+                        }
                     }
                 }
             }
@@ -223,17 +248,29 @@ private fun albumFacts(album: AlbumEntity): String {
 }
 
 @Composable
-private fun AlbumTrack(track: TrackRow, showArtist: Boolean, onClick: () -> Unit, menu: @Composable () -> Unit) {
+private fun AlbumTrack(
+    track: TrackRow,
+    showArtist: Boolean,
+    selection: SongSelection<Long>,
+    onClick: () -> Unit,
+    menu: @Composable () -> Unit
+) {
+    val chosen = track.id in selection.keys
     ListItem(
-        modifier = Modifier.clickable(onClick = onClick),
+        modifier = Modifier.songClicks(selection, track.id, onClick = onClick),
+        colors = songRowColors(chosen),
         leadingContent = {
-            Text(
-                track.number?.toString() ?: "",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.widthIn(min = 24.dp),
-                textAlign = TextAlign.End
-            )
+            if (chosen) {
+                ChosenMark(true) {}
+            } else {
+                Text(
+                    track.number?.toString() ?: "",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.widthIn(min = 24.dp),
+                    textAlign = TextAlign.End
+                )
+            }
         },
         supportingContent = if (showArtist && track.artist != null) {
             { Text(track.artist, maxLines = 1, overflow = TextOverflow.Ellipsis) }

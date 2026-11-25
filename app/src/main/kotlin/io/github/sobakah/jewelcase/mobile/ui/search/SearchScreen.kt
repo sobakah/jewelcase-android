@@ -67,6 +67,7 @@ import io.github.sobakah.jewelcase.mobile.spotify.SpotifyUris
 import io.github.sobakah.jewelcase.mobile.ui.PageKey
 import io.github.sobakah.jewelcase.mobile.ui.SongMenu
 import io.github.sobakah.jewelcase.mobile.ui.SongRef
+import io.github.sobakah.jewelcase.mobile.ui.SwipeToQueue
 import io.github.sobakah.jewelcase.mobile.ui.components.DelayedLoadingIndicator
 import io.github.sobakah.jewelcase.mobile.ui.components.EmptyState
 import io.github.sobakah.jewelcase.mobile.ui.components.SourceBadge
@@ -329,25 +330,28 @@ fun SearchScreen(open: (PageKey) -> Unit) {
             if (inLibrary && kind.songs && songs.isNotEmpty()) {
                 if (kind == SearchKind.All) item { Heading(R.string.search_songs) }
                 items(songs, key = { "song:${it.id}" }) { song ->
-                    ResultRow(
-                        title = song.title.orEmpty(),
-                        details = listOfNotNull(song.artist, song.albumTitle).joinToString(" · "),
-                        coverKey = song.coverKey,
-                        imageUrl = null,
-                        durationMs = song.durationMs,
-                        stream = false,
-                        onClick = {
-                            viewModel.used()
-                            player.play(listOf(song.id), origin = origin)
-                        },
-                        menu = {
-                            SongMenu(
-                                SongRef(song.title.orEmpty(), trackId = song.id, artist = song.artist),
-                                onPlayNext = { player.playNext(listOf(song.id), origin) },
-                                onAddToQueue = { player.addToQueue(listOf(song.id), origin) }
-                            )
-                        }
-                    )
+                    SwipeToQueue({ player.addToQueue(listOf(song.id), origin) }) {
+                        ResultRow(
+                            title = song.title.orEmpty(),
+                            details = listOfNotNull(song.artist, song.albumTitle).joinToString(" · "),
+                            coverKey = song.coverKey,
+                            imageUrl = null,
+                            durationMs = song.durationMs,
+                            stream = false,
+                            onClick = {
+                                viewModel.used()
+                                player.play(listOf(song.id), origin = origin)
+                            },
+                            menu = {
+                                SongMenu(
+                                    SongRef(song.title.orEmpty(), trackId = song.id, artist = song.artist),
+                                    onPlayNext = { player.playNext(listOf(song.id), origin) },
+                                    onAddToQueue = { player.addToQueue(listOf(song.id), origin) },
+                                    coverKey = song.coverKey
+                                )
+                            }
+                        )
+                    }
                 }
             }
             if (inLibrary && kind.albums && albums.isNotEmpty()) {
@@ -595,34 +599,38 @@ private fun SpotifySongRow(result: SpotifySearch.Result, origin: String, onUsed:
 
         else -> null
     }
-    ResultRow(
-        title = song.title,
-        details = listOfNotNull(song.artists.joinToString(", ").ifEmpty { null }, song.album).joinToString(" · "),
-        coverKey = null,
-        imageUrl = song.imageUrl,
-        durationMs = song.durationMs,
-        stream = result.libraryTrackId == null,
-        onClick = {
-            queueSong?.let {
-                onUsed()
-                player.playSongs(listOf(it), origin = origin)
+    SwipeToQueue(queueSong?.let { q -> { player.addSongsToQueue(listOf(q), origin) } }) {
+        ResultRow(
+            title = song.title,
+            details = listOfNotNull(song.artists.joinToString(", ").ifEmpty { null }, song.album).joinToString(" · "),
+            coverKey = null,
+            imageUrl = song.imageUrl,
+            durationMs = song.durationMs,
+            stream = result.libraryTrackId == null,
+            onClick = {
+                queueSong?.let {
+                    onUsed()
+                    player.playSongs(listOf(it), origin = origin)
+                }
+            },
+            menu = {
+                SongMenu(
+                    SongRef(
+                        song.title,
+                        trackId = result.libraryTrackId,
+                        spotifyUri = song.uri,
+                        artist = song.artists.firstOrNull()
+                    ),
+                    onPlayNext = queueSong?.let { { player.playNextSongs(listOf(it), origin) } },
+                    onAddToQueue = queueSong?.let { { player.addSongsToQueue(listOf(it), origin) } },
+                    onOpenInSpotify = { SpotifyUris.open(context, song.uri) },
+                    addSongs = queueSong?.let { listOf(it) },
+                    imageUrl = song.imageUrl,
+                    source = if (result.libraryTrackId == null) Source.Spotify(pinned = false) else null
+                )
             }
-        },
-        menu = {
-            SongMenu(
-                SongRef(
-                    song.title,
-                    trackId = result.libraryTrackId,
-                    spotifyUri = song.uri,
-                    artist = song.artists.firstOrNull()
-                ),
-                onPlayNext = queueSong?.let { { player.playNextSongs(listOf(it), origin) } },
-                onAddToQueue = queueSong?.let { { player.addSongsToQueue(listOf(it), origin) } },
-                onOpenInSpotify = { SpotifyUris.open(context, song.uri) },
-                addSongs = queueSong?.let { listOf(it) }
-            )
-        }
-    )
+        )
+    }
 }
 
 @Composable

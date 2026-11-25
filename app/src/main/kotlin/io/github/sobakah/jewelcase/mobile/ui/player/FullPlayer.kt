@@ -371,7 +371,9 @@ private fun TopRow(song: PlayerConnection.Song, onClose: () -> Unit, onDetails: 
             onOpenInSpotify = ref.spotifyUri?.let { uri -> { SpotifyUris.open(context, uri) } },
             addSongs = song.queueSong()?.let(::listOf),
             // The player's details are its page to the left, not the sheet.
-            onDetails = onDetails
+            onDetails = onDetails,
+            coverKey = song.coverKey,
+            imageUrl = song.imageUrl
         )
     }
 }

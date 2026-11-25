@@ -84,4 +84,30 @@ class LocalSongTest {
             titles(PlaylistSongSort.Duration)
         )
     }
+
+    /**
+     * A sorted playlist's places aren't its own: moving a song there would save the sorted order
+     * as the playlist's (the bug in the first build of sorting). Moves only in its own order.
+     */
+    @Test
+    fun songsMoveOnlyInTheirOwnOrder() {
+        assertEquals(1, moveTarget(PlaylistSongSort.Custom, 2, -1, lastIndex = 4))
+        assertEquals(3, moveTarget(PlaylistSongSort.Custom, 2, 1, lastIndex = 4))
+        assertEquals(null, moveTarget(PlaylistSongSort.Custom, 0, -1, lastIndex = 4))
+        assertEquals(null, moveTarget(PlaylistSongSort.Custom, 4, 1, lastIndex = 4))
+        assertEquals(null, moveTarget(PlaylistSongSort.Title, 2, -1, lastIndex = 4))
+        assertEquals(null, moveTarget(PlaylistSongSort.AddedReversed, 2, 1, lastIndex = 4))
+    }
+
+    /** Removing keeps the playlist's own order, also while the page lists the songs sorted. */
+    @Test
+    fun removingKeepsTheOwnOrder() {
+        fun song(id: Long, title: String) =
+            LocalSong.of(row(trackId = id, fileThere = true).copy(id = id, fileTitle = title))
+        val own = listOf(song(1, "c"), song(2, "a"), song(3, "b"))
+        // Shown by title (a, b, c); song 3 removed: the rest stay as the playlist had them.
+        assertEquals(listOf(2L, 3L, 1L), sortedLocalSongs(own, PlaylistSongSort.Title).map { it.row.id })
+        assertEquals(listOf(1L, 2L), withoutSongs(own, setOf(3L)))
+        assertEquals(listOf(2L), withoutSongs(own, setOf(1L, 3L)))
+    }
 }

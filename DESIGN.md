@@ -1065,6 +1065,27 @@ header shows open and doesn't fold.
   chosen after searching narrows the answer there without asking again; switching back to *All*
   after a one-kind search asks once more. Typing waits 450 ms; a chip doesn't. Tested in
   `SpotifySearchTest` against the fake; not tried on the emulator (no Spotify stand-in for it).
+- **The song menu** (the owner: 13 entries for a Spotify song in a playlist were too many;
+  ideas were a long press, more symbols, something that opens on the song; the owner chose a
+  sheet plus choosing several): every song's ⋮ (`ui/SongSheet`: `SongMenu`) opens a bottom
+  sheet with the song (cover, title, artist, source badge), *Play Next*, *Add to Queue* and *Add
+  to Playlist…* as three tonal tiles, then groups: *Go to Album*, *Go to Artist*, *Details*,
+  *Copy Title*; *Use Library File…*, *Always Stream From Spotify* (a switch), *Open in Spotify*;
+  *Remove From Playlist*. *Move Up/Down* left the menu (the handle, and TalkBack's actions on the
+  row, remain). Album and playlist bars keep their dropdown. **A swipe to the right** adds a
+  song to the queue (`SwipeToQueue`: Material's `SwipeToDismissBox`, springing back; a tick
+  and a note) on album, playlist, artist and search rows; the queue keeps its swipe to remove.
+  **A long press chooses songs** (`SongSelection`, `songClicks`) on album pages (the library's
+  and Spotify's) and playlist pages (Spotify's and the phone's): chosen rows on the secondary
+  container with a check, a tap then chooses or drops, Back drops all; the page's bar becomes
+  `SelectionBar` ("2 Selected": Play Next, Add to Queue, Add to Playlist, Remove where the
+  playlist can be changed; several Spotify songs are removed from the last place up). Symbols:
+  Material Symbols Rounded `queue_play_next`, `add_to_queue`, `playlist_add`,
+  `playlist_remove`, `info`, `content_copy`, `open_in_new`. `SongSelectionTest`.
+- *Fixed before release:* the first build of the phone playlists' sort had the sort in Settings
+  but no sort button on the page, and *Move Up/Down* and *Remove* saved the order shown; now
+  only *Custom Order* drags and moves, and removing keeps the playlist's own order
+  (`moveTarget`, `withoutSongs`, tested).
 
 **Settings** (Material settings list, grouped):
 - *Library*: the music folder (change, rescan), the number of songs, the last scan.

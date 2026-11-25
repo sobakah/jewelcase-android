@@ -36,9 +36,11 @@ music player, made for Android in Google's Material design. It is not a copy of 
   ask Spotify again for their releases. *About* under an artist's name opens a short text from
   Wikipedia and links to Spotify, Wikipedia, MusicBrainz and their website (with *Online* on;
   looked up through MusicBrainz and Wikidata only when you open it, in your phone's language
-  where Wikipedia has it, and kept for 30 days). A song's ⋮
-  menu goes to its album or artist (yours, or Spotify's when you don't have it), shows its
-  details (a file's tags, or what's known of a Spotify song, and the playlists that have it)
+  where Wikipedia has it, and kept for 30 days). Swipe a song to the right to add it to the
+  queue; press and hold songs to choose several, and the bar plays them next, queues them, adds
+  them to a playlist or removes them from yours. A song's ⋮ opens a sheet: *Play Next*, *Add to
+  Queue* and *Add to Playlist…* on top, then the rest. It goes to its album or artist (yours, or
+  Spotify's when you don't have it), shows its details (a file's tags, or what's known of a Spotify song, and the playlists that have it)
   and copies its title.
 - Shows synced lyrics from your files (`.lrc` files and lyrics in the tags), with the original
   and its romanization on two lines, and lyrics from LRCLIB for Spotify songs (with *Online*
@@ -52,7 +54,7 @@ Your own playlists live on the phone: *New* (or *Import*) beside *Your Playlists
 of the Playlists tab, or *Add to Playlist…* in any song's or album's ⋮ menu (its sort button
 lists your playlists by when they changed or by name). They can mix your files and Spotify songs
 (Spotify songs play from your files where you have them); drag a song by its handle to move
-it (as in the queue), or use its menu to move it up or down or remove it; the sort button lists
+it (as in the queue), or use its menu to remove it; the sort button lists
 the songs by title, artist, album, date added or length instead (dragging is for *Custom
 Order*), and the playlist's
 menu renames or deletes it, or gives it a cover of your own (*Change Cover…*, or tap the

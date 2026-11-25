@@ -207,7 +207,14 @@ internal fun QueueRow(
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (song.isStream) SourceBadge(Source.Spotify(pinned = false))
                 Text(formatDuration(song.durationMs), style = MaterialTheme.typography.labelMedium)
-                SongMenu(song.ref(), onPlayNext = null, onAddToQueue = null, addSongs = song.queueSong()?.let(::listOf))
+                SongMenu(
+                    song.ref(),
+                    onPlayNext = null,
+                    onAddToQueue = null,
+                    addSongs = song.queueSong()?.let(::listOf),
+                    coverKey = song.coverKey,
+                    imageUrl = song.imageUrl
+                )
                 dragHandle?.invoke()
             }
         },

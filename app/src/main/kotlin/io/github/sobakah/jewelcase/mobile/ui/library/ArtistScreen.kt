@@ -60,6 +60,7 @@ import io.github.sobakah.jewelcase.mobile.library.db.TrackRow
 import io.github.sobakah.jewelcase.mobile.ui.PageKey
 import io.github.sobakah.jewelcase.mobile.ui.SongMenu
 import io.github.sobakah.jewelcase.mobile.ui.SongRef
+import io.github.sobakah.jewelcase.mobile.ui.SwipeToQueue
 import io.github.sobakah.jewelcase.mobile.ui.components.CoverPage
 import io.github.sobakah.jewelcase.mobile.ui.components.SheenHeader
 import io.github.sobakah.jewelcase.mobile.ui.components.formatDuration
@@ -315,27 +316,32 @@ fun ArtistScreen(key: String, open: (PageKey) -> Unit, back: () -> Unit) {
                         itemsIndexed(appearsOn, key = { _, t ->
                             "t${t.id}"
                         }, span = { _, _ -> GridItemSpan(maxLineSpan) }) { i, t ->
-                            ListItem(
-                                leadingContent = { Cover(t.coverKey, RoundedCornerShape(8.dp), Modifier.size(48.dp)) },
-                                supportingContent = {
-                                    Text(
-                                        listOfNotNull(t.artist, t.albumTitle).joinToString(" · "),
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                },
-                                trailingContent = {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Text(formatDuration(t.durationMs))
-                                        SongMenu(
-                                            SongRef(t.title.orEmpty(), trackId = t.id, artist = t.artist),
-                                            onPlayNext = { player.playNext(listOf(t.id), origin) },
-                                            onAddToQueue = { player.addToQueue(listOf(t.id), origin) }
+                            SwipeToQueue({ player.addToQueue(listOf(t.id), origin) }) {
+                                ListItem(
+                                    leadingContent = {
+                                        Cover(t.coverKey, RoundedCornerShape(8.dp), Modifier.size(48.dp))
+                                    },
+                                    supportingContent = {
+                                        Text(
+                                            listOfNotNull(t.artist, t.albumTitle).joinToString(" · "),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
                                         )
-                                    }
-                                },
-                                modifier = Modifier.clickable { player.play(ids, start = i, origin = origin) }
-                            ) { Text(t.title.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                                    },
+                                    trailingContent = {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Text(formatDuration(t.durationMs))
+                                            SongMenu(
+                                                SongRef(t.title.orEmpty(), trackId = t.id, artist = t.artist),
+                                                onPlayNext = { player.playNext(listOf(t.id), origin) },
+                                                onAddToQueue = { player.addToQueue(listOf(t.id), origin) },
+                                                coverKey = t.coverKey
+                                            )
+                                        }
+                                    },
+                                    modifier = Modifier.clickable { player.play(ids, start = i, origin = origin) }
+                                ) { Text(t.title.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                            }
                         }
                     }
                     // Releases on Spotify that aren't in the library (CONCEPT.md §9.8), for followed artists.

@@ -112,9 +112,14 @@ import io.github.sobakah.jewelcase.mobile.spotify.SpotifyEdits
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifyRemoval
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifyUris
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifyVersions
+import io.github.sobakah.jewelcase.mobile.ui.ChosenMark
+import io.github.sobakah.jewelcase.mobile.ui.LocalSongActions
 import io.github.sobakah.jewelcase.mobile.ui.PageKey
+import io.github.sobakah.jewelcase.mobile.ui.SelectionBar
 import io.github.sobakah.jewelcase.mobile.ui.SongMenu
 import io.github.sobakah.jewelcase.mobile.ui.SongRef
+import io.github.sobakah.jewelcase.mobile.ui.SongSelection
+import io.github.sobakah.jewelcase.mobile.ui.SwipeToQueue
 import io.github.sobakah.jewelcase.mobile.ui.components.CoverPage
 import io.github.sobakah.jewelcase.mobile.ui.components.PictureChoice
 import io.github.sobakah.jewelcase.mobile.ui.components.SheenHeader
@@ -126,6 +131,9 @@ import io.github.sobakah.jewelcase.mobile.ui.components.sheenBarColors
 import io.github.sobakah.jewelcase.mobile.ui.covers.Cover
 import io.github.sobakah.jewelcase.mobile.ui.covers.coverBitmap
 import io.github.sobakah.jewelcase.mobile.ui.player.LocalPlayer
+import io.github.sobakah.jewelcase.mobile.ui.rememberSongSelection
+import io.github.sobakah.jewelcase.mobile.ui.songClicks
+import io.github.sobakah.jewelcase.mobile.ui.songRowColors
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
@@ -811,6 +819,9 @@ fun LocalPlaylistScreen(playlistId: Long, back: () -> Unit) {
     val songs by viewModel.songs.collectAsStateWithLifecycle()
     val sort by viewModel.sort.collectAsStateWithLifecycle()
     val player = LocalPlayer.current
+    val songActions = LocalSongActions.current
+    // Songs chosen with a long press (by item); the bar then acts on them all.
+    val selection = rememberSongSelection<Long>()
     var menu by remember { mutableStateOf(false) }
     var renaming by rememberSaveable { mutableStateOf(false) }
     var deleting by rememberSaveable { mutableStateOf(false) }
@@ -844,101 +855,134 @@ fun LocalPlaylistScreen(playlistId: Long, back: () -> Unit) {
     val ownCover = playlistCovers().uri(playlist?.cover)
     CoverPage(firstCover?.coverKey.takeIf { ownCover == null }, ownCover ?: firstCover?.imageUrl) { sheen ->
         Column(Modifier.fillMaxSize()) {
-            TopAppBar(
-                colors = sheenBarColors(),
-                title = {},
-                navigationIcon = {
-                    IconButton(onClick = back) {
-                        Icon(painterResource(R.drawable.ic_arrow_back), stringResource(R.string.back))
-                    }
-                },
-                actions = {
-                    Box {
-                        IconButton(onClick = { menu = true }) {
-                            Icon(painterResource(R.drawable.ic_more_vert), stringResource(R.string.more_options))
+            if (selection.active) {
+                val chosen = songs.orEmpty().let { all ->
+                    (
+                        if (sort ==
+                            PlaylistSongSort.Custom
+                        ) {
+                            all
+                        } else {
+                            sortedLocalSongs(all, sort)
                         }
-                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                            val spotifyId = playlist?.spotifyId
-                            if (spotifyId == null && connected) {
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.local_playlist_publish)) },
-                                    enabled = !planning,
-                                    onClick = {
-                                        menu = false
-                                        planning = true
-                                        Toast.makeText(
-                                            context,
-                                            resources.getString(R.string.spotify_add_finding),
-                                            Toast.LENGTH_SHORT
-                                        ).show()
-                                        viewModel.planPublishing({
-                                            planning = false
-                                            publishing = it
-                                        }) {
-                                            planning = false
+                        )
+                }
+                    .filter { it.row.id in selection.keys }
+                val queueSongs = chosen.mapNotNull { it.queueSong }
+                SelectionBar(
+                    selection.keys.size,
+                    onClose = selection::clear,
+                    onPlayNext = { player.playNextSongs(queueSongs, origin) }.takeIf { queueSongs.isNotEmpty() },
+                    onAddToQueue = { player.addSongsToQueue(queueSongs, origin) }.takeIf { queueSongs.isNotEmpty() },
+                    onAddToPlaylist = songActions?.let { act ->
+                        { act.addToPlaylist(queueSongs) }
+                    }?.takeIf { queueSongs.isNotEmpty() },
+                    onRemove = { viewModel.reorder(withoutSongs(songs.orEmpty(), selection.keys.toSet())) }
+                )
+            } else {
+                TopAppBar(
+                    colors = sheenBarColors(),
+                    title = {},
+                    navigationIcon = {
+                        IconButton(onClick = back) {
+                            Icon(painterResource(R.drawable.ic_arrow_back), stringResource(R.string.back))
+                        }
+                    },
+                    actions = {
+                        SortMenu(LocalPlaylistSongSortChoices, sort, viewModel::setSort)
+                        Box {
+                            IconButton(onClick = { menu = true }) {
+                                Icon(painterResource(R.drawable.ic_more_vert), stringResource(R.string.more_options))
+                            }
+                            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                                val spotifyId = playlist?.spotifyId
+                                if (spotifyId == null && connected) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.local_playlist_publish)) },
+                                        enabled = !planning,
+                                        onClick = {
+                                            menu = false
+                                            planning = true
                                             Toast.makeText(
                                                 context,
-                                                resources.getString(R.string.spotify_add_offline),
-                                                Toast.LENGTH_LONG
+                                                resources.getString(R.string.spotify_add_finding),
+                                                Toast.LENGTH_SHORT
                                             ).show()
+                                            viewModel.planPublishing({
+                                                planning = false
+                                                publishing = it
+                                            }) {
+                                                planning = false
+                                                Toast.makeText(
+                                                    context,
+                                                    resources.getString(R.string.spotify_add_offline),
+                                                    Toast.LENGTH_LONG
+                                                ).show()
+                                            }
                                         }
-                                    }
-                                )
+                                    )
+                                }
+                                if (spotifyId != null) {
+                                    DropdownMenuItem(text = {
+                                        Text(stringResource(R.string.menu_open_in_spotify))
+                                    }, onClick = {
+                                        menu = false
+                                        SpotifyUris.open(context, "spotify:playlist:$spotifyId")
+                                    })
+                                    DropdownMenuItem(text = {
+                                        Text(stringResource(R.string.local_playlist_unlink))
+                                    }, onClick = {
+                                        menu = false
+                                        viewModel.unlink()
+                                    })
+                                    DropdownMenuItem(text = {
+                                        Text(stringResource(R.string.menu_remove_from_spotify))
+                                    }, onClick = {
+                                        menu = false
+                                        removingFromSpotify = true
+                                    })
+                                }
+                                DropdownMenuItem(text = {
+                                    Text(stringResource(R.string.local_playlist_rename))
+                                }, onClick = {
+                                    menu = false
+                                    renaming = true
+                                })
+                                DropdownMenuItem(text = {
+                                    Text(stringResource(R.string.local_playlist_change_cover))
+                                }, onClick = {
+                                    menu = false
+                                    choosingCover = true
+                                })
+                                DropdownMenuItem(text = {
+                                    Text(stringResource(R.string.local_playlist_export))
+                                }, onClick = {
+                                    menu = false
+                                    exporting = true
+                                })
+                                DropdownMenuItem(text = {
+                                    Text(stringResource(R.string.local_playlist_delete))
+                                }, onClick = {
+                                    menu = false
+                                    deleting = true
+                                })
                             }
-                            if (spotifyId != null) {
-                                DropdownMenuItem(text = {
-                                    Text(stringResource(R.string.menu_open_in_spotify))
-                                }, onClick = {
-                                    menu = false
-                                    SpotifyUris.open(context, "spotify:playlist:$spotifyId")
-                                })
-                                DropdownMenuItem(text = {
-                                    Text(stringResource(R.string.local_playlist_unlink))
-                                }, onClick = {
-                                    menu = false
-                                    viewModel.unlink()
-                                })
-                                DropdownMenuItem(text = {
-                                    Text(stringResource(R.string.menu_remove_from_spotify))
-                                }, onClick = {
-                                    menu = false
-                                    removingFromSpotify = true
-                                })
-                            }
-                            DropdownMenuItem(text = {
-                                Text(stringResource(R.string.local_playlist_rename))
-                            }, onClick = {
-                                menu = false
-                                renaming = true
-                            })
-                            DropdownMenuItem(text = {
-                                Text(stringResource(R.string.local_playlist_change_cover))
-                            }, onClick = {
-                                menu = false
-                                choosingCover = true
-                            })
-                            DropdownMenuItem(text = {
-                                Text(stringResource(R.string.local_playlist_export))
-                            }, onClick = {
-                                menu = false
-                                exporting = true
-                            })
-                            DropdownMenuItem(text = {
-                                Text(stringResource(R.string.local_playlist_delete))
-                            }, onClick = {
-                                menu = false
-                                deleting = true
-                            })
                         }
                     }
-                }
-            )
+                )
+            }
             val saved = songs ?: return@Column
             val shown = playlist ?: return@Column
             val listState = rememberLazyListState()
             val reorder = rememberDragReorder<LocalSong>(listState, keyOf = { it.row.id })
-            val list = reorder.rows(saved) { from, to ->
-                viewModel.reorder(saved.map { it.row.id }.toMutableList().apply { add(to, removeAt(from)) })
+            // Dragged and moved only in its own order; another sort only lists them so.
+            val arranged = sort == PlaylistSongSort.Custom
+            val list = if (arranged) {
+                reorder.rows(saved) { from, to ->
+                    viewModel.reorder(saved.map { it.row.id }.toMutableList().apply { add(to, removeAt(from)) })
+                }
+            } else {
+                sortedLocalSongs(saved, sort)
             }
             val playable = list.mapNotNull { it.queueSong }
             LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
@@ -950,7 +994,8 @@ fun LocalPlaylistScreen(playlistId: Long, back: () -> Unit) {
                             modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp)
                         ) {
                             Mosaic(
-                                list.map {
+                                // Its own first songs, as on the Playlists tab, however the page sorts them.
+                                saved.map {
                                     it.row.coverKey to it.row.imageUrl
                                 }.take(MOSAIC),
                                 0.dp,
@@ -1033,23 +1078,33 @@ fun LocalPlaylistScreen(playlistId: Long, back: () -> Unit) {
                 itemsIndexed(list, key = { _, s -> s.row.id }) { index, song ->
                     val ids = list.map { it.row.id }
                     fun moved(to: Int) = ids.toMutableList().apply { add(to, removeAt(index)) }
-                    LocalSongRow(
-                        song,
+                    SwipeToQueue(
+                        song.queueSong?.let { q -> { player.addSongsToQueue(listOf(q), origin) } },
                         modifier = with(reorder) {
                             (if (reorder.isDragged(song.row.id)) Modifier else Modifier.animateItem())
                                 .draggedRow(song.row.id)
-                        },
-                        dragHandle = with(reorder) { Modifier.dragHandle(song.row.id) },
-                        onPlay = {
-                            val start = playable.indexOf(song.queueSong)
-                            if (start >= 0) player.playSongs(playable, start = start, origin = origin)
-                        },
-                        onMoveUp = if (index > 0) ({ viewModel.reorder(moved(index - 1)) }) else null,
-                        onMoveDown = if (index < list.lastIndex) ({ viewModel.reorder(moved(index + 1)) }) else null,
-                        onRemove = { viewModel.reorder(ids - song.row.id) },
-                        onPlayNext = song.queueSong?.let { s -> { player.playNextSongs(listOf(s), origin) } },
-                        onAddToQueue = song.queueSong?.let { s -> { player.addSongsToQueue(listOf(s), origin) } }
-                    )
+                        }
+                    ) {
+                        LocalSongRow(
+                            song,
+                            modifier = Modifier,
+                            selection = selection,
+                            dragHandle = if (arranged) with(reorder) { Modifier.dragHandle(song.row.id) } else null,
+                            onPlay = {
+                                val start = playable.indexOf(song.queueSong)
+                                if (start >= 0) player.playSongs(playable, start = start, origin = origin)
+                            },
+                            onMoveUp = moveTarget(sort, index, -1, list.lastIndex)?.let { to ->
+                                { viewModel.reorder(moved(to)) }
+                            },
+                            onMoveDown = moveTarget(sort, index, 1, list.lastIndex)?.let { to ->
+                                { viewModel.reorder(moved(to)) }
+                            },
+                            onRemove = { viewModel.reorder(withoutSongs(saved, setOf(song.row.id))) },
+                            onPlayNext = song.queueSong?.let { s -> { player.playNextSongs(listOf(s), origin) } },
+                            onAddToQueue = song.queueSong?.let { s -> { player.addSongsToQueue(listOf(s), origin) } }
+                        )
+                    }
                 }
             }
         }
@@ -1210,6 +1265,7 @@ fun LocalPlaylistScreen(playlistId: Long, back: () -> Unit) {
 private fun LocalSongRow(
     song: LocalSong,
     modifier: Modifier,
+    selection: SongSelection<Long>,
     /** `null`: not dragged (the playlist is sorted otherwise). */
     dragHandle: Modifier?,
     onPlay: () -> Unit,
@@ -1222,9 +1278,13 @@ private fun LocalSongRow(
     val up = stringResource(R.string.player_move_up)
     val down = stringResource(R.string.player_move_down)
     val unavailable = song.source is Source.Unavailable
+    val chosen = song.row.id in selection.keys
     ListItem(
+        colors = songRowColors(chosen),
         leadingContent = {
-            Cover(song.row.coverKey, RoundedCornerShape(8.dp), Modifier.size(48.dp), imageUrl = song.row.imageUrl)
+            ChosenMark(chosen) {
+                Cover(song.row.coverKey, RoundedCornerShape(8.dp), Modifier.size(48.dp), imageUrl = song.row.imageUrl)
+            }
         },
         supportingContent = {
             Text(
@@ -1246,9 +1306,11 @@ private fun LocalSongRow(
                     ),
                     onPlayNext = onPlayNext,
                     onAddToQueue = onAddToQueue,
-                    onMoveUp = onMoveUp,
-                    onMoveDown = onMoveDown,
-                    onRemoveFromPlaylist = onRemove
+                    addSongs = song.queueSong?.let(::listOf),
+                    onRemoveFromPlaylist = onRemove,
+                    coverKey = song.row.coverKey,
+                    imageUrl = song.row.imageUrl,
+                    source = song.source
                 )
                 if (dragHandle != null) {
                     Icon(
@@ -1260,8 +1322,7 @@ private fun LocalSongRow(
             }
         },
         modifier = modifier
-            .background(MaterialTheme.colorScheme.surface)
-            .clickable(enabled = !unavailable, onClick = onPlay)
+            .songClicks(selection, song.row.id, enabled = !unavailable, onClick = onPlay)
             .semantics {
                 customActions = listOfNotNull(
                     onMoveUp?.let {
@@ -1287,6 +1348,20 @@ private fun LocalSongRow(
         )
     }
 }
+
+/**
+ * The playlist's own order (its songs as kept, [songs]) without [gone]: what *Remove From
+ * Playlist* keeps, also while the page lists them sorted (whose order isn't the playlist's).
+ */
+fun withoutSongs(songs: List<LocalSong>, gone: Set<Long>): List<Long> = songs.map { it.row.id }.filter { it !in gone }
+
+/**
+ * Where *Move Up* ([step] −1) or *Move Down* (+1) takes the song at [index]: only in the
+ * playlist's own order (sorted otherwise, its places aren't the playlist's), and not past
+ * either end. `null`: no such move.
+ */
+fun moveTarget(sort: PlaylistSongSort, index: Int, step: Int, lastIndex: Int): Int? =
+    (index + step).takeIf { sort == PlaylistSongSort.Custom && it in 0..lastIndex }
 
 /** *Add to Playlist…*'s orders, as the desktop's picker menu. */
 val PickerSortChoices = listOf(

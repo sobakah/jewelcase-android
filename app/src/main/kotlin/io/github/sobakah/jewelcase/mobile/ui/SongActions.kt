@@ -80,49 +80,6 @@ val LocalSongActions = staticCompositionLocalOf<SongActions?> { null }
 fun unansweredToast(context: android.content.Context) =
     Toast.makeText(context, R.string.go_to_unanswered, Toast.LENGTH_SHORT).show()
 
-/**
- * A song's ⋮ menu ([ItemMenu]) with *Go to Album* (unless [showAlbum] is off: the album's own
- * page), *Go to Artist*, *Details* (a library file's, or a Spotify song's: what is known of it,
- * as on the desktop; [onDetails] shows them elsewhere than the sheet) and *Copy Title*.
- */
-@Composable
-fun SongMenu(
-    song: SongRef,
-    onPlayNext: (() -> Unit)?,
-    onAddToQueue: (() -> Unit)?,
-    showAlbum: Boolean = true,
-    onUseLibraryFile: (() -> Unit)? = null,
-    alwaysStream: Boolean = false,
-    onAlwaysStream: (() -> Unit)? = null,
-    onOpenInSpotify: (() -> Unit)? = null,
-    /** What *Add to Playlist…* adds: a library song by default; a Spotify song's caller says (its details). */
-    addSongs: List<QueueSong>? = song.trackId?.let { listOf(QueueSong.Library(it)) },
-    onMoveUp: (() -> Unit)? = null,
-    onMoveDown: (() -> Unit)? = null,
-    onRemoveFromPlaylist: (() -> Unit)? = null,
-    onDetails: (() -> Unit)? = null
-) {
-    val actions = LocalSongActions.current
-    val copy = rememberCopy()
-    ItemMenu(
-        onPlayNext = onPlayNext,
-        onAddToQueue = onAddToQueue,
-        onShowAlbum = actions?.takeIf { showAlbum && it.links.hasAlbum(song) }?.let { { it.goToAlbum(song) } },
-        onUseLibraryFile = onUseLibraryFile,
-        alwaysStream = alwaysStream,
-        onAlwaysStream = onAlwaysStream,
-        onOpenInSpotify = onOpenInSpotify,
-        onShowArtist = actions?.takeIf { it.links.hasArtist(song) }?.let { { it.goToArtist(song) } },
-        onDetails = onDetails
-            ?: actions?.takeIf { song.trackId != null || song.spotifyUri != null }?.let { { it.showDetails(song) } },
-        onCopyTitle = { copy(song.title) },
-        onAddToPlaylist = addSongs?.let { songs -> actions?.let { { it.addToPlaylist(songs) } } },
-        onMoveUp = onMoveUp,
-        onMoveDown = onMoveDown,
-        onRemoveFromPlaylist = onRemoveFromPlaylist
-    )
-}
-
 /** *Copy Title*: Android shows that it was copied. */
 @Composable
 fun rememberCopy(): (String) -> Unit {

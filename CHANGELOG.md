@@ -17,6 +17,9 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
 - A sort button in *Add to Playlist…*: by when the playlists changed or by name.
 - **About an artist**: *About* under the name opens a short text from Wikipedia and links to
   Spotify, Wikipedia, MusicBrainz and their website, as on the desktop (with *Online* on).
+- **Swipe a song to the right** to add it to the queue.
+- **Choose several songs** with a long press on an album or playlist page: the bar plays them
+  next, queues them, adds them to a playlist or removes them from yours.
 - **Search Spotify for one kind**: choose Songs, Albums or Artists before searching, and Spotify
   is asked only for that, with *More From Spotify* for the next ten.
 - **A playlist's cover from its albums**: *Change Cover…* (or a tap on the cover) opens the same
@@ -24,6 +27,9 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
 
 ### Changed
 
+- **A song's ⋮ opens a sheet** instead of a long menu: the song on top, *Play Next*, *Add to
+  Queue* and *Add to Playlist…* as large buttons, then going to its album or artist, details,
+  and where it plays from. *Move Up* and *Move Down* are gone from it (drag the handle).
 - **A new app icon**: the disc slides out of its jewel case. The media controls show it too
   instead of a generic note.
 - *New* and *Import* are small buttons beside *Your Playlists* on the Playlists tab.
