@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
@@ -94,6 +95,7 @@ fun AlbumScreen(albumKey: String, open: (PageKey) -> Unit, back: () -> Unit) {
     // Songs chosen with a long press; the bar then acts on them all.
     val selection = rememberSongSelection<Long>()
 
+    val listState = rememberLazyListState()
     CoverPage(a.coverKey, null) { sheen ->
         Column(Modifier.fillMaxSize()) {
             val actions = LocalSongActions.current
@@ -108,7 +110,7 @@ fun AlbumScreen(albumKey: String, open: (PageKey) -> Unit, back: () -> Unit) {
                 )
             } else {
                 TopAppBar(
-                    colors = sheenBarColors(),
+                    colors = sheenBarColors(scrolled = listState.canScrollBackward),
                     title = {},
                     navigationIcon = {
                         IconButton(onClick = back) {
@@ -128,7 +130,7 @@ fun AlbumScreen(albumKey: String, open: (PageKey) -> Unit, back: () -> Unit) {
                     }
                 )
             }
-            LazyColumn(Modifier.fillMaxSize()) {
+            LazyColumn(Modifier.fillMaxSize(), state = listState) {
                 item {
                     SheenHeader(sheen) {
                         Column(

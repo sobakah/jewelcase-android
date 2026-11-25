@@ -129,12 +129,15 @@ class SpotifyAuth(
         /** The followed artists (CONCEPT.md §9.8); added after phase 5. */
         const val FOLLOW_READ = "user-follow-read"
 
+        /** Following and unfollowing artists (`/me/library`, Jewelcase's); saving albums is `user-library-modify`. */
+        const val FOLLOW_MODIFY = "user-follow-modify"
+
         /** Editing one's own playlists, their covers, removing them (DESIGN.md §5.5; Jewelcase's). */
         val EDITING =
             listOf("playlist-modify-private", "playlist-modify-public", "ugc-image-upload", "user-library-modify")
 
         /** Scopes added since the first logins: a login without one of them offers *Connect Again*. */
-        val ADDED = listOf(PLAYBACK_STATE, FOLLOW_READ) + EDITING
+        val ADDED = listOf(PLAYBACK_STATE, FOLLOW_READ, FOLLOW_MODIFY) + EDITING
 
         /** Reading, App Remote's own, and editing playlists (DESIGN.md §5.5). */
         val SCOPES = listOf(
@@ -143,7 +146,8 @@ class SpotifyAuth(
             "user-library-read",
             "app-remote-control",
             PLAYBACK_STATE,
-            FOLLOW_READ
+            FOLLOW_READ,
+            FOLLOW_MODIFY
         ) + EDITING
 
         private fun form(vararg pairs: Pair<String, String>) =

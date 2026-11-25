@@ -72,6 +72,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -84,6 +85,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -407,7 +409,8 @@ private fun SongDetailsPage(song: PlayerConnection.Song, modifier: Modifier = Mo
  * The cover page: the cover, which leans a little as it is swiped away and shrinks a little
  * while paused (as Google's players do), and the title. Labels at the cover's bottom corners
  * say which way leads where: after a tap on the cover, and while it is swiped; past the line
- * a tick, and the label grows (letting go turns the page). TalkBack has both as actions.
+ * a tick, and the label grows (letting go turns the page). A tap on a shown label turns to its
+ * page too (the owner). TalkBack has both as the cover's actions.
  */
 @Composable
 private fun CoverPage(pager: PagerState, song: PlayerConnection.Song, playing: Boolean, goTo: (Int) -> Unit) {
@@ -486,6 +489,7 @@ private fun CoverPage(pager: PagerState, song: PlayerConnection.Song, playing: B
                 iconFirst = false,
                 shown = { hint },
                 armed = armed < 0,
+                onClick = { goTo(DETAILS) }.takeIf { hinting || swiping },
                 modifier = Modifier.align(Alignment.BottomStart).padding(12.dp)
             )
             CoverHint(
@@ -494,6 +498,7 @@ private fun CoverPage(pager: PagerState, song: PlayerConnection.Song, playing: B
                 iconFirst = true,
                 shown = { hint },
                 armed = armed > 0,
+                onClick = { goTo(LYRICS) }.takeIf { hinting || swiping },
                 modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp)
             )
         }
@@ -502,7 +507,10 @@ private fun CoverPage(pager: PagerState, song: PlayerConnection.Song, playing: B
     }
 }
 
-/** A label on the cover: which way to swipe, and what comes. Grows a little once armed. */
+/**
+ * A label on the cover: which way to swipe, and what comes. Grows a little once armed. While
+ * shown ([onClick] not null) a tap turns to its page; hidden, taps go to the cover.
+ */
 @Composable
 private fun CoverHint(
     label: Int,
@@ -510,6 +518,7 @@ private fun CoverHint(
     iconFirst: Boolean,
     shown: () -> Float,
     armed: Boolean,
+    onClick: (() -> Unit)?,
     modifier: Modifier = Modifier
 ) {
     val grow by animateFloatAsState(
@@ -521,11 +530,20 @@ private fun CoverHint(
         shape = CircleShape,
         color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = HINT_ALPHA),
         contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-        modifier = modifier.graphicsLayer {
-            alpha = shown()
-            scaleX = grow
-            scaleY = grow
-        }
+        modifier = modifier
+            .graphicsLayer {
+                alpha = shown()
+                scaleX = grow
+                scaleY = grow
+            }
+            .then(
+                if (onClick == null) {
+                    Modifier
+                } else {
+                    // TalkBack has the cover's actions instead (the label shows only for a while).
+                    Modifier.clip(CircleShape).clickable(onClick = onClick).clearAndSetSemantics {}
+                }
+            )
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,

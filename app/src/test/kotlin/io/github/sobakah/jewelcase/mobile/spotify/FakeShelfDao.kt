@@ -33,6 +33,31 @@ class FakeShelfDao : ShelfDao {
         albums[id]?.let { albums[id] = it.copy(inLibrary = inLibrary) }
     }
 
+    override suspend fun saveFirst(id: String) {
+        val a = albums[id] ?: return
+        if (a.savedPosition != null) return
+        albums[id] = a.copy(savedPosition = (albums.values.mapNotNull { it.savedPosition }.minOrNull() ?: 0) - 1)
+    }
+
+    override suspend fun unsave(id: String) {
+        albums[id]?.let { albums[id] = it.copy(savedPosition = null) }
+    }
+
+    override fun knownNamed(name: String) = flowOf(
+        artists.values.filter { it.name.equals(name, ignoreCase = true) }.minByOrNull { it.followedPosition == null }
+    )
+
+    override suspend fun followFirst(id: String) {
+        val a = artists[id] ?: return
+        if (a.followedPosition != null) return
+        artists[id] =
+            a.copy(followedPosition = (artists.values.mapNotNull { it.followedPosition }.minOrNull() ?: 0) - 1)
+    }
+
+    override suspend fun unfollow(id: String) {
+        artists[id]?.let { artists[id] = it.copy(followedPosition = null) }
+    }
+
     override fun followedArtists() = flowOf(artists.values.filter { it.followedPosition != null })
 
     override suspend fun allArtists() = artists.values.toList()

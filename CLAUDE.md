@@ -376,6 +376,10 @@ first; the sync brings back choices, ISRCs, lyrics, plays and playlists). Its la
 
 ## Open items
 
+- Built 2026-11-26, not yet in a release, not tried on the phone: *Save* / *Follow* on Spotify
+  album and artist pages (`/me/library`, scope `user-follow-modify` added, so logins *Connect
+  Again*; only tested against `FakeSpotify`), the page bars filling with the cover's tint when
+  scrolled, and tapping the player cover's labels.
 - 0.3.0 was tried on the phone by the owner (debug build 540395c; More From Spotify works
   against Spotify). Not tried: the romanization on the owner's Japanese and Chinese songs, the
   light theme. Ported to the desktop at the owner's request (Jewelcase 340a7c6, 2026-11-25,

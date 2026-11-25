@@ -62,6 +62,9 @@ class FakeSpotify : AutoCloseable {
     /** Covers uploaded: playlist to the base64 JPEG. */
     val covers = mutableMapOf<String, String>()
 
+    /** URIs whose saving or following Spotify refuses (403), as for a login without the permission. */
+    val refusingLibrary = mutableSetOf<String>()
+
     /** Playlists whose changes Spotify refuses (403), as for others' playlists. */
     val refusing = mutableSetOf<String>()
     private var snapshots = 0
@@ -251,11 +254,41 @@ class FakeSpotify : AutoCloseable {
                 exchange.sendResponseHeaders(202, -1)
             }
 
-            exchange.requestMethod == "DELETE" && path == "/v1/me/library" -> {
-                val id = query.getValue("uris").removePrefix("spotify:playlist:")
-                playlists.removeAll { it.getString("id") == id }
-                items.remove(id)
-                send(exchange, 200, "{}")
+            path == "/v1/me/library/contains" -> {
+                val uri = query.getValue("uris")
+                val id = uri.substringAfterLast(':')
+                val on = when {
+                    uri.startsWith("spotify:album:") -> savedAlbums.any { it.getString("id") == id }
+                    uri.startsWith("spotify:artist:") -> followed.any { it.getString("id") == id }
+                    else -> false
+                }
+                send(exchange, 200, JSONArray().put(on).toString())
+            }
+
+            path == "/v1/me/library" && (exchange.requestMethod == "PUT" || exchange.requestMethod == "DELETE") -> {
+                val uri = query.getValue("uris")
+                val id = uri.substringAfterLast(':')
+                if (uri in refusingLibrary) {
+                    return send(exchange, 403, """{"error":{"status":403,"message":"Insufficient client scope"}}""")
+                }
+                val on = exchange.requestMethod == "PUT"
+                when {
+                    uri.startsWith("spotify:playlist:") && !on -> {
+                        playlists.removeAll { it.getString("id") == id }
+                        items.remove(id)
+                    }
+
+                    uri.startsWith("spotify:album:") -> {
+                        savedAlbums.removeAll { it.getString("id") == id }
+                        if (on) savedAlbums.add(0, albums[id]?.first ?: album(id))
+                    }
+
+                    uri.startsWith("spotify:artist:") -> {
+                        followed.removeAll { it.getString("id") == id }
+                        if (on) followed.add(0, artist(id, "Artist $id"))
+                    }
+                }
+                exchange.sendResponseHeaders(200, -1)
             }
 
             exchange.requestMethod != "GET" && path.startsWith("/v1/playlists/") -> {

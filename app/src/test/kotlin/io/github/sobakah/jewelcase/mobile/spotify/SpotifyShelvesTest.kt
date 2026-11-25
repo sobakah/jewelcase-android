@@ -3,7 +3,9 @@ package io.github.sobakah.jewelcase.mobile.spotify
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -125,5 +127,75 @@ class SpotifyShelvesTest {
         assertEquals(0, dao.artists.getValue("f").followedPosition)
         assertNull(dao.artists.getValue("n").followedPosition)
         assertEquals("https://i.scdn.co/n", dao.artists.getValue("n").imageUrl)
+    }
+
+    @Test
+    fun savingAnAlbumPutsItFirstOnTheShelfAndUnsavingTakesItOff() = runBlocking {
+        spotify.savedAlbums += FakeSpotify.album("s1", "Saved Before")
+        spotify.albums["x"] = FakeSpotify.album("x", "New One") to listOf(FakeSpotify.albumTrack("t1", "One", 1))
+        shelves.sync()
+        shelves.albumSongs("x")
+
+        shelves.setSaved("x", saved = true)
+        assertEquals("PUT /v1/me/library", spotify.requests.last())
+        assertEquals(listOf("x", "s1"), spotify.savedAlbums.map { it.getString("id") })
+        assertEquals(listOf("x", "s1"), dao.saved().map { it.id })
+
+        shelves.setSaved("x", saved = false)
+        assertEquals("DELETE /v1/me/library", spotify.requests.last())
+        assertEquals(listOf("s1"), dao.saved().map { it.id })
+        // Changed here: the page doesn't ask Spotify whether it's saved.
+        spotify.requests.clear()
+        shelves.checkSaved("x")
+        assertEquals(0, spotify.apiRequests().size)
+    }
+
+    @Test
+    fun followingAndUnfollowingAnArtist() = runBlocking {
+        spotify.followed += FakeSpotify.artist("f", "IVE")
+        shelves.sync()
+        shelves.artist("n")
+
+        shelves.setFollowed("n", followed = true)
+        assertEquals(listOf("n", "f"), spotify.followed.map { it.getString("id") })
+        assertEquals(
+            listOf("n", "f"),
+            dao.artists.values.filter { it.followedPosition != null }
+                .sortedBy { it.followedPosition }.map { it.id }
+        )
+
+        shelves.setFollowed("f", followed = false)
+        assertNull(dao.artists.getValue("f").followedPosition)
+        assertEquals(listOf("n"), spotify.followed.map { it.getString("id") })
+    }
+
+    @Test
+    fun aRefusedChangeChangesNothingHere() = runBlocking {
+        spotify.albums["x"] = FakeSpotify.album("x") to emptyList()
+        shelves.albumSongs("x")
+        spotify.refusingLibrary += "spotify:album:x"
+        val e = assertThrows(SpotifyException.Status::class.java) { runBlocking { shelves.setSaved("x", true) } }
+        assertEquals(403, e.status)
+        assertNull(dao.albums.getValue("x").savedPosition)
+    }
+
+    @Test
+    fun whatTheSpotifyAppChangedIsAskedOnceWhileTheAppRuns() = runBlocking {
+        spotify.albums["x"] = FakeSpotify.album("x") to emptyList()
+        shelves.albumSongs("x")
+        shelves.artist("a")
+        // Saved and followed in the Spotify app after the last sync.
+        spotify.savedAlbums += FakeSpotify.album("x")
+        spotify.followed += FakeSpotify.artist("a", "Artist a")
+
+        shelves.checkSaved("x")
+        shelves.checkFollowed("a")
+        assertNotNull(dao.albums.getValue("x").savedPosition)
+        assertNotNull(dao.artists.getValue("a").followedPosition)
+        assertEquals(2, spotify.requests.count { it.startsWith("GET /v1/me/library/contains") })
+
+        spotify.savedAlbums.clear()
+        shelves.checkSaved("x")
+        assertEquals(2, spotify.requests.count { it.startsWith("GET /v1/me/library/contains") })
     }
 }

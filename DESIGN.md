@@ -356,8 +356,25 @@ play from the files, the rest stream); a Spotify artist page shows picture, genr
 EPs & Singles: the first 10 releases when it opens (`/artists/{id}/albums`, one request, kept a
 week), *Show All N Releases* for the rest, "Read from Spotify …" with *Ask Spotify Again*. A
 library artist followed under the same name gets "On Spotify" with the releases the library
-lacks. Read only: saving albums and following artists aren't built. Tried on the emulator
-against a stand-in.
+lacks. Tried on the emulator against a stand-in.
+
+*As built (2026-11-26), saving and following* *(the owner asked; Jewelcase's CONCEPT.md §9.8)*:
+*Save* (+, a check once saved) after Shuffle on a Spotify album's page; *Follow* / *Following*
+under the name on a Spotify artist's page and on a library artist's page when the app knows a
+Spotify artist of that name (`ShelfDao.knownNamed`: followed, opened or found). Both are an
+expressive `ToggleButton` (`ui/spotify/SpotifyLibraryButton`), shown while connected, waiting
+while the request runs. `PUT`/`DELETE /me/library?uris=spotify:album:…|spotify:artist:…`
+(`SpotifyApi.setInLibrary`; the per-type endpoints went in February 2026); the change is stored
+at once (`SpotifyShelves.setSaved`/`setFollowed`: saved or followed just now comes first, as in
+Jewelcase's `set_position`) and a toast says so; the button is its own undo (the phone has no
+snackbars). Opening a page asks `GET /me/library/contains` once per album or artist while the
+app runs (`checkSaved`/`checkFollowed`, as Jewelcase does when a page opens), since the Spotify
+app may have changed it since the last sync; a change made here counts as asked. Scope
+`user-follow-modify` joins `SpotifyAuth.ADDED` (*Connect Again*); saving albums uses
+`user-library-modify`, already asked for. A 403 says to connect again. Unfollowing a library
+artist's Spotify artist drops "On Spotify" from their page (it follows the followed artist), the
+button stays. Tested with `FakeSpotify` and Room's queries (`ShelfDaoTest`); not yet against
+Spotify.
 
 *As built (2026-11-22), sorting:* Jewelcase's `album-sort` (artist, then year, then title;
 title; year, newest first; date added) and `artist-sort` (name; date added, an artist's being
@@ -980,7 +997,8 @@ hand-made one could stop halfway). The short stop before the lyrics came from wa
 written to the setting once it settles (the details page isn't kept). The cover leans and
 shrinks a little as it is swiped away. The labels sit at the cover's bottom corners and show
 only after a tap on the cover or while it is swiped (no nudge, nothing at opening); the tick
-and the growing label at the line stay. **Details are the page to the left**, laid out as the
+and the growing label at the line stay. A tap on a shown label turns to its page (the owner,
+2026-11-26); hidden, the tap goes to the cover and shows them. **Details are the page to the left**, laid out as the
 lyrics (the small cover and title above, labels and values below), also from the player's ⋮;
 Back from it goes to the cover. **Details for Spotify songs** too, everywhere (as the desktop):
 what a playlist (Spotify's or the phone's) or the player knows of it (artists, album, length,
@@ -1024,7 +1042,11 @@ header shows open and doesn't fold.
   the app's scheme: their most common colour seeds a quiet scheme now. Drawn behind the page (one `Canvas` with an offscreen
   layer; the header reports where the cover is), so banners, pull-to-refresh and grids stay as
   they were; the page bars are transparent over it. Tried on the emulator with generated
-  covers (dark theme).
+  covers (dark theme). *(The owner, 2026-11-26: scrolled, the cover was cut off at the bar's
+  lower edge, which the clear bar left invisible.)* The bar sits above the list, so once the
+  list can scroll back (`canScrollBackward`) the bar fills with the sheen's tint
+  (`sheenBarColors(scrolled)`, `sheenTint`, the expressive effects spec), and the cover goes
+  under it; at the top it stays clear. `SheenBarTest` checks the bar's pixels.
 - **Artist pages**: the picture is a rounded square (28 dp, up to 260 dp; the owner: lists
   keep round pictures, so the page stands apart). Pulling the page down asks Spotify again
   (as *Ask Spotify Again*; the library artist's page only when a Spotify artist of the name is

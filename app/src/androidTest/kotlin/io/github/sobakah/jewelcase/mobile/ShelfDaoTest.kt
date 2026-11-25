@@ -143,4 +143,33 @@ class ShelfDaoTest {
         dao.deletePicture("name:aespa")
         assertEquals(null, dao.pictureEntryNow("name:aespa"))
     }
+
+    @Test
+    fun savedAndFollowedJustNowComeFirstAndGoAgain() = runBlocking {
+        shelf.replaceSaved(listOf(album("a", 0), album("b", 1)))
+        shelf.upsertAlbums(listOf(album("new", null)))
+        shelf.saveFirst("new")
+        assertEquals(listOf("new", "a", "b"), shelf.savedAlbums().first().map { it.id })
+        // Saved already: it keeps its place.
+        shelf.saveFirst("b")
+        assertEquals(listOf("new", "a", "b"), shelf.savedAlbums().first().map { it.id })
+        shelf.unsave("a")
+        assertEquals(listOf("new", "b"), shelf.savedAlbums().first().map { it.id })
+
+        shelf.upsertArtists(
+            listOf(
+                SpotifyArtistEntity("f", "IVE", null, emptyList(), followedPosition = 0),
+                SpotifyArtistEntity("n", "aespa", null, emptyList(), followedPosition = null),
+                SpotifyArtistEntity("n2", "IVE", null, emptyList(), followedPosition = null)
+            )
+        )
+        assertEquals("f", shelf.knownNamed("ive").first()?.id)
+        assertEquals("n", shelf.knownNamed("AESPA").first()?.id)
+        shelf.followFirst("n")
+        assertEquals(listOf("n", "f"), shelf.followedArtists().first().map { it.id })
+        shelf.unfollow("f")
+        assertEquals(listOf("n"), shelf.followedArtists().first().map { it.id })
+        // Not followed any more, still known: the library artist's page still offers Follow.
+        assertEquals("IVE", shelf.knownNamed("IVE").first()?.name)
+    }
 }

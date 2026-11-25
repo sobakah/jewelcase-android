@@ -45,6 +45,9 @@ class SpotifyShelves(
     private val songs = mutableMapOf<String, List<SpotifyAlbumSong>>()
     private val reading = Mutex()
 
+    /** "album:<id>", "artist:<id>": asked of Spotify (or changed) while the app runs. */
+    private val checked = mutableSetOf<String>()
+
     /** After the playlists, in each sync. `followedArtists` null: the login lacks the permission. */
     suspend fun sync(): Result = withContext(Dispatchers.IO) {
         val first = api.savedAlbumsFirstPage()
@@ -219,11 +222,56 @@ class SpotifyShelves(
         markInLibrary()
     }
 
+    /**
+     * Saves an album or takes it out of the saved ones on Spotify (DESIGN.md §5.3; Jewelcase's
+     * Save button), then here at once: a saved one is first on the shelf. The album must be
+     * known (its page read it). Throws as [SpotifyApi]: a 403 is an older login without the
+     * permission.
+     */
+    suspend fun setSaved(albumId: String, saved: Boolean) {
+        withContext(Dispatchers.IO) { api.setInLibrary("spotify:album:$albumId", saved) }
+        if (saved) dao.saveFirst(albumId) else dao.unsave(albumId)
+        synchronized(checked) { checked += "album:$albumId" }
+    }
+
+    /** Follows or unfollows an artist on Spotify, then here at once (followed: first). Throws as [setSaved]. */
+    suspend fun setFollowed(artistId: String, followed: Boolean) {
+        withContext(Dispatchers.IO) { api.setInLibrary("spotify:artist:$artistId", followed) }
+        if (followed) dao.followFirst(artistId) else dao.unfollow(artistId)
+        synchronized(checked) { checked += "artist:$artistId" }
+    }
+
+    /**
+     * Whether the album is saved, asked of Spotify once while the app runs (the Spotify app may
+     * have changed it since the last sync; Jewelcase asks as a page opens). Errors leave what
+     * the sync read.
+     */
+    suspend fun checkSaved(albumId: String) = check("album", albumId) { on ->
+        if (on) dao.saveFirst(albumId) else dao.unsave(albumId)
+    }
+
+    /** Whether the artist is followed, asked once while the app runs, as [checkSaved]. */
+    suspend fun checkFollowed(artistId: String) = check("artist", artistId) { on ->
+        if (on) dao.followFirst(artistId) else dao.unfollow(artistId)
+    }
+
+    private suspend fun check(kind: String, id: String, store: suspend (Boolean) -> Unit) {
+        if (!synchronized(checked) { checked.add("$kind:$id") }) return
+        val on = try {
+            withContext(Dispatchers.IO) { api.inLibrary("spotify:$kind:$id") }
+        } catch (e: java.io.IOException) {
+            synchronized(checked) { checked -= "$kind:$id" }
+            return
+        }
+        store(on)
+    }
+
     /** Disconnect: Spotify's albums and artists go with the account. */
     suspend fun forget() {
         dao.forgetAccount()
         memory.setSavedAlbumsSignature(null)
         synchronized(songs) { songs.clear() }
+        synchronized(checked) { checked.clear() }
     }
 
     private fun SpotifyAlbum.toEntity(savedPosition: Int?, inLibrary: Boolean) = SpotifyAlbumEntity(

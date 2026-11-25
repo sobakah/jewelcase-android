@@ -21,7 +21,9 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
@@ -66,6 +68,7 @@ import io.github.sobakah.jewelcase.mobile.library.db.SpotifyAlbumEntity
 import io.github.sobakah.jewelcase.mobile.library.db.SpotifyArtistEntity
 import io.github.sobakah.jewelcase.mobile.matching.Source
 import io.github.sobakah.jewelcase.mobile.playback.QueueSong
+import io.github.sobakah.jewelcase.mobile.spotify.SpotifyAccount
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifyAlbumSong
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifyException
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifyUris
@@ -101,6 +104,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -141,11 +145,26 @@ class SpotifyAlbumViewModel(application: Application, private val albumId: Strin
     val songs: StateFlow<List<AlbumSongRow>> = _songs.asStateFlow()
     private val _asked = MutableStateFlow<Asked>(Asked.Asking)
     val asked: StateFlow<Asked> = _asked.asStateFlow()
+    val connected: StateFlow<Boolean> = container.spotifyAccount.state
+        .map { it is SpotifyAccount.State.Connected }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    /** *Save* (Jewelcase's): on Spotify, then here at once. */
+    val saving = SpotifyLibraryToggle(viewModelScope, application)
+
+    fun setSaved(saved: Boolean, name: String) = saving.set(saved, { container.shelves.setSaved(albumId, it) }) {
+        getApplication<Application>().getString(
+            if (it) R.string.spotify_album_saved else R.string.spotify_album_unsaved,
+            name
+        )
+    }
 
     init {
         viewModelScope.launch {
             try {
                 val list = container.shelves.albumSongs(albumId)
+                // Saved in the Spotify app since the last sync? Asked once while the app runs.
+                launch { container.shelves.checkSaved(albumId) }
                 val matches = container.matcher.find(
                     list.map {
                         RemoteSong(
@@ -181,6 +200,8 @@ fun SpotifyAlbumScreen(albumId: String, open: (PageKey) -> Unit, back: () -> Uni
     val album by viewModel.album.collectAsStateWithLifecycle()
     val songs by viewModel.songs.collectAsStateWithLifecycle()
     val asked by viewModel.asked.collectAsStateWithLifecycle()
+    val connected by viewModel.connected.collectAsStateWithLifecycle()
+    val saving by viewModel.saving.busy.collectAsStateWithLifecycle()
     val player = LocalPlayer.current
     val context = LocalContext.current
     val origin = "spotify-album:$albumId"
@@ -189,6 +210,7 @@ fun SpotifyAlbumScreen(albumId: String, open: (PageKey) -> Unit, back: () -> Uni
     // Songs chosen with a long press (by place); the bar then acts on them all.
     val selection = rememberSongSelection<Int>()
 
+    val listState = rememberLazyListState()
     CoverPage(null, album?.imageUrl) { sheen ->
         Column(Modifier.fillMaxSize()) {
             if (selection.active) {
@@ -204,7 +226,7 @@ fun SpotifyAlbumScreen(albumId: String, open: (PageKey) -> Unit, back: () -> Uni
                 )
             } else {
                 TopAppBar(
-                    colors = sheenBarColors(),
+                    colors = sheenBarColors(scrolled = listState.canScrollBackward),
                     title = {},
                     navigationIcon = {
                         IconButton(onClick = back) {
@@ -239,7 +261,7 @@ fun SpotifyAlbumScreen(albumId: String, open: (PageKey) -> Unit, back: () -> Uni
                 )
             }
             val a = album ?: return@Column
-            LazyColumn(Modifier.fillMaxSize()) {
+            LazyColumn(Modifier.fillMaxSize(), state = listState) {
                 item {
                     SheenHeader(sheen) {
                         Column(
@@ -301,6 +323,14 @@ fun SpotifyAlbumScreen(albumId: String, open: (PageKey) -> Unit, back: () -> Uni
                                     Text(
                                         stringResource(R.string.album_shuffle),
                                         modifier = Modifier.padding(start = 8.dp)
+                                    )
+                                }
+                                if (connected) {
+                                    SpotifyLibraryButton(
+                                        on = a.savedPosition != null,
+                                        busy = saving,
+                                        artist = false,
+                                        onChange = { viewModel.setSaved(it, a.name) }
                                     )
                                 }
                             }
@@ -430,8 +460,32 @@ class SpotifyArtistViewModel(application: Application, private val artistId: Str
         AboutQuery(key = "spotify:$artistId", name = artist.filterNotNull().first().name, spotifyId = artistId)
     }
 
+    val connected: StateFlow<Boolean> = container.spotifyAccount.state
+        .map { it is SpotifyAccount.State.Connected }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    /** *Follow* (Jewelcase's): on Spotify, then here at once. */
+    val following = SpotifyLibraryToggle(viewModelScope, application)
+
+    fun setFollowed(followed: Boolean, name: String) =
+        following.set(followed, { container.shelves.setFollowed(artistId, it) }) {
+            getApplication<Application>().getString(
+                if (it) R.string.spotify_artist_followed else R.string.spotify_artist_unfollowed,
+                name
+            )
+        }
+
     init {
         read()
+        // Followed in the Spotify app since the last sync? Asked once while the app runs.
+        viewModelScope.launch {
+            try {
+                container.shelves.artist(artistId)
+            } catch (e: IOException) {
+                return@launch
+            }
+            container.shelves.checkFollowed(artistId)
+        }
     }
 
     /** The first page (when not read within a week), every release ([all]), or again ([force]). */
@@ -462,6 +516,8 @@ fun SpotifyArtistScreen(artistId: String, open: (PageKey) -> Unit, back: () -> U
     val artist by viewModel.artist.collectAsStateWithLifecycle()
     val releases by viewModel.releases.collectAsStateWithLifecycle()
     val asked by viewModel.asked.collectAsStateWithLifecycle()
+    val connected by viewModel.connected.collectAsStateWithLifecycle()
+    val following by viewModel.following.busy.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
     var aboutOpen by rememberSaveable { mutableStateOf(false) }
@@ -470,10 +526,11 @@ fun SpotifyArtistScreen(artistId: String, open: (PageKey) -> Unit, back: () -> U
     var pulled by remember { mutableStateOf(false) }
     LaunchedEffect(asked, aboutAsk) { if (asked !is Asked.Asking && aboutAsk != AboutAsk.Asking) pulled = false }
 
+    val gridState = rememberLazyGridState()
     CoverPage(null, artist?.imageUrl) { sheen ->
         Column(Modifier.fillMaxSize()) {
             TopAppBar(
-                colors = sheenBarColors(),
+                colors = sheenBarColors(scrolled = gridState.canScrollBackward),
                 title = {},
                 navigationIcon = {
                     IconButton(onClick = back) {
@@ -500,6 +557,7 @@ fun SpotifyArtistScreen(artistId: String, open: (PageKey) -> Unit, back: () -> U
             ) {
                 LazyVerticalGrid(
                     columns = GridCells.Adaptive(minSize = 140.dp),
+                    state = gridState,
                     contentPadding = PaddingValues(16.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -513,6 +571,16 @@ fun SpotifyArtistScreen(artistId: String, open: (PageKey) -> Unit, back: () -> U
                                 artist?.genres?.takeIf { it.isNotEmpty() }?.joinToString(", "),
                                 pictureModifier = Modifier.sheenCover()
                             ) {
+                                val a = artist
+                                if (connected && a != null) {
+                                    SpotifyLibraryButton(
+                                        on = a.followedPosition != null,
+                                        busy = following,
+                                        artist = true,
+                                        onChange = { viewModel.setFollowed(it, a.name) },
+                                        modifier = Modifier.padding(top = 12.dp)
+                                    )
+                                }
                                 ArtistAbout(about, aboutAsk, aboutOpen, onToggle = {
                                     aboutOpen = !aboutOpen
                                     if (aboutOpen) viewModel.about.open()

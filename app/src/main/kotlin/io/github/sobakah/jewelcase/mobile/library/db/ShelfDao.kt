@@ -51,6 +51,18 @@ interface ShelfDao {
         upsertAlbums(albums)
     }
 
+    /** Saved just now: first on the shelf, as Spotify lists it (Jewelcase's `set_position`). */
+    @Query(
+        """
+        UPDATE spotify_album SET savedPosition = (SELECT COALESCE(MIN(savedPosition), 0) - 1 FROM spotify_album)
+        WHERE id = :id AND savedPosition IS NULL
+        """
+    )
+    suspend fun saveFirst(id: String)
+
+    @Query("UPDATE spotify_album SET savedPosition = NULL WHERE id = :id")
+    suspend fun unsave(id: String)
+
     @Query("UPDATE spotify_album SET inLibrary = :inLibrary WHERE id = :id")
     suspend fun setInLibrary(id: String, inLibrary: Boolean)
 
@@ -76,6 +88,22 @@ interface ShelfDao {
     /** A followed artist of this name (the library's artists have no Spotify ID on the phone). */
     @Query("SELECT * FROM spotify_artist WHERE followedPosition IS NOT NULL AND name = :name COLLATE NOCASE LIMIT 1")
     fun followedNamed(name: String): Flow<SpotifyArtistEntity?>
+
+    /** A Spotify artist of this name the app knows, a followed one first (a library artist's Follow). */
+    @Query("SELECT * FROM spotify_artist WHERE name = :name COLLATE NOCASE ORDER BY followedPosition IS NULL LIMIT 1")
+    fun knownNamed(name: String): Flow<SpotifyArtistEntity?>
+
+    /** Followed just now: first, as Spotify lists them. */
+    @Query(
+        """
+        UPDATE spotify_artist SET followedPosition = (SELECT COALESCE(MIN(followedPosition), 0) - 1 FROM spotify_artist)
+        WHERE id = :id AND followedPosition IS NULL
+        """
+    )
+    suspend fun followFirst(id: String)
+
+    @Query("UPDATE spotify_artist SET followedPosition = NULL WHERE id = :id")
+    suspend fun unfollow(id: String)
 
     @Upsert
     suspend fun upsertArtists(artists: List<SpotifyArtistEntity>)

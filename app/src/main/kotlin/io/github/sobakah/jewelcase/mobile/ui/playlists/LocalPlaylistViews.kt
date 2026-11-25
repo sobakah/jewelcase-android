@@ -853,6 +853,7 @@ fun LocalPlaylistScreen(playlistId: Long, back: () -> Unit) {
     // The page's colours: its own cover's, else its first song's.
     val firstCover = songs?.firstOrNull()?.row
     val ownCover = playlistCovers().uri(playlist?.cover)
+    val listState = rememberLazyListState()
     CoverPage(firstCover?.coverKey.takeIf { ownCover == null }, ownCover ?: firstCover?.imageUrl) { sheen ->
         Column(Modifier.fillMaxSize()) {
             if (selection.active) {
@@ -881,7 +882,7 @@ fun LocalPlaylistScreen(playlistId: Long, back: () -> Unit) {
                 )
             } else {
                 TopAppBar(
-                    colors = sheenBarColors(),
+                    colors = sheenBarColors(scrolled = listState.canScrollBackward),
                     title = {},
                     navigationIcon = {
                         IconButton(onClick = back) {
@@ -973,7 +974,6 @@ fun LocalPlaylistScreen(playlistId: Long, back: () -> Unit) {
             }
             val saved = songs ?: return@Column
             val shown = playlist ?: return@Column
-            val listState = rememberLazyListState()
             val reorder = rememberDragReorder<LocalSong>(listState, keyOf = { it.row.id })
             // Dragged and moved only in its own order; another sort only lists them so.
             val arranged = sort == PlaylistSongSort.Custom

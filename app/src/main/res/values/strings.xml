@@ -566,6 +566,16 @@
     <string name="spotify_remove_other_body">It goes from your playlists on Spotify; it stays its owner\'s.</string>
     <string name="spotify_remove_other_confirm">Unfollow</string>
     <string name="spotify_remove_keep">Keep It as a Local Playlist</string>
+    <string name="spotify_save_album">Save</string>
+    <string name="spotify_saved_album">Saved</string>
+    <string name="spotify_follow">Follow</string>
+    <string name="spotify_following">Following</string>
+    <string name="spotify_album_saved">Saved “%1$s” on Spotify</string>
+    <string name="spotify_album_unsaved">Removed “%1$s” from your albums on Spotify</string>
+    <string name="spotify_artist_followed">Following %1$s on Spotify</string>
+    <string name="spotify_artist_unfollowed">No longer following %1$s on Spotify</string>
+    <string name="spotify_library_connect_again">Spotify didn\'t allow the change; connect again in Settings → Spotify (one more permission), then try again</string>
+    <string name="spotify_library_failed">Spotify couldn\'t be changed: %1$s</string>
     <string name="spotify_removed">Removed “%1$s” from Spotify</string>
     <string name="spotify_remove_connect_again">Spotify didn\'t allow removing “%1$s”; connect again in Settings → Spotify (one more permission), then try again</string>
     <string name="spotify_remove_failed">“%1$s” couldn\'t be removed from Spotify; try again later</string>

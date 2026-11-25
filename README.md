@@ -9,7 +9,7 @@ A music player for Android, for your own music files and Spotify. It's the phone
 - **Albums and artists** from your music folder, as a grid or a list. Album, artist and playlist pages take their colours from the cover. Artist pages show a picture, a short text from Wikipedia and links.
 - **Search** across your library and Spotify, for songs, albums and artists, or only one kind.
 - **Quick song actions**: swipe a song to the right to add it to the queue, or press and hold to select several. The ⋮ menu has *Add to Playlist…*, *Add to Queue* and *Play Next* at the top.
-- **Player** with the lyrics and the song's details beside the cover, a queue you can reorder, ReplayGain and crossfade.
+- **Player** with the lyrics and the song's details beside the cover (swipe the cover, or tap it and then a label), a queue you can reorder, ReplayGain and crossfade.
 - **Synced lyrics** from your files, `.lrc` files and LRCLIB. Japanese, Chinese and Korean lyrics show a romanized line under each line.
 - **Playlists** that mix your files and Spotify songs. Import and export M3U8 and XSPF, sort them, and give them a cover.
 - **Listening statistics**: your most played artists, albums, songs and genres by week, month, year or all time.
@@ -22,6 +22,7 @@ A music player for Android, for your own music files and Spotify. It's the phone
 - Your Spotify playlists and Liked Songs show next to your own playlists.
 - Songs you have as files play from them; the rest play through the Spotify app in the same queue.
 - Spotify songs are matched to your files by ISRC, or by title, artist and length. If a match is uncertain, you're asked. With *Online* on, missing ISRCs are looked up on MusicBrainz.
+- Your saved albums and followed artists show at the end of the Library. *Save* on a Spotify album's page and *Follow* on an artist's page change them on Spotify too (an older login asks you to connect again once, for one more permission).
 - You can edit your own Spotify playlists here: their songs, order, name and cover. *Create on Spotify…* uploads one of your playlists and keeps it linked.
 - When Spotify plays on another device, the player shows it and can move playback back to the phone.
 

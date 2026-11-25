@@ -228,6 +228,21 @@ class SpotifyApi(
         request("DELETE", "$apiBase/v1/me/library?uris=${encode("spotify:playlist:$playlistId")}", null, null)
     }
 
+    /**
+     * Saves an album or follows an artist (`PUT /me/library`, since February 2026; needs
+     * `user-library-modify`, for artists `user-follow-modify`), or takes it out again
+     * (`DELETE /me/library`). [uri]: `spotify:album:…` or `spotify:artist:…`.
+     */
+    fun setInLibrary(uri: String, on: Boolean) {
+        request(if (on) "PUT" else "DELETE", "$apiBase/v1/me/library?uris=${encode(uri)}", null, null)
+    }
+
+    /** Whether an album is saved, an artist followed (`GET /me/library/contains`). */
+    fun inLibrary(uri: String): Boolean {
+        val text = requestText("GET", "$apiBase/v1/me/library/contains?uris=${encode(uri)}", null, null)
+        return JSONArray(text).optBoolean(0)
+    }
+
     fun renamePlaylist(id: String, name: String) {
         send("PUT", "$apiBase/v1/playlists/${encode(id)}", JSONObject().put("name", name))
     }
@@ -422,7 +437,11 @@ class SpotifyApi(
     private fun send(method: String, url: String, body: JSONObject): JSONObject =
         request(method, url, body.toString().toByteArray(), "application/json")
 
-    private fun request(method: String, url: String, body: ByteArray?, contentType: String?): JSONObject {
+    private fun request(method: String, url: String, body: ByteArray?, contentType: String?): JSONObject =
+        JSONObject(requestText(method, url, body, contentType).ifEmpty { "{}" })
+
+    /** The answer's text (an object, or an array as `/me/library/contains` gives); empty: none. */
+    private fun requestText(method: String, url: String, body: ByteArray?, contentType: String?): String {
         val kind = if (method == "GET") requestKind(url) else "${requestKind(url)} changes"
         // (The account's library: "me/library changes", playlists' changes: "playlists changes".)
         synchronized(lock) {
@@ -475,7 +494,7 @@ class SpotifyApi(
                         .getOrNull()?.ifEmpty { null }
                     throw SpotifyException.Status(status, detail)
                 }
-                return JSONObject(text.ifEmpty { "{}" })
+                return text
             } finally {
                 connection.disconnect()
             }

@@ -6,6 +6,19 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Save albums and follow artists on Spotify**: *Save* on a Spotify album's page, *Follow* on
+  a Spotify artist's page and on your library artists' pages when the artist is known on
+  Spotify. Your Spotify library changes at once, and so do the shelves in the Library. Settings
+  → Spotify asks to connect again once, for the permission to follow artists.
+- Tap a label on the player's cover (*Details*, *Lyrics*) to turn to that page.
+
+### Fixed
+
+- Album, artist and playlist pages no longer cut off the cover at an invisible line below the
+  bar when scrolled: the bar fills with the cover's colour and the page slides under it.
+
 ## [0.3.0] — 2026-11-25
 
 Pages in their covers' colours, a song menu that's quicker to use, and more from the desktop:

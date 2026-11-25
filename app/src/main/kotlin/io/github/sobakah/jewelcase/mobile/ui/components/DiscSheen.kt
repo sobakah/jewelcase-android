@@ -1,5 +1,6 @@
 package io.github.sobakah.jewelcase.mobile.ui.components
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -93,10 +94,24 @@ fun CoverPage(coverKey: String?, imageUrl: String?, content: @Composable BoxScop
     }
 }
 
-/** A page bar the sheen shows through. */
+/**
+ * A page bar the sheen shows through while the page is at its top. Once the list has
+ * [scrolled], the bar fills with the sheen's tint, so the header goes under the bar instead of
+ * being cut off at an invisible edge (the bar sits above the list, which ends at its lower edge).
+ */
 @Composable
-fun sheenBarColors(): TopAppBarColors =
-    TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent, scrolledContainerColor = Color.Transparent)
+fun sheenBarColors(scrolled: Boolean): TopAppBarColors {
+    val colour by animateColorAsState(
+        if (scrolled) sheenTint() else sheenTint().copy(alpha = 0f),
+        MaterialTheme.motionScheme.defaultEffectsSpec(),
+        label = "bar"
+    )
+    return TopAppBarDefaults.topAppBarColors(containerColor = colour, scrolledContainerColor = colour)
+}
+
+/** The cover's colour at a low tone, as a case's tray behind the disc: the sheen's ground. */
+@Composable
+fun sheenTint(): Color = lerp(MaterialTheme.colorScheme.background, MaterialTheme.colorScheme.primary, 0.22f)
 
 /**
  * The look behind a page's header, a nod to the disc in a jewel case (the owner's choice
@@ -108,9 +123,8 @@ fun sheenBarColors(): TopAppBarColors =
 @Composable
 fun DiscSheen(state: SheenState, modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
-    val base = scheme.background
     // Deep rather than pale: the cover's colour at a low tone, as a case's tray behind the disc.
-    val tint = lerp(base, scheme.primary, 0.22f)
+    val tint = sheenTint()
     val groove = scheme.onSurface
     val cover = LocalCoverColors.current
     val hues = remember(scheme.primary, scheme.tertiary, cover) { sheenHues(scheme.primary, scheme.tertiary, cover) }

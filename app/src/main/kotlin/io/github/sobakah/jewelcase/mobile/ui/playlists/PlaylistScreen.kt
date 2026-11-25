@@ -343,7 +343,7 @@ fun PlaylistScreen(playlistId: String, open: (PageKey) -> Unit, back: () -> Unit
                 )
             } else {
                 TopAppBar(
-                    colors = sheenBarColors(),
+                    colors = sheenBarColors(scrolled = listState.canScrollBackward),
                     title = {
                         if (searching) {
                             val focus = remember { FocusRequester() }
