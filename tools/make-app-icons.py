@@ -5,11 +5,12 @@
 
 Jewelcase's icons are a jewel case with a disc inside; the setting picks the disc. Android's
 adaptive icons are masked to the launcher's shape (a circle on the Pixel), so the phone's icon
-is the disc alone (the owner, 2026-11-25, after trying a disc sliding out of its case), drawn
-with depth as Google's current icons are rather than flat: a soft shadow under it, light from
-the upper left fading to shade at the lower right, a light rim, and a faint disc's rainbow
-(the "bow tie" of the pages' sheen). Under it the case's dark tray, lit a little from above
-(`drawable/ic_launcher_background_tray.xml`, a gradient). Each desktop SVG's disc is drawn as
+is the disc alone (the owner, 2026-11-25, after trying a disc sliding out of its case), filling
+the launcher's circle (no circle inside a circle), drawn with depth as Google's current icons
+are rather than flat: light from the upper left fading to shade at the lower right, a light
+rim, and a faint disc's rainbow (the "bow tie" of the pages' sheen). The background layer, the
+case's dark tray lit a little from above (`drawable/ic_launcher_background_tray.xml`), shows
+only in launchers whose shape isn't a circle. Each desktop SVG's disc is drawn as
 it is, moved and scaled (the disc sits at 63, 71 with a radius of 36 in the case's units).
 
 Writes app/src/main/res/drawable-xxxhdpi/ic_launcher_fg_<disc>.webp (432 px, lossless; the
@@ -31,10 +32,12 @@ import tempfile
 # The setting's values in the picker's order (Jewelcase's `ICONS`); the first is the default.
 DISCS = ["water-slide", "two-slides", "waves", "ridges", "flow", "vaporwave", "pearl", "cross", "camouflage"]
 FRAME = '<g transform="translate(11 12) scale(1.128) translate(-10 -28)">'
-# The disc's centre and radius on the 108 × 108 canvas: inside the safe zone (33), a little
-# above the middle so its shadow below has room.
-DISC = (54, 53)
-RADIUS = 30
+# The disc's centre and radius on the 108 × 108 canvas: the disc fills the launcher's circle
+# (a radius of 36; the owner: no circle inside a circle), a little beyond it, so no tray shows
+# at its edge when the launcher moves the layer; its own light rim sits just inside the circle.
+DISC = (54, 54)
+RADIUS = 38.5
+RIM = 35.2
 
 # The debug badge: a circle in the lower right, inside the launcher's circle (a radius of 36),
 # ringed in the tray's colour; Material's `code` symbol (24 × 24) scaled into it.
@@ -66,8 +69,9 @@ MONO_CENTRE = (54, 54)
 def mono_paths(fill: str) -> str:
     """The monochrome disc's path on the 108 canvas."""
     cx, cy = MONO_CENTRE
-    disc = (circle(cx, cy, 28) + circle(cx, cy, 8.56, clockwise=False) + circle(cx, cy, 7.36)
-            + circle(cx, cy, 4.28, clockwise=False))
+    # As large as the launcher's circle (themed icons draw it on a circle of their own colour).
+    disc = (circle(cx, cy, 36) + circle(cx, cy, 11, clockwise=False) + circle(cx, cy, 9.46)
+            + circle(cx, cy, 5.5, clockwise=False))
     return f'    <path android:fillColor="{fill}" android:pathData="{disc}" />\n'
 
 
@@ -117,7 +121,6 @@ def adaptive(svg: str, disc: str) -> str:
     return head + f'''<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
      width="108" height="108" viewBox="0 0 108 108">
   <defs>{defs}
-    <filter id="android-shadow" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="2.2"/></filter>
     <filter id="android-soft"><feGaussianBlur stdDeviation="1.2"/></filter>
     <clipPath id="android-disc"><circle cx="{cx}" cy="{cy}" r="{r}"/></clipPath>
     <radialGradient id="android-light" cx="0.3" cy="0.22" r="0.9">
@@ -131,14 +134,13 @@ def adaptive(svg: str, disc: str) -> str:
       <stop offset="0.65" stop-color="#ffb3d9"/><stop offset="1" stop-color="#ffe08a"/>
     </linearGradient>
   </defs>
-  <circle cx="{cx}" cy="{cy + 3.2}" r="{r}" fill="#000000" opacity="0.5" filter="url(#android-shadow)"/>
   <g transform="translate({cx} {cy}) scale({r / 36:.6f}) translate(-63 -71)">{print_}</g>
   <g clip-path="url(#android-disc)">
     <path d="M{cx},{cy} L{cx - 60},{cy - 26} L{cx - 60},{cy + 10} Z M{cx},{cy} L{cx + 60},{cy + 26} L{cx + 60},{cy - 10} Z"
           fill="url(#android-bow)" opacity="0.42" filter="url(#android-soft)"/>
     <circle cx="{cx}" cy="{cy}" r="{r}" fill="url(#android-light)"/>
   </g>
-  <circle cx="{cx}" cy="{cy}" r="{r - 0.6}" fill="none" stroke="#ffffff" stroke-opacity="0.35" stroke-width="1.2"/>
+  <circle cx="{cx}" cy="{cy}" r="{RIM}" fill="none" stroke="#ffffff" stroke-opacity="0.35" stroke-width="1.2"/>
   <circle cx="{cx}" cy="{cy}" r="{r * 11 / 36:.2f}" fill="none" stroke="#000000" stroke-opacity="0.12" stroke-width="0.8"/>
 </svg>
 '''
@@ -245,8 +247,8 @@ def main() -> None:
     )
     # The media notification's symbol (24 dp; Media3's resource name, so it replaces Media3's
     # note): the same disc, 20 dp across (a notification symbol's live area).
-    scale = 20 / 56
-    shift = 2 - (MONO_CENTRE[0] - 28) * scale
+    scale = 20 / 72
+    shift = 2 - (MONO_CENTRE[0] - 36) * scale
     (res / "drawable/media3_notification_small_icon.xml").write_text(
         '<?xml version="1.0" encoding="utf-8"?>\n' + note
         + '<vector xmlns:android="http://schemas.android.com/apk/res/android"\n'

@@ -34,8 +34,8 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
 - **A song's ⋮ opens a sheet** instead of a long menu: the song on top, *Add to Playlist…*, *Add
   to Queue* and *Play Next* as large buttons, then going to its album or artist, details,
   and where it plays from. *Move Up* and *Move Down* are gone from it (drag the handle).
-- **The app icon has depth**: the disc lit from above, with a soft shadow, a light rim and a faint
-  rainbow, as Android's own icons are drawn now. The media controls show a disc instead of a
+- **The app icon has depth**: the disc fills the icon, lit from above, with a light rim and a
+  faint rainbow, as Android's own icons are drawn now. The media controls show a disc instead of a
   generic note.
 - The search chips show before you type, and the field says what you're searching for.
 - *New* and *Import* are small buttons beside *Your Playlists* on the Playlists tab.

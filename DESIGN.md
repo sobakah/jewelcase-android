@@ -1040,13 +1040,16 @@ header shows open and doesn't fold.
   (`playlist-picker-sort`: last changed or name, either way round; playlists that have the songs
   first; Spotify's playlists have no time of change, so "changed" keeps Spotify's order).
 - **The app icon**: first the disc sliding out of its case (the owner's choice of three); on
-  the phone it looked worse than the disc alone, so it is the disc again (radius 30 of 108),
-  drawn with depth as Google's current icons are rather than flat: a soft shadow below, light
-  from the upper left fading to shade at the lower right, a light rim, a shadow line round the
-  hub, and a faint "bow tie" of rainbow as on the pages, on the tray lit a little from above
-  (`ic_launcher_background_tray`, a radial gradient; `tools/make-app-icons.py`). The themed
-  icon is the plain disc again, and the **media notification's symbol** the same disc
-  (`media3_notification_small_icon`, Media3's resource name, replacing its generic note).
+  the phone it looked worse than the disc alone, so it is the disc again, drawn with depth as
+  Google's current icons are rather than flat: light from the upper left fading to shade at the
+  lower right, a light rim, a shadow line round the hub, and a faint "bow tie" of rainbow as on
+  the pages (`tools/make-app-icons.py`). *(Then, the owner: no circle inside a circle.)* The
+  disc fills the launcher's circle (radius 38.5 of 108, a little beyond the mask's 36, so no
+  background shows when the launcher moves the layer; the rim at 35.2), so it has no shadow;
+  the background (`ic_launcher_background_tray`, the tray lit from above) shows only in other
+  launchers' shapes. The themed icon is the plain disc filling the circle too, and the **media
+  notification's symbol** the same disc (`media3_notification_small_icon`, Media3's resource
+  name, replacing its generic note).
 - **About an artist** (the owner: the desktop's text and links, but only when a dropdown below
   the name opens): *About* with a chevron; opened, Wikipedia's summary ("From Wikipedia") and
   chips for Spotify, Wikipedia, MusicBrainz and the website. `library/ArtistAbout` ports
