@@ -4,19 +4,19 @@
     tools/make-app-icons.py ../jewelcase
 
 Jewelcase's icons are a jewel case with a disc inside; the setting picks the disc. Android's
-adaptive icons are masked to the launcher's shape (a circle on the Pixel), where the whole case
-would be small; a disc alone read as any CD. So the phone's icon (the owner's choice,
-2026-11-25) is the disc sliding out of its case: the case on the left (its frame, the dark
-tray, the hinge), the disc to the right of it, passing under the case's right edge, the part
-still inside dimmed by the clear lid and crossed by its glare. On the case's colour
-(`ic_launcher_background`). The desktop SVG's case and disc are drawn as they are, each moved
-and scaled (they share one frame: the disc at 63, 71 with a radius of 36 in the case's units).
+adaptive icons are masked to the launcher's shape (a circle on the Pixel), so the phone's icon
+is the disc alone (the owner, 2026-11-25, after trying a disc sliding out of its case), drawn
+with depth as Google's current icons are rather than flat: a soft shadow under it, light from
+the upper left fading to shade at the lower right, a light rim, and a faint disc's rainbow
+(the "bow tie" of the pages' sheen). Under it the case's dark tray, lit a little from above
+(`drawable/ic_launcher_background_tray.xml`, a gradient). Each desktop SVG's disc is drawn as
+it is, moved and scaled (the disc sits at 63, 71 with a radius of 36 in the case's units).
 
 Writes app/src/main/res/drawable-xxxhdpi/ic_launcher_fg_<disc>.webp (432 px, lossless; the
-launcher scales it down) and mipmap-anydpi/ic_launcher_<disc>.xml, the monochrome layer
-(drawable/ic_launcher_monochrome.xml: themed icons) and the media notification's symbol
-(drawable/media3_notification_small_icon.xml: it replaces Media3's own). Needs ImageMagick with
-librsvg.
+launcher scales it down) and mipmap-anydpi/ic_launcher_<disc>.xml, the tray, the monochrome
+layer (drawable/ic_launcher_monochrome.xml: themed icons, the disc and its hub) and the media
+notification's symbol (drawable/media3_notification_small_icon.xml: the same disc; Media3's
+resource name, so it replaces Media3's note). Needs ImageMagick with librsvg.
 
 Debug builds get the same discs with a badge (`</>` on orange, lower right), so the two builds
 can be told apart on the phone: app/src/debug/res, written by `debug_icons` (no ImageMagick).
@@ -31,11 +31,10 @@ import tempfile
 # The setting's values in the picker's order (Jewelcase's `ICONS`); the first is the default.
 DISCS = ["water-slide", "two-slides", "waves", "ridges", "flow", "vaporwave", "pearl", "cross", "camouflage"]
 FRAME = '<g transform="translate(11 12) scale(1.128) translate(-10 -28)">'
-# The case's place on the 108 × 108 canvas (its frame at x 10, y 27, scaled from the desktop's
-# units), and the disc's centre and radius there.
-CASE = "translate(10 27) scale(0.56) translate(-10 -28)"
-DISC = (67, 53)
-RADIUS = 24
+# The disc's centre and radius on the 108 × 108 canvas: inside the safe zone (33), a little
+# above the middle so its shadow below has room.
+DISC = (54, 53)
+RADIUS = 30
 
 # The debug badge: a circle in the lower right, inside the launcher's circle (a radius of 36),
 # ringed in the tray's colour; Material's `code` symbol (24 × 24) scaled into it.
@@ -59,28 +58,42 @@ def rounded(x1: float, y1: float, x2: float, y2: float, r: float, clockwise: boo
             f"V{y1 + r:g}A{r:g},{r:g} 0 0,0 {x2 - r:g},{y1:g}Z")
 
 
-# The monochrome layer (one colour): the case's frame (its hinge side wider), kept clear of the
-# disc by a gap, and the disc with its hub, as in the colour icon.
-MONO_FRAME = rounded(10, 27, 62.6, 75.2, 5) + rounded(16, 31.2, 58.6, 71, 2, clockwise=False)
-MONO_GAP = 27.5
-
-
-def mono_disc() -> str:
-    cx, cy = DISC
-    return (circle(cx, cy, RADIUS) + circle(cx, cy, 7.34, clockwise=False) + circle(cx, cy, 6.31)
-            + circle(cx, cy, 3.67, clockwise=False))
+# The monochrome layer: the disc and its hub, the same for every disc (nonzero fill: the holes
+# run anticlockwise).
+MONO_CENTRE = (54, 54)
 
 
 def mono_paths(fill: str) -> str:
-    """The monochrome symbol's paths on the 108 canvas (nonzero fill: holes run anticlockwise)."""
-    cx, cy = DISC
-    return (
-        "    <group>\n"
-        f'        <clip-path android:pathData="M0,0H108V108H0Z{circle(cx, cy, MONO_GAP, clockwise=False)}" />\n'
-        f'        <path android:fillColor="{fill}" android:pathData="{MONO_FRAME}" />\n'
-        "    </group>\n"
-        f'    <path android:fillColor="{fill}" android:pathData="{mono_disc()}" />\n'
-    )
+    """The monochrome disc's path on the 108 canvas."""
+    cx, cy = MONO_CENTRE
+    disc = (circle(cx, cy, 28) + circle(cx, cy, 8.56, clockwise=False) + circle(cx, cy, 7.36)
+            + circle(cx, cy, 4.28, clockwise=False))
+    return f'    <path android:fillColor="{fill}" android:pathData="{disc}" />\n'
+
+
+TRAY = """<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by tools/make-app-icons.py: the case's dark tray under the disc, lit a little from above. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path android:pathData="M0,0H108V108H0Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="radial"
+                android:centerX="54"
+                android:centerY="34.5"
+                android:gradientRadius="81">
+                <item android:offset="0" android:color="#FF4D4659" />
+                <item android:offset="1" android:color="#FF2A2632" />
+            </gradient>
+        </aapt:attr>
+    </path>
+</vector>
+"""
+
 
 def source(jewelcase: pathlib.Path, disc: str) -> pathlib.Path:
     if disc == "water-slide":
@@ -89,7 +102,7 @@ def source(jewelcase: pathlib.Path, disc: str) -> pathlib.Path:
 
 
 def adaptive(svg: str, disc: str) -> str:
-    """The foreground: the desktop SVG's case and disc, the disc sliding out of the case."""
+    """The foreground: the desktop SVG's disc with its shadow, light, rim and rainbow."""
     if FRAME not in svg:
         sys.exit(f"{disc}: the case's frame changed; check the disc's position")
     inner = svg[svg.index(FRAME) + len(FRAME):svg.rindex("</g>")]
@@ -100,29 +113,33 @@ def adaptive(svg: str, disc: str) -> str:
         sys.exit(f"{disc}: the SVG's parts (case, disc, glare) aren't marked as before")
     head = svg[:svg.index("<svg")]
     cx, cy = DISC
+    r = RADIUS
     return head + f'''<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
      width="108" height="108" viewBox="0 0 108 108">
   <defs>{defs}
-    <filter id="android-shadow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="1.4"/></filter>
-    <clipPath id="android-tray"><rect x="24" y="32" width="76" height="78" rx="4"/></clipPath>
+    <filter id="android-shadow" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="2.2"/></filter>
+    <filter id="android-soft"><feGaussianBlur stdDeviation="1.2"/></filter>
+    <clipPath id="android-disc"><circle cx="{cx}" cy="{cy}" r="{r}"/></clipPath>
+    <radialGradient id="android-light" cx="0.3" cy="0.22" r="0.9">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.38"/>
+      <stop offset="0.45" stop-color="#ffffff" stop-opacity="0"/>
+      <stop offset="0.75" stop-color="#000000" stop-opacity="0"/>
+      <stop offset="1" stop-color="#000000" stop-opacity="0.28"/>
+    </radialGradient>
+    <linearGradient id="android-bow" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#7fd4ff"/><stop offset="0.35" stop-color="#c8a6ff"/>
+      <stop offset="0.65" stop-color="#ffb3d9"/><stop offset="1" stop-color="#ffe08a"/>
+    </linearGradient>
   </defs>
-  <g transform="{CASE}">
-    <rect x="10" y="34" width="94" height="86" rx="8" fill="#77767b"/>
-    <rect x="10" y="28" width="94" height="86" rx="8" fill="#deddda"/>
-    <rect x="24" y="32" width="76" height="78" rx="4" fill="#241f31"/>
+  <circle cx="{cx}" cy="{cy + 3.2}" r="{r}" fill="#000000" opacity="0.5" filter="url(#android-shadow)"/>
+  <g transform="translate({cx} {cy}) scale({r / 36:.6f}) translate(-63 -71)">{print_}</g>
+  <g clip-path="url(#android-disc)">
+    <path d="M{cx},{cy} L{cx - 60},{cy - 26} L{cx - 60},{cy + 10} Z M{cx},{cy} L{cx + 60},{cy + 26} L{cx + 60},{cy - 10} Z"
+          fill="url(#android-bow)" opacity="0.42" filter="url(#android-soft)"/>
+    <circle cx="{cx}" cy="{cy}" r="{r}" fill="url(#android-light)"/>
   </g>
-  <circle cx="{cx - 1}" cy="{cy + 2.5}" r="{RADIUS}" fill="#000000" opacity="0.45" filter="url(#android-shadow)"/>
-  <g transform="translate({cx} {cy}) scale({RADIUS / 36:.6f}) translate(-63 -71)">{print_}</g>
-  <g transform="{CASE}">
-    <rect x="100" y="28" width="4" height="86" fill="#deddda"/>
-    <path d="M18 28h4v86h-4a8 8 0 0 1-8-8V36a8 8 0 0 1 8-8z" fill="#c0bfbc"/>
-    <path d="M16 40v8M16 94v8" stroke="#deddda" stroke-width="3" stroke-linecap="round"/>
-    <g clip-path="url(#android-tray)">
-      <rect x="24" y="32" width="76" height="78" fill="#ffffff" opacity="0.10"/>
-      <path d="M24 32h32l-32 42z" fill="#ffffff" opacity="0.3"/>
-      <path d="M88 32h8l-40 78h-8z" fill="#ffffff" opacity="0.16"/>
-    </g>
-  </g>
+  <circle cx="{cx}" cy="{cy}" r="{r - 0.6}" fill="none" stroke="#ffffff" stroke-opacity="0.35" stroke-width="1.2"/>
+  <circle cx="{cx}" cy="{cy}" r="{r * 11 / 36:.2f}" fill="none" stroke="#000000" stroke-opacity="0.12" stroke-width="0.8"/>
 </svg>
 '''
 
@@ -183,7 +200,7 @@ def debug_icons(res: pathlib.Path) -> None:
         (res / f"mipmap-anydpi/ic_launcher_{name}.xml").write_text(
             '<?xml version="1.0" encoding="utf-8"?>\n' + note
             + '<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">\n'
-            + '    <background android:drawable="@color/ic_launcher_background" />\n'
+            + '    <background android:drawable="@drawable/ic_launcher_background_tray" />\n'
             + f'    <foreground android:drawable="@drawable/ic_launcher_fg_{name}_debug" />\n'
             + '    <monochrome android:drawable="@drawable/ic_launcher_monochrome" />\n'
             + "</adaptive-icon>\n"
@@ -215,26 +232,28 @@ def main() -> None:
                 '<?xml version="1.0" encoding="utf-8"?>\n'
                 f"<!-- Made by tools/make-app-icons.py from Jewelcase's {disc} disc. -->\n"
                 '<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">\n'
-                '    <background android:drawable="@color/ic_launcher_background" />\n'
+                '    <background android:drawable="@drawable/ic_launcher_background_tray" />\n'
                 f'    <foreground android:drawable="@drawable/ic_launcher_fg_{name}" />\n'
                 '    <monochrome android:drawable="@drawable/ic_launcher_monochrome" />\n'
                 "</adaptive-icon>\n"
             )
             print(out.relative_to(res.parent.parent.parent.parent), out.stat().st_size, "bytes")
-    note = "<!-- Made by tools/make-app-icons.py: the case and the disc sliding out of it. -->\n"
+    note = "<!-- Made by tools/make-app-icons.py: the disc and its hub. -->\n"
+    (res / "drawable/ic_launcher_background_tray.xml").write_text(TRAY)
     (res / "drawable/ic_launcher_monochrome.xml").write_text(
         '<?xml version="1.0" encoding="utf-8"?>\n' + note + VECTOR + mono_paths("@android:color/white") + "</vector>\n"
     )
     # The media notification's symbol (24 dp; Media3's resource name, so it replaces Media3's
-    # note): the same symbol, the case and disc filling the square.
-    scale = 20 / 84  # within the 20 dp a notification's symbol may fill
+    # note): the same disc, 20 dp across (a notification symbol's live area).
+    scale = 20 / 56
+    shift = 2 - (MONO_CENTRE[0] - 28) * scale
     (res / "drawable/media3_notification_small_icon.xml").write_text(
         '<?xml version="1.0" encoding="utf-8"?>\n' + note
         + '<vector xmlns:android="http://schemas.android.com/apk/res/android"\n'
         + '    android:width="24dp"\n    android:height="24dp"\n'
         + '    android:viewportWidth="24"\n    android:viewportHeight="24">\n'
         + f'  <group android:scaleX="{scale:.5f}" android:scaleY="{scale:.5f}"'
-        + f' android:translateX="{2 - 8 * scale:.4f}" android:translateY="{12 - 51 * scale:.4f}">\n'
+        + f' android:translateX="{shift:.4f}" android:translateY="{shift:.4f}">\n'
         + "".join("  " + line + "\n" for line in mono_paths("@android:color/white").splitlines())
         + "  </group>\n</vector>\n"
     )

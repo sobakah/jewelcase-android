@@ -415,6 +415,11 @@
 
     <!-- Search (DESIGN.md §7.2) -->
     <string name="search_hint">Search Your Library and Spotify</string>
+    <string name="search_hint_chosen">Search %1$s %2$s</string>
+    <string name="search_hint_everything">Everything</string>
+    <string name="search_hint_kind">Search %1$s</string>
+    <string name="search_hint_library">in Your Library</string>
+    <string name="search_hint_spotify">on Spotify</string>
     <string name="search_clear">Clear Search</string>
     <!-- The Search tab's filter chips. -->
     <string name="search_filter_songs">Songs</string>

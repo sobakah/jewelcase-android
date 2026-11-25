@@ -9,7 +9,8 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
 ### Added
 
 - **Album, artist and playlist pages in their cover's colours**, with a nod to the disc: fine
-  grooves and a disc's rainbow sheen behind the cover, fading into the song list.
+  grooves and a disc's sheen behind the cover, shining in the cover's own colours, fading into
+  the song list.
 - **Swipe between Albums and Artists** in the Library.
 - **Pull an artist's page down** to ask Spotify again for their releases.
 - **Sorting your own playlists**: title, artist, album, date added or length, as Spotify's
@@ -30,11 +31,13 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
 - **Japanese and Chinese lyrics are romanized too**: lines with kanji read as the desktop's
   lyrembed reads them, Chinese as pinyin. Before, only kana were, and lines with kanji stayed
   without a romanization.
-- **A song's ⋮ opens a sheet** instead of a long menu: the song on top, *Play Next*, *Add to
-  Queue* and *Add to Playlist…* as large buttons, then going to its album or artist, details,
+- **A song's ⋮ opens a sheet** instead of a long menu: the song on top, *Add to Playlist…*, *Add
+  to Queue* and *Play Next* as large buttons, then going to its album or artist, details,
   and where it plays from. *Move Up* and *Move Down* are gone from it (drag the handle).
-- **A new app icon**: the disc slides out of its jewel case. The media controls show it too
-  instead of a generic note.
+- **The app icon has depth**: the disc lit from above, with a soft shadow, a light rim and a faint
+  rainbow, as Android's own icons are drawn now. The media controls show a disc instead of a
+  generic note.
+- The search chips show before you type, and the field says what you're searching for.
 - *New* and *Import* are small buttons beside *Your Playlists* on the Playlists tab.
 - An artist's page shows the picture as a large rounded square; lists keep round pictures.
 - The phone's playlist pages have the same header as albums and Spotify's playlists.

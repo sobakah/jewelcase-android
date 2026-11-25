@@ -288,7 +288,7 @@ fun SearchScreen(open: (PageKey) -> Unit) {
                 },
                 expanded = false,
                 onExpandedChange = {},
-                placeholder = { Text(stringResource(R.string.search_hint)) },
+                placeholder = { Text(searchHint(kind, source), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 leadingIcon = { Icon(painterResource(R.drawable.ic_search), contentDescription = null) },
                 trailingIcon = if (query.isNotEmpty()) {
                     {
@@ -301,6 +301,14 @@ fun SearchScreen(open: (PageKey) -> Unit) {
                 }
             )
         }
+        // One kind of result, or all, and from where (a second tap on a chip lets go of it); also
+        // before searching (the owner: Spotify is then asked for that kind alone).
+        FilterChips(
+            kind,
+            source,
+            onKind = { viewModel.kind.value = if (kind == it) SearchKind.All else it },
+            onSource = { viewModel.source.value = if (source == it) SearchSource.Everywhere else it }
+        )
         if (query.isBlank() && recent.isNotEmpty()) {
             RecentSearches(recent, onChoose = { viewModel.query.value = it }, onClear = viewModel::clearRecent)
             return@Column
@@ -313,13 +321,6 @@ fun SearchScreen(open: (PageKey) -> Unit) {
             )
             return@Column
         }
-        // One kind of result, or all, and from where (a second tap on a chip lets go of it).
-        FilterChips(
-            kind,
-            source,
-            onKind = { viewModel.kind.value = if (kind == it) SearchKind.All else it },
-            onSource = { viewModel.source.value = if (source == it) SearchSource.Everywhere else it }
-        )
         val origin = "search"
         val openUsed: (PageKey) -> Unit = { page ->
             viewModel.used()
@@ -724,5 +725,28 @@ private fun MoreFromSpotify(reading: Boolean, failed: String?, onClick: () -> Un
             FilledTonalButton(onClick = onClick) { Text(stringResource(R.string.search_spotify_more)) }
         }
         failed?.let { Note(stringResource(R.string.search_spotify_failed, it)) }
+    }
+}
+
+/** The field's hint: what the chips chose ("Search Albums on Spotify"), or everything everywhere. */
+@Composable
+private fun searchHint(kind: SearchKind, source: SearchSource): String {
+    if (kind == SearchKind.All && source == SearchSource.Everywhere) return stringResource(R.string.search_hint)
+    val what = stringResource(kind.label ?: R.string.search_hint_everything)
+    return when (source) {
+        // Short enough for the field: "Search Albums".
+        SearchSource.Everywhere -> stringResource(R.string.search_hint_kind, what)
+
+        SearchSource.Library -> stringResource(
+            R.string.search_hint_chosen,
+            what,
+            stringResource(R.string.search_hint_library)
+        )
+
+        SearchSource.Spotify -> stringResource(
+            R.string.search_hint_chosen,
+            what,
+            stringResource(R.string.search_hint_spotify)
+        )
     }
 }

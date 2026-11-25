@@ -30,6 +30,7 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.dp
 import io.github.sobakah.jewelcase.mobile.ui.player.CoverTheme
+import io.github.sobakah.jewelcase.mobile.ui.player.LocalCoverColors
 import kotlin.math.hypot
 import kotlin.math.sin
 
@@ -111,7 +112,8 @@ fun DiscSheen(state: SheenState, modifier: Modifier = Modifier) {
     // Deep rather than pale: the cover's colour at a low tone, as a case's tray behind the disc.
     val tint = lerp(base, scheme.primary, 0.22f)
     val groove = scheme.onSurface
-    val hues = remember(scheme.primary, scheme.tertiary) { sheenHues(scheme.primary, scheme.tertiary) }
+    val cover = LocalCoverColors.current
+    val hues = remember(scheme.primary, scheme.tertiary, cover) { sheenHues(scheme.primary, scheme.tertiary, cover) }
     Canvas(modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }) {
         val center = state.center ?: return@Canvas
         val bottom = state.bottom.coerceAtLeast(center.y + state.coverRadius)
@@ -182,22 +184,42 @@ fun DiscSheen(state: SheenState, modifier: Modifier = Modifier) {
     }
 }
 
-/** Four colours for the wedges: hues around the cover's, as a disc's rainbow is a spread of them. */
-internal fun sheenHues(primary: Color, tertiary: Color): List<Color> {
+/**
+ * Four colours for the wedges. A disc's rainbow is a spread of hues (here around the scheme's);
+ * with the cover's main colours known ([cover], `LocalCoverColors`), the light takes mostly
+ * those, lifted to light tones, with a little of the rainbow left (the owner, 2026-11-25: the
+ * cover's colours should count for more; a white, black or grey cover showed only a rainbow).
+ * So a grey cover shines silvery with a hint of colour, a colourful one in its own colours.
+ */
+internal fun sheenHues(primary: Color, tertiary: Color, cover: List<Color> = emptyList()): List<Color> {
     val hsv = FloatArray(3)
     android.graphics.Color.colorToHSV(primary.toArgb(), hsv)
     val third = FloatArray(3)
     android.graphics.Color.colorToHSV(tertiary.toArgb(), third)
     val saturation = maxOf(hsv[1], 0.55f)
-    fun hue(shift: Float, alpha: Float) =
+    fun hue(shift: Float) =
         Color(android.graphics.Color.HSVToColor(floatArrayOf((hsv[0] + shift + 360f) % 360f, saturation, 1f)))
-            .copy(alpha = alpha)
-    return listOf(
-        hue(-50f, 0.16f),
-        hue(0f, 0.30f),
-        Color(
-            android.graphics.Color.HSVToColor(floatArrayOf(third[0], maxOf(third[1], 0.45f), 1f))
-        ).copy(alpha = 0.26f),
-        hue(70f, 0.14f)
+    val rainbow = listOf(
+        hue(-50f),
+        hue(0f),
+        Color(android.graphics.Color.HSVToColor(floatArrayOf(third[0], maxOf(third[1], 0.45f), 1f))),
+        hue(70f)
     )
+    val alphas = listOf(0.20f, 0.36f, 0.30f, 0.18f)
+    return rainbow.mapIndexed { i, colour ->
+        val mixed = if (cover.isEmpty()) colour else lerp(colour, lifted(cover[i % cover.size]), COVER_SHARE)
+        mixed.copy(alpha = alphas[i])
+    }
 }
+
+/** A cover's colour as light on the page: its hue and saturation, at least [LIFTED_VALUE] bright. */
+private fun lifted(colour: Color): Color {
+    val hsv = FloatArray(3)
+    android.graphics.Color.colorToHSV(colour.toArgb(), hsv)
+    hsv[2] = maxOf(hsv[2], LIFTED_VALUE)
+    return Color(android.graphics.Color.HSVToColor(hsv))
+}
+
+/** How much of a wedge's light is the cover's colour (the rest the rainbow's). */
+private const val COVER_SHARE = 0.7f
+private const val LIFTED_VALUE = 0.92f

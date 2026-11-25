@@ -6,11 +6,13 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MotionScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
@@ -42,31 +44,48 @@ fun CoverTheme(coverKey: String?, imageUrl: String?, content: @Composable () -> 
     val model: Any? = coverKey?.let(::CoverKey) ?: imageUrl
     val appSeed = MaterialTheme.colorScheme.primary
     // A page opened again starts in its colours (no fade from the app's).
-    var seed by remember { mutableStateOf(model?.let { synchronized(seeds) { seeds[it] } }) }
+    var look by remember { mutableStateOf(model?.let { synchronized(looks) { looks[it] } }) }
     LaunchedEffect(model) {
-        seed = model?.let { coverSeed(context, it) } ?: if (model == null) null else seed
+        look = model?.let { coverLook(context, it) } ?: if (model == null) null else look
     }
     DynamicMaterialExpressiveTheme(
-        seedColor = seed ?: appSeed,
+        seedColor = look?.seed ?: appSeed,
         motionScheme = MotionScheme.expressive(),
         isDark = isSystemInDarkTheme(),
         style = PaletteStyle.Content,
-        animate = true,
-        content = content
-    )
+        animate = true
+    ) {
+        CompositionLocalProvider(LocalCoverColors provides look?.colors.orEmpty(), content = content)
+    }
 }
 
-/** The theme colour of a cover (a library cover key or Spotify's image), from a small copy. */
-private suspend fun coverSeed(context: Context, model: Any): Color? = withContext(Dispatchers.IO) {
+/** A cover's theme colour (the scheme's seed) and its main colours ([coverPalette]). */
+private class CoverLook(val seed: Color, val colors: List<Color>)
+
+/**
+ * The main colours of the cover whose [CoverTheme] this is, the most common first (empty: not
+ * known yet, or no cover): the pages' sheen mixes them into its light.
+ */
+val LocalCoverColors = staticCompositionLocalOf { emptyList<Color>() }
+
+/** The look of a cover (a library cover key or Spotify's image), from a small copy. */
+private suspend fun coverLook(context: Context, model: Any): CoverLook? = withContext(Dispatchers.IO) {
     // Read-only in the memory cache: the small copy mustn't stand in for the full cover.
     val request = ImageRequest.Builder(context).data(model).size(SEED_SIZE).allowHardware(false)
         .memoryCachePolicy(CachePolicy.READ_ONLY).build()
     val result = SingletonImageLoader.get(context).execute(request) as? SuccessResult ?: return@withContext null
-    result.image.toBitmap().asImageBitmap().themeColorOrNull()?.also { synchronized(seeds) { seeds.put(model, it) } }
+    val bitmap = result.image.toBitmap()
+    val pixels = IntArray(bitmap.width * bitmap.height)
+    bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+    val colors = coverPalette(pixels).map(::Color)
+    // A cover without a clear colour (mostly white, black or grey) has no theme colour: its most
+    // common colour seeds a quiet scheme then, and its colours still reach the sheen.
+    val seed = bitmap.asImageBitmap().themeColorOrNull() ?: colors.firstOrNull() ?: return@withContext null
+    CoverLook(seed, colors).also { synchronized(looks) { looks.put(model, it) } }
 }
 
-/** The covers' colours found while the app runs: pages opened again start in theirs. */
-private val seeds = android.util.LruCache<Any, Color>(SEEDS_KEPT)
-private const val SEEDS_KEPT = 200
+/** The covers' looks found while the app runs: pages opened again start in theirs. */
+private val looks = android.util.LruCache<Any, CoverLook>(LOOKS_KEPT)
+private const val LOOKS_KEPT = 200
 
 private const val SEED_SIZE = 112

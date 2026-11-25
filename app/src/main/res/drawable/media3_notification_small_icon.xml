@@ -1,15 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Made by tools/make-app-icons.py: the case and the disc sliding out of it. -->
+<!-- Made by tools/make-app-icons.py: the disc and its hub. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
-  <group android:scaleX="0.23810" android:scaleY="0.23810" android:translateX="0.0952" android:translateY="-0.1429">
-      <group>
-          <clip-path android:pathData="M0,0H108V108H0ZM94.5,53a27.5,27.5 0 1,0 -55,0a27.5,27.5 0 1,0 55,0Z" />
-          <path android:fillColor="@android:color/white" android:pathData="M15,27H57.6A5,5 0 0,1 62.6,32V70.2A5,5 0 0,1 57.6,75.2H15A5,5 0 0,1 10,70.2V32A5,5 0 0,1 15,27ZM18,31.2A2,2 0 0,0 16,33.2V69A2,2 0 0,0 18,71H56.6A2,2 0 0,0 58.6,69V33.2A2,2 0 0,0 56.6,31.2Z" />
-      </group>
-      <path android:fillColor="@android:color/white" android:pathData="M91,53a24,24 0 1,1 -48,0a24,24 0 1,1 48,0ZM74.34,53a7.34,7.34 0 1,0 -14.68,0a7.34,7.34 0 1,0 14.68,0ZM73.31,53a6.31,6.31 0 1,1 -12.62,0a6.31,6.31 0 1,1 12.62,0ZM70.67,53a3.67,3.67 0 1,0 -7.34,0a3.67,3.67 0 1,0 7.34,0Z" />
+  <group android:scaleX="0.35714" android:scaleY="0.35714" android:translateX="-7.2857" android:translateY="-7.2857">
+      <path android:fillColor="@android:color/white" android:pathData="M82,54a28,28 0 1,1 -56,0a28,28 0 1,1 56,0ZM62.56,54a8.56,8.56 0 1,0 -17.12,0a8.56,8.56 0 1,0 17.12,0ZM61.36,54a7.36,7.36 0 1,1 -14.72,0a7.36,7.36 0 1,1 14.72,0ZM58.28,54a4.28,4.28 0 1,0 -8.56,0a4.28,4.28 0 1,0 8.56,0Z" />
   </group>
 </vector>

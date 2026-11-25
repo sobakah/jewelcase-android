@@ -32,14 +32,14 @@ music player, made for Android in Google's Material design. It is not a copy of 
   week when none was found). Tap an artist's picture to choose another: Spotify's, one of
   Deezer's artists of that name, or a photo of your own (kept in the app, not in your music
   folder), or go back to *Automatic*. Album, artist and playlist pages take their colours from
-  the cover or picture, with a disc's grooves and sheen behind it; pull an artist's page down to
+  the cover or picture, with a disc's grooves and sheen in the cover's colours behind it; pull an artist's page down to
   ask Spotify again for their releases. *About* under an artist's name opens a short text from
   Wikipedia and links to Spotify, Wikipedia, MusicBrainz and their website (with *Online* on;
   looked up through MusicBrainz and Wikidata only when you open it, in your phone's language
   where Wikipedia has it, and kept for 30 days). Swipe a song to the right to add it to the
   queue; press and hold songs to choose several, and the bar plays them next, queues them, adds
-  them to a playlist or removes them from yours. A song's ⋮ opens a sheet: *Play Next*, *Add to
-  Queue* and *Add to Playlist…* on top, then the rest. It goes to its album or artist (yours, or
+  them to a playlist or removes them from yours. A song's ⋮ opens a sheet: *Add to Playlist…*,
+  *Add to Queue* and *Play Next* on top, then the rest. It goes to its album or artist (yours, or
   Spotify's when you don't have it), shows its details (a file's tags, or what's known of a Spotify song, and the playlists that have it)
   and copies its title.
 - Shows synced lyrics from your files (`.lrc` files and lyrics in the tags), with the original
@@ -126,8 +126,8 @@ Settings → Playlists sorts every playlist you haven't sorted yourself, as on t
 default for *Your Playlists*, one for *Spotify Playlists*; choose that same sort on a playlist
 to make it follow the setting again.
 
-The app icon is a disc sliding out of its jewel case; Settings → Appearance → *App Icon* picks
-the disc, from the desktop's nine. The media controls show the same symbol.
+Settings → Appearance → *App Icon* picks the disc of the app icon, from the desktop's nine. The
+media controls show a disc too.
 Android removes a home screen shortcut when the icon changes; add it again from the app list.
 
 ## What you'll need

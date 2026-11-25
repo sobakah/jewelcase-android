@@ -1015,7 +1015,13 @@ header shows open and doesn't fold.
   colour at a low tone behind the bar and header, fine concentric grooves centred on the cover
   (brighter and dimmer bands, as a disc's tracks), and the "bow tie" of light a disc throws,
   two opposite wedges of hues near the cover's, turning a little with the scroll; all of it
-  fades out at the header's lower edge. Drawn behind the page (one `Canvas` with an offscreen
+  fades out at the header's lower edge. *(Then, the owner's note from the phone: the cover's
+  colours should count for more; mostly white, black or grey covers showed only a rainbow.)*
+  The wedges take the cover's main colours (`coverPalette`: greys by lightness, colours by hue
+  and lightness, the most common first, `LocalCoverColors` from `CoverTheme`), lifted to light
+  tones, 70 % of the light, the rainbow the rest: a grey cover shines silvery with a hint of
+  colour. Such covers had no theme colour at all (`themeColorOrNull`), so the page fell back to
+  the app's scheme: their most common colour seeds a quiet scheme now. Drawn behind the page (one `Canvas` with an offscreen
   layer; the header reports where the cover is), so banners, pull-to-refresh and grids stay as
   they were; the page bars are transparent over it. Tried on the emulator with generated
   covers (dark theme).
@@ -1033,12 +1039,14 @@ header shows open and doesn't fold.
   (*Your Playlists*, *Spotify Playlists*). *Add to Playlist…* has the desktop picker's sort
   (`playlist-picker-sort`: last changed or name, either way round; playlists that have the songs
   first; Spotify's playlists have no time of change, so "changed" keeps Spotify's order).
-- **The app icon** (the owner's choice of three): the disc sliding out of its case. The case
-  (frame, dark tray, hinge) on the left, the disc to its right passing under the case's right
-  edge, the part inside dimmed by the lid and crossed by its glare (`tools/make-app-icons.py`,
-  from the desktop SVG's own parts). The themed icon and the **media notification's symbol**
-  are the same outline (`media3_notification_small_icon`, Media3's resource name, replacing
-  its generic note).
+- **The app icon**: first the disc sliding out of its case (the owner's choice of three); on
+  the phone it looked worse than the disc alone, so it is the disc again (radius 30 of 108),
+  drawn with depth as Google's current icons are rather than flat: a soft shadow below, light
+  from the upper left fading to shade at the lower right, a light rim, a shadow line round the
+  hub, and a faint "bow tie" of rainbow as on the pages, on the tray lit a little from above
+  (`ic_launcher_background_tray`, a radial gradient; `tools/make-app-icons.py`). The themed
+  icon is the plain disc again, and the **media notification's symbol** the same disc
+  (`media3_notification_small_icon`, Media3's resource name, replacing its generic note).
 - **About an artist** (the owner: the desktop's text and links, but only when a dropdown below
   the name opens): *About* with a chevron; opened, Wikipedia's summary ("From Wikipedia") and
   chips for Spotify, Wikipedia, MusicBrainz and the website. `library/ArtistAbout` ports
@@ -1063,13 +1071,16 @@ header shows open and doesn't fold.
   with Songs, Albums or Artists chosen before searching only that type is asked, and *More From
   Spotify* reads the next 10 (one request a tap, while Spotify's answer has a `next`). A chip
   chosen after searching narrows the answer there without asking again; switching back to *All*
-  after a one-kind search asks once more. Typing waits 450 ms; a chip doesn't. Tested in
+  after a one-kind search asks once more. Typing waits 450 ms; a chip doesn't. *(The owner's note from the
+  phone: "where is the search by kind": the chips showed only after typing.)* They show before
+  typing too, and the field's hint says what is searched ("Search Albums", "Search Albums on
+  Spotify"). Tested in
   `SpotifySearchTest` against the fake; not tried on the emulator (no Spotify stand-in for it).
 - **The song menu** (the owner: 13 entries for a Spotify song in a playlist were too many;
   ideas were a long press, more symbols, something that opens on the song; the owner chose a
   sheet plus choosing several): every song's ⋮ (`ui/SongSheet`: `SongMenu`) opens a bottom
-  sheet with the song (cover, title, artist, source badge), *Play Next*, *Add to Queue* and *Add
-  to Playlist…* as three tonal tiles, then groups: *Go to Album*, *Go to Artist*, *Details*,
+  sheet with the song (cover, title, artist, source badge), *Add to Playlist…*, *Add to Queue*
+  and *Play Next* as three tonal tiles (the owner's order; the selection bar's too), then groups: *Go to Album*, *Go to Artist*, *Details*,
   *Copy Title*; *Use Library File…*, *Always Stream From Spotify* (a switch), *Open in Spotify*;
   *Remove From Playlist*. *Move Up/Down* left the menu (the handle, and TalkBack's actions on the
   row, remain). Album and playlist bars keep their dropdown. **A swipe to the right** adds a

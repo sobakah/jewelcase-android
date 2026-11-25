@@ -146,14 +146,15 @@ fun SongMenu(
                 source?.let { SourceBadge(it) }
             }
             // The three a song is most often given to.
+            // The owner's order: Add to Playlist, Add to Queue, Play Next.
             val quick = listOfNotNull(
-                onPlayNext?.let { Triple(R.drawable.ic_queue_play_next, R.string.menu_play_next, it) },
-                onAddToQueue?.let { Triple(R.drawable.ic_add_to_queue, R.string.menu_add_to_queue, it) },
                 addSongs?.let { songs ->
                     actions?.let { act ->
                         Triple(R.drawable.ic_playlist_add, R.string.menu_add_to_playlist, { act.addToPlaylist(songs) })
                     }
-                }
+                },
+                onAddToQueue?.let { Triple(R.drawable.ic_add_to_queue, R.string.menu_add_to_queue, it) },
+                onPlayNext?.let { Triple(R.drawable.ic_queue_play_next, R.string.menu_play_next, it) }
             )
             if (quick.isNotEmpty()) {
                 Row(
@@ -410,9 +411,10 @@ fun SelectionBar(
                 action()
                 onClose()
             }
-            onPlayNext?.let {
+            // As the sheet: Add to Playlist, Add to Queue, Play Next.
+            onAddToPlaylist?.let {
                 IconButton(onClick = act(it)) {
-                    Icon(painterResource(R.drawable.ic_queue_play_next), stringResource(R.string.menu_play_next))
+                    Icon(painterResource(R.drawable.ic_playlist_add), stringResource(R.string.menu_add_to_playlist))
                 }
             }
             onAddToQueue?.let {
@@ -420,9 +422,9 @@ fun SelectionBar(
                     Icon(painterResource(R.drawable.ic_add_to_queue), stringResource(R.string.menu_add_to_queue))
                 }
             }
-            onAddToPlaylist?.let {
+            onPlayNext?.let {
                 IconButton(onClick = act(it)) {
-                    Icon(painterResource(R.drawable.ic_playlist_add), stringResource(R.string.menu_add_to_playlist))
+                    Icon(painterResource(R.drawable.ic_queue_play_next), stringResource(R.string.menu_play_next))
                 }
             }
             onRemove?.let {
