@@ -8,9 +8,11 @@ decision). Kotlin, Jetpack Compose with Material 3 Expressive, Media3, Room; a R
 (UniFFI) with code copied from Jewelcase for tags, matching and lyrics. User docs:
 [README.md](README.md); the design and its reasons: [DESIGN.md](DESIGN.md).
 
-**State (2026-11-24): 0.2.0 released (a pre-release on GitHub, the signed APK attached):
-the owner's notes from using 0.1.0 (the player's pages and queue sheet, Search with Spotify's
-albums and artists, the Playlists bar, details for Spotify songs; DESIGN.md §7.2, §7.3).
+**State (2026-11-25): 0.3.0 released (a pre-release on GitHub, the signed APK attached):
+the owner's notes from using 0.2.0 (cover-coloured pages with a disc's sheen, the song sheet,
+swipe to queue and choosing several songs, an artist's About, playlist covers from albums, the
+phone's playlists sorted, Search by kind, Japanese and Chinese romanization, the icon with
+depth; DESIGN.md §7.3, §8).
 Phases 0 to 5 done and tried on the phone; after them the owner's four features (statistics,
 local playlists, crossfade, the desktop sync over USB) and editing Spotify playlists. No Play
 Store: the app stays an APK (the owner, 2026-11-22).** Phase 0: the toolchain and three
@@ -280,7 +282,7 @@ tools/make-test-media.py --copies 700 <scratchpad>/lib   # a library for timing 
 
 The version lives in `app/build.gradle.kts` (`appVersion`; `versionCode` derived from it:
 1.2.3 → 10203). Releases are GitHub pre-releases below 1.0.0 with the signed APK attached
-(0.1.0, 2026-11-23, the first; 0.2.0, 2026-11-24). The steps, after the family's (Versions and releases above):
+(0.1.0, 2026-11-23, the first; 0.2.0, 2026-11-24; 0.3.0, 2026-11-25). The steps, after the family's (Versions and releases above):
 
 1. `appVersion` raised; `## [Unreleased]` in CHANGELOG.md becomes `## [X.Y.Z] — YYYY-MM-DD`
    (a fresh empty `## [Unreleased]` above it).
@@ -374,6 +376,10 @@ first; the sync brings back choices, ISRCs, lyrics, plays and playlists). Its la
 
 ## Open items
 
+- 0.3.0 was tried on the phone by the owner (debug build 540395c; More From Spotify works
+  against Spotify). Not tried: the romanization on the owner's Japanese and Chinese songs, the
+  light theme. Ideas to port to the desktop (the owner decides, 2026-11-25): choosing several
+  songs, a playlist cover from its albums, More From Spotify, perhaps the disc sheen.
 - 0.2.0's player, Search and Playlists changes were tried on the phone by the owner
   (2026-11-24, debug builds up to 501476d). Not tried: the landscape player (side insets added
   after a code review), a Spotify song's details in the player.
