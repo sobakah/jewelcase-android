@@ -726,7 +726,7 @@ queue is the player toolbar's floating action button, the largest button there.
   sparingly.
 - **Edge-to-edge** everywhere, with predictive back (the full player and sheets collapse
   following the back gesture). A themed (monochrome) app icon layer. The app icon: Jewelcase's
-  discs, chosen in Settings as on the desktop.
+  discs, chosen in Settings as on the desktop (since 2026-11-25 sliding out of the case, §7.3).
 - Haptics: a tick on play/pause, on the seek bar crossing lyric lines, and on reordering.
 
 *As built (phase 0):* in Material3 1.5.0, `MaterialExpressiveTheme`, `MotionScheme.expressive()`,
@@ -1005,6 +1005,40 @@ file gone since a search or match shows the Spotify song's details; Details stay
 the activity restarts (`SongRefSaver`); Search keeps only Spotify's answer and finds the
 library's copies anew each time; while searching, the Playlists tab's *Others' Playlists*
 header shows open and doesn't fold.
+
+*As built (2026-11-25, the owner's notes from using 0.2.0):*
+- **Pages in their cover's colours** (`ui/components/DiscSheen`: `CoverPage`, `SheenHeader`):
+  album, artist and playlist pages (the library's, Spotify's, the phone's) take the scheme of
+  their cover or picture as the player does (`CoverTheme`, whose seeds are now kept for the
+  run, so a page opened again starts in its colours). The owner liked Oto Music's streaked
+  backdrop but not a copy; the owner chose a **disc sheen** from three proposals: the cover's
+  colour at a low tone behind the bar and header, fine concentric grooves centred on the cover
+  (brighter and dimmer bands, as a disc's tracks), and the "bow tie" of light a disc throws,
+  two opposite wedges of hues near the cover's, turning a little with the scroll; all of it
+  fades out at the header's lower edge. Drawn behind the page (one `Canvas` with an offscreen
+  layer; the header reports where the cover is), so banners, pull-to-refresh and grids stay as
+  they were; the page bars are transparent over it. Tried on the emulator with generated
+  covers (dark theme).
+- **Artist pages**: the picture is a rounded square (28 dp, up to 260 dp; the owner: lists
+  keep round pictures, so the page stands apart). Pulling the page down asks Spotify again
+  (as *Ask Spotify Again*; the library artist's page only when a Spotify artist of the name is
+  known).
+- **Albums and Artists are pages** of a `HorizontalPager`, swiped between; the button group
+  follows. The tab's search closes when the page settles on the other.
+- **Playlists tab**: *Import* and *New* are small buttons beside *Your Playlists* (the owner:
+  used less often than the playlists; New on the right); the bar's ⋮ keeps both.
+- **Sorts as on the desktop**: the phone's playlists sort as Spotify's do (one `sortedSongs`
+  for both: the file's tags, an album's songs in album order; dragging and *Move Up/Down* only
+  in *Custom Order*), chosen per playlist; Settings → Playlists has the desktop's two defaults
+  (*Your Playlists*, *Spotify Playlists*). *Add to Playlist…* has the desktop picker's sort
+  (`playlist-picker-sort`: last changed or name, either way round; playlists that have the songs
+  first; Spotify's playlists have no time of change, so "changed" keeps Spotify's order).
+- **The app icon** (the owner's choice of three): the disc sliding out of its case. The case
+  (frame, dark tray, hinge) on the left, the disc to its right passing under the case's right
+  edge, the part inside dimmed by the lid and crossed by its glare (`tools/make-app-icons.py`,
+  from the desktop SVG's own parts). The themed icon and the **media notification's symbol**
+  are the same outline (`media3_notification_small_icon`, Media3's resource name, replacing
+  its generic note).
 
 **Settings** (Material settings list, grouped):
 - *Library*: the music folder (change, rescan), the number of songs, the last scan.

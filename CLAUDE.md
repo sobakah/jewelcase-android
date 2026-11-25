@@ -136,7 +136,7 @@ Terms used in all seven:
 ```
 app/        the Android app (Kotlin, src/main/kotlin/io/github/sobakah/jewelcase/mobile/):
             ui/ (theme/, components/ (ItemMenu, SourceBadge, TabTopBar: the Library's and Playlists'
-            bar, SheetScroll, PressScale), covers/ (Coil fetcher),
+            bar, SheetScroll, PressScale, DiscSheen: the pages' cover colours and sheen), covers/ (Coil fetcher),
             PageNav (Navigation 3, all tabs), SongActions + SongLinks (every song's ⋮:
             Go to Album / Artist, Details, Copy Title), library/ (home, album, artist), playlists/
             (tab, playlist page, sheets), search/, player/ (mini, full, lyrics, QueueList (in the

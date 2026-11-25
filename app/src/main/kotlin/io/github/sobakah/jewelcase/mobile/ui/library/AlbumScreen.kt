@@ -50,8 +50,11 @@ import io.github.sobakah.jewelcase.mobile.ui.LocalSongActions
 import io.github.sobakah.jewelcase.mobile.ui.PageKey
 import io.github.sobakah.jewelcase.mobile.ui.SongMenu
 import io.github.sobakah.jewelcase.mobile.ui.SongRef
+import io.github.sobakah.jewelcase.mobile.ui.components.CoverPage
 import io.github.sobakah.jewelcase.mobile.ui.components.ItemMenu
+import io.github.sobakah.jewelcase.mobile.ui.components.SheenHeader
 import io.github.sobakah.jewelcase.mobile.ui.components.formatDuration
+import io.github.sobakah.jewelcase.mobile.ui.components.sheenBarColors
 import io.github.sobakah.jewelcase.mobile.ui.covers.Cover
 import io.github.sobakah.jewelcase.mobile.ui.player.LocalPlayer
 import io.github.sobakah.jewelcase.mobile.ui.rememberCopy
@@ -82,118 +85,126 @@ fun AlbumScreen(albumKey: String, open: (PageKey) -> Unit, back: () -> Unit) {
     val origin = MediaIds.album(a.key)
     val multiDisc = tracks.map { it.disc }.distinct().size > 1
 
-    Column(Modifier.fillMaxSize()) {
-        TopAppBar(
-            title = {},
-            navigationIcon = {
-                IconButton(onClick = back) {
-                    Icon(painterResource(R.drawable.ic_arrow_back), stringResource(R.string.back))
-                }
-            },
-            actions = {
-                val copy = rememberCopy()
-                val actions = LocalSongActions.current
-                ItemMenu(
-                    onPlayNext = { player.playNext(ids, origin) },
-                    onAddToQueue = { player.addToQueue(ids, origin) },
-                    onShowArtist = artistKey?.let { key -> { open(PageKey.ArtistPage(key)) } },
-                    onCopyTitle = { copy(a.title) },
-                    onAddToPlaylist = actions?.let { act -> { act.addToPlaylist(ids.map(QueueSong::Library)) } }
-                )
-            }
-        )
-        LazyColumn(Modifier.fillMaxSize()) {
-            item {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp)
-                ) {
-                    Cover(
-                        a.coverKey,
-                        RoundedCornerShape(28.dp),
-                        Modifier.widthIn(max = 320.dp).fillMaxWidth().aspectRatio(1f)
-                    )
-                    Text(
-                        a.title,
-                        style = MaterialTheme.typography.headlineSmallEmphasized,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(top = 16.dp)
-                    )
-                    a.edition?.let {
-                        Text(
-                            it,
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+    CoverPage(a.coverKey, null) { sheen ->
+        Column(Modifier.fillMaxSize()) {
+            TopAppBar(
+                colors = sheenBarColors(),
+                title = {},
+                navigationIcon = {
+                    IconButton(onClick = back) {
+                        Icon(painterResource(R.drawable.ic_arrow_back), stringResource(R.string.back))
                     }
-                    Text(
-                        a.artistCredit,
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.primary,
-                        textAlign = TextAlign.Center,
-                        // A link: a touch target of at least 48 dp, and a button to TalkBack.
-                        modifier = Modifier
-                            .clickable(enabled = artistKey != null, role = Role.Button) {
-                                artistKey?.let { open(PageKey.ArtistPage(it)) }
-                            }
-                            .heightIn(min = 48.dp)
-                            .wrapContentHeight()
+                },
+                actions = {
+                    val copy = rememberCopy()
+                    val actions = LocalSongActions.current
+                    ItemMenu(
+                        onPlayNext = { player.playNext(ids, origin) },
+                        onAddToQueue = { player.addToQueue(ids, origin) },
+                        onShowArtist = artistKey?.let { key -> { open(PageKey.ArtistPage(key)) } },
+                        onCopyTitle = { copy(a.title) },
+                        onAddToPlaylist = actions?.let { act -> { act.addToPlaylist(ids.map(QueueSong::Library)) } }
                     )
-                    Text(
-                        albumFacts(a),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.padding(top = 12.dp, bottom = 16.dp)
-                    ) {
-                        Button(onClick = { player.play(ids, origin = origin) }, enabled = ids.isNotEmpty()) {
-                            Icon(painterResource(R.drawable.ic_play_arrow), contentDescription = null)
-                            Text(stringResource(R.string.album_play), modifier = Modifier.padding(start = 8.dp))
-                        }
-                        FilledTonalButton(
-                            onClick = { player.play(ids, origin = origin, shuffle = true) },
-                            enabled = ids.isNotEmpty()
+                }
+            )
+            LazyColumn(Modifier.fillMaxSize()) {
+                item {
+                    SheenHeader(sheen) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp)
                         ) {
-                            Icon(painterResource(R.drawable.ic_shuffle), contentDescription = null)
-                            Text(stringResource(R.string.album_shuffle), modifier = Modifier.padding(start = 8.dp))
+                            Cover(
+                                a.coverKey,
+                                RoundedCornerShape(28.dp),
+                                Modifier.widthIn(max = 320.dp).fillMaxWidth().aspectRatio(1f).sheenCover()
+                            )
+                            Text(
+                                a.title,
+                                style = MaterialTheme.typography.headlineSmallEmphasized,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.padding(top = 16.dp)
+                            )
+                            a.edition?.let {
+                                Text(
+                                    it,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Text(
+                                a.artistCredit,
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.primary,
+                                textAlign = TextAlign.Center,
+                                // A link: a touch target of at least 48 dp, and a button to TalkBack.
+                                modifier = Modifier
+                                    .clickable(enabled = artistKey != null, role = Role.Button) {
+                                        artistKey?.let { open(PageKey.ArtistPage(it)) }
+                                    }
+                                    .heightIn(min = 48.dp)
+                                    .wrapContentHeight()
+                            )
+                            Text(
+                                albumFacts(a),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.padding(top = 12.dp, bottom = 16.dp)
+                            ) {
+                                Button(onClick = { player.play(ids, origin = origin) }, enabled = ids.isNotEmpty()) {
+                                    Icon(painterResource(R.drawable.ic_play_arrow), contentDescription = null)
+                                    Text(stringResource(R.string.album_play), modifier = Modifier.padding(start = 8.dp))
+                                }
+                                FilledTonalButton(
+                                    onClick = { player.play(ids, origin = origin, shuffle = true) },
+                                    enabled = ids.isNotEmpty()
+                                ) {
+                                    Icon(painterResource(R.drawable.ic_shuffle), contentDescription = null)
+                                    Text(
+                                        stringResource(R.string.album_shuffle),
+                                        modifier = Modifier.padding(start = 8.dp)
+                                    )
+                                }
+                            }
                         }
                     }
                 }
-            }
-            var lastDisc: Int? = null
-            tracks.forEach { track ->
-                if (multiDisc && track.disc != lastDisc) {
-                    val disc = track.disc ?: 1
-                    item(key = "disc-$disc") {
-                        Text(
-                            stringResource(R.string.album_disc, disc),
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 4.dp).semantics {
-                                heading()
-                            }
-                        )
-                    }
-                }
-                lastDisc = track.disc
-                val index = tracks.indexOf(track)
-                item(key = track.id) {
-                    AlbumTrack(
-                        track,
-                        showArtist = track.artist != a.artistCredit,
-                        onClick = { player.play(ids, start = index, origin = origin) },
-                        menu = {
-                            SongMenu(
-                                SongRef(track.title.orEmpty(), trackId = track.id, artist = track.artist),
-                                onPlayNext = { player.playNext(listOf(track.id), origin) },
-                                onAddToQueue = { player.addToQueue(listOf(track.id), origin) },
-                                showAlbum = false
+                var lastDisc: Int? = null
+                tracks.forEach { track ->
+                    if (multiDisc && track.disc != lastDisc) {
+                        val disc = track.disc ?: 1
+                        item(key = "disc-$disc") {
+                            Text(
+                                stringResource(R.string.album_disc, disc),
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 4.dp).semantics {
+                                    heading()
+                                }
                             )
                         }
-                    )
+                    }
+                    lastDisc = track.disc
+                    val index = tracks.indexOf(track)
+                    item(key = track.id) {
+                        AlbumTrack(
+                            track,
+                            showArtist = track.artist != a.artistCredit,
+                            onClick = { player.play(ids, start = index, origin = origin) },
+                            menu = {
+                                SongMenu(
+                                    SongRef(track.title.orEmpty(), trackId = track.id, artist = track.artist),
+                                    onPlayNext = { player.playNext(listOf(track.id), origin) },
+                                    onAddToQueue = { player.addToQueue(listOf(track.id), origin) },
+                                    showAlbum = false
+                                )
+                            }
+                        )
+                    }
                 }
             }
         }

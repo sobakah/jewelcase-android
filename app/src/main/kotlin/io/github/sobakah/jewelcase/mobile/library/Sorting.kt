@@ -43,6 +43,37 @@ enum class PlaylistsSort(val key: String) {
     }
 }
 
+/**
+ * The order of *Add to Playlist…* (Jewelcase's `playlist-picker-sort`, `compare_picker`): the
+ * latest changed first, or by name, either way round. Playlists that have some of the songs
+ * come first either way.
+ */
+enum class PickerSort(val key: String) {
+    Changed("changed"),
+    ChangedReversed("changed-reversed"),
+    Name("name"),
+    NameReversed("name-reversed")
+    ;
+
+    companion object {
+        fun fromKey(key: String?) = entries.firstOrNull { it.key == key } ?: Changed
+    }
+}
+
+/** What a playlist in *Add to Playlist…* sorts by: whether it has the songs, its name, when it changed. */
+data class PickerKey(val has: Boolean, val name: String, val changed: Long)
+
+/** Jewelcase's `compare_picker`. */
+fun pickerComparator(sort: PickerSort): Comparator<PickerKey> {
+    val name = compareBy<PickerKey> { it.name.lowercase() }
+    val order = when (sort) {
+        PickerSort.Changed, PickerSort.ChangedReversed -> compareByDescending<PickerKey> { it.changed }.then(name)
+        PickerSort.Name, PickerSort.NameReversed -> name.thenByDescending { it.changed }
+    }
+    val reversed = sort == PickerSort.ChangedReversed || sort == PickerSort.NameReversed
+    return compareByDescending<PickerKey> { it.has }.then(if (reversed) order.reversed() else order)
+}
+
 /** What an album sorts by; [added] larger is newer (a Spotify album's: minus its place). */
 data class AlbumSortKey(val artist: String, val title: String, val year: Int?, val added: Long)
 

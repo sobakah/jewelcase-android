@@ -31,7 +31,8 @@ import kotlinx.coroutines.withContext
  * The player's colours from the song's cover (DESIGN.md §7.1): Material Color Utilities'
  * content scheme (MaterialKolor's `PaletteStyle.Content`), seeded with the cover's theme colour,
  * light or dark as the system is, animated from one song's to the next. Until a cover's colour
- * is known, the last one stays; without any, the app's own colour is the seed. MaterialKolor's
+ * is known, the last one stays; without any, the app's own colour is the seed. Also the
+ * colours of album, artist and playlist pages (`CoverPage`). MaterialKolor's
  * expressive theme needs `ExperimentalMaterial3ExpressiveApi`.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -40,7 +41,8 @@ fun CoverTheme(coverKey: String?, imageUrl: String?, content: @Composable () -> 
     val context = LocalContext.current
     val model: Any? = coverKey?.let(::CoverKey) ?: imageUrl
     val appSeed = MaterialTheme.colorScheme.primary
-    var seed by remember { mutableStateOf<Color?>(null) }
+    // A page opened again starts in its colours (no fade from the app's).
+    var seed by remember { mutableStateOf(model?.let { synchronized(seeds) { seeds[it] } }) }
     LaunchedEffect(model) {
         seed = model?.let { coverSeed(context, it) } ?: if (model == null) null else seed
     }
@@ -60,7 +62,11 @@ private suspend fun coverSeed(context: Context, model: Any): Color? = withContex
     val request = ImageRequest.Builder(context).data(model).size(SEED_SIZE).allowHardware(false)
         .memoryCachePolicy(CachePolicy.READ_ONLY).build()
     val result = SingletonImageLoader.get(context).execute(request) as? SuccessResult ?: return@withContext null
-    result.image.toBitmap().asImageBitmap().themeColorOrNull()
+    result.image.toBitmap().asImageBitmap().themeColorOrNull()?.also { synchronized(seeds) { seeds.put(model, it) } }
 }
+
+/** The covers' colours found while the app runs: pages opened again start in theirs. */
+private val seeds = android.util.LruCache<Any, Color>(SEEDS_KEPT)
+private const val SEEDS_KEPT = 200
 
 private const val SEED_SIZE = 112

@@ -77,11 +77,14 @@ import io.github.sobakah.jewelcase.mobile.spotify.SpotifyUris
 import io.github.sobakah.jewelcase.mobile.ui.PageKey
 import io.github.sobakah.jewelcase.mobile.ui.SongMenu
 import io.github.sobakah.jewelcase.mobile.ui.SongRef
+import io.github.sobakah.jewelcase.mobile.ui.components.CoverPage
 import io.github.sobakah.jewelcase.mobile.ui.components.ItemMenu
+import io.github.sobakah.jewelcase.mobile.ui.components.SheenHeader
 import io.github.sobakah.jewelcase.mobile.ui.components.SortMenu
 import io.github.sobakah.jewelcase.mobile.ui.components.SourceBadge
 import io.github.sobakah.jewelcase.mobile.ui.components.formatDuration
 import io.github.sobakah.jewelcase.mobile.ui.components.rememberDragReorder
+import io.github.sobakah.jewelcase.mobile.ui.components.sheenBarColors
 import io.github.sobakah.jewelcase.mobile.ui.covers.Cover
 import io.github.sobakah.jewelcase.mobile.ui.player.LocalPlayer
 import io.github.sobakah.jewelcase.mobile.ui.rememberCopy
@@ -292,175 +295,183 @@ fun PlaylistScreen(playlistId: String, open: (PageKey) -> Unit, back: () -> Unit
         shown
     }
 
-    Column(Modifier.fillMaxSize()) {
-        TopAppBar(
-            title = {
-                if (searching) {
-                    val focus = remember { FocusRequester() }
-                    LaunchedEffect(Unit) { focus.requestFocus() }
-                    TextField(
-                        value = search,
-                        onValueChange = { search = it },
-                        placeholder = { Text(stringResource(R.string.playlist_search_hint)) },
-                        singleLine = true,
-                        colors = TextFieldDefaults.colors(
-                            focusedContainerColor = Color.Transparent,
-                            unfocusedContainerColor = Color.Transparent,
-                            focusedIndicatorColor = Color.Transparent,
-                            unfocusedIndicatorColor = Color.Transparent
-                        ),
-                        modifier = Modifier.fillMaxWidth().focusRequester(focus)
-                    )
-                }
-            },
-            navigationIcon = {
-                IconButton(onClick = back) {
-                    Icon(painterResource(R.drawable.ic_arrow_back), stringResource(R.string.back))
-                }
-            },
-            actions = {
-                if (arranging) {
-                    // Spotify's order, all songs: no search or sort while the songs are dragged.
-                } else if (searching) {
-                    IconButton(onClick = {
-                        searching = false
-                        search = ""
-                    }) {
-                        Icon(painterResource(R.drawable.ic_close), stringResource(R.string.playlist_search_close))
-                    }
-                } else {
-                    IconButton(onClick = { searching = true }) {
-                        Icon(painterResource(R.drawable.ic_search), stringResource(R.string.playlist_search))
-                    }
-                }
-                if (!arranging) {
-                    SortMenu(
-                        PlaylistSongSortChoices,
-                        sort,
-                        viewModel::setSort
-                    )
-                }
-                val copy = rememberCopy()
-                ItemMenu(
-                    onPlayNext = { player.playNextSongs(playable, origin) }.takeIf { playable.isNotEmpty() },
-                    onAddToQueue = { player.addSongsToQueue(playable, origin) }.takeIf { playable.isNotEmpty() },
-                    onOpenInSpotify = { SpotifyUris.open(context, "spotify:playlist:${p.id}") }
-                        .takeIf { p.id != SpotifyPlaylistEntity.LIKED_SONGS },
-                    onCopyTitle = { copy(p.name) },
-                    onDuplicate = {
-                        viewModel.duplicate { open(PageKey.LocalPlaylistPage(it)) }
-                    }.takeIf { songs.isNotEmpty() },
-                    onChangeOrder = {
-                        viewModel.setSort(PlaylistSongSort.Custom)
-                        viewModel.setLibraryOnly(false)
-                        searching = false
-                        search = ""
-                        viewModel.hold(true)
-                        arranging = true
-                    }.takeIf { editable && !arranging && songs.size > 1 },
-                    onRenameOnSpotify = { renaming = true }.takeIf { ownPlaylist },
-                    onChangeCover = {
-                        pickCover.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                    }.takeIf { ownPlaylist },
-                    onRemoveFromSpotify = { removing = true }.takeIf { p.id != SpotifyPlaylistEntity.LIKED_SONGS }
-                )
-            }
-        )
-        if (arranging) {
-            ArrangeBanner(sending = sendingNow) {
-                arranging = false
-                viewModel.hold(false)
-            }
-        }
-        LazyColumn(Modifier.fillMaxSize(), state = listState) {
-            item {
-                Header(
-                    p,
-                    songs = songs.size,
-                    library = fromLibrary.size,
-                    playable = playable.size,
-                    onPlay = { player.playSongs(playable, origin = origin) },
-                    onShuffle = { player.playSongs(playable, origin = origin, shuffle = true) },
-                    libraryOnly = libraryOnly.takeIf { fromLibrary.size < songs.size || it },
-                    onLibraryOnly = viewModel::setLibraryOnly
-                )
-            }
-            if (sendingNow || waiting > 0) {
-                item(key = "changes") {
-                    Text(
-                        if (sendingNow) {
-                            stringResource(R.string.playlist_changes_sending)
-                        } else {
-                            pluralStringResource(R.plurals.playlist_changes_waiting, waiting, waiting)
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
-                    )
-                }
-            }
-            if (likely.isNotEmpty() && !libraryOnly) item { LikelyBanner(likely.size) { reviewing = true } }
-            items(rows, key = { it.row.position }) { song ->
-                SongRow(
-                    song,
-                    modifier = with(reorder) {
-                        (if (reorder.isDragged(song.row.position)) Modifier else Modifier.animateItem())
-                            .draggedRow(song.row.position)
-                    },
-                    dragHandle = if (arranging) with(reorder) { Modifier.dragHandle(song.row.position) } else null,
-                    onClick = {
-                        val start = shown.filter { it.queueSong != null }.indexOf(song)
-                        if (start >= 0) player.playSongs(playable, start = start, origin = origin)
-                    },
-                    menu = {
-                        val source = song.source
-                        val trackId = (source as? Source.Library)?.trackId
-                        val streamable = !song.row.isLocal && song.row.isPlayable
-                        val queueSong = song.queueSong
-                        SongMenu(
-                            SongRef(
-                                song.row.title,
-                                trackId = trackId,
-                                spotifyUri = song.row.uri,
-                                artist = song.row.artists.firstOrNull()
+    CoverPage(null, p.imageUrl) { sheen ->
+        Column(Modifier.fillMaxSize()) {
+            TopAppBar(
+                colors = sheenBarColors(),
+                title = {
+                    if (searching) {
+                        val focus = remember { FocusRequester() }
+                        LaunchedEffect(Unit) { focus.requestFocus() }
+                        TextField(
+                            value = search,
+                            onValueChange = { search = it },
+                            placeholder = { Text(stringResource(R.string.playlist_search_hint)) },
+                            singleLine = true,
+                            colors = TextFieldDefaults.colors(
+                                focusedContainerColor = Color.Transparent,
+                                unfocusedContainerColor = Color.Transparent,
+                                focusedIndicatorColor = Color.Transparent,
+                                unfocusedIndicatorColor = Color.Transparent
                             ),
-                            onPlayNext = queueSong?.let { { player.playNextSongs(listOf(it), origin) } },
-                            onAddToQueue = queueSong?.let { { player.addSongsToQueue(listOf(it), origin) } },
-                            addSongs = queueSong?.let { listOf(it) },
-                            onUseLibraryFile = { choosingFor = song.row.uri },
-                            alwaysStream = song.row.decision == MatchDecisionEntity.SPOTIFY,
-                            onAlwaysStream = {
-                                if (song.row.decision == MatchDecisionEntity.SPOTIFY) {
-                                    viewModel.playlists.forgetDecision(song.row.uri)
-                                } else {
-                                    viewModel.playlists.keepStreaming(song.row.uri)
-                                }
-                            }.takeIf { streamable },
-                            onOpenInSpotify = { SpotifyUris.open(context, song.row.uri) }.takeIf { !song.row.isLocal },
-                            onRemoveFromPlaylist = { viewModel.remove(song.row.position, busy) }.takeIf { editable }
+                            modifier = Modifier.fillMaxWidth().focusRequester(focus)
                         )
                     }
-                )
-            }
-            if (searching && search.isNotBlank() && shown.isEmpty()) {
-                item {
-                    Text(
-                        stringResource(R.string.playlist_search_nothing),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth().padding(24.dp)
+                },
+                navigationIcon = {
+                    IconButton(onClick = back) {
+                        Icon(painterResource(R.drawable.ic_arrow_back), stringResource(R.string.back))
+                    }
+                },
+                actions = {
+                    if (arranging) {
+                        // Spotify's order, all songs: no search or sort while the songs are dragged.
+                    } else if (searching) {
+                        IconButton(onClick = {
+                            searching = false
+                            search = ""
+                        }) {
+                            Icon(painterResource(R.drawable.ic_close), stringResource(R.string.playlist_search_close))
+                        }
+                    } else {
+                        IconButton(onClick = { searching = true }) {
+                            Icon(painterResource(R.drawable.ic_search), stringResource(R.string.playlist_search))
+                        }
+                    }
+                    if (!arranging) {
+                        SortMenu(
+                            PlaylistSongSortChoices,
+                            sort,
+                            viewModel::setSort
+                        )
+                    }
+                    val copy = rememberCopy()
+                    ItemMenu(
+                        onPlayNext = { player.playNextSongs(playable, origin) }.takeIf { playable.isNotEmpty() },
+                        onAddToQueue = { player.addSongsToQueue(playable, origin) }.takeIf { playable.isNotEmpty() },
+                        onOpenInSpotify = { SpotifyUris.open(context, "spotify:playlist:${p.id}") }
+                            .takeIf { p.id != SpotifyPlaylistEntity.LIKED_SONGS },
+                        onCopyTitle = { copy(p.name) },
+                        onDuplicate = {
+                            viewModel.duplicate { open(PageKey.LocalPlaylistPage(it)) }
+                        }.takeIf { songs.isNotEmpty() },
+                        onChangeOrder = {
+                            viewModel.setSort(PlaylistSongSort.Custom)
+                            viewModel.setLibraryOnly(false)
+                            searching = false
+                            search = ""
+                            viewModel.hold(true)
+                            arranging = true
+                        }.takeIf { editable && !arranging && songs.size > 1 },
+                        onRenameOnSpotify = { renaming = true }.takeIf { ownPlaylist },
+                        onChangeCover = {
+                            pickCover.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                        }.takeIf { ownPlaylist },
+                        onRemoveFromSpotify = { removing = true }.takeIf { p.id != SpotifyPlaylistEntity.LIKED_SONGS }
                     )
                 }
+            )
+            if (arranging) {
+                ArrangeBanner(sending = sendingNow) {
+                    arranging = false
+                    viewModel.hold(false)
+                }
             }
-            if (p.itemsHidden) {
+            LazyColumn(Modifier.fillMaxSize(), state = listState) {
                 item {
-                    Text(
-                        stringResource(R.string.playlist_hidden),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth().padding(24.dp)
+                    SheenHeader(sheen) {
+                        Header(
+                            p,
+                            songs = songs.size,
+                            library = fromLibrary.size,
+                            playable = playable.size,
+                            onPlay = { player.playSongs(playable, origin = origin) },
+                            onShuffle = { player.playSongs(playable, origin = origin, shuffle = true) },
+                            libraryOnly = libraryOnly.takeIf { fromLibrary.size < songs.size || it },
+                            onLibraryOnly = viewModel::setLibraryOnly,
+                            coverModifier = Modifier.sheenCover()
+                        )
+                    }
+                }
+                if (sendingNow || waiting > 0) {
+                    item(key = "changes") {
+                        Text(
+                            if (sendingNow) {
+                                stringResource(R.string.playlist_changes_sending)
+                            } else {
+                                pluralStringResource(R.plurals.playlist_changes_waiting, waiting, waiting)
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
+                        )
+                    }
+                }
+                if (likely.isNotEmpty() && !libraryOnly) item { LikelyBanner(likely.size) { reviewing = true } }
+                items(rows, key = { it.row.position }) { song ->
+                    SongRow(
+                        song,
+                        modifier = with(reorder) {
+                            (if (reorder.isDragged(song.row.position)) Modifier else Modifier.animateItem())
+                                .draggedRow(song.row.position)
+                        },
+                        dragHandle = if (arranging) with(reorder) { Modifier.dragHandle(song.row.position) } else null,
+                        onClick = {
+                            val start = shown.filter { it.queueSong != null }.indexOf(song)
+                            if (start >= 0) player.playSongs(playable, start = start, origin = origin)
+                        },
+                        menu = {
+                            val source = song.source
+                            val trackId = (source as? Source.Library)?.trackId
+                            val streamable = !song.row.isLocal && song.row.isPlayable
+                            val queueSong = song.queueSong
+                            SongMenu(
+                                SongRef(
+                                    song.row.title,
+                                    trackId = trackId,
+                                    spotifyUri = song.row.uri,
+                                    artist = song.row.artists.firstOrNull()
+                                ),
+                                onPlayNext = queueSong?.let { { player.playNextSongs(listOf(it), origin) } },
+                                onAddToQueue = queueSong?.let { { player.addSongsToQueue(listOf(it), origin) } },
+                                addSongs = queueSong?.let { listOf(it) },
+                                onUseLibraryFile = { choosingFor = song.row.uri },
+                                alwaysStream = song.row.decision == MatchDecisionEntity.SPOTIFY,
+                                onAlwaysStream = {
+                                    if (song.row.decision == MatchDecisionEntity.SPOTIFY) {
+                                        viewModel.playlists.forgetDecision(song.row.uri)
+                                    } else {
+                                        viewModel.playlists.keepStreaming(song.row.uri)
+                                    }
+                                }.takeIf { streamable },
+                                onOpenInSpotify = {
+                                    SpotifyUris.open(context, song.row.uri)
+                                }.takeIf { !song.row.isLocal },
+                                onRemoveFromPlaylist = { viewModel.remove(song.row.position, busy) }.takeIf { editable }
+                            )
+                        }
                     )
+                }
+                if (searching && search.isNotBlank() && shown.isEmpty()) {
+                    item {
+                        Text(
+                            stringResource(R.string.playlist_search_nothing),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth().padding(24.dp)
+                        )
+                    }
+                }
+                if (p.itemsHidden) {
+                    item {
+                        Text(
+                            stringResource(R.string.playlist_hidden),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth().padding(24.dp)
+                        )
+                    }
                 }
             }
         }
@@ -531,7 +542,8 @@ private fun Header(
     onShuffle: () -> Unit,
     /** `null`: the chip isn't offered (every song plays from the library). */
     libraryOnly: Boolean?,
-    onLibraryOnly: (Boolean) -> Unit
+    onLibraryOnly: (Boolean) -> Unit,
+    coverModifier: Modifier = Modifier
 ) {
     val liked = playlist.id == SpotifyPlaylistEntity.LIKED_SONGS
     Column(
@@ -542,7 +554,7 @@ private fun Header(
         Cover(
             null,
             RoundedCornerShape(28.dp),
-            Modifier.widthIn(max = 280.dp).fillMaxWidth().aspectRatio(1f),
+            Modifier.widthIn(max = 280.dp).fillMaxWidth().aspectRatio(1f).then(coverModifier),
             imageUrl = playlist.imageUrl,
             placeholder = if (liked) R.drawable.ic_favorite else R.drawable.ic_queue_music
         )

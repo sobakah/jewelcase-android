@@ -44,7 +44,11 @@ data class LocalPlaylistSongRow(
     val matchTrackId: Long?,
     val matchSure: Boolean?,
     val decision: String?,
-    val decisionTrackId: Long?
+    val decisionTrackId: Long?,
+    /** For sorting: the file's place on its album, and when the song was added (ms). */
+    val fileDisc: Int? = null,
+    val fileNumber: Int? = null,
+    val added: Long = 0
 )
 
 @Dao
@@ -75,7 +79,8 @@ interface LocalPlaylistDao {
         SELECT i.id, i.position, i.trackId, i.spotifyUri, i.title, i.artists, i.album, i.durationMs, i.imageUrl,
                t.title AS fileTitle, t.artist AS fileArtist, t.album AS fileAlbum, t.durationMs AS fileDurationMs,
                COALESCE(t.coverKey, mt.coverKey) AS coverKey,
-               m.trackId AS matchTrackId, m.sure AS matchSure, d.decision, d.trackId AS decisionTrackId
+               m.trackId AS matchTrackId, m.sure AS matchSure, d.decision, d.trackId AS decisionTrackId,
+               t.disc AS fileDisc, t.number AS fileNumber, i.added
         FROM local_playlist_item i
         LEFT JOIN track t ON t.id = i.trackId
         LEFT JOIN spotify_match m ON m.uri = i.spotifyUri

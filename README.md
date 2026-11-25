@@ -21,14 +21,17 @@ music player, made for Android in Google's Material design. It is not a copy of 
   offers to bring it back to the phone.
 - Finds your copies by ISRC, or by title, artist and length. When it isn't sure, it asks.
   If your files carry no ISRC, it can ask MusicBrainz for them (only if you allow it).
-- Lets you browse your own albums and artists (each as a grid or a list), and search them and
+- Lets you browse your own albums and artists (each as a grid or a list; swipe between them,
+  or use the buttons at the bottom), and search them and
   Spotify's songs, albums and artists in one place; the chips under the field show one kind,
   only your library or only Spotify, or both together. Artists show
   their picture: a followed Spotify artist's of the same name, else Deezer's (with *Online* on;
   asked once a run for the Artists list and when an artist page opens, kept for 30 days, and a
   week when none was found). Tap an artist's picture to choose another: Spotify's, one of
   Deezer's artists of that name, or a photo of your own (kept in the app, not in your music
-  folder), or go back to *Automatic*. A song's ⋮
+  folder), or go back to *Automatic*. Album, artist and playlist pages take their colours from
+  the cover or picture, with a disc's grooves and sheen behind it; pull an artist's page down to
+  ask Spotify again for their releases. A song's ⋮
   menu goes to its album or artist (yours, or Spotify's when you don't have it), shows its
   details (a file's tags, or what's known of a Spotify song, and the playlists that have it)
   and copies its title.
@@ -40,12 +43,15 @@ music player, made for Android in Google's Material design. It is not a copy of 
   Settings; spelt letter by letter, so 사랑해 shows as "salanghae" rather than lyrembed's
   "saranghae"; lines with kanji stay as they are).
 
-Your own playlists live on the phone: *New Playlist…* at the top of the Playlists tab, or
-*Add to Playlist…* in any song's or album's ⋮ menu. They can mix your files and Spotify songs
+Your own playlists live on the phone: *New* (or *Import*) beside *Your Playlists* at the top
+of the Playlists tab, or *Add to Playlist…* in any song's or album's ⋮ menu (its sort button
+lists your playlists by when they changed or by name). They can mix your files and Spotify songs
 (Spotify songs play from your files where you have them); drag a song by its handle to move
-it (as in the queue), or use its menu to move it up or down or remove it, and the playlist's
+it (as in the queue), or use its menu to move it up or down or remove it; the sort button lists
+the songs by title, artist, album, date added or length instead (dragging is for *Custom
+Order*), and the playlist's
 menu renames or deletes it, or gives it a cover of your own (*Change Cover…*, a picture from
-your photos; *Use Automatic Cover* goes back to its songs' covers). *Import Playlist…* on the
+your photos; *Use Automatic Cover* goes back to its songs' covers). *Import* on the
 Playlists tab reads an M3U, M3U8 or XSPF file (the desktop Jewelcase's too: songs are found by
 the end of their path, else by title, artist and length; the rest stay in the playlist, greyed
 out); a playlist's *Export…* writes XSPF (your files and Spotify songs) or M3U8 (your files
@@ -107,10 +113,12 @@ the time left and the song's length. With the lyrics shown, dragging the
 seek bar ticks at each line. Back gestures move the page the way your finger goes, from
 either edge.
 
-Settings → Playlists → *Sort Songs in Playlists* sorts every playlist you haven't sorted
-yourself; choose that same sort on a playlist to make it follow the setting again.
+Settings → Playlists sorts every playlist you haven't sorted yourself, as on the desktop: one
+default for *Your Playlists*, one for *Spotify Playlists*; choose that same sort on a playlist
+to make it follow the setting again.
 
-Settings → Appearance → *App Icon* picks the disc of the app icon, from the desktop's nine.
+The app icon is a disc sliding out of its jewel case; Settings → Appearance → *App Icon* picks
+the disc, from the desktop's nine. The media controls show the same symbol.
 Android removes a home screen shortcut when the icon changes; add it again from the app list.
 
 ## What you'll need

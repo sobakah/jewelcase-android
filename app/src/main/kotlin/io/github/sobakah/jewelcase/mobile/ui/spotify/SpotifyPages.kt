@@ -34,8 +34,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -66,10 +71,13 @@ import io.github.sobakah.jewelcase.mobile.ui.LocalSongActions
 import io.github.sobakah.jewelcase.mobile.ui.PageKey
 import io.github.sobakah.jewelcase.mobile.ui.SongMenu
 import io.github.sobakah.jewelcase.mobile.ui.SongRef
+import io.github.sobakah.jewelcase.mobile.ui.components.CoverPage
 import io.github.sobakah.jewelcase.mobile.ui.components.DelayedLoadingIndicator
 import io.github.sobakah.jewelcase.mobile.ui.components.ItemMenu
+import io.github.sobakah.jewelcase.mobile.ui.components.SheenHeader
 import io.github.sobakah.jewelcase.mobile.ui.components.SourceBadge
 import io.github.sobakah.jewelcase.mobile.ui.components.formatDuration
+import io.github.sobakah.jewelcase.mobile.ui.components.sheenBarColors
 import io.github.sobakah.jewelcase.mobile.ui.covers.Cover
 import io.github.sobakah.jewelcase.mobile.ui.library.AlbumTile
 import io.github.sobakah.jewelcase.mobile.ui.library.ArtistHeader
@@ -166,170 +174,183 @@ fun SpotifyAlbumScreen(albumId: String, open: (PageKey) -> Unit, back: () -> Uni
     val playable = songs.mapNotNull { it.queueSong }
     val multiDisc = songs.map { it.song.disc }.distinct().size > 1
 
-    Column(Modifier.fillMaxSize()) {
-        TopAppBar(
-            title = {},
-            navigationIcon = {
-                IconButton(onClick = back) {
-                    Icon(painterResource(R.drawable.ic_arrow_back), stringResource(R.string.back))
-                }
-            },
-            actions = {
-                val actions = LocalSongActions.current
-                val copy = rememberCopy()
-                ItemMenu(
-                    onPlayNext = { player.playNextSongs(playable, origin) }.takeIf { playable.isNotEmpty() },
-                    onAddToQueue = { player.addSongsToQueue(playable, origin) }.takeIf { playable.isNotEmpty() },
-                    onOpenInSpotify = { SpotifyUris.open(context, "spotify:album:$albumId") },
-                    onShowArtist = album?.takeIf { it.artistIds.isNotEmpty() }?.let { a ->
-                        actions?.let {
-                            {
-                                it.goToArtist(
-                                    SongRef(
-                                        a.name,
-                                        artist = a.artists.firstOrNull(),
-                                        spotifyArtistId = a.artistIds.first()
+    CoverPage(null, album?.imageUrl) { sheen ->
+        Column(Modifier.fillMaxSize()) {
+            TopAppBar(
+                colors = sheenBarColors(),
+                title = {},
+                navigationIcon = {
+                    IconButton(onClick = back) {
+                        Icon(painterResource(R.drawable.ic_arrow_back), stringResource(R.string.back))
+                    }
+                },
+                actions = {
+                    val actions = LocalSongActions.current
+                    val copy = rememberCopy()
+                    ItemMenu(
+                        onPlayNext = { player.playNextSongs(playable, origin) }.takeIf { playable.isNotEmpty() },
+                        onAddToQueue = { player.addSongsToQueue(playable, origin) }.takeIf { playable.isNotEmpty() },
+                        onOpenInSpotify = { SpotifyUris.open(context, "spotify:album:$albumId") },
+                        onShowArtist = album?.takeIf { it.artistIds.isNotEmpty() }?.let { a ->
+                            actions?.let {
+                                {
+                                    it.goToArtist(
+                                        SongRef(
+                                            a.name,
+                                            artist = a.artists.firstOrNull(),
+                                            spotifyArtistId = a.artistIds.first()
+                                        )
                                     )
-                                )
+                                }
                             }
-                        }
-                    },
-                    onCopyTitle = album?.let { a -> { copy(a.name) } }
-                )
-            }
-        )
-        val a = album ?: return@Column
-        LazyColumn(Modifier.fillMaxSize()) {
-            item {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp)
-                ) {
-                    Cover(
-                        null,
-                        RoundedCornerShape(28.dp),
-                        Modifier.widthIn(max = 320.dp).fillMaxWidth().aspectRatio(1f),
-                        imageUrl = a.largeImageUrl ?: a.imageUrl
+                        },
+                        onCopyTitle = album?.let { a -> { copy(a.name) } }
                     )
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 16.dp)) {
-                        Text(
-                            a.name,
-                            style = MaterialTheme.typography.headlineSmallEmphasized,
-                            textAlign = TextAlign.Center
-                        )
-                    }
-                    Text(
-                        a.artists.joinToString(", "),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.primary,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.clickable(enabled = a.artistIds.isNotEmpty()) {
-                            open(PageKey.SpotifyArtistPage(a.artistIds.first()))
-                        }
-                    )
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        SourceBadge(Source.Spotify(pinned = false))
-                        Text(
-                            albumFacts(a),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.padding(top = 12.dp, bottom = 16.dp)
-                    ) {
-                        Button(onClick = {
-                            player.playSongs(playable, origin = origin)
-                        }, enabled = playable.isNotEmpty()) {
-                            Icon(painterResource(R.drawable.ic_play_arrow), contentDescription = null)
-                            Text(stringResource(R.string.album_play), modifier = Modifier.padding(start = 8.dp))
-                        }
-                        FilledTonalButton(
-                            onClick = { player.playSongs(playable, origin = origin, shuffle = true) },
-                            enabled = playable.isNotEmpty()
+                }
+            )
+            val a = album ?: return@Column
+            LazyColumn(Modifier.fillMaxSize()) {
+                item {
+                    SheenHeader(sheen) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp)
                         ) {
-                            Icon(painterResource(R.drawable.ic_shuffle), contentDescription = null)
-                            Text(stringResource(R.string.album_shuffle), modifier = Modifier.padding(start = 8.dp))
-                        }
-                    }
-                }
-            }
-            when (val s = asked) {
-                Asked.Asking -> item {
-                    Box(Modifier.fillMaxWidth().padding(24.dp), Alignment.Center) { DelayedLoadingIndicator() }
-                }
-
-                is Asked.Failed -> item { Note(stringResource(R.string.spotify_page_failed, s.reason)) }
-
-                Asked.Done -> Unit
-            }
-            var lastDisc: Int? = null
-            songs.forEachIndexed { index, row ->
-                if (multiDisc && row.song.disc != lastDisc) {
-                    item(key = "disc-${row.song.disc}") {
-                        Text(
-                            stringResource(R.string.album_disc, row.song.disc),
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 4.dp).semantics {
-                                heading()
-                            }
-                        )
-                    }
-                }
-                lastDisc = row.song.disc
-                item(key = "song-$index") {
-                    val queueSong = row.queueSong
-                    val start = songs.take(index).count { it.queueSong != null }
-                    ListItem(
-                        modifier = Modifier.clickable(enabled = queueSong != null) {
-                            player.playSongs(playable, start = start, origin = origin)
-                        },
-                        leadingContent = {
-                            Text(
-                                row.song.number.toString(),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.widthIn(min = 24.dp),
-                                textAlign = TextAlign.End
+                            Cover(
+                                null,
+                                RoundedCornerShape(28.dp),
+                                Modifier.widthIn(max = 320.dp).fillMaxWidth().aspectRatio(1f).sheenCover(),
+                                imageUrl = a.largeImageUrl ?: a.imageUrl
                             )
-                        },
-                        supportingContent = row.song.song.artists.takeIf { it != a.artists }?.let {
-                            { Text(it.joinToString(", "), maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                        },
-                        trailingContent = {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                modifier = Modifier.padding(top = 16.dp)
                             ) {
-                                if (row.libraryTrackId == null) SourceBadge(Source.Spotify(pinned = false))
-                                Text(formatDuration(row.song.song.durationMs))
-                                val song = row.song.song
-                                SongMenu(
-                                    SongRef(
-                                        song.title,
-                                        trackId = row.libraryTrackId,
-                                        spotifyUri = song.uri,
-                                        artist = song.artists.firstOrNull(),
-                                        spotifyAlbumId = a.id,
-                                        spotifyArtistId = a.artistIds.firstOrNull()?.takeIf {
-                                            song.artists == a.artists
-                                        }
-                                    ),
-                                    onPlayNext = queueSong?.let { { player.playNextSongs(listOf(it), origin) } },
-                                    onAddToQueue = queueSong?.let { { player.addSongsToQueue(listOf(it), origin) } },
-                                    addSongs = queueSong?.let { listOf(it) },
-                                    showAlbum = false,
-                                    onOpenInSpotify = { SpotifyUris.open(context, song.uri) }
+                                Text(
+                                    a.name,
+                                    style = MaterialTheme.typography.headlineSmallEmphasized,
+                                    textAlign = TextAlign.Center
                                 )
                             }
+                            Text(
+                                a.artists.joinToString(", "),
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.primary,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.clickable(enabled = a.artistIds.isNotEmpty()) {
+                                    open(PageKey.SpotifyArtistPage(a.artistIds.first()))
+                                }
+                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                SourceBadge(Source.Spotify(pinned = false))
+                                Text(
+                                    albumFacts(a),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.padding(top = 12.dp, bottom = 16.dp)
+                            ) {
+                                Button(onClick = {
+                                    player.playSongs(playable, origin = origin)
+                                }, enabled = playable.isNotEmpty()) {
+                                    Icon(painterResource(R.drawable.ic_play_arrow), contentDescription = null)
+                                    Text(stringResource(R.string.album_play), modifier = Modifier.padding(start = 8.dp))
+                                }
+                                FilledTonalButton(
+                                    onClick = { player.playSongs(playable, origin = origin, shuffle = true) },
+                                    enabled = playable.isNotEmpty()
+                                ) {
+                                    Icon(painterResource(R.drawable.ic_shuffle), contentDescription = null)
+                                    Text(
+                                        stringResource(R.string.album_shuffle),
+                                        modifier = Modifier.padding(start = 8.dp)
+                                    )
+                                }
+                            }
                         }
-                    ) { Text(row.song.song.title, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                    }
+                }
+                when (val s = asked) {
+                    Asked.Asking -> item {
+                        Box(Modifier.fillMaxWidth().padding(24.dp), Alignment.Center) { DelayedLoadingIndicator() }
+                    }
+
+                    is Asked.Failed -> item { Note(stringResource(R.string.spotify_page_failed, s.reason)) }
+
+                    Asked.Done -> Unit
+                }
+                var lastDisc: Int? = null
+                songs.forEachIndexed { index, row ->
+                    if (multiDisc && row.song.disc != lastDisc) {
+                        item(key = "disc-${row.song.disc}") {
+                            Text(
+                                stringResource(R.string.album_disc, row.song.disc),
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 4.dp).semantics {
+                                    heading()
+                                }
+                            )
+                        }
+                    }
+                    lastDisc = row.song.disc
+                    item(key = "song-$index") {
+                        val queueSong = row.queueSong
+                        val start = songs.take(index).count { it.queueSong != null }
+                        ListItem(
+                            modifier = Modifier.clickable(enabled = queueSong != null) {
+                                player.playSongs(playable, start = start, origin = origin)
+                            },
+                            leadingContent = {
+                                Text(
+                                    row.song.number.toString(),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.widthIn(min = 24.dp),
+                                    textAlign = TextAlign.End
+                                )
+                            },
+                            supportingContent = row.song.song.artists.takeIf { it != a.artists }?.let {
+                                { Text(it.joinToString(", "), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                            },
+                            trailingContent = {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    if (row.libraryTrackId == null) SourceBadge(Source.Spotify(pinned = false))
+                                    Text(formatDuration(row.song.song.durationMs))
+                                    val song = row.song.song
+                                    SongMenu(
+                                        SongRef(
+                                            song.title,
+                                            trackId = row.libraryTrackId,
+                                            spotifyUri = song.uri,
+                                            artist = song.artists.firstOrNull(),
+                                            spotifyAlbumId = a.id,
+                                            spotifyArtistId = a.artistIds.firstOrNull()?.takeIf {
+                                                song.artists == a.artists
+                                            }
+                                        ),
+                                        onPlayNext = queueSong?.let { { player.playNextSongs(listOf(it), origin) } },
+                                        onAddToQueue = queueSong?.let {
+                                            { player.addSongsToQueue(listOf(it), origin) }
+                                        },
+                                        addSongs = queueSong?.let { listOf(it) },
+                                        showAlbum = false,
+                                        onOpenInSpotify = { SpotifyUris.open(context, song.uri) }
+                                    )
+                                }
+                            }
+                        ) { Text(row.song.song.title, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                    }
                 }
             }
         }
@@ -390,38 +411,57 @@ fun SpotifyArtistScreen(artistId: String, open: (PageKey) -> Unit, back: () -> U
     val asked by viewModel.asked.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
-    Column(Modifier.fillMaxSize()) {
-        TopAppBar(
-            title = {},
-            navigationIcon = {
-                IconButton(onClick = back) {
-                    Icon(painterResource(R.drawable.ic_arrow_back), stringResource(R.string.back))
+    var pulled by remember { mutableStateOf(false) }
+    LaunchedEffect(asked) { if (asked !is Asked.Asking) pulled = false }
+
+    CoverPage(null, artist?.imageUrl) { sheen ->
+        Column(Modifier.fillMaxSize()) {
+            TopAppBar(
+                colors = sheenBarColors(),
+                title = {},
+                navigationIcon = {
+                    IconButton(onClick = back) {
+                        Icon(painterResource(R.drawable.ic_arrow_back), stringResource(R.string.back))
+                    }
+                },
+                actions = {
+                    ItemMenu(
+                        onPlayNext = null,
+                        onAddToQueue = null,
+                        onOpenInSpotify = { SpotifyUris.open(context, "spotify:artist:$artistId") }
+                    )
                 }
-            },
-            actions = {
-                ItemMenu(
-                    onPlayNext = null,
-                    onAddToQueue = null,
-                    onOpenInSpotify = { SpotifyUris.open(context, "spotify:artist:$artistId") }
-                )
-            }
-        )
-        LazyVerticalGrid(
-            columns = GridCells.Adaptive(minSize = 140.dp),
-            contentPadding = PaddingValues(16.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-            modifier = Modifier.fillMaxSize()
-        ) {
-            item(span = { GridItemSpan(maxLineSpan) }) {
-                ArtistHeader(
-                    artist?.name.orEmpty(),
-                    artist?.imageUrl,
-                    artist?.genres?.takeIf { it.isNotEmpty() }?.joinToString(", ")
-                )
-            }
-            spotifyReleases(releases, artist, asked, open, onShowAll = { viewModel.read(all = true) }) {
-                viewModel.read(force = true)
+            )
+            // Pulling the page down asks Spotify again, as *Ask Spotify Again* does.
+            PullToRefreshBox(
+                isRefreshing = pulled && asked is Asked.Asking,
+                onRefresh = {
+                    pulled = true
+                    viewModel.read(force = true)
+                },
+                modifier = Modifier.fillMaxSize()
+            ) {
+                LazyVerticalGrid(
+                    columns = GridCells.Adaptive(minSize = 140.dp),
+                    contentPadding = PaddingValues(16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                    modifier = Modifier.fillMaxSize()
+                ) {
+                    item(span = { GridItemSpan(maxLineSpan) }) {
+                        SheenHeader(sheen) {
+                            ArtistHeader(
+                                artist?.name.orEmpty(),
+                                artist?.imageUrl,
+                                artist?.genres?.takeIf { it.isNotEmpty() }?.joinToString(", "),
+                                pictureModifier = Modifier.sheenCover()
+                            )
+                        }
+                    }
+                    spotifyReleases(releases, artist, asked, open, onShowAll = { viewModel.read(all = true) }) {
+                        viewModel.read(force = true)
+                    }
+                }
             }
         }
     }

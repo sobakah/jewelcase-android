@@ -202,7 +202,9 @@
     <!-- Settings → Spotify -->
     <string name="settings_spotify">Spotify</string>
     <string name="settings_playlists">Playlists</string>
-    <string name="settings_playlist_sort">Sort Songs in Playlists</string>
+    <string name="settings_playlist_sort">Spotify Playlists</string>
+    <string name="settings_local_playlist_sort">Your Playlists</string>
+    <string name="settings_playlist_sort_body">How songs are listed in playlists whose sort you haven’t changed. A sort chosen in a playlist stays until you choose the default sort there again.</string>
     <string name="spotify_client_id_title">Spotify Client ID</string>
     <string name="spotify_client_id_none">Not set</string>
     <string name="spotify_client_id_label">Client ID</string>
@@ -344,6 +346,10 @@
     <string name="sort_added">Date Added</string>
     <string name="sort_name">Name</string>
     <string name="sort_spotify">Spotify\'s Order</string>
+    <string name="sort_custom">Custom Order</string>
+    <string name="sort_changed_newest">Last Changed</string>
+    <string name="sort_changed_oldest">Last Changed, Oldest First</string>
+    <string name="sort_name_reversed">Name, Z to A</string>
     <string name="sort_album">Album</string>
     <string name="sort_added_oldest">Date Added, Oldest First</string>
     <string name="sort_added_newest">Date Added, Newest First</string>
@@ -465,6 +471,8 @@
     <string name="local_playlists">Your Playlists</string>
     <string name="playlists_from_spotify">From Spotify</string>
     <string name="local_playlist_new">New Playlist…</string>
+    <string name="local_playlist_new_short">New</string>
+    <string name="local_playlist_import_short">Import</string>
     <string name="local_playlist_new_title">New Playlist</string>
     <string name="local_playlist_default_name">New Playlist</string>
     <string name="local_playlist_export_file">Playlist</string>

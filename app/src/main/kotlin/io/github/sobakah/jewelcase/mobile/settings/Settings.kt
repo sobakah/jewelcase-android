@@ -10,6 +10,7 @@ import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import io.github.sobakah.jewelcase.mobile.library.AlbumSort
 import io.github.sobakah.jewelcase.mobile.library.ArtistSort
+import io.github.sobakah.jewelcase.mobile.library.PickerSort
 import io.github.sobakah.jewelcase.mobile.library.PlaylistSongSort
 import io.github.sobakah.jewelcase.mobile.library.PlaylistsSort
 import io.github.sobakah.jewelcase.mobile.library.withPlaylistSort
@@ -68,6 +69,38 @@ class Settings(private val context: Context) {
 
     suspend fun setPlaylistSongSortDefault(sort: PlaylistSongSort) {
         context.dataStore.edit { it[PLAYLIST_SONG_SORT_DEFAULT] = sort.key }
+    }
+
+    /**
+     * The phone's own playlists: each one's sort, and the default for the others (the desktop's
+     * `playlist-sort` beside `spotify-playlist-sort`; their own order at first).
+     */
+    val localPlaylistSongSorts: Flow<Map<String, PlaylistSongSort>> = context.dataStore.data.map { prefs ->
+        prefs[LOCAL_PLAYLIST_SONG_SORTS].orEmpty().associate {
+            it.substringBeforeLast('=') to PlaylistSongSort.fromKey(it.substringAfterLast('='))
+        }
+    }
+
+    suspend fun setLocalPlaylistSongSort(playlistId: Long, sort: PlaylistSongSort) {
+        context.dataStore.edit { prefs ->
+            val default = PlaylistSongSort.fromKey(prefs[LOCAL_PLAYLIST_SONG_SORT_DEFAULT])
+            prefs[LOCAL_PLAYLIST_SONG_SORTS] =
+                withPlaylistSort(prefs[LOCAL_PLAYLIST_SONG_SORTS].orEmpty(), playlistId.toString(), sort, default)
+        }
+    }
+
+    val localPlaylistSongSortDefault: Flow<PlaylistSongSort> =
+        context.dataStore.data.map { PlaylistSongSort.fromKey(it[LOCAL_PLAYLIST_SONG_SORT_DEFAULT]) }
+
+    suspend fun setLocalPlaylistSongSortDefault(sort: PlaylistSongSort) {
+        context.dataStore.edit { it[LOCAL_PLAYLIST_SONG_SORT_DEFAULT] = sort.key }
+    }
+
+    /** The order of *Add to Playlist…* (the desktop's `playlist-picker-sort`; the latest changed first). */
+    val pickerSort: Flow<PickerSort> = context.dataStore.data.map { PickerSort.fromKey(it[PICKER_SORT]) }
+
+    suspend fun setPickerSort(sort: PickerSort) {
+        context.dataStore.edit { it[PICKER_SORT] = sort.key }
     }
 
     /** *Shuffle Whole Albums* (Jewelcase's `shuffle-albums`, off): albums in random order, each in order. */
@@ -384,6 +417,9 @@ class Settings(private val context: Context) {
         val SHUFFLE_ALBUMS = booleanPreferencesKey("shuffle_albums")
         val PLAYLIST_SONG_SORTS = stringSetPreferencesKey("playlist_song_sorts")
         val PLAYLIST_SONG_SORT_DEFAULT = stringPreferencesKey("playlist_song_sort_default")
+        val LOCAL_PLAYLIST_SONG_SORTS = stringSetPreferencesKey("local_playlist_song_sorts")
+        val LOCAL_PLAYLIST_SONG_SORT_DEFAULT = stringPreferencesKey("local_playlist_song_sort_default")
+        val PICKER_SORT = stringPreferencesKey("playlist_picker_sort")
         val RECENT_SEARCHES = stringPreferencesKey("recent_searches")
         val LYRICS_OPEN = booleanPreferencesKey("lyrics_open")
         val SHOW_REMAINING_TIME = booleanPreferencesKey("show_remaining_time")

@@ -34,4 +34,20 @@ class SortingTest {
         val shelf = listOf("first", "second", "third").mapIndexed { i, name -> ArtistSortKey(name, -i.toLong()) }
         assertEquals(listOf("first", "second", "third"), shelf.sortedArtists(ArtistSort.Added) { it }.map { it.name })
     }
+
+    /** Jewelcase's `the_picker_keeps_playlists_with_the_songs_first`. */
+    @Test
+    fun thePickerKeepsPlaylistsWithTheSongsFirst() {
+        val list = listOf(
+            PickerKey(false, "b", 30),
+            PickerKey(true, "z", 10),
+            PickerKey(false, "A", 20),
+            PickerKey(true, "c", 40)
+        )
+        fun sorted(sort: PickerSort) = list.sortedWith(pickerComparator(sort)).map { it.name }
+        assertEquals(listOf("c", "z", "b", "A"), sorted(PickerSort.Changed))
+        assertEquals(listOf("z", "c", "A", "b"), sorted(PickerSort.ChangedReversed))
+        assertEquals(listOf("c", "z", "A", "b"), sorted(PickerSort.Name))
+        assertEquals(listOf("z", "c", "b", "A"), sorted(PickerSort.NameReversed))
+    }
 }

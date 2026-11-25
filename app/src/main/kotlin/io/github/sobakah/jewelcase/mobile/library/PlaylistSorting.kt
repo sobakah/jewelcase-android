@@ -34,37 +34,62 @@ fun withPlaylistSort(
     return if (sort == default) others else others + "$playlistId=${sort.key}"
 }
 
+/** What a playlist's song sorts by: the file's tags where it plays from a file, else Spotify's. */
+data class SongSortFields(
+    val title: String,
+    val artist: String?,
+    val album: String?,
+    val disc: Int?,
+    val number: Int?,
+    val position: Int,
+    val added: Long?,
+    val durationMs: Long
+)
+
 /**
- * [rows] in [sort]'s order (Jewelcase's `sort_entries`): the file's tags where the song plays
- * from a file, else Spotify's; an album's songs in album order; ties in the playlist's order;
- * songs without a date first when oldest first.
+ * [rows] in [sort]'s order (Jewelcase's `sort_entries`): an album's songs in album order; ties
+ * in the playlist's order; songs without a date first when oldest first. Spotify's playlists
+ * and the phone's alike.
  */
-fun sortedPlaylistSongs(rows: List<PlaylistItemRow>, sort: PlaylistSongSort): List<PlaylistItemRow> {
-    fun title(r: PlaylistItemRow) = (r.trackTitle ?: r.title).lowercase()
-    fun artist(r: PlaylistItemRow) = (r.trackArtist ?: r.artists.firstOrNull()).orEmpty().lowercase()
-    fun album(r: PlaylistItemRow) = (r.trackAlbum ?: r.album).orEmpty().lowercase()
-    val place = compareBy<PlaylistItemRow>({ it.trackDisc ?: 1 }, { it.trackNumber ?: 0 })
-    val byPosition = compareBy<PlaylistItemRow> { it.position }
-    return when (sort) {
-        PlaylistSongSort.Custom -> rows.sortedWith(byPosition)
+fun <T> sortedSongs(rows: List<T>, sort: PlaylistSongSort, fields: (T) -> SongSortFields): List<T> {
+    val keyed = rows.map { it to fields(it) }
+    fun title(f: SongSortFields) = f.title.lowercase()
+    fun artist(f: SongSortFields) = f.artist.orEmpty().lowercase()
+    fun album(f: SongSortFields) = f.album.orEmpty().lowercase()
+    val place = compareBy<SongSortFields>({ it.disc ?: 1 }, { it.number ?: 0 })
+    val byPosition = compareBy<SongSortFields> { it.position }
+    val order: Comparator<SongSortFields> = when (sort) {
+        PlaylistSongSort.Custom -> byPosition
 
-        PlaylistSongSort.Title -> rows.sortedWith(compareBy<PlaylistItemRow> { title(it) }.then(byPosition))
+        PlaylistSongSort.Title -> compareBy<SongSortFields> { title(it) }.then(byPosition)
 
-        PlaylistSongSort.Artist -> rows.sortedWith(
-            compareBy<PlaylistItemRow>({ artist(it) }, { album(it) }).then(place).then(byPosition)
-        )
+        PlaylistSongSort.Artist -> compareBy<SongSortFields>({ artist(it) }, { album(it) }).then(place).then(byPosition)
 
-        PlaylistSongSort.Album -> rows.sortedWith(compareBy<PlaylistItemRow> { album(it) }.then(place).then(byPosition))
+        PlaylistSongSort.Album -> compareBy<SongSortFields> { album(it) }.then(place).then(byPosition)
 
-        PlaylistSongSort.Added -> rows.sortedWith(compareBy<PlaylistItemRow> { it.addedAt ?: 0L }.then(byPosition))
+        PlaylistSongSort.Added, PlaylistSongSort.AddedReversed ->
+            compareBy<SongSortFields> { it.added ?: 0L }.then(byPosition)
 
-        PlaylistSongSort.AddedReversed ->
-            rows.sortedWith(compareBy<PlaylistItemRow> { it.addedAt ?: 0L }.then(byPosition)).reversed()
-
-        PlaylistSongSort.Duration ->
-            rows.sortedWith(compareBy<PlaylistItemRow> { it.trackDurationMs ?: it.durationMs }.then(byPosition))
+        PlaylistSongSort.Duration -> compareBy<SongSortFields> { it.durationMs }.then(byPosition)
     }
+    val sorted = keyed.sortedWith(compareBy(order) { it.second }).map { it.first }
+    return if (sort == PlaylistSongSort.AddedReversed) sorted.reversed() else sorted
 }
+
+/** A Spotify playlist's songs in [sort]'s order ([sortedSongs]). */
+fun sortedPlaylistSongs(rows: List<PlaylistItemRow>, sort: PlaylistSongSort): List<PlaylistItemRow> =
+    sortedSongs(rows, sort) { r ->
+        SongSortFields(
+            title = r.trackTitle ?: r.title,
+            artist = r.trackArtist ?: r.artists.firstOrNull(),
+            album = r.trackAlbum ?: r.album,
+            disc = r.trackDisc,
+            number = r.trackNumber,
+            position = r.position,
+            added = r.addedAt,
+            durationMs = r.trackDurationMs ?: r.durationMs
+        )
+    }
 
 /**
  * Whether a song matches a playlist's search (Jewelcase's): every word of [query] in its

@@ -6,6 +6,24 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Album, artist and playlist pages in their cover's colours**, with a nod to the disc: fine
+  grooves and a disc's rainbow sheen behind the cover, fading into the song list.
+- **Swipe between Albums and Artists** in the Library.
+- **Pull an artist's page down** to ask Spotify again for their releases.
+- **Sorting your own playlists**: title, artist, album, date added or length, as Spotify's
+  playlists. Settings → Playlists has a default for each kind, as on the desktop.
+- A sort button in *Add to Playlist…*: by when the playlists changed or by name.
+
+### Changed
+
+- **A new app icon**: the disc slides out of its jewel case. The media controls show it too
+  instead of a generic note.
+- *New* and *Import* are small buttons beside *Your Playlists* on the Playlists tab.
+- An artist's page shows the picture as a large rounded square; lists keep round pictures.
+- The phone's playlist pages have the same header as albums and Spotify's playlists.
+
 ## [0.2.0] — 2026-11-24
 
 The player, Search and the Playlists tab reworked after a day with 0.1.0 on the phone.

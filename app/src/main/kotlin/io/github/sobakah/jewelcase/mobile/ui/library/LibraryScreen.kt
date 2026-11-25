@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -24,6 +25,8 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -51,6 +54,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -96,6 +100,7 @@ import io.github.sobakah.jewelcase.mobile.ui.covers.Cover
 import io.github.sobakah.jewelcase.mobile.ui.player.LocalPlayer
 import io.github.sobakah.jewelcase.mobile.ui.spotify.followedArtistsShelf
 import io.github.sobakah.jewelcase.mobile.ui.spotify.savedAlbumsShelf
+import kotlinx.coroutines.launch
 
 /** The phone's shared Music folder, where the picker opens (DESIGN.md §4.1). */
 private val musicFolderUri = DocumentsContract.buildDocumentUri(
@@ -133,9 +138,14 @@ fun LibraryScreen(open: (PageKey) -> Unit, openSettings: () -> Unit, viewModel: 
         else -> Unit
     }
 
-    var view by rememberSaveable { mutableIntStateOf(0) }
+    // Albums and Artists are pages, swiped between or chosen with the buttons below (the owner).
+    var savedView by rememberSaveable { mutableIntStateOf(0) }
+    val pager = rememberPagerState(initialPage = savedView) { 2 }
+    val view = pager.currentPage
+    LaunchedEffect(pager.settledPage) { savedView = pager.settledPage }
+    val scope = rememberCoroutineScope()
     // The tab's own search (null: closed); switching between Albums and Artists closes it.
-    var query by rememberSaveable(view) { mutableStateOf<String?>(null) }
+    var query by rememberSaveable(pager.settledPage) { mutableStateOf<String?>(null) }
     val asList by viewModel.albumsAsList.collectAsStateWithLifecycle()
     val artistsAsList by viewModel.artistsAsList.collectAsStateWithLifecycle()
     Column(Modifier.fillMaxSize()) {
@@ -186,8 +196,8 @@ fun LibraryScreen(open: (PageKey) -> Unit, openSettings: () -> Unit, viewModel: 
 
             else -> Unit
         }
-        Box(Modifier.weight(1f)) {
-            when (view) {
+        HorizontalPager(pager, Modifier.weight(1f), key = { it }) { page ->
+            when (page) {
                 0 -> {
                     val saved by viewModel.savedAlbums.collectAsStateWithLifecycle()
                     val shown by viewModel.showSpotifyAlbums.collectAsStateWithLifecycle()
@@ -231,7 +241,7 @@ fun LibraryScreen(open: (PageKey) -> Unit, openSettings: () -> Unit, viewModel: 
             }
         }
         // At the bottom, above the player, where the thumb is (the owner's choice).
-        ViewSwitcher(view, onSelect = { view = it })
+        ViewSwitcher(view, onSelect = { scope.launch { pager.animateScrollToPage(it) } })
     }
 }
 
@@ -466,12 +476,12 @@ fun ArtistTile(name: String, details: String?, imageUrl: String?, onClick: () ->
 }
 
 /**
- * An artist page's head, the same for the library's artists and Spotify's: the picture in
- * Material's twelve-sided cookie (an expressive shape for the page's one large picture), the
- * name, a line under it ([details]), and where the picture is from ([credit]). `MaterialShapes`
- * and `toShape` are `ExperimentalMaterial3ExpressiveApi` in Material3 1.5.
+ * An artist page's head, the same for the library's artists and Spotify's: the picture as a
+ * large rounded square (the owner, 2026-11-25: the Library's lists keep round pictures, so the
+ * page stands apart), the name, a line under it ([details]), where the picture is from
+ * ([credit]), and [below] (the artist's text and links). [pictureModifier] marks the picture
+ * for the page's sheen.
  */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ArtistHeader(
     name: String,
@@ -479,14 +489,16 @@ fun ArtistHeader(
     details: String?,
     credit: String? = null,
     /** The library's artists: a tap on the picture chooses another. */
-    onPictureClick: (() -> Unit)? = null
+    onPictureClick: (() -> Unit)? = null,
+    pictureModifier: Modifier = Modifier,
+    below: @Composable () -> Unit = {}
 ) {
-    val shape = MaterialShapes.Cookie12Sided.toShape()
+    val shape = RoundedCornerShape(28.dp)
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
         Cover(
             null,
             shape,
-            Modifier.size(180.dp).then(
+            Modifier.widthIn(max = 260.dp).fillMaxWidth(0.66f).aspectRatio(1f).then(pictureModifier).then(
                 if (onPictureClick == null) {
                     Modifier
                 } else {
@@ -518,6 +530,7 @@ fun ArtistHeader(
                 textAlign = TextAlign.Center
             )
         }
+        below()
     }
 }
 

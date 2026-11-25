@@ -25,7 +25,9 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -57,7 +59,10 @@ import io.github.sobakah.jewelcase.mobile.library.db.TrackRow
 import io.github.sobakah.jewelcase.mobile.ui.PageKey
 import io.github.sobakah.jewelcase.mobile.ui.SongMenu
 import io.github.sobakah.jewelcase.mobile.ui.SongRef
+import io.github.sobakah.jewelcase.mobile.ui.components.CoverPage
+import io.github.sobakah.jewelcase.mobile.ui.components.SheenHeader
 import io.github.sobakah.jewelcase.mobile.ui.components.formatDuration
+import io.github.sobakah.jewelcase.mobile.ui.components.sheenBarColors
 import io.github.sobakah.jewelcase.mobile.ui.covers.Cover
 import io.github.sobakah.jewelcase.mobile.ui.player.LocalPlayer
 import io.github.sobakah.jewelcase.mobile.ui.spotify.Asked
@@ -183,6 +188,7 @@ class ArtistViewModel(application: Application, private val key: String) : Andro
  * A library artist (DESIGN.md §7.3): their albums, the joint ones, and their songs on other
  * artists' albums (Jewelcase's artist page: a member's solo song on the band's album).
  */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun ArtistScreen(key: String, open: (PageKey) -> Unit, back: () -> Unit) {
     val app = LocalContext.current.applicationContext as Application
@@ -201,92 +207,118 @@ fun ArtistScreen(key: String, open: (PageKey) -> Unit, back: () -> Unit) {
     val own = albums.orEmpty().filter { it.role == "credit" }
     val joint = albums.orEmpty().filter { it.role != "credit" }
 
-    Column(Modifier.fillMaxSize()) {
-        TopAppBar(
-            title = {},
-            navigationIcon = {
-                IconButton(onClick = back) {
-                    Icon(painterResource(R.drawable.ic_arrow_back), stringResource(R.string.back))
-                }
-            },
-            actions = {
-                Box {
-                    IconButton(onClick = { menu = true }) {
-                        Icon(painterResource(R.drawable.ic_more_vert), stringResource(R.string.more_options))
+    // Pulling the page down asks Spotify again (the owner), as *Ask Spotify Again* does.
+    var pulled by remember { mutableStateOf(false) }
+    LaunchedEffect(asked) { if (asked !is Asked.Asking) pulled = false }
+
+    CoverPage(null, picture) { sheen ->
+        Column(Modifier.fillMaxSize()) {
+            TopAppBar(
+                colors = sheenBarColors(),
+                title = {},
+                navigationIcon = {
+                    IconButton(onClick = back) {
+                        Icon(painterResource(R.drawable.ic_arrow_back), stringResource(R.string.back))
                     }
-                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.artist_picture_change)) },
-                            onClick = {
-                                menu = false
-                                choosing = true
-                            }
+                },
+                actions = {
+                    Box {
+                        IconButton(onClick = { menu = true }) {
+                            Icon(painterResource(R.drawable.ic_more_vert), stringResource(R.string.more_options))
+                        }
+                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.artist_picture_change)) },
+                                onClick = {
+                                    menu = false
+                                    choosing = true
+                                }
+                            )
+                        }
+                    }
+                }
+            )
+            if (choosing) ArtistPictureSheet(viewModel, onDismiss = { choosing = false })
+            PullToRefreshBox(
+                isRefreshing = pulled && asked is Asked.Asking,
+                onRefresh = {
+                    pulled = true
+                    viewModel.read(force = true)
+                },
+                enabled = followed != null,
+                modifier = Modifier.fillMaxSize()
+            ) {
+                LazyVerticalGrid(
+                    columns = GridCells.Adaptive(minSize = 156.dp),
+                    contentPadding = PaddingValues(16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                    modifier = Modifier.fillMaxSize()
+                ) {
+                    item(span = { GridItemSpan(maxLineSpan) }) {
+                        SheenHeader(sheen) {
+                            ArtistHeader(
+                                artist?.name.orEmpty(),
+                                picture,
+                                details = null,
+                                credit = credit?.let { stringResource(it) },
+                                onPictureClick = { choosing = true },
+                                pictureModifier = Modifier.sheenCover()
+                            )
+                        }
+                    }
+                    albumSection(
+                        R.string.artist_albums,
+                        own,
+                        open,
+                        showHeader =
+                            joint.isNotEmpty() || appearsOn.isNotEmpty()
+                    )
+                    albumSection(R.string.artist_collaborations, joint, open)
+                    if (appearsOn.isNotEmpty()) {
+                        header(R.string.artist_appears_on)
+                        val ids = appearsOn.map { it.id }
+                        val origin = "artist:$key"
+                        itemsIndexed(appearsOn, key = { _, t ->
+                            "t${t.id}"
+                        }, span = { _, _ -> GridItemSpan(maxLineSpan) }) { i, t ->
+                            ListItem(
+                                leadingContent = { Cover(t.coverKey, RoundedCornerShape(8.dp), Modifier.size(48.dp)) },
+                                supportingContent = {
+                                    Text(
+                                        listOfNotNull(t.artist, t.albumTitle).joinToString(" · "),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                },
+                                trailingContent = {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text(formatDuration(t.durationMs))
+                                        SongMenu(
+                                            SongRef(t.title.orEmpty(), trackId = t.id, artist = t.artist),
+                                            onPlayNext = { player.playNext(listOf(t.id), origin) },
+                                            onAddToQueue = { player.addToQueue(listOf(t.id), origin) }
+                                        )
+                                    }
+                                },
+                                modifier = Modifier.clickable { player.play(ids, start = i, origin = origin) }
+                            ) { Text(t.title.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                        }
+                    }
+                    // Releases on Spotify that aren't in the library (CONCEPT.md §9.8), for followed artists.
+                    if (followed != null) {
+                        header(R.string.artist_on_spotify)
+                        spotifyReleases(
+                            spotify,
+                            followed,
+                            asked,
+                            open,
+                            inLibraryToo = false,
+                            onShowAll = { viewModel.read(all = true) },
+                            onAskAgain = { viewModel.read(force = true) }
                         )
                     }
                 }
-            }
-        )
-        if (choosing) ArtistPictureSheet(viewModel, onDismiss = { choosing = false })
-        LazyVerticalGrid(
-            columns = GridCells.Adaptive(minSize = 156.dp),
-            contentPadding = PaddingValues(16.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-            modifier = Modifier.fillMaxSize()
-        ) {
-            item(span = { GridItemSpan(maxLineSpan) }) {
-                ArtistHeader(
-                    artist?.name.orEmpty(),
-                    picture,
-                    details = null,
-                    credit = credit?.let { stringResource(it) },
-                    onPictureClick = { choosing = true }
-                )
-            }
-            albumSection(R.string.artist_albums, own, open, showHeader = joint.isNotEmpty() || appearsOn.isNotEmpty())
-            albumSection(R.string.artist_collaborations, joint, open)
-            if (appearsOn.isNotEmpty()) {
-                header(R.string.artist_appears_on)
-                val ids = appearsOn.map { it.id }
-                val origin = "artist:$key"
-                itemsIndexed(appearsOn, key = { _, t ->
-                    "t${t.id}"
-                }, span = { _, _ -> GridItemSpan(maxLineSpan) }) { i, t ->
-                    ListItem(
-                        leadingContent = { Cover(t.coverKey, RoundedCornerShape(8.dp), Modifier.size(48.dp)) },
-                        supportingContent = {
-                            Text(
-                                listOfNotNull(t.artist, t.albumTitle).joinToString(" · "),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        },
-                        trailingContent = {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(formatDuration(t.durationMs))
-                                SongMenu(
-                                    SongRef(t.title.orEmpty(), trackId = t.id, artist = t.artist),
-                                    onPlayNext = { player.playNext(listOf(t.id), origin) },
-                                    onAddToQueue = { player.addToQueue(listOf(t.id), origin) }
-                                )
-                            }
-                        },
-                        modifier = Modifier.clickable { player.play(ids, start = i, origin = origin) }
-                    ) { Text(t.title.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                }
-            }
-            // Releases on Spotify that aren't in the library (CONCEPT.md §9.8), for followed artists.
-            if (followed != null) {
-                header(R.string.artist_on_spotify)
-                spotifyReleases(
-                    spotify,
-                    followed,
-                    asked,
-                    open,
-                    inLibraryToo = false,
-                    onShowAll = { viewModel.read(all = true) },
-                    onAskAgain = { viewModel.read(force = true) }
-                )
             }
         }
     }

@@ -81,6 +81,7 @@ import io.github.sobakah.jewelcase.mobile.settings.LyricsLayout
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifyAuth
 import io.github.sobakah.jewelcase.mobile.sync.DesktopSync
 import io.github.sobakah.jewelcase.mobile.sync.SyncController
+import io.github.sobakah.jewelcase.mobile.ui.playlists.LocalPlaylistSongSortChoices
 import io.github.sobakah.jewelcase.mobile.ui.playlists.PlaylistSongSortChoices
 import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.SharingStarted
@@ -157,6 +158,10 @@ fun SettingsScreen(onClose: () -> Unit, viewModel: SettingsViewModel = viewModel
     var choosingLayout by rememberSaveable { mutableStateOf(false) }
     var choosingPlaylistSort by rememberSaveable { mutableStateOf(false) }
     val playlistSort by viewModel.settings.playlistSongSortDefault.collectAsStateWithLifecycle(PlaylistSongSort.Custom)
+    var choosingLocalSort by rememberSaveable { mutableStateOf(false) }
+    val localSort by viewModel.settings.localPlaylistSongSortDefault.collectAsStateWithLifecycle(
+        PlaylistSongSort.Custom
+    )
     var showingLicences by rememberSaveable { mutableStateOf(false) }
     var choosingIcon by rememberSaveable { mutableStateOf(false) }
     val lyricsLayout by viewModel.lyricsLayout.collectAsStateWithLifecycle()
@@ -242,7 +247,20 @@ fun SettingsScreen(onClose: () -> Unit, viewModel: SettingsViewModel = viewModel
                 onDisconnect = viewModel.account::disconnect
             )
 
+            // The desktop's two defaults (Preferences → Playlists): the phone's own, Spotify's.
             Section(R.string.settings_playlists)
+            Text(
+                stringResource(R.string.settings_playlist_sort_body),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp)
+            )
+            ListItem(
+                supportingContent = {
+                    Text(stringResource(LocalPlaylistSongSortChoices.first { it.first == localSort }.second))
+                },
+                modifier = Modifier.clickable { choosingLocalSort = true }
+            ) { Text(stringResource(R.string.settings_local_playlist_sort)) }
             ListItem(
                 supportingContent = {
                     Text(
@@ -489,6 +507,20 @@ fun SettingsScreen(onClose: () -> Unit, viewModel: SettingsViewModel = viewModel
         )
     }
 
+    if (choosingLocalSort) {
+        ChoiceDialog(
+            R.string.settings_local_playlist_sort,
+            LocalPlaylistSongSortChoices.map { it.first },
+            localSort,
+            label = { sort -> LocalPlaylistSongSortChoices.first { it.first == sort }.second },
+            description = null,
+            onChoose = { sort ->
+                scope.launch { viewModel.settings.setLocalPlaylistSongSortDefault(sort) }
+                choosingLocalSort = false
+            },
+            onDismiss = { choosingLocalSort = false }
+        )
+    }
     if (choosingPlaylistSort) {
         ChoiceDialog(
             R.string.settings_playlist_sort,

@@ -1,5 +1,6 @@
 package io.github.sobakah.jewelcase.mobile.ui.playlists
 
+import io.github.sobakah.jewelcase.mobile.library.PlaylistSongSort
 import io.github.sobakah.jewelcase.mobile.library.db.LocalPlaylistSongRow
 import io.github.sobakah.jewelcase.mobile.library.db.MatchDecisionEntity
 import io.github.sobakah.jewelcase.mobile.matching.Source
@@ -48,6 +49,39 @@ class LocalSongTest {
         assertEquals(
             QueueSong.Stream(uri, "T", listOf("A"), null, 1000, null),
             LocalSong.of(row(uri = uri, match = 7, sure = false)).queueSong
+        )
+    }
+
+    /** The phone's playlists sort as Spotify's do: the file's tags, an album in its order, ties by place. */
+    @Test
+    fun sortedAsSpotifysPlaylists() {
+        fun song(id: Long, title: String, album: String?, disc: Int?, number: Int?, added: Long, ms: Long) =
+            LocalSong.of(
+                LocalPlaylistSongRow(
+                    id = id, position = id.toInt(), trackId = id, spotifyUri = null, title = "tag-less",
+                    artists = listOf("A"), album = null, durationMs = 1, imageUrl = null, fileTitle = title,
+                    fileArtist = "A", fileAlbum = album, fileDurationMs = ms, coverKey = null, matchTrackId = null,
+                    matchSure = null, decision = null, decisionTrackId = null, fileDisc = disc, fileNumber = number,
+                    added = added
+                )
+            )
+        val songs = listOf(
+            song(0, "c", "Y", 1, 2, added = 30, ms = 300),
+            song(1, "a", "X", 1, 1, added = 10, ms = 100),
+            song(2, "b", "Y", 1, 1, added = 20, ms = 200)
+        )
+        fun titles(sort: PlaylistSongSort) = sortedLocalSongs(songs, sort).map { it.title }
+        assertEquals(listOf("c", "a", "b"), titles(PlaylistSongSort.Custom))
+        assertEquals(listOf("a", "b", "c"), titles(PlaylistSongSort.Title))
+        // Album Y in its order: track 1 (b) before track 2 (c).
+        assertEquals(listOf("a", "b", "c"), titles(PlaylistSongSort.Album))
+        assertEquals(
+            listOf("c", "b", "a"),
+            titles(PlaylistSongSort.AddedReversed)
+        )
+        assertEquals(
+            listOf("a", "b", "c"),
+            titles(PlaylistSongSort.Duration)
         )
     }
 }
