@@ -167,7 +167,8 @@ rust/       jewelcase-mobile-core: src/library/ mirrors Jewelcase's core/src/lib
             (tags.rs, flac.rs, grouping.rs, titles.rs, artists.rs), matching.rs and lyrics/
             (Jewelcase's lyrics crate), copied. lib.rs is the UniFFI front (read_tags,
             read_cover, build_library, album_folder, LibraryIndex, search_title, read_lyrics,
-            romanized_sidecar_name, online_lyrics); UPSTREAM.md names the Jewelcase commit
+            romanized_sidecar_name, online_lyrics, romanize_cjk); cjk.rs: Japanese (kakasi) and Chinese
+            (pinyin) romanization, the phone's own after lyrembed; UPSTREAM.md names the Jewelcase commit
             each copied file came from and the differences. tests/data: generated media
 docs/       research notes; SYNC.md: the sync files' format (both apps)
 tools/      env.sh and env.fish: the build environment (rustup's toolchain, SDK, Java 25);

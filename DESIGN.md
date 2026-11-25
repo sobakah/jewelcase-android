@@ -1255,6 +1255,25 @@ without Korean's sound changes: 사랑해 → salanghae (lyrembed: saranghae), �
 hyphens between syllables are dropped unless the line has its own. Nothing is written to the
 files; it's done when the lyrics are shown.
 
+*As built (2026-11-25), Japanese and Chinese* *(the owner: Korean works well, Japanese and
+Chinese struggle; of three proposals the owner chose two crates over Android's ICU only)*:
+lines with kana or Han go first to the Rust core (`rust/src/cjk.rs`, `romanize_cjk`), modelled
+on lyrembed's `text.py`: the line in script runs (the prolonged mark ー is kana only beside
+kana, the middle dot ・ punctuation); kana, and Han when the song has any kana
+(`lyrics_japanese`; lyrembed's first hint), go to **kakasi** 0.1 (a Rust port of pykakasi with
+its dictionary, GPL-3.0, so the readings are the desktop's, quirks included: 今日は →
+"konnichiha"); Han in a song without kana goes to **pinyin** 0.11 (by pypinyin's author, MIT)
+with tone marks, a syllable each (我爱你 → "wǒ ài nǐ"). Kanji reach kakasi with the kana after
+them (見つけた, not 見 + つけた); the crate spaces okurigana apart ("mitsu ketayo"), so the
+word is glued back when kakasi's last word is shorter than the kana alone (lyrembed's
+`_join_kakasi` does this with pykakasi's tokens): "mitsuketayo", but "kimi no". Han kakasi
+can't read (simplified forms) becomes pinyin, as in lyrembed. Full-width punctuation becomes
+Latin (、 → ", "; lyrembed keeps it). Hangul (and anything left) then goes to ICU as before.
+Not ported: lyrembed's character-set evidence for Han in a kana-less song, and the file's
+language tag as a hint. The two dictionaries add about 2 MB to the library (3.5 → 5.4 MB on
+arm64). Tested in `cjk.rs`, `AutoRomanizationTest` (through the bindings) and
+`AndroidRomanizerTest` on the emulator; not yet on the owner's songs.
+
 ## 9. Phases
 
 Each phase ends with something the owner can try on the phone, and a commit. These are

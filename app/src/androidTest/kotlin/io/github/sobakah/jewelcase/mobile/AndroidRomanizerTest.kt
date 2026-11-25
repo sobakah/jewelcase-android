@@ -7,22 +7,26 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** Android's ICU transliteration as the lyrics use it (letter by letter, DESIGN.md §8). */
+/** The lyrics' romanization on the phone: Rust's kakasi and pinyin, then Android's ICU for Hangul (DESIGN.md §8). */
 @RunWith(AndroidJUnit4::class)
 class AndroidRomanizerTest {
     private val romanizer = AndroidRomanizer()
 
     @Test
-    fun hangulAndKanaLetterByLetter() {
-        assertEquals("salanghae love", romanizer.romanize("사랑해 love"))
+    fun hangulLetterByLetter() {
+        assertEquals("salanghae love", romanizer.romanize("사랑해 love", false))
         // ICU's hyphens between syllables go ("gyeong-gohaneunde").
-        assertEquals("na hogsi molla gyeonggohaneunde", romanizer.romanize("나 혹시 몰라 경고하는데"))
-        assertEquals("matane katakana", romanizer.romanize("またね カタカナ"))
+        assertEquals("na hogsi molla gyeonggohaneunde", romanizer.romanize("나 혹시 몰라 경고하는데", false))
+        assertEquals("gat-i - gayo", romanizer.romanize("같이 - 가요", false))
+        assertNull(romanizer.romanize("Hello", false))
     }
 
     @Test
-    fun kanjiAreLeftAndTheLinesOwnHyphensStay() {
-        assertNull(romanizer.romanize("夜に駆ける"))
-        assertEquals("gat-i - gayo", romanizer.romanize("같이 - 가요"))
+    fun kanjiAndHanziThroughTheCore() {
+        assertEquals("yoru ni kakeru", romanizer.romanize("夜に駆ける", true))
+        assertEquals("mitsuketayo", romanizer.romanize("見つけたよ", true))
+        assertEquals("wǒ ài nǐ", romanizer.romanize("我爱你", false))
+        // Kanji and Hangul in one line: each its own way.
+        assertEquals("salang ai", romanizer.romanize("사랑 愛", true))
     }
 }

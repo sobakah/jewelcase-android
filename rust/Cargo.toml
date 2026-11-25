@@ -29,6 +29,10 @@ tracing = "0.1"
 uniffi = "0.32"
 # Jewelcase's lyrics: which lines are Latin (the romanization).
 unicode-script = "0.5"
+# Romanizing Japanese (pykakasi's dictionary, as lyrembed's) and Chinese (pypinyin's author's
+# tables) on the phone: CJK.md in src/, the owner's choice of 2026-11-25.
+kakasi = "0.1"
+pinyin = { version = "0.11", default-features = false, features = ["with_tone"] }
 
 [dev-dependencies]
 tempfile = "3"

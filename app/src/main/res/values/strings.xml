@@ -134,9 +134,11 @@
         <item>JNA — Apache-2.0 or LGPL-2.1-or-later</item>
         <item>UniFFI — MPL-2.0</item>
         <item>lofty, thiserror, unicode-script — MIT or Apache-2.0; tracing — MIT</item>
+        <item>kakasi (pykakasi\'s dictionary) — GPL-3.0; pinyin — MIT</item>
         <item>Material Symbols — Apache-2.0</item>
         <item>The Spotify icon (Simple Icons) — CC0-1.0, Spotify\'s trademark</item>
         <item>ISRCs from MusicBrainz — CC0-1.0; lyrics from LRCLIB (lrclib.net)</item>
+        <item>Artists\' links from MusicBrainz and Wikidata — CC0-1.0; their texts from Wikipedia — CC BY-SA 4.0</item>
     </string-array>
     <string name="settings_close">Close</string>
 
@@ -248,7 +250,7 @@
     <string name="lyrics_layout_romanization_top">Romanization on Top</string>
     <string name="lyrics_layout_original_only">Original Only</string>
     <string name="settings_lyrics_romanize">Romanize Automatically</string>
-    <string name="settings_lyrics_romanize_body">Korean and Japanese kana lyrics without a romanization get one from Android, spelt letter by letter; lines with kanji stay as they are</string>
+    <string name="settings_lyrics_romanize_body">Lyrics without a romanization get one: Japanese as the desktop’s lyrembed reads it, Chinese as pinyin, Korean from Android, spelt letter by letter</string>
     <string name="settings_lyrics_lrclib">Lyrics From LRCLIB</string>
     <string name="settings_lyrics_lrclib_body">For Spotify songs, while their lyrics are shown; with Online on</string>
 

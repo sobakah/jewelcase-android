@@ -27,6 +27,9 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
 
 ### Changed
 
+- **Japanese and Chinese lyrics are romanized too**: lines with kanji read as the desktop's
+  lyrembed reads them, Chinese as pinyin. Before, only kana were, and lines with kanji stayed
+  without a romanization.
 - **A song's ⋮ opens a sheet** instead of a long menu: the song on top, *Play Next*, *Add to
   Queue* and *Add to Playlist…* as large buttons, then going to its album or artist, details,
   and where it plays from. *Move Up* and *Move Down* are gone from it (drag the handle).

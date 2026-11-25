@@ -10,6 +10,7 @@ use std::path::PathBuf;
 
 use lofty::file::FileType;
 
+pub mod cjk;
 pub mod library;
 pub mod lyrics;
 pub mod matching;
@@ -166,6 +167,19 @@ pub struct ArtistAlbum {
 pub struct LibraryModel {
     pub albums: Vec<Album>,
     pub artists: Vec<Artist>,
+}
+
+/// Whether lyrics' Han is Japanese (they have kana) or Chinese, for [`romanize_cjk`].
+#[uniffi::export]
+pub fn lyrics_japanese(lines: Vec<String>) -> bool {
+    cjk::japanese(&lines)
+}
+
+/// A lyrics line's kana and Han romanized (kakasi; pinyin for Chinese), the rest as it is;
+/// `None`: nothing to romanize (`cjk.rs`).
+#[uniffi::export]
+pub fn romanize_cjk(line: String, japanese: bool) -> Option<String> {
+    cjk::romanize(&line, japanese)
 }
 
 /// Groups the library's files into albums, by Jewelcase's rules.

@@ -120,8 +120,8 @@ class LyricsFinder(
     private val folder: suspend () -> LyricsFolder?,
     private val track: suspend (Long) -> TrackEntity?,
     private val spotify: SpotifyLyrics,
-    /** Android's transliteration for lyrics without a romanization ([autoRomanized]). */
-    private val romanize: (String) -> String?
+    /** The romanization for lyrics without one ([autoRomanized]): a line, and whether its Han is Japanese. */
+    private val romanize: (String, Boolean) -> String?
 ) {
     /** Lyrics to show, and whether their romanization is Android's ([autoRomanized]). */
     data class Found(val result: LyricsResult, val autoRomanized: Boolean)
@@ -137,7 +137,7 @@ class LyricsFinder(
     suspend fun find(request: LyricsRequest, romanizeAutomatically: Boolean): Found? {
         val found = lyrics(request) ?: return null
         if (!romanizeAutomatically || found !is LyricsResult.Lyrics) return Found(found, false)
-        val romanized = withContext(Dispatchers.Default) { autoRomanized(found.lyrics, romanize) }
+        val romanized = withContext(Dispatchers.Default) { autoRomanized(found.lyrics, romanize = romanize) }
             ?: return Found(found, false)
         return Found(LyricsResult.Lyrics(romanized), true)
     }

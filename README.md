@@ -46,9 +46,10 @@ music player, made for Android in Google's Material design. It is not a copy of 
   and its romanization on two lines, and lyrics from LRCLIB for Spotify songs (with *Online*
   on in Settings; asked only while the lyrics are on screen). Romanizations come from your
   files (lyrembed writes them), for Spotify songs from another version on LRCLIB when one
-  fits, and otherwise from Android for Korean and Japanese kana (*Romanize Automatically* in
-  Settings; spelt letter by letter, so 사랑해 shows as "salanghae" rather than lyrembed's
-  "saranghae"; lines with kanji stay as they are).
+  fits, and otherwise from the phone itself (*Romanize Automatically* in Settings): Japanese
+  with the same dictionary as the desktop's lyrembed (kakasi), Chinese as pinyin with tone marks
+  (Han in a song without kana counts as Chinese), and Korean from Android (spelt letter by
+  letter, so 사랑해 shows as "salanghae" rather than lyrembed's "saranghae").
 
 Your own playlists live on the phone: *New* (or *Import*) beside *Your Playlists* at the top
 of the Playlists tab, or *Add to Playlist…* in any song's or album's ⋮ menu (its sort button

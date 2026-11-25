@@ -18,7 +18,9 @@ Jewelcase too, suggest the fix there (DESIGN.md §3.2).
 | `src/lyrics/sources.rs` | `lyrics/src/sources.rs` | `99252feb5d68` |
 | `src/stats.rs` (part) | `core/src/db/stats.rs` | `8544d30` |
 
-Not copied: `src/lib.rs` (the UniFFI front, including the gain rule below), `src/library/mod.rs`
+Not copied: `src/cjk.rs` (Japanese and Chinese romanization, the phone's own, modelled on
+lyrembed's `text.py`, not Jewelcase code: kakasi and pinyin crates), `src/lib.rs` (the UniFFI
+front, including the gain rule below), `src/library/mod.rs`
 (only `TrackRecord`, as in Jewelcase's `library/mod.rs`), `tests/` (new tests on generated
 media). `matching.rs` sits at the crate root as in Jewelcase's `core`, so its
 `crate::library::artists` path holds.
