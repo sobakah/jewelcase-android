@@ -1039,6 +1039,24 @@ header shows open and doesn't fold.
   from the desktop SVG's own parts). The themed icon and the **media notification's symbol**
   are the same outline (`media3_notification_small_icon`, Media3's resource name, replacing
   its generic note).
+- **About an artist** (the owner: the desktop's text and links, but only when a dropdown below
+  the name opens): *About* with a chevron; opened, Wikipedia's summary ("From Wikipedia") and
+  chips for Spotify, Wikipedia, MusicBrainz and the website. `library/ArtistAbout` ports
+  Jewelcase's `metadata` crate at 99252fe (`parse_artist_links`, `parse_wikidata`,
+  `parse_wikidata_search`, `artist_from_release`, `parse_search` + `pick_candidate`,
+  `path_segment`; its test cases too) and `links_and_bio`'s order: the MBID from the tags
+  (`mbAlbumArtistIds` beside the artist's name), else the releases' credits, else a confident
+  search; a Spotify artist's through Wikidata's P1902 (whose P434 is the MBID); then
+  MusicBrainz's URL relations, Wikidata (by P434 when MusicBrainz has no link), and Wikipedia in
+  the phone's language, else English. Asked only when opened and with *Online* on; MusicBrainz
+  shares the ISRC lookup's one request a second. Room version 19 (`artist_about`, a new table):
+  kept 30 days, nothing found a week, again in another language; pulling the page down with
+  *About* open asks again. Tried on the emulator against a stand-in.
+- **A playlist's cover** (the owner: the artist picture's sheet): `PictureSheet` and its parts
+  (`ui/components/PictureSheet`) now make both sheets. *Automatic* (the phone's playlists only:
+  Spotify keeps a cover once sent), the covers of the albums in it (one per album, at most 40,
+  rounded squares), and a photo. An album's cover is loaded through Coil and saved or sent as a
+  photo is. A tap on the page's cover opens it (one's own playlists), as on artist pages.
 
 **Settings** (Material settings list, grouped):
 - *Library*: the music folder (change, rescan), the number of songs, the last scan.

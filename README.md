@@ -31,7 +31,10 @@ music player, made for Android in Google's Material design. It is not a copy of 
   Deezer's artists of that name, or a photo of your own (kept in the app, not in your music
   folder), or go back to *Automatic*. Album, artist and playlist pages take their colours from
   the cover or picture, with a disc's grooves and sheen behind it; pull an artist's page down to
-  ask Spotify again for their releases. A song's ⋮
+  ask Spotify again for their releases. *About* under an artist's name opens a short text from
+  Wikipedia and links to Spotify, Wikipedia, MusicBrainz and their website (with *Online* on;
+  looked up through MusicBrainz and Wikidata only when you open it, in your phone's language
+  where Wikipedia has it, and kept for 30 days). A song's ⋮
   menu goes to its album or artist (yours, or Spotify's when you don't have it), shows its
   details (a file's tags, or what's known of a Spotify song, and the playlists that have it)
   and copies its title.
@@ -50,8 +53,9 @@ lists your playlists by when they changed or by name). They can mix your files a
 it (as in the queue), or use its menu to move it up or down or remove it; the sort button lists
 the songs by title, artist, album, date added or length instead (dragging is for *Custom
 Order*), and the playlist's
-menu renames or deletes it, or gives it a cover of your own (*Change Cover…*, a picture from
-your photos; *Use Automatic Cover* goes back to its songs' covers). *Import* on the
+menu renames or deletes it, or gives it a cover of your own (*Change Cover…*, or tap the
+cover: one of its albums' covers or a picture from your photos; *Automatic* goes back to its
+songs' covers). *Import* on the
 Playlists tab reads an M3U, M3U8 or XSPF file (the desktop Jewelcase's too: songs are found by
 the end of their path, else by title, artist and length; the rest stay in the playlist, greyed
 out); a playlist's *Export…* writes XSPF (your files and Spotify songs) or M3U8 (your files

@@ -61,6 +61,9 @@ data class TrackRow(
     val coverKey: String?
 )
 
+/** One song's album artists and their MusicBrainz IDs, and its release's. */
+data class ArtistMbids(val albumArtists: List<String>, val mbAlbumArtistIds: List<String>, val mbAlbumId: String?)
+
 @Dao
 interface LibraryDao {
     @Query(
@@ -228,6 +231,25 @@ interface LibraryDao {
     fun artistPicture(key: String): Flow<String?>
 
     /** The online lookup's entry for an artist, found or not. */
+    @Query("SELECT * FROM artist_about WHERE `key` = :key")
+    fun about(key: String): Flow<ArtistAboutEntity?>
+
+    @Query("SELECT * FROM artist_about WHERE `key` = :key")
+    suspend fun aboutNow(key: String): ArtistAboutEntity?
+
+    @Upsert
+    suspend fun saveAbout(about: ArtistAboutEntity)
+
+    /** A library artist's MusicBrainz IDs from the tags (album artists by position) and their releases. */
+    @Query(
+        """
+        SELECT t.albumArtists, t.mbAlbumArtistIds, t.mbAlbumId FROM track t
+        JOIN album_track at ON at.trackId = t.id
+        JOIN artist_album aa ON aa.albumKey = at.albumKey AND aa.artistKey = :key
+        """
+    )
+    suspend fun artistMbids(key: String): List<ArtistMbids>
+
     @Query("SELECT * FROM artist_picture WHERE artistKey = :key")
     fun pictureEntry(key: String): Flow<ArtistPictureEntity?>
 

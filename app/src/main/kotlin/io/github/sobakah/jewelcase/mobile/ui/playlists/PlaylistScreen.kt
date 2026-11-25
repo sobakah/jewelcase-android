@@ -46,6 +46,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
@@ -54,6 +55,7 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -79,6 +81,7 @@ import io.github.sobakah.jewelcase.mobile.ui.SongMenu
 import io.github.sobakah.jewelcase.mobile.ui.SongRef
 import io.github.sobakah.jewelcase.mobile.ui.components.CoverPage
 import io.github.sobakah.jewelcase.mobile.ui.components.ItemMenu
+import io.github.sobakah.jewelcase.mobile.ui.components.PictureChoice
 import io.github.sobakah.jewelcase.mobile.ui.components.SheenHeader
 import io.github.sobakah.jewelcase.mobile.ui.components.SortMenu
 import io.github.sobakah.jewelcase.mobile.ui.components.SourceBadge
@@ -86,6 +89,7 @@ import io.github.sobakah.jewelcase.mobile.ui.components.formatDuration
 import io.github.sobakah.jewelcase.mobile.ui.components.rememberDragReorder
 import io.github.sobakah.jewelcase.mobile.ui.components.sheenBarColors
 import io.github.sobakah.jewelcase.mobile.ui.covers.Cover
+import io.github.sobakah.jewelcase.mobile.ui.covers.coverBitmap
 import io.github.sobakah.jewelcase.mobile.ui.player.LocalPlayer
 import io.github.sobakah.jewelcase.mobile.ui.rememberCopy
 import java.io.IOException
@@ -203,10 +207,19 @@ class PlaylistViewModel(application: Application, private val playlistId: String
     fun rename(name: String, busy: () -> Unit) = change(busy) { edits.rename(playlistId, name.trim()) }
 
     /** *Change Cover…*: the picture goes to Spotify (its image shows after the next read). */
-    fun changeCover(picture: Uri, failed: () -> Unit) {
+    fun changeCover(picture: Uri, failed: () -> Unit) =
+        sendCover(failed) { container.playlistCovers.forSpotify(picture) }
+
+    /** One of its albums' covers as its cover (*Change Cover…*'s sheet). */
+    fun changeCover(choice: PictureChoice, failed: () -> Unit) = sendCover(failed) {
+        val bitmap = coverBitmap(getApplication(), choice.coverKey, choice.url) ?: throw IOException("not loaded")
+        container.playlistCovers.forSpotify(bitmap)
+    }
+
+    private fun sendCover(failed: () -> Unit, jpeg: suspend () -> ByteArray) {
         viewModelScope.launch {
             try {
-                edits.cover(playlistId, container.playlistCovers.forSpotify(picture))
+                edits.cover(playlistId, jpeg())
             } catch (e: IOException) {
                 Log.w("JcPlaylists", "cover not made: $e")
                 failed()
@@ -268,11 +281,8 @@ fun PlaylistScreen(playlistId: String, open: (PageKey) -> Unit, back: () -> Unit
     var removing by rememberSaveable { mutableStateOf(false) }
     val resources = LocalResources.current
     val coverFailed = stringResource(R.string.local_playlist_cover_failed)
-    val pickCover = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { picture ->
-        if (picture != null) {
-            viewModel.changeCover(picture) { Toast.makeText(context, coverFailed, Toast.LENGTH_SHORT).show() }
-        }
-    }
+    var choosingCover by rememberSaveable { mutableStateOf(false) }
+    val coverNotUsed = { Toast.makeText(context, coverFailed, Toast.LENGTH_SHORT).show() }
     // One's own or collaborative, its songs readable: changed here and on Spotify.
     val editable = p.owned && !p.itemsHidden && p.id != SpotifyPlaylistEntity.LIKED_SONGS
     // The owner's own (not a collaborative one of someone else's): renamed, a cover of one's own.
@@ -364,9 +374,7 @@ fun PlaylistScreen(playlistId: String, open: (PageKey) -> Unit, back: () -> Unit
                             arranging = true
                         }.takeIf { editable && !arranging && songs.size > 1 },
                         onRenameOnSpotify = { renaming = true }.takeIf { ownPlaylist },
-                        onChangeCover = {
-                            pickCover.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                        }.takeIf { ownPlaylist },
+                        onChangeCover = { choosingCover = true }.takeIf { ownPlaylist },
                         onRemoveFromSpotify = { removing = true }.takeIf { p.id != SpotifyPlaylistEntity.LIKED_SONGS }
                     )
                 }
@@ -389,7 +397,16 @@ fun PlaylistScreen(playlistId: String, open: (PageKey) -> Unit, back: () -> Unit
                             onShuffle = { player.playSongs(playable, origin = origin, shuffle = true) },
                             libraryOnly = libraryOnly.takeIf { fromLibrary.size < songs.size || it },
                             onLibraryOnly = viewModel::setLibraryOnly,
-                            coverModifier = Modifier.sheenCover()
+                            coverModifier = Modifier.sheenCover().then(
+                                if (ownPlaylist) {
+                                    Modifier.clip(RoundedCornerShape(28.dp)).clickable(
+                                        onClickLabel = stringResource(R.string.local_playlist_change_cover),
+                                        role = Role.Button
+                                    ) { choosingCover = true }
+                                } else {
+                                    Modifier
+                                }
+                            )
                         )
                     }
                 }
@@ -477,6 +494,19 @@ fun PlaylistScreen(playlistId: String, open: (PageKey) -> Unit, back: () -> Unit
         }
     }
 
+    if (choosingCover) {
+        PlaylistCoverSheet(
+            albums = albumCovers(
+                songs.map { (it.row.trackCoverKey.takeIf { _ -> it.source.playsFromLibrary }) to it.row.imageUrl }
+            ),
+            automatic = null,
+            own = null,
+            onAutomatic = {},
+            onAlbum = { viewModel.changeCover(it, coverNotUsed) },
+            onPhoto = { viewModel.changeCover(it, coverNotUsed) },
+            onDismiss = { choosingCover = false }
+        )
+    }
     if (removing) {
         RemoveFromSpotifyDialog(
             p.name,

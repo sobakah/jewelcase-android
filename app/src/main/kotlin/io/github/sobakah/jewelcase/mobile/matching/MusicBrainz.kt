@@ -29,15 +29,23 @@ class MusicBrainz(
     private var last = 0L
 
     /** (disc, number, ISRC) for the songs of [release] that have one. */
-    @Synchronized
     fun releaseIsrcs(release: String): List<Triple<Int, Int, String>> {
         require(MBID.matches(release)) { "not a MusicBrainz ID: $release" }
+        return parseReleaseIsrcs(json("release/$release", "inc=recordings+isrcs") ?: throw NotFound(release))
+    }
+
+    /**
+     * Any of MusicBrainz's JSON answers ([path] below `/ws/2/`, [query] without `fmt`): the
+     * ISRCs, and an artist's links (`ArtistAboutLookup`). `null`: not there (404, 400). At most
+     * one request a second, across both.
+     */
+    @Synchronized
+    fun json(path: String, query: String): JSONObject? {
         var attempt = 0
         while (true) {
             val wait = last + INTERVAL_MS - clock()
             if (wait > 0) sleep(wait)
-            val connection = URL("$base/ws/2/release/$release?inc=recordings+isrcs&fmt=json")
-                .openConnection() as HttpURLConnection
+            val connection = URL("$base/ws/2/$path?$query&fmt=json").openConnection() as HttpURLConnection
             try {
                 connection.connectTimeout = 20_000
                 connection.readTimeout = 20_000
@@ -46,15 +54,9 @@ class MusicBrainz(
                 val status = connection.responseCode
                 last = clock()
                 when (status) {
-                    200 -> return parseReleaseIsrcs(
-                        JSONObject(
-                            connection.inputStream.bufferedReader().use {
-                                it.readText()
-                            }
-                        )
-                    )
+                    200 -> return JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
 
-                    404, 400 -> throw NotFound(release)
+                    404, 400 -> return null
 
                     503 -> if (attempt < 2) {
                         attempt++

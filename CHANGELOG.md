@@ -15,6 +15,10 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
 - **Sorting your own playlists**: title, artist, album, date added or length, as Spotify's
   playlists. Settings → Playlists has a default for each kind, as on the desktop.
 - A sort button in *Add to Playlist…*: by when the playlists changed or by name.
+- **About an artist**: *About* under the name opens a short text from Wikipedia and links to
+  Spotify, Wikipedia, MusicBrainz and their website, as on the desktop (with *Online* on).
+- **A playlist's cover from its albums**: *Change Cover…* (or a tap on the cover) opens the same
+  sheet as an artist's picture: *Automatic*, the covers of the albums in it, or your photos.
 
 ### Changed
 

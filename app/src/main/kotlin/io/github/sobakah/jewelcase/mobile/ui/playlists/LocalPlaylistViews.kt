@@ -116,6 +116,7 @@ import io.github.sobakah.jewelcase.mobile.ui.PageKey
 import io.github.sobakah.jewelcase.mobile.ui.SongMenu
 import io.github.sobakah.jewelcase.mobile.ui.SongRef
 import io.github.sobakah.jewelcase.mobile.ui.components.CoverPage
+import io.github.sobakah.jewelcase.mobile.ui.components.PictureChoice
 import io.github.sobakah.jewelcase.mobile.ui.components.SheenHeader
 import io.github.sobakah.jewelcase.mobile.ui.components.SortMenu
 import io.github.sobakah.jewelcase.mobile.ui.components.SourceBadge
@@ -123,6 +124,7 @@ import io.github.sobakah.jewelcase.mobile.ui.components.formatDuration
 import io.github.sobakah.jewelcase.mobile.ui.components.rememberDragReorder
 import io.github.sobakah.jewelcase.mobile.ui.components.sheenBarColors
 import io.github.sobakah.jewelcase.mobile.ui.covers.Cover
+import io.github.sobakah.jewelcase.mobile.ui.covers.coverBitmap
 import io.github.sobakah.jewelcase.mobile.ui.player.LocalPlayer
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
@@ -663,10 +665,20 @@ class LocalPlaylistViewModel(application: Application, private val id: Long) : A
     }
 
     /** Its own cover from [picture] (the photo picker's); [failed] when it can't be read. */
-    fun changeCover(picture: Uri, failed: () -> Unit) {
+    fun changeCover(picture: Uri, failed: () -> Unit) = applyCover(failed) {
+        covers.make(id, picture, System.currentTimeMillis())
+    }
+
+    /** Its own cover from one of its albums' covers (*Change Cover…*'s sheet). */
+    fun changeCover(choice: PictureChoice, failed: () -> Unit) = applyCover(failed) {
+        val bitmap = coverBitmap(getApplication(), choice.coverKey, choice.url) ?: throw IOException("not loaded")
+        covers.make(id, bitmap, System.currentTimeMillis())
+    }
+
+    private fun applyCover(failed: () -> Unit, make: suspend () -> String) {
         viewModelScope.launch {
             try {
-                val name = covers.make(id, picture, System.currentTimeMillis())
+                val name = make()
                 playlists.setCover(id, name)
                 // Linked with one's own Spotify playlist: the cover goes there too.
                 val spotifyId = playlists.dao.playlistNow(id)?.spotifyId
@@ -824,11 +836,8 @@ fun LocalPlaylistScreen(playlistId: Long, back: () -> Unit) {
     val exportM3u8 = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument(PlaylistFiles.Format.M3u8.mimeType)
     ) { file -> if (file != null) viewModel.export(PlaylistFiles.Format.M3u8, file, exportDone) }
-    val pickCover = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { picture ->
-        if (picture != null) {
-            viewModel.changeCover(picture) { Toast.makeText(context, notUsable, Toast.LENGTH_SHORT).show() }
-        }
-    }
+    var choosingCover by rememberSaveable { mutableStateOf(false) }
+    val coverFailed = { Toast.makeText(context, notUsable, Toast.LENGTH_SHORT).show() }
 
     // The page's colours: its own cover's, else its first song's.
     val firstCover = songs?.firstOrNull()?.row
@@ -906,19 +915,8 @@ fun LocalPlaylistScreen(playlistId: Long, back: () -> Unit) {
                                 Text(stringResource(R.string.local_playlist_change_cover))
                             }, onClick = {
                                 menu = false
-                                pickCover.launch(
-                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                                )
+                                choosingCover = true
                             })
-                            if (playlist?.cover != null) {
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.local_playlist_automatic_cover)) },
-                                    onClick = {
-                                        menu = false
-                                        viewModel.automaticCover()
-                                    }
-                                )
-                            }
                             DropdownMenuItem(text = {
                                 Text(stringResource(R.string.local_playlist_export))
                             }, onClick = {
@@ -959,6 +957,11 @@ fun LocalPlaylistScreen(playlistId: Long, back: () -> Unit) {
                                 RoundedCornerShape(28.dp),
                                 own = playlistCovers().uri(shown.cover),
                                 modifier = Modifier.widthIn(max = 280.dp).fillMaxWidth().aspectRatio(1f).sheenCover()
+                                    .clip(RoundedCornerShape(28.dp))
+                                    .clickable(
+                                        onClickLabel = stringResource(R.string.local_playlist_change_cover),
+                                        role = Role.Button
+                                    ) { choosingCover = true }
                             )
                             Text(
                                 shown.name,
@@ -1050,6 +1053,18 @@ fun LocalPlaylistScreen(playlistId: Long, back: () -> Unit) {
                 }
             }
         }
+    }
+    if (choosingCover) {
+        val shown = playlist
+        PlaylistCoverSheet(
+            albums = albumCovers(songs.orEmpty().map { it.row.coverKey to it.row.imageUrl }),
+            automatic = shown?.cover == null,
+            own = playlistCovers().uri(shown?.cover),
+            onAutomatic = viewModel::automaticCover,
+            onAlbum = { viewModel.changeCover(it, coverFailed) },
+            onPhoto = { viewModel.changeCover(it, coverFailed) },
+            onDismiss = { choosingCover = false }
+        )
     }
     if (renaming) {
         PlaylistNameDialog(

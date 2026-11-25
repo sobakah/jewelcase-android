@@ -49,10 +49,17 @@ import io.github.sobakah.jewelcase.mobile.JewelcaseApplication
 import io.github.sobakah.jewelcase.mobile.R
 import io.github.sobakah.jewelcase.mobile.library.ArtistPictures
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifyAccount
+import io.github.sobakah.jewelcase.mobile.ui.components.AutomaticChoice
 import io.github.sobakah.jewelcase.mobile.ui.components.DelayedLoadingIndicator
+import io.github.sobakah.jewelcase.mobile.ui.components.OwnPictureButton
+import io.github.sobakah.jewelcase.mobile.ui.components.PictureAsking
+import io.github.sobakah.jewelcase.mobile.ui.components.PictureChoice
+import io.github.sobakah.jewelcase.mobile.ui.components.PictureChoices
+import io.github.sobakah.jewelcase.mobile.ui.components.PictureNote
+import io.github.sobakah.jewelcase.mobile.ui.components.PictureSection
+import io.github.sobakah.jewelcase.mobile.ui.components.PictureSheet
 import io.github.sobakah.jewelcase.mobile.ui.components.rememberSheetScroll
 import io.github.sobakah.jewelcase.mobile.ui.components.sheetScroll
-import io.github.sobakah.jewelcase.mobile.ui.covers.Cover
 import java.io.IOException
 import kotlinx.coroutines.launch
 
@@ -113,161 +120,89 @@ fun ArtistPictureSheet(viewModel: ArtistViewModel, onDismiss: () -> Unit) {
         onDismiss()
     }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    ) {
-        val scroll = rememberScrollState()
-        val atTop = { scroll.value == 0 }
-        Column(
-            Modifier.sheetScroll(rememberSheetScroll(atTop), atTop)
-                .verticalScroll(scroll)
-                .navigationBarsPadding()
-                .padding(bottom = 16.dp)
+    val round = CircleShape
+    val choices = { list: List<Choice> -> list.map { PictureChoice(it.url, url = it.url, label = it.label) } }
+    PictureSheet(stringResource(R.string.artist_picture_title), onDismiss) {
+        AutomaticChoice(
+            stringResource(R.string.artist_picture_automatic),
+            stringResource(R.string.artist_picture_automatic_body),
+            selected = chosen == null
         ) {
-            Text(
-                stringResource(R.string.artist_picture_title),
-                style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.padding(horizontal = 24.dp)
-            )
-            ListItem(
-                headlineContent = { Text(stringResource(R.string.artist_picture_automatic)) },
-                supportingContent = { Text(stringResource(R.string.artist_picture_automatic_body)) },
-                leadingContent = { RadioButton(selected = chosen == null, onClick = null) },
-                colors = androidx.compose.material3.ListItemDefaults.colors(containerColor = Color.Transparent),
-                modifier = Modifier.clickable {
-                    if (chosen != null) viewModel.automatic()
-                    onDismiss()
-                }
-            )
-
-            Section(stringResource(R.string.artist_picture_spotify))
-            when (val offer = spotify) {
-                is Offer.Pictures -> {
-                    if (offer.choices.isNotEmpty()) {
-                        Choices(offer.choices, chosen?.url) { choose(it, ArtistPictures.SPOTIFY) }
-                    } else if (account !is SpotifyAccount.State.Connected) {
-                        Note(stringResource(R.string.artist_picture_spotify_not_connected))
-                    } else if (offer.searched) {
-                        Note(stringResource(R.string.artist_picture_spotify_none))
-                    }
-                    if (!offer.searched && account is SpotifyAccount.State.Connected) {
-                        TextButton(
-                            onClick = {
-                                spotify = Offer.Asking
-                                scope.launch {
-                                    spotify = try {
-                                        Offer.Pictures(viewModel.findOnSpotify().map { Choice(it.imageUrl!!, null) })
-                                    } catch (e: IOException) {
-                                        Offer.Failed(e.message ?: e.javaClass.simpleName)
-                                    }
-                                }
-                            },
-                            modifier = Modifier.padding(horizontal = 12.dp)
-                        ) { Text(stringResource(R.string.artist_picture_find_spotify)) }
-                    }
-                }
-
-                Offer.Asking -> Asking()
-
-                is Offer.Failed -> Note(stringResource(R.string.artist_picture_failed, offer.reason))
-
-                Offer.Off -> Unit
-            }
-
-            Section(stringResource(R.string.artist_picture_deezer_source))
-            when (val offer = deezer) {
-                is Offer.Pictures -> if (offer.choices.isEmpty()) {
-                    Note(stringResource(R.string.artist_picture_deezer_none))
-                } else {
-                    Choices(
-                        offer.choices.map {
-                            it.copy(label = it.label?.toLongOrNull()?.let { n -> fans(n) })
-                        },
-                        chosen?.url
-                    ) {
-                        choose(it, ArtistPictures.SOURCE)
-                    }
-                }
-
-                Offer.Asking -> Asking()
-
-                Offer.Off -> Note(stringResource(R.string.artist_picture_deezer_off))
-
-                is Offer.Failed -> Note(stringResource(R.string.artist_picture_failed, offer.reason))
-            }
-
-            Section(stringResource(R.string.artist_picture_own_section))
-            if (chosen?.source == ArtistPictures.OWN && chosen.url != null) {
-                Choices(listOf(Choice(chosen.url, null)), chosen.url) { onDismiss() }
-            }
-            OutlinedButton(
-                onClick = { pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
-                modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp)
-            ) { Text(stringResource(R.string.artist_picture_own)) }
+            if (chosen != null) viewModel.automatic()
+            onDismiss()
         }
-    }
-}
 
-@Composable
-private fun Section(title: String) {
-    Text(
-        title,
-        style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 16.dp, bottom = 8.dp).semantics { heading() }
-    )
-}
-
-@Composable
-private fun Note(text: String) {
-    Text(
-        text,
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(horizontal = 24.dp)
-    )
-}
-
-@Composable
-private fun Asking() {
-    Row(Modifier.padding(horizontal = 24.dp)) { DelayedLoadingIndicator() }
-}
-
-/** Round pictures in a row; the chosen one ringed. */
-@Composable
-private fun Choices(choices: List<Choice>, chosen: String?, onChoose: (String) -> Unit) {
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-        modifier = Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 24.dp)
-    ) {
-        choices.forEach { choice ->
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier.width(96.dp).clip(MaterialTheme.shapes.medium).clickable { onChoose(choice.url) }
-            ) {
-                val ring = if (choice.url == chosen) {
-                    Modifier.border(3.dp, MaterialTheme.colorScheme.primary, CircleShape)
-                } else {
-                    Modifier
+        PictureSection(stringResource(R.string.artist_picture_spotify))
+        when (val offer = spotify) {
+            is Offer.Pictures -> {
+                if (offer.choices.isNotEmpty()) {
+                    PictureChoices(choices(offer.choices), chosen?.url, round, R.drawable.ic_person) {
+                        choose(it.id, ArtistPictures.SPOTIFY)
+                    }
+                } else if (account !is SpotifyAccount.State.Connected) {
+                    PictureNote(stringResource(R.string.artist_picture_spotify_not_connected))
+                } else if (offer.searched) {
+                    PictureNote(stringResource(R.string.artist_picture_spotify_none))
                 }
-                Cover(
-                    null,
-                    CircleShape,
-                    Modifier.size(88.dp).then(ring),
-                    imageUrl = choice.url,
-                    placeholder = R.drawable.ic_person
-                )
-                choice.label?.let {
-                    Text(
-                        it,
-                        style = MaterialTheme.typography.labelMedium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(top = 4.dp)
-                    )
+                if (!offer.searched && account is SpotifyAccount.State.Connected) {
+                    TextButton(
+                        onClick = {
+                            spotify = Offer.Asking
+                            scope.launch {
+                                spotify = try {
+                                    Offer.Pictures(viewModel.findOnSpotify().map { Choice(it.imageUrl!!, null) })
+                                } catch (e: IOException) {
+                                    Offer.Failed(e.message ?: e.javaClass.simpleName)
+                                }
+                            }
+                        },
+                        modifier = Modifier.padding(horizontal = 12.dp)
+                    ) { Text(stringResource(R.string.artist_picture_find_spotify)) }
                 }
             }
+
+            Offer.Asking -> PictureAsking()
+
+            is Offer.Failed -> PictureNote(stringResource(R.string.artist_picture_failed, offer.reason))
+
+            Offer.Off -> Unit
+        }
+
+        PictureSection(stringResource(R.string.artist_picture_deezer_source))
+        when (val offer = deezer) {
+            is Offer.Pictures -> if (offer.choices.isEmpty()) {
+                PictureNote(stringResource(R.string.artist_picture_deezer_none))
+            } else {
+                PictureChoices(
+                    choices(offer.choices.map { it.copy(label = it.label?.toLongOrNull()?.let { n -> fans(n) }) }),
+                    chosen?.url,
+                    round,
+                    R.drawable.ic_person
+                ) {
+                    choose(it.id, ArtistPictures.SOURCE)
+                }
+            }
+
+            Offer.Asking -> PictureAsking()
+
+            Offer.Off -> PictureNote(stringResource(R.string.artist_picture_deezer_off))
+
+            is Offer.Failed -> PictureNote(stringResource(R.string.artist_picture_failed, offer.reason))
+        }
+
+        PictureSection(stringResource(R.string.artist_picture_own_section))
+        if (chosen?.source == ArtistPictures.OWN && chosen.url != null) {
+            PictureChoices(
+                listOf(PictureChoice(chosen.url, url = chosen.url)),
+                chosen.url,
+                round,
+                R.drawable.ic_person
+            ) {
+                onDismiss()
+            }
+        }
+        OwnPictureButton(stringResource(R.string.artist_picture_own)) {
+            pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
         }
     }
 }

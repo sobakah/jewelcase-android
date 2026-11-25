@@ -40,6 +40,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -60,6 +61,7 @@ import io.github.sobakah.jewelcase.mobile.JewelcaseApplication
 import io.github.sobakah.jewelcase.mobile.R
 import io.github.sobakah.jewelcase.mobile.core.MatchConfidence
 import io.github.sobakah.jewelcase.mobile.core.RemoteSong
+import io.github.sobakah.jewelcase.mobile.library.AboutQuery
 import io.github.sobakah.jewelcase.mobile.library.db.SpotifyAlbumEntity
 import io.github.sobakah.jewelcase.mobile.library.db.SpotifyArtistEntity
 import io.github.sobakah.jewelcase.mobile.matching.Source
@@ -79,7 +81,10 @@ import io.github.sobakah.jewelcase.mobile.ui.components.SourceBadge
 import io.github.sobakah.jewelcase.mobile.ui.components.formatDuration
 import io.github.sobakah.jewelcase.mobile.ui.components.sheenBarColors
 import io.github.sobakah.jewelcase.mobile.ui.covers.Cover
+import io.github.sobakah.jewelcase.mobile.ui.library.AboutAsk
 import io.github.sobakah.jewelcase.mobile.ui.library.AlbumTile
+import io.github.sobakah.jewelcase.mobile.ui.library.ArtistAbout
+import io.github.sobakah.jewelcase.mobile.ui.library.ArtistAboutState
 import io.github.sobakah.jewelcase.mobile.ui.library.ArtistHeader
 import io.github.sobakah.jewelcase.mobile.ui.player.LocalPlayer
 import io.github.sobakah.jewelcase.mobile.ui.rememberCopy
@@ -88,6 +93,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -377,6 +384,11 @@ class SpotifyArtistViewModel(application: Application, private val artistId: Str
     private val _asked = MutableStateFlow<Asked>(Asked.Asking)
     val asked: StateFlow<Asked> = _asked.asStateFlow()
 
+    /** *About* under the name: found through Wikidata by the Spotify ID. */
+    val about = ArtistAboutState(viewModelScope, application as JewelcaseApplication, "spotify:$artistId") {
+        AboutQuery(key = "spotify:$artistId", name = artist.filterNotNull().first().name, spotifyId = artistId)
+    }
+
     init {
         read()
     }
@@ -411,8 +423,11 @@ fun SpotifyArtistScreen(artistId: String, open: (PageKey) -> Unit, back: () -> U
     val asked by viewModel.asked.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
+    var aboutOpen by rememberSaveable { mutableStateOf(false) }
+    val about by viewModel.about.about.collectAsStateWithLifecycle()
+    val aboutAsk by viewModel.about.ask.collectAsStateWithLifecycle()
     var pulled by remember { mutableStateOf(false) }
-    LaunchedEffect(asked) { if (asked !is Asked.Asking) pulled = false }
+    LaunchedEffect(asked, aboutAsk) { if (asked !is Asked.Asking && aboutAsk != AboutAsk.Asking) pulled = false }
 
     CoverPage(null, artist?.imageUrl) { sheen ->
         Column(Modifier.fillMaxSize()) {
@@ -434,10 +449,11 @@ fun SpotifyArtistScreen(artistId: String, open: (PageKey) -> Unit, back: () -> U
             )
             // Pulling the page down asks Spotify again, as *Ask Spotify Again* does.
             PullToRefreshBox(
-                isRefreshing = pulled && asked is Asked.Asking,
+                isRefreshing = pulled && (asked is Asked.Asking || aboutAsk == AboutAsk.Asking),
                 onRefresh = {
                     pulled = true
                     viewModel.read(force = true)
+                    if (aboutOpen) viewModel.about.open(force = true)
                 },
                 modifier = Modifier.fillMaxSize()
             ) {
@@ -455,7 +471,12 @@ fun SpotifyArtistScreen(artistId: String, open: (PageKey) -> Unit, back: () -> U
                                 artist?.imageUrl,
                                 artist?.genres?.takeIf { it.isNotEmpty() }?.joinToString(", "),
                                 pictureModifier = Modifier.sheenCover()
-                            )
+                            ) {
+                                ArtistAbout(about, aboutAsk, aboutOpen, onToggle = {
+                                    aboutOpen = !aboutOpen
+                                    if (aboutOpen) viewModel.about.open()
+                                })
+                            }
                         }
                     }
                     spotifyReleases(releases, artist, asked, open, onShowAll = { viewModel.read(all = true) }) {

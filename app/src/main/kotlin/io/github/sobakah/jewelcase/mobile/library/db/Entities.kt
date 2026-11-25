@@ -249,3 +249,22 @@ data class LocalPlaylistItemEntity(
     val path: String? = null,
     val isrc: String? = null
 )
+
+/**
+ * An artist's text and links found online (`ArtistAboutLookup`, version 19), by key: a library
+ * artist's (`library:<artist key>`) or a Spotify artist's (`spotify:<id>`). Nothing found: the
+ * IDs are null (asked again after a week; a found one after 30 days, or in another language).
+ */
+@Entity(tableName = "artist_about")
+data class ArtistAboutEntity(
+    @PrimaryKey val key: String,
+    val mbid: String?,
+    val wikidataId: String?,
+    val spotifyId: String?,
+    val website: String?,
+    val wikipediaUrl: String?,
+    /** Wikipedia's summary, in [language] or English. */
+    val bio: String?,
+    val language: String,
+    val checkedAt: Long
+)

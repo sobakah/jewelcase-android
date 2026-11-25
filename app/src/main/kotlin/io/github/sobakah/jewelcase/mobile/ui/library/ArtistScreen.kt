@@ -48,6 +48,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.sobakah.jewelcase.mobile.JewelcaseApplication
 import io.github.sobakah.jewelcase.mobile.R
+import io.github.sobakah.jewelcase.mobile.library.AboutQuery
 import io.github.sobakah.jewelcase.mobile.library.ArtistPictures
 import io.github.sobakah.jewelcase.mobile.library.DeezerPick
 import io.github.sobakah.jewelcase.mobile.library.db.ArtistAlbumRow
@@ -156,6 +157,28 @@ class ArtistViewModel(application: Application, private val key: String) : Andro
         }
     }
 
+    /** *About* under the name: who they are by the tags' MusicBrainz IDs, their releases, a followed Spotify artist. */
+    val about = ArtistAboutState(viewModelScope, application as JewelcaseApplication, "library:$key") {
+        val name = artist.filterNotNull().first().name
+        val songs = dao.artistMbids(key)
+        // The ID beside the artist's name among an album's artists (or an album's only one).
+        val mbid = songs.firstNotNullOfOrNull { song ->
+            val at = song.albumArtists.indexOfFirst { it.equals(name, ignoreCase = true) }
+            when {
+                at >= 0 -> song.mbAlbumArtistIds.getOrNull(at)
+                song.albumArtists.size <= 1 -> song.mbAlbumArtistIds.singleOrNull()
+                else -> null
+            }
+        }
+        AboutQuery(
+            key = "library:$key",
+            name = name,
+            mbid = mbid,
+            releaseIds = songs.mapNotNull { it.mbAlbumId }.distinct(),
+            spotifyId = followed.value?.id
+        )
+    }
+
     init {
         viewModelScope.launch { readFor(followed.filterNotNull().first().id, all = false, force = false) }
         viewModelScope.launch { container.artistPictures.lookUp(artist.filterNotNull().first()) }
@@ -203,13 +226,17 @@ fun ArtistScreen(key: String, open: (PageKey) -> Unit, back: () -> Unit) {
     val credit by viewModel.pictureCredit.collectAsStateWithLifecycle()
     var choosing by rememberSaveable { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
+    var aboutOpen by rememberSaveable { mutableStateOf(false) }
+    val about by viewModel.about.about.collectAsStateWithLifecycle()
+    val aboutAsk by viewModel.about.ask.collectAsStateWithLifecycle()
     val player = LocalPlayer.current
     val own = albums.orEmpty().filter { it.role == "credit" }
     val joint = albums.orEmpty().filter { it.role != "credit" }
 
-    // Pulling the page down asks Spotify again (the owner), as *Ask Spotify Again* does.
+    // Pulling the page down asks Spotify again (the owner), as *Ask Spotify Again* does, and
+    // looks them up again when *About* is open.
     var pulled by remember { mutableStateOf(false) }
-    LaunchedEffect(asked) { if (asked !is Asked.Asking) pulled = false }
+    LaunchedEffect(asked, aboutAsk) { if (asked !is Asked.Asking && aboutAsk != AboutAsk.Asking) pulled = false }
 
     CoverPage(null, picture) { sheen ->
         Column(Modifier.fillMaxSize()) {
@@ -240,12 +267,13 @@ fun ArtistScreen(key: String, open: (PageKey) -> Unit, back: () -> Unit) {
             )
             if (choosing) ArtistPictureSheet(viewModel, onDismiss = { choosing = false })
             PullToRefreshBox(
-                isRefreshing = pulled && asked is Asked.Asking,
+                isRefreshing = pulled && (asked is Asked.Asking || aboutAsk == AboutAsk.Asking),
                 onRefresh = {
                     pulled = true
-                    viewModel.read(force = true)
+                    if (followed != null) viewModel.read(force = true)
+                    if (aboutOpen) viewModel.about.open(force = true)
                 },
-                enabled = followed != null,
+                enabled = followed != null || aboutOpen,
                 modifier = Modifier.fillMaxSize()
             ) {
                 LazyVerticalGrid(
@@ -264,7 +292,12 @@ fun ArtistScreen(key: String, open: (PageKey) -> Unit, back: () -> Unit) {
                                 credit = credit?.let { stringResource(it) },
                                 onPictureClick = { choosing = true },
                                 pictureModifier = Modifier.sheenCover()
-                            )
+                            ) {
+                                ArtistAbout(about, aboutAsk, aboutOpen, onToggle = {
+                                    aboutOpen = !aboutOpen
+                                    if (aboutOpen) viewModel.about.open()
+                                })
+                            }
                         }
                     }
                     albumSection(

@@ -24,6 +24,8 @@ import coil3.fetch.Fetcher
 import coil3.fetch.SourceFetchResult
 import coil3.key.Keyer
 import coil3.request.Options
+import coil3.request.allowHardware
+import coil3.toBitmap
 import io.github.sobakah.jewelcase.mobile.R
 import io.github.sobakah.jewelcase.mobile.library.embeddedCover
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifyImages
@@ -115,3 +117,15 @@ fun Cover(
         }
     }
 }
+
+/**
+ * A cover as a bitmap (a library cover by [coverKey], else Spotify's image at [url]), at most
+ * [size] pixels: a playlist's cover chosen from its albums. `null` when it can't be loaded.
+ */
+suspend fun coverBitmap(context: android.content.Context, coverKey: String?, url: String?, size: Int = 640) =
+    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        val model: Any = coverKey?.let(::CoverKey) ?: url ?: return@withContext null
+        val request = coil3.request.ImageRequest.Builder(context).data(model).size(size).allowHardware(false).build()
+        val result = coil3.SingletonImageLoader.get(context).execute(request) as? coil3.request.SuccessResult
+        result?.image?.toBitmap()
+    }

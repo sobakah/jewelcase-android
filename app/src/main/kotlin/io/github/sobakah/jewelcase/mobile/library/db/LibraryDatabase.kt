@@ -42,9 +42,10 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         SkippedPlayEntity::class,
         LocalPlaylistDeletedEntity::class,
         SpotifyOutboxEntity::class,
-        SpotifyVersionEntity::class
+        SpotifyVersionEntity::class,
+        ArtistAboutEntity::class
     ],
-    version = 18,
+    version = 19,
     exportSchema = true,
     autoMigrations = [
         // 2: the play queue (new tables only).
@@ -82,7 +83,9 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         // 17: library songs' Spotify versions, for adding them to Spotify playlists (a new table).
         AutoMigration(from = 16, to = 17),
         // 18: a local playlist linked with a Spotify playlist (new columns only).
-        AutoMigration(from = 17, to = 18)
+        AutoMigration(from = 17, to = 18),
+        // 19: an artist's text and links found online (a new table only).
+        AutoMigration(from = 18, to = 19)
     ]
 )
 @TypeConverters(Converters::class)

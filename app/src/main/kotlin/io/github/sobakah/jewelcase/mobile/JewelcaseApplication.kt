@@ -16,6 +16,8 @@ import androidx.lifecycle.ProcessLifecycleOwner
 import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
+import io.github.sobakah.jewelcase.mobile.library.AboutStore
+import io.github.sobakah.jewelcase.mobile.library.ArtistAboutLookup
 import io.github.sobakah.jewelcase.mobile.library.ArtistPictures
 import io.github.sobakah.jewelcase.mobile.library.Deezer
 import io.github.sobakah.jewelcase.mobile.library.Library
@@ -23,6 +25,8 @@ import io.github.sobakah.jewelcase.mobile.library.LocalPlaylists
 import io.github.sobakah.jewelcase.mobile.library.OwnArtistPictures
 import io.github.sobakah.jewelcase.mobile.library.PlaylistCovers
 import io.github.sobakah.jewelcase.mobile.library.RoomArtistPictureStore
+import io.github.sobakah.jewelcase.mobile.library.Wikimedia
+import io.github.sobakah.jewelcase.mobile.library.db.ArtistAboutEntity
 import io.github.sobakah.jewelcase.mobile.library.db.LibraryDatabase
 import io.github.sobakah.jewelcase.mobile.lyrics.AndroidRomanizer
 import io.github.sobakah.jewelcase.mobile.lyrics.Lrclib
@@ -165,6 +169,18 @@ class AppContainer(private val application: Application) {
     private val musicBrainz = MusicBrainz(userAgent())
     private val lrclib = Lrclib(userAgent())
     private val deezer = Deezer(userAgent())
+    private val wikimedia = Wikimedia(userAgent())
+
+    /** Artists' text and links (*About* on their pages), with Online on. */
+    val artistAbout = ArtistAboutLookup(
+        object : AboutStore {
+            override suspend fun about(key: String) = library.dao.aboutNow(key)
+
+            override suspend fun save(about: ArtistAboutEntity) = library.dao.saveAbout(about)
+        },
+        musicBrainz,
+        wikimedia
+    )
     val ownArtistPictures = OwnArtistPictures(application)
     val statsDao = db.statsDao()
     val localPlaylists = LocalPlaylists(db.localPlaylistDao(), library.dao)
@@ -308,7 +324,7 @@ class AppContainer(private val application: Application) {
     }
 
     /**
-     * Debug builds only: Spotify, MusicBrainz, LRCLIB and Deezer at a stand-in server (`http://10.0.2.2:<port>`
+     * Debug builds only: Spotify, MusicBrainz, LRCLIB, Deezer and Wikimedia at a stand-in server (`http://10.0.2.2:<port>`
      * from the emulator; CLAUDE.md, Testing), until the app stops. Started with
      * `adb shell am start … --es stand_in <url>`.
      */
@@ -321,6 +337,8 @@ class AppContainer(private val application: Application) {
         musicBrainz.base = base
         lrclib.base = base
         deezer.base = base
+        wikimedia.wikidata = base
+        wikimedia.wikipedia = { host -> "$base/wikipedia/$host" }
     }
 
     /** MusicBrainz, LRCLIB and Deezer get the app, its version and where it's from; nothing about the user. */

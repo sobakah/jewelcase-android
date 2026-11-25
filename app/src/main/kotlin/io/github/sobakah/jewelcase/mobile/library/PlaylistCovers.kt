@@ -20,12 +20,15 @@ class PlaylistCovers(private val dir: File, private val resolver: ContentResolve
 
     /** Makes a cover from [picture] for playlist [id]; its file name. Throws [IOException]. */
     suspend fun make(id: Long, picture: Uri, at: Long): String = withContext(Dispatchers.IO) {
-        val source = ImageDecoder.createSource(resolver, picture)
-        val bitmap = ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
-            val scale = MAX_PX.toFloat() / maxOf(info.size.width, info.size.height)
-            if (scale < 1f) decoder.setTargetSize(scaled(info.size.width, scale), scaled(info.size.height, scale))
-            decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
-        }
+        save(id, decode(picture), at)
+    }
+
+    /** Makes a cover from [bitmap] (an album's cover, *Change Cover…*) for playlist [id]; its file name. */
+    suspend fun make(id: Long, bitmap: Bitmap, at: Long): String = withContext(Dispatchers.IO) {
+        save(id, fitted(bitmap), at)
+    }
+
+    private fun save(id: Long, bitmap: Bitmap, at: Long): String {
         dir.mkdirs()
         val name = "$id-$at.jpg"
         val temp = File(dir, "$name.tmp")
@@ -33,8 +36,18 @@ class PlaylistCovers(private val dir: File, private val resolver: ContentResolve
             if (!bitmap.compress(Bitmap.CompressFormat.JPEG, QUALITY, it)) throw IOException("not saved")
         }
         if (!temp.renameTo(File(dir, name))) throw IOException("not saved")
-        name
+        return name
     }
+
+    /** [bitmap] at most [MAX_PX] on its longer side. */
+    private fun fitted(bitmap: Bitmap): Bitmap {
+        val scale = MAX_PX.toFloat() / maxOf(bitmap.width, bitmap.height)
+        if (scale >= 1f) return bitmap
+        return Bitmap.createScaledBitmap(bitmap, scaled(bitmap.width, scale), scaled(bitmap.height, scale), true)
+    }
+
+    /** [bitmap] (an album's cover) as Spotify takes a cover. */
+    suspend fun forSpotify(bitmap: Bitmap): ByteArray = withContext(Dispatchers.IO) { spotifyJpeg(fitted(bitmap)) }
 
     /** [picture] (the photo picker's) as Spotify takes a cover: a JPEG of at most 640 px and [MAX_SPOTIFY_BYTES]. */
     suspend fun forSpotify(picture: Uri): ByteArray = withContext(Dispatchers.IO) { spotifyJpeg(decode(picture)) }
