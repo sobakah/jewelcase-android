@@ -64,7 +64,20 @@ data class SpotifyAlbum(
 data class SpotifyArtist(val id: String, val name: String, val imageUrl: String?, val genres: List<String>)
 
 /** What a search found ([SpotifyApi.search]), in Spotify's order. */
-data class SpotifyFound(val songs: List<SpotifySong>, val albums: List<SpotifyAlbum>, val artists: List<SpotifyArtist>)
+data class SpotifyFound(
+    val songs: List<SpotifySong>,
+    val albums: List<SpotifyAlbum>,
+    val artists: List<SpotifyArtist>,
+    /** The kinds Spotify has more of (a `next` page). */
+    val more: Set<SpotifyKind> = emptySet()
+)
+
+/** What a search asks Spotify for (`type`). */
+enum class SpotifyKind(val type: String) {
+    Song("track"),
+    Album("album"),
+    Artist("artist")
+}
 
 /** One of an album's songs (`GET /albums/{id}`: no ISRC in these). */
 data class SpotifyAlbumSong(val song: SpotifySong, val disc: Int, val number: Int)
@@ -227,14 +240,26 @@ class SpotifyApi(
 
     /**
      * The Search tab's one request (Jewelcase's *Spotify in search*): up to 10 songs, albums and
-     * artists for [query] (Development Mode's most each).
+     * artists for [query] (Development Mode's most each), or only the [kinds] chosen, from
+     * [offset] on (*More From Spotify*).
      */
-    fun search(query: String): SpotifyFound {
-        val json = get("$apiBase/v1/search?type=track,album,artist&limit=10&q=${encode(query)}")
+    fun search(query: String, kinds: Collection<SpotifyKind> = SpotifyKind.entries, offset: Int = 0): SpotifyFound {
+        val types = kinds.joinToString(",") { it.type }
+        val json =
+            get(
+                "$apiBase/v1/search?type=$types&limit=10${if (offset > 0) "&offset=$offset" else ""}&q=${encode(query)}"
+            )
+        fun more(key: String) =
+            json.optJSONObject(key)?.let { !it.isNull("next") && it.optString("next").isNotEmpty() } == true
         return SpotifyFound(
             songs = json.optJSONObject("tracks")?.optJSONArray("items").objects().mapNotNull { parseSong(it, false) },
             albums = json.optJSONObject("albums")?.optJSONArray("items").objects().mapNotNull { parseAlbum(it) },
-            artists = json.optJSONObject("artists")?.optJSONArray("items").objects().mapNotNull { parseArtist(it) }
+            artists = json.optJSONObject("artists")?.optJSONArray("items").objects().mapNotNull { parseArtist(it) },
+            more = setOfNotNull(
+                SpotifyKind.Song.takeIf { more("tracks") },
+                SpotifyKind.Album.takeIf { more("albums") },
+                SpotifyKind.Artist.takeIf { more("artists") }
+            )
         )
     }
 

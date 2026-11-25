@@ -45,6 +45,7 @@ class FakeSpotify : AutoCloseable {
     val foundAlbums = mutableListOf<JSONObject>()
     var lastQuery: String? = null
     var lastSearchTypes: String? = null
+    var lastSearchOffset = 0
 
     /** Status and Retry-After for the next requests, first come first served. */
     val interrupts = ArrayDeque<Pair<Int, Long?>>()
@@ -146,11 +147,26 @@ class FakeSpotify : AutoCloseable {
             path == "/v1/search" -> {
                 lastQuery = query["q"]
                 lastSearchTypes = query["type"]
+                lastSearchOffset = offset
                 val types = query["type"].orEmpty().split(',')
-                val tracks = JSONObject().put("items", JSONArray(found.map { it.getJSONObject("item") }))
-                val answer = JSONObject().put("tracks", tracks)
-                if ("album" in types) answer.put("albums", JSONObject().put("items", JSONArray(foundAlbums)))
-                if ("artist" in types) answer.put("artists", JSONObject().put("items", JSONArray(foundArtists)))
+
+                // Ten a page from the offset, with `next` while there are more (as Spotify does).
+                fun page(all: List<JSONObject>) = JSONObject()
+                    .put("items", JSONArray(all.drop(offset).take(10)))
+                    .put(
+                        "next",
+                        if (all.size >
+                            offset + 10
+                        ) {
+                            "$base/v1/search?offset=${offset + 10}"
+                        } else {
+                            JSONObject.NULL
+                        }
+                    )
+                val answer = JSONObject()
+                if ("track" in types) answer.put("tracks", page(found.map { it.getJSONObject("item") }))
+                if ("album" in types) answer.put("albums", page(foundAlbums))
+                if ("artist" in types) answer.put("artists", page(foundArtists))
                 send(exchange, 200, answer.toString())
             }
 

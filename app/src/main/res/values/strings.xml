@@ -430,6 +430,7 @@
     <string name="search_on_spotify">On Spotify</string>
     <string name="search_nothing">Nothing found in your library.</string>
     <string name="search_spotify_nothing">Nothing found on Spotify.</string>
+    <string name="search_spotify_more">More From Spotify</string>
     <string name="search_spotify_failed">Spotify\'s results aren\'t available: %1$s</string>
     <string name="search_spotify_not_connected">Connect Spotify in Settings to search it too.</string>
     <!-- Listening statistics (Jewelcase's, CONCEPT.md §6.3). -->

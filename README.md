@@ -24,7 +24,9 @@ music player, made for Android in Google's Material design. It is not a copy of 
 - Lets you browse your own albums and artists (each as a grid or a list; swipe between them,
   or use the buttons at the bottom), and search them and
   Spotify's songs, albums and artists in one place; the chips under the field show one kind,
-  only your library or only Spotify, or both together. Artists show
+  only your library or only Spotify, or both together. Choose a kind before you search, and
+  Spotify is asked for that kind alone, with *More From Spotify* for the next ten (Spotify gives
+  ten at a time; each tap is one request). Artists show
   their picture: a followed Spotify artist's of the same name, else Deezer's (with *Online* on;
   asked once a run for the Artists list and when an artist page opens, kept for 30 days, and a
   week when none was found). Tap an artist's picture to choose another: Spotify's, one of

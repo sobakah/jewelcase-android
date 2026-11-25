@@ -23,6 +23,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
@@ -60,6 +61,7 @@ import io.github.sobakah.jewelcase.mobile.matching.Source
 import io.github.sobakah.jewelcase.mobile.playback.QueueSong
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifyAccount
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifyArtist
+import io.github.sobakah.jewelcase.mobile.spotify.SpotifyKind
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifySearch
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifyUris
 import io.github.sobakah.jewelcase.mobile.ui.PageKey
@@ -80,6 +82,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
@@ -99,6 +103,15 @@ enum class SearchKind(@androidx.annotation.StringRes val label: Int?) {
     val songs get() = this == All || this == Songs
     val albums get() = this == All || this == Albums
     val artists get() = this == All || this == Artists
+
+    /** What Spotify is asked for: one kind, or (All) every kind in one request. */
+    val spotify: SpotifyKind?
+        get() = when (this) {
+            All -> null
+            Songs -> SpotifyKind.Song
+            Albums -> SpotifyKind.Album
+            Artists -> SpotifyKind.Artist
+        }
 }
 
 /**
@@ -122,7 +135,9 @@ sealed interface SpotifyResults {
 
     data object Loading : SpotifyResults
 
-    data class Done(val found: SpotifySearch.Found) : SpotifyResults
+    /** [readingMore]: *More From Spotify* is asking; [moreFailed]: why it couldn't. */
+    data class Done(val found: SpotifySearch.Found, val readingMore: Boolean = false, val moreFailed: String? = null) :
+        SpotifyResults
 
     data class Failed(val reason: String) : SpotifyResults
 }
@@ -161,34 +176,65 @@ class SearchViewModel(application: Application) : AndroidViewModel(application) 
 
     /**
      * Spotify is asked 450 ms after typing stops (Jewelcase's rule), each query once while the
-     * app runs (songs, albums and artists in one request), and not while only the library is
-     * shown.
+     * app runs, and not while only the library is shown: every kind in one request, or only the
+     * kind chosen before searching (the owner, 2026-11-25). A chip chosen afterwards narrows what
+     * is there without asking again (`SpotifySearch`).
      */
-    val spotify: StateFlow<SpotifyResults> =
-        combine(trimmed, container.spotifyAccount.state, source) { q, account, source ->
-            Triple(q, account is SpotifyAccount.State.Connected, source.spotify)
-        }
-            .distinctUntilChanged()
-            .transformLatest { (q, connected, wanted) ->
-                when {
-                    q.isEmpty() || !wanted -> emit(SpotifyResults.Idle)
+    private val _spotify = MutableStateFlow<SpotifyResults>(SpotifyResults.Idle)
+    val spotify: StateFlow<SpotifyResults> = _spotify.asStateFlow()
 
-                    !connected -> emit(SpotifyResults.NotConnected)
+    init {
+        var lastQuery = ""
+        viewModelScope.launch {
+            combine(trimmed, container.spotifyAccount.state, source, kind) { q, account, source, kind ->
+                SpotifyAsk(q, account is SpotifyAccount.State.Connected, source.spotify, kind.spotify)
+            }
+                .distinctUntilChanged()
+                .collectLatest { ask ->
+                    when {
+                        ask.query.isEmpty() || !ask.wanted -> _spotify.value = SpotifyResults.Idle
 
-                    else -> {
-                        delay(TYPING_PAUSE_MS)
-                        emit(SpotifyResults.Loading)
-                        emit(
-                            try {
-                                SpotifyResults.Done(container.spotifySearch.search(q))
+                        !ask.connected -> _spotify.value = SpotifyResults.NotConnected
+
+                        else -> {
+                            // Only typing waits; a chip changed keeps what's shown until the answer.
+                            val typed = ask.query != lastQuery
+                            if (typed) delay(TYPING_PAUSE_MS)
+                            lastQuery = ask.query
+                            if (typed || _spotify.value !is SpotifyResults.Done) _spotify.value = SpotifyResults.Loading
+                            _spotify.value = try {
+                                SpotifyResults.Done(container.spotifySearch.search(ask.query, ask.kind))
                             } catch (e: IOException) {
                                 SpotifyResults.Failed(e.message ?: e.javaClass.simpleName)
                             }
-                        )
+                        }
                     }
                 }
+        }
+    }
+
+    private data class SpotifyAsk(
+        val query: String,
+        val connected: Boolean,
+        val wanted: Boolean,
+        val kind: SpotifyKind?
+    )
+
+    /** *More From Spotify*: the next 10 of the kind chosen (one request). */
+    fun more() {
+        val shown = _spotify.value as? SpotifyResults.Done ?: return
+        val kind = kind.value.spotify ?: return
+        if (shown.readingMore) return
+        val q = query.value.trim()
+        _spotify.value = shown.copy(readingMore = true, moreFailed = null)
+        viewModelScope.launch {
+            _spotify.value = try {
+                SpotifyResults.Done(container.spotifySearch.more(q, kind))
+            } catch (e: IOException) {
+                shown.copy(moreFailed = e.message ?: e.javaClass.simpleName)
             }
-            .stateIn(viewModelScope, SharingStarted.Eagerly, SpotifyResults.Idle)
+        }
+    }
 
     /** A Spotify artist found: kept as a known one, then its page opens (asking nothing more). */
     fun openArtist(artist: SpotifyArtist, open: () -> Unit) {
@@ -375,6 +421,15 @@ fun SearchScreen(open: (PageKey) -> Unit) {
                         if (results.isEmpty() && foundAlbums.isEmpty() && foundArtists.isEmpty()) {
                             item { Note(stringResource(R.string.search_spotify_nothing)) }
                         }
+                        // One kind shown: Spotify's next 10 of it, on request.
+                        val moreOf = kind.spotify?.takeIf { it in s.found.more }
+                        val moreRow: LazyListScope.() -> Unit = {
+                            if (moreOf != null) {
+                                item(key = "spotify-more") {
+                                    MoreFromSpotify(s.readingMore, s.moreFailed, viewModel::more)
+                                }
+                            }
+                        }
                         val headed = kind == SearchKind.All
                         if (results.isNotEmpty() && headed) item { SubHeading(R.string.search_songs) }
                         items(results, key = { "spotify:${it.song.uri}" }) { result ->
@@ -420,6 +475,7 @@ fun SearchScreen(open: (PageKey) -> Unit) {
                                 }
                             }
                         }
+                        moreRow()
                     }
                 }
             }
@@ -647,5 +703,18 @@ private fun RecentSearches(recent: List<String>, onChoose: (String) -> Unit, onC
                 modifier = Modifier.clickable { onChoose(query) }
             ) { Text(query, maxLines = 1, overflow = TextOverflow.Ellipsis) }
         }
+    }
+}
+
+/** *More From Spotify* below one kind's results: the next 10 (one request). */
+@Composable
+private fun MoreFromSpotify(reading: Boolean, failed: String?, onClick: () -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        if (reading) {
+            DelayedLoadingIndicator()
+        } else {
+            FilledTonalButton(onClick = onClick) { Text(stringResource(R.string.search_spotify_more)) }
+        }
+        failed?.let { Note(stringResource(R.string.search_spotify_failed, it)) }
     }
 }

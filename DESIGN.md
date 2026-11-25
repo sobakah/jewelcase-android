@@ -1057,6 +1057,14 @@ header shows open and doesn't fold.
   Spotify keeps a cover once sent), the covers of the albums in it (one per album, at most 40,
   rounded squares), and a photo. An album's cover is loaded through Coil and saved or sent as a
   photo is. A tap on the page's cover opens it (one's own playlists), as on artist pages.
+- **Search by kind** (the owner asked whether Spotify's search can be limited): `/search` takes
+  `type` (any of track, album, artist) and `offset`, 10 a page in Development Mode, and filters
+  in the text (`artist:`, `album:`, `year:`…). With *All* it stays one request for the three;
+  with Songs, Albums or Artists chosen before searching only that type is asked, and *More From
+  Spotify* reads the next 10 (one request a tap, while Spotify's answer has a `next`). A chip
+  chosen after searching narrows the answer there without asking again; switching back to *All*
+  after a one-kind search asks once more. Typing waits 450 ms; a chip doesn't. Tested in
+  `SpotifySearchTest` against the fake; not tried on the emulator (no Spotify stand-in for it).
 
 **Settings** (Material settings list, grouped):
 - *Library*: the music folder (change, rescan), the number of songs, the last scan.

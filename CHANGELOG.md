@@ -17,6 +17,8 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
 - A sort button in *Add to Playlist…*: by when the playlists changed or by name.
 - **About an artist**: *About* under the name opens a short text from Wikipedia and links to
   Spotify, Wikipedia, MusicBrainz and their website, as on the desktop (with *Online* on).
+- **Search Spotify for one kind**: choose Songs, Albums or Artists before searching, and Spotify
+  is asked only for that, with *More From Spotify* for the next ten.
 - **A playlist's cover from its albums**: *Change Cover…* (or a tap on the cover) opens the same
   sheet as an artist's picture: *Automatic*, the covers of the albums in it, or your photos.
 

@@ -82,4 +82,41 @@ class SpotifySearchTest {
         assertEquals(listOf(null), search.search("indigo").albums.map { it.libraryAlbumKey })
         assertEquals(1, searches())
     }
+
+    /** A kind chosen before searching (the owner, 2026-11-25): only it is asked for, and read further on request. */
+    @Test
+    fun oneKindIsAskedForAloneAndReadFurther() = runBlocking {
+        repeat(15) { spotify.foundAlbums += FakeSpotify.album("a$it", name = "Album $it", artist = "RM") }
+        spotify.foundArtists += FakeSpotify.artist("rm", "RM")
+        val search = SpotifySearch(api, matcher, log = {})
+
+        val albums = search.search("rm", SpotifyKind.Album)
+        assertEquals("album", spotify.lastSearchTypes)
+        assertEquals(10, albums.albums.size)
+        assertEquals(emptyList<Any>(), albums.artists)
+        assertEquals(setOf(SpotifyKind.Album), albums.more)
+
+        // More From Spotify: the next ten, after those found (one request).
+        val more = search.more("rm", SpotifyKind.Album)
+        assertEquals(10, spotify.lastSearchOffset)
+        assertEquals((0 until 15).map { "a$it" }, more.albums.map { it.album.id })
+        assertEquals(emptySet<SpotifyKind>(), more.more)
+        assertEquals(2, searches())
+        // Kept: the same kind again asks nothing.
+        assertEquals(15, search.search("RM", SpotifyKind.Album).albums.size)
+        assertEquals(2, searches())
+    }
+
+    @Test
+    fun aKindChosenAfterSearchingAsksNothingMore() = runBlocking {
+        spotify.foundAlbums += FakeSpotify.album("indigo", name = "Indigo", artist = "RM")
+        spotify.foundArtists += FakeSpotify.artist("rm", "RM")
+        val search = SpotifySearch(api, matcher, log = {})
+        search.search("rm")
+        assertEquals("track,album,artist", spotify.lastSearchTypes)
+        val artists = search.search("rm", SpotifyKind.Artist)
+        assertEquals(listOf("rm"), artists.artists.map { it.artist.id })
+        assertEquals(emptyList<Any>(), artists.albums)
+        assertEquals(1, searches())
+    }
 }

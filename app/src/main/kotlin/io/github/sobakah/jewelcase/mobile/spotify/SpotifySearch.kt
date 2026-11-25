@@ -10,7 +10,8 @@ import kotlinx.coroutines.withContext
 /**
  * Spotify's part of the Search tab (DESIGN.md §7.2), as Jewelcase asks (CONCEPT.md, *Spotify in
  * search*): one request for songs, albums and artists, each query once while the app runs, 10
- * of each (Development Mode's limit); each with the library's copy when there is one (a song
+ * of each (Development Mode's limit), or one kind chosen before searching, read further 10 at
+ * a time on request; each with the library's copy when there is one (a song
  * the matcher is sure of, the same release, an artist of that name). A failed search is no
  * answer: it is asked again next time.
  */
@@ -33,21 +34,72 @@ class SpotifySearch(
     /** A Spotify artist, with the library's artist of that name. */
     data class ArtistResult(val artist: SpotifyArtist, val libraryArtistKey: String?)
 
-    data class Found(val songs: List<Result>, val albums: List<AlbumResult>, val artists: List<ArtistResult>)
+    data class Found(
+        val songs: List<Result>,
+        val albums: List<AlbumResult>,
+        val artists: List<ArtistResult>,
+        /** The kinds Spotify has more of (*More From Spotify*). */
+        val more: Set<SpotifyKind> = emptySet()
+    )
 
     /** Spotify's answers, kept while the app runs; the library's copies are found anew each time (it may change). */
     private val answers = mutableMapOf<String, SpotifyFound>()
 
-    /** Throws [IOException] (offline, [SpotifyException.RateLimited], …). */
-    suspend fun search(query: String): Found {
+    /** Answers for one kind (chosen before searching, or read further), by query and kind. */
+    private val kindAnswers = mutableMapOf<Pair<String, SpotifyKind>, SpotifyFound>()
+
+    /**
+     * Spotify's songs, albums and artists for [query] in one request, or only [only]'s (the
+     * kind chosen before searching: the owner, 2026-11-25). An answer for all kinds already
+     * there serves one kind without asking again. Throws [IOException] (offline,
+     * [SpotifyException.RateLimited], …).
+     */
+    suspend fun search(query: String, only: SpotifyKind? = null): Found {
         val key = query.trim().lowercase()
         if (key.isEmpty()) return Found(emptyList(), emptyList(), emptyList())
-        val found = synchronized(answers) { answers[key] } ?: withContext(Dispatchers.IO) {
-            api.search(query.trim())
-        }.also { answer ->
-            api.takeRequestCounts()?.let { log("search: $it") }
-            synchronized(answers) { answers[key] = answer }
+        val found = synchronized(answers) {
+            if (only == null) answers[key] else kindAnswers[key to only] ?: answers[key]?.of(only)
+        } ?: ask(query.trim(), only?.let(::listOf) ?: SpotifyKind.entries, 0).also { answer ->
+            synchronized(answers) { if (only == null) answers[key] = answer else kindAnswers[key to only] = answer }
         }
+        return withLibrary(found)
+    }
+
+    /** The next 10 of [kind] for [query] (one request), after those found so far. */
+    suspend fun more(query: String, kind: SpotifyKind): Found {
+        val key = query.trim().lowercase()
+        val so =
+            synchronized(answers) { kindAnswers[key to kind] ?: answers[key]?.of(kind) } ?: return search(query, kind)
+        val offset = when (kind) {
+            SpotifyKind.Song -> so.songs.size
+            SpotifyKind.Album -> so.albums.size
+            SpotifyKind.Artist -> so.artists.size
+        }
+        val next = ask(query.trim(), listOf(kind), offset)
+        val merged = SpotifyFound(
+            songs = (so.songs + next.songs).distinctBy { it.uri },
+            albums = (so.albums + next.albums).distinctBy { it.id },
+            artists = (so.artists + next.artists).distinctBy { it.id },
+            more = next.more
+        )
+        synchronized(answers) { kindAnswers[key to kind] = merged }
+        return withLibrary(merged)
+    }
+
+    private suspend fun ask(query: String, kinds: List<SpotifyKind>, offset: Int): SpotifyFound =
+        withContext(Dispatchers.IO) { api.search(query, kinds, offset) }.also {
+            api.takeRequestCounts()?.let { counts -> log("search: $counts") }
+        }
+
+    /** Only [kind]'s part of an answer. */
+    private fun SpotifyFound.of(kind: SpotifyKind) = SpotifyFound(
+        songs = if (kind == SpotifyKind.Song) songs else emptyList(),
+        albums = if (kind == SpotifyKind.Album) albums else emptyList(),
+        artists = if (kind == SpotifyKind.Artist) artists else emptyList(),
+        more = more.intersect(setOf(kind))
+    )
+
+    private suspend fun withLibrary(found: SpotifyFound): Found {
         val matches = matcher.find(
             found.songs.map {
                 RemoteSong(it.title, it.artists, it.album, it.durationMs.coerceAtLeast(0).toULong(), it.isrc)
@@ -58,6 +110,6 @@ class SpotifySearch(
         }
         val albums = found.albums.zip(libraryAlbums(found.albums), ::AlbumResult)
         val artists = found.artists.map { ArtistResult(it, libraryArtist(it.name)) }
-        return Found(songs, albums, artists)
+        return Found(songs, albums, artists, found.more)
     }
 }
