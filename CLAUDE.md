@@ -378,8 +378,9 @@ first; the sync brings back choices, ISRCs, lyrics, plays and playlists). Its la
 
 - 0.3.0 was tried on the phone by the owner (debug build 540395c; More From Spotify works
   against Spotify). Not tried: the romanization on the owner's Japanese and Chinese songs, the
-  light theme. Ideas to port to the desktop (the owner decides, 2026-11-25): choosing several
-  songs, a playlist cover from its albums, More From Spotify, perhaps the disc sheen.
+  light theme. Ported to the desktop at the owner's request (Jewelcase 340a7c6, 2026-11-25,
+  not yet released there): choosing several songs, a playlist cover from its albums, More From
+  Spotify, the disc sheen.
 - 0.2.0's player, Search and Playlists changes were tried on the phone by the owner
   (2026-11-24, debug builds up to 501476d). Not tried: the landscape player (side insets added
   after a code review), a Spotify song's details in the player.
