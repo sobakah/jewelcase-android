@@ -378,6 +378,10 @@ first; the sync brings back choices, ISRCs, lyrics, plays and playlists). Its la
 
 ## Open items
 
+- Unreleased (2026-11-26, the owner asked): syncing with a device is opt-in, in both apps
+  (Jewelcase 45fcc92). Once, the devices known and not turned off stay on
+  (`Settings.startSyncOptIn`; the desktop's `sync-opt-in`). Not tried on the phone or the
+  desktop: check the existing sync still runs after updating both.
 - Unreleased (2026-11-26), not tried on the phone: the queue no longer reshuffles on leaving
   the app (settings' flows emitted on every DataStore write), and App Remote connecting again
   once when its connection drops (`ReconnectRule`). The second is a guess: the owner's stops
