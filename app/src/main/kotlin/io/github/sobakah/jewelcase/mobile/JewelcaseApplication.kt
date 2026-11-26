@@ -109,12 +109,8 @@ class JewelcaseApplication :
                     container.spotifyEdits.schedule()
                 }
 
-                // What changed while open goes to the desktop's side when the app is left; an
-                // icon chosen switches now (switching in the app would close its window).
-                override fun onStop(owner: LifecycleOwner) {
-                    container.desktopSync.syncNow()
-                    container.appIcons.applyChosen()
-                }
+                // What changed while open goes to the desktop's side when the app is left.
+                override fun onStop(owner: LifecycleOwner) = container.desktopSync.syncNow()
             }
         )
     }

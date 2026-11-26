@@ -1,8 +1,12 @@
 package io.github.sobakah.jewelcase.mobile
 
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.sobakah.jewelcase.mobile.settings.Settings
+import java.io.File
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.drop
@@ -10,9 +14,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -42,17 +44,35 @@ class SettingsFlowTest {
         settings.setShuffleAlbums(false)
     }
 
+    /** Settings on a fresh store of their own (not the app's), with [before] already in it. */
+    private fun freshSettings(before: Set<String>? = null): Settings {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val file = File(context.cacheDir, "settings-test-${System.nanoTime()}.preferences_pb")
+        val store = PreferenceDataStoreFactory.create(produceFile = { file })
+        before?.let { off -> runBlocking { store.edit { it[stringSetPreferencesKey("sync_off_devices")] = off } } }
+        return Settings(store)
+    }
+
     @Test
-    fun syncingWithADeviceIsOptIn() = runBlocking {
-        settings.startSyncOptIn(setOf("desk"))
-        // A device that turns up later starts off.
-        assertFalse("new" in settings.syncOn.first().orEmpty())
-        settings.setSyncOn("new", true)
-        assertTrue("new" in settings.syncOn.first().orEmpty())
-        settings.setSyncOn("new", false)
-        assertFalse("new" in settings.syncOn.first().orEmpty())
-        // Begun once, starting again doesn't switch devices on.
-        settings.startSyncOptIn(setOf("other"))
-        assertFalse("other" in settings.syncOn.first().orEmpty())
+    fun theDevicesSyncedBeforeOptInStayOnAndALaterOneStartsOff() = runBlocking {
+        // 0.4.0 synced with every device but those switched off ("dev").
+        val settings = freshSettings(before = setOf("dev"))
+        settings.startSyncOptIn(known = setOf("desk", "dev"))
+        assertEquals(setOf("desk"), settings.syncOn.first())
+        // Begun once, a device that turns up later starts off.
+        settings.startSyncOptIn(known = setOf("desk", "dev", "new"))
+        assertEquals(setOf("desk"), settings.syncOn.first())
+        settings.setSyncOn("new", true, known = setOf("desk", "dev", "new"))
+        assertEquals(setOf("desk", "new"), settings.syncOn.first())
+        settings.setSyncOn("new", false, known = emptySet())
+        assertEquals(setOf("desk"), settings.syncOn.first())
+    }
+
+    @Test
+    fun switchingADeviceOnBeforeOptInBeganKeepsTheDevicesSyncedBefore() = runBlocking {
+        // Settings switched before the app's start had begun opt-in (the review's race).
+        val settings = freshSettings(before = emptySet())
+        settings.setSyncOn("new", true, known = setOf("desk"))
+        assertEquals(setOf("desk", "new"), settings.syncOn.first())
     }
 }

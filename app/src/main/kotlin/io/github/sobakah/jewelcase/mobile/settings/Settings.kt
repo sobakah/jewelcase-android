@@ -1,6 +1,8 @@
 package io.github.sobakah.jewelcase.mobile.settings
 
 import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
@@ -23,22 +25,22 @@ import kotlinx.coroutines.flow.map
 
 private val Context.dataStore by preferencesDataStore(name = "settings")
 
-/** The app's settings (DataStore). */
-class Settings(private val context: Context) {
+/** The app's settings (DataStore); a test may give a store of its own. */
+class Settings(private val store: DataStore<Preferences>) {
+    constructor(context: Context) : this(context.dataStore)
 
     /**
      * A setting as it changes: DataStore's flow emits on every write to any setting, so each one
      * passes only its own changes (a write to the sync's time reshuffled the queue, which acts on
      * *Shuffle Whole Albums* emitting).
      */
-    private fun <T> setting(read: suspend (Preferences) -> T): Flow<T> =
-        context.dataStore.data.map(read).distinctUntilChanged()
+    private fun <T> setting(read: suspend (Preferences) -> T): Flow<T> = store.data.map(read).distinctUntilChanged()
 
     /** The Spotify client ID the user entered; never built into the app (DESIGN.md §5.2). */
     val spotifyClientId: Flow<String?> = setting { it[SPOTIFY_CLIENT_ID] }
 
     suspend fun setSpotifyClientId(clientId: String?) {
-        context.dataStore.edit {
+        store.edit {
             if (clientId.isNullOrBlank()) it.remove(SPOTIFY_CLIENT_ID) else it[SPOTIFY_CLIENT_ID] = clientId.trim()
         }
     }
@@ -47,14 +49,14 @@ class Settings(private val context: Context) {
     val musicFolder: Flow<String?> = setting { it[MUSIC_FOLDER] }
 
     suspend fun setMusicFolder(treeUri: String) {
-        context.dataStore.edit { it[MUSIC_FOLDER] = treeUri }
+        store.edit { it[MUSIC_FOLDER] = treeUri }
     }
 
     /** ReplayGain: Off / Automatic / Track / Album (DESIGN.md §6.2; Jewelcase's default: auto). */
     val replayGain: Flow<ReplayGainMode> = setting { ReplayGainMode.fromKey(it[REPLAY_GAIN]) }
 
     suspend fun setReplayGain(mode: ReplayGainMode) {
-        context.dataStore.edit { it[REPLAY_GAIN] = mode.key }
+        store.edit { it[REPLAY_GAIN] = mode.key }
     }
 
     /** Each playlist's chosen sort, by playlist ID (the default sort when none was chosen). */
@@ -66,7 +68,7 @@ class Settings(private val context: Context) {
 
     /** A playlist's sort; choosing the default's sort makes it follow the default again. */
     suspend fun setPlaylistSongSort(playlistId: String, sort: PlaylistSongSort) {
-        context.dataStore.edit { prefs ->
+        store.edit { prefs ->
             val default = PlaylistSongSort.fromKey(prefs[PLAYLIST_SONG_SORT_DEFAULT])
             prefs[PLAYLIST_SONG_SORTS] =
                 withPlaylistSort(prefs[PLAYLIST_SONG_SORTS].orEmpty(), playlistId, sort, default)
@@ -78,7 +80,7 @@ class Settings(private val context: Context) {
         setting { PlaylistSongSort.fromKey(it[PLAYLIST_SONG_SORT_DEFAULT]) }
 
     suspend fun setPlaylistSongSortDefault(sort: PlaylistSongSort) {
-        context.dataStore.edit { it[PLAYLIST_SONG_SORT_DEFAULT] = sort.key }
+        store.edit { it[PLAYLIST_SONG_SORT_DEFAULT] = sort.key }
     }
 
     /**
@@ -92,7 +94,7 @@ class Settings(private val context: Context) {
     }
 
     suspend fun setLocalPlaylistSongSort(playlistId: Long, sort: PlaylistSongSort) {
-        context.dataStore.edit { prefs ->
+        store.edit { prefs ->
             val default = PlaylistSongSort.fromKey(prefs[LOCAL_PLAYLIST_SONG_SORT_DEFAULT])
             prefs[LOCAL_PLAYLIST_SONG_SORTS] =
                 withPlaylistSort(prefs[LOCAL_PLAYLIST_SONG_SORTS].orEmpty(), playlistId.toString(), sort, default)
@@ -103,21 +105,21 @@ class Settings(private val context: Context) {
         setting { PlaylistSongSort.fromKey(it[LOCAL_PLAYLIST_SONG_SORT_DEFAULT]) }
 
     suspend fun setLocalPlaylistSongSortDefault(sort: PlaylistSongSort) {
-        context.dataStore.edit { it[LOCAL_PLAYLIST_SONG_SORT_DEFAULT] = sort.key }
+        store.edit { it[LOCAL_PLAYLIST_SONG_SORT_DEFAULT] = sort.key }
     }
 
     /** The order of *Add to Playlist…* (the desktop's `playlist-picker-sort`; the latest changed first). */
     val pickerSort: Flow<PickerSort> = setting { PickerSort.fromKey(it[PICKER_SORT]) }
 
     suspend fun setPickerSort(sort: PickerSort) {
-        context.dataStore.edit { it[PICKER_SORT] = sort.key }
+        store.edit { it[PICKER_SORT] = sort.key }
     }
 
     /** *Shuffle Whole Albums* (Jewelcase's `shuffle-albums`, off): albums in random order, each in order. */
     val shuffleAlbums: Flow<Boolean> = setting { it[SHUFFLE_ALBUMS] ?: false }
 
     suspend fun setShuffleAlbums(on: Boolean) {
-        context.dataStore.edit { it[SHUFFLE_ALBUMS] = on }
+        store.edit { it[SHUFFLE_ALBUMS] = on }
     }
 
     /** The last searches used, newest first (Jewelcase's `recent-searches`). */
@@ -128,14 +130,14 @@ class Settings(private val context: Context) {
 
     /** A search that was used (a result opened or played, or Search pressed): first in the list. */
     suspend fun rememberSearch(query: String) {
-        context.dataStore.edit { prefs ->
+        store.edit { prefs ->
             val recent = prefs[RECENT_SEARCHES]?.split('\n')?.filter { it.isNotEmpty() }.orEmpty()
             prefs[RECENT_SEARCHES] = withRecentSearch(recent, query).joinToString("\n")
         }
     }
 
     suspend fun clearRecentSearches() {
-        context.dataStore.edit { it.remove(RECENT_SEARCHES) }
+        store.edit { it.remove(RECENT_SEARCHES) }
     }
 
     /**
@@ -145,21 +147,21 @@ class Settings(private val context: Context) {
     val showRemainingTime: Flow<Boolean> = setting { it[SHOW_REMAINING_TIME] ?: true }
 
     suspend fun setShowRemainingTime(on: Boolean) {
-        context.dataStore.edit { it[SHOW_REMAINING_TIME] = on }
+        store.edit { it[SHOW_REMAINING_TIME] = on }
     }
 
     /** Whether the player shows the lyrics, kept across restarts (Jewelcase's `lyrics-pane-open`). */
     val lyricsOpen: Flow<Boolean> = setting { it[LYRICS_OPEN] ?: false }
 
     suspend fun setLyricsOpen(open: Boolean) {
-        context.dataStore.edit { it[LYRICS_OPEN] = open }
+        store.edit { it[LYRICS_OPEN] = open }
     }
 
     /** Restore the queue at start, paused where it was (on by default). */
     val restoreQueue: Flow<Boolean> = setting { it[RESTORE_QUEUE] ?: true }
 
     suspend fun setRestoreQueue(on: Boolean) {
-        context.dataStore.edit { it[RESTORE_QUEUE] = on }
+        store.edit { it[RESTORE_QUEUE] = on }
     }
 
     /** The connected account: Spotify's user ID and display name (not secret; the tokens are elsewhere). */
@@ -175,7 +177,7 @@ class Settings(private val context: Context) {
     val spotifyScopes: Flow<Set<String>?> = setting { it[SPOTIFY_SCOPES] }
 
     suspend fun setSpotifyUser(id: String?, name: String?, scopes: Set<String>? = null) {
-        context.dataStore.edit {
+        store.edit {
             if (id == null) {
                 it.remove(SPOTIFY_USER_ID)
                 it.remove(SPOTIFY_USER_NAME)
@@ -193,7 +195,7 @@ class Settings(private val context: Context) {
     val spotifyLastSync: Flow<Long> = setting { it[SPOTIFY_LAST_SYNC] ?: 0L }
 
     suspend fun setSpotifyLastSync(millis: Long) {
-        context.dataStore.edit { it[SPOTIFY_LAST_SYNC] = millis }
+        store.edit { it[SPOTIFY_LAST_SYNC] = millis }
     }
 
     /** Kinds of Spotify requests blocked by a long rate limit, and until when (Unix ms). */
@@ -205,7 +207,7 @@ class Settings(private val context: Context) {
     }
 
     suspend fun addSpotifyBlock(kind: String, until: Long) {
-        context.dataStore.edit { prefs ->
+        store.edit { prefs ->
             val now = System.currentTimeMillis()
             val kept = prefs[SPOTIFY_BLOCKS].orEmpty().filter {
                 val (k, u) = it.split('=', limit = 2).takeIf { p -> p.size == 2 } ?: return@filter false
@@ -222,14 +224,14 @@ class Settings(private val context: Context) {
     val onlineLookups: Flow<Boolean?> = setting { it[ONLINE_LOOKUPS] }
 
     suspend fun setOnlineLookups(on: Boolean) {
-        context.dataStore.edit { it[ONLINE_LOOKUPS] = on }
+        store.edit { it[ONLINE_LOOKUPS] = on }
     }
 
     /** Playlists showing *Only Songs in My Library* (remembered per playlist, as in Jewelcase). */
     val libraryOnlyPlaylists: Flow<Set<String>> = setting { it[LIBRARY_ONLY].orEmpty() }
 
     suspend fun setLibraryOnly(playlistId: String, on: Boolean) {
-        context.dataStore.edit {
+        store.edit {
             val now = it[LIBRARY_ONLY].orEmpty()
             it[LIBRARY_ONLY] = if (on) now + playlistId else now - playlistId
         }
@@ -239,14 +241,14 @@ class Settings(private val context: Context) {
     val lyricsLayout: Flow<LyricsLayout> = setting { LyricsLayout.fromKey(it[LYRICS_LAYOUT]) }
 
     suspend fun setLyricsLayout(layout: LyricsLayout) {
-        context.dataStore.edit { it[LYRICS_LAYOUT] = layout.key }
+        store.edit { it[LYRICS_LAYOUT] = layout.key }
     }
 
     /** Lyrics from LRCLIB for Spotify songs (Jewelcase's `lyrics-lrclib`, on); with *Online* on. */
     val lyricsLrclib: Flow<Boolean> = setting { it[LYRICS_LRCLIB] ?: true }
 
     suspend fun setLyricsLrclib(on: Boolean) {
-        context.dataStore.edit { it[LYRICS_LRCLIB] = on }
+        store.edit { it[LYRICS_LRCLIB] = on }
     }
 
     /**
@@ -256,14 +258,14 @@ class Settings(private val context: Context) {
     val lyricsRomanize: Flow<Boolean> = setting { it[LYRICS_ROMANIZE] ?: true }
 
     suspend fun setLyricsRomanize(on: Boolean) {
-        context.dataStore.edit { it[LYRICS_ROMANIZE] = on }
+        store.edit { it[LYRICS_ROMANIZE] = on }
     }
 
     /** The saved albums' first page when they were last read ([io.github.sobakah.jewelcase.mobile.spotify.SpotifyShelves]). */
     val savedAlbumsSignature: Flow<String?> = setting { it[SAVED_ALBUMS_SIGNATURE] }
 
     suspend fun setSavedAlbumsSignature(signature: String?) {
-        context.dataStore.edit {
+        store.edit {
             if (signature ==
                 null
             ) {
@@ -279,11 +281,11 @@ class Settings(private val context: Context) {
     val showSpotifyArtists: Flow<Boolean> = setting { it[SHOW_SPOTIFY_ARTISTS] ?: false }
 
     suspend fun setShowSpotifyAlbums(on: Boolean) {
-        context.dataStore.edit { it[SHOW_SPOTIFY_ALBUMS] = on }
+        store.edit { it[SHOW_SPOTIFY_ALBUMS] = on }
     }
 
     suspend fun setShowSpotifyArtists(on: Boolean) {
-        context.dataStore.edit { it[SHOW_SPOTIFY_ARTISTS] = on }
+        store.edit { it[SHOW_SPOTIFY_ARTISTS] = on }
     }
 
     /** The sort orders (Jewelcase's `album-sort`, `artist-sort`) and the Playlists tab's. */
@@ -292,15 +294,15 @@ class Settings(private val context: Context) {
     val playlistsSort: Flow<PlaylistsSort> = setting { PlaylistsSort.fromKey(it[PLAYLISTS_SORT]) }
 
     suspend fun setAlbumSort(sort: AlbumSort) {
-        context.dataStore.edit { it[ALBUM_SORT] = sort.key }
+        store.edit { it[ALBUM_SORT] = sort.key }
     }
 
     suspend fun setArtistSort(sort: ArtistSort) {
-        context.dataStore.edit { it[ARTIST_SORT] = sort.key }
+        store.edit { it[ARTIST_SORT] = sort.key }
     }
 
     suspend fun setPlaylistsSort(sort: PlaylistsSort) {
-        context.dataStore.edit { it[PLAYLISTS_SORT] = sort.key }
+        store.edit { it[PLAYLISTS_SORT] = sort.key }
     }
 
     /** Crossfade between library songs, in seconds (Jewelcase's `crossfade`: 0, off), and within albums too. */
@@ -308,11 +310,11 @@ class Settings(private val context: Context) {
     val crossfadeAlbums: Flow<Boolean> = setting { it[CROSSFADE_ALBUMS] ?: false }
 
     suspend fun setCrossfadeSeconds(seconds: Int) {
-        context.dataStore.edit { it[CROSSFADE] = seconds }
+        store.edit { it[CROSSFADE] = seconds }
     }
 
     suspend fun setCrossfadeAlbums(on: Boolean) {
-        context.dataStore.edit { it[CROSSFADE_ALBUMS] = on }
+        store.edit { it[CROSSFADE_ALBUMS] = on }
     }
 
     /** The desktop sync (docs/SYNC.md): the folder (a SAF tree), this phone's device ID, the last sync. */
@@ -321,22 +323,22 @@ class Settings(private val context: Context) {
     val lastSync: Flow<Long?> = setting { it[LAST_SYNC] }
 
     suspend fun setSyncFolder(uri: String?) {
-        context.dataStore.edit { if (uri == null) it.remove(SYNC_FOLDER) else it[SYNC_FOLDER] = uri }
+        store.edit { if (uri == null) it.remove(SYNC_FOLDER) else it[SYNC_FOLDER] = uri }
     }
 
     suspend fun setSyncDevice(device: String) {
-        context.dataStore.edit { it[SYNC_DEVICE] = device }
+        store.edit { it[SYNC_DEVICE] = device }
     }
 
     suspend fun setLastSync(at: Long) {
-        context.dataStore.edit { it[LAST_SYNC] = at }
+        store.edit { it[LAST_SYNC] = at }
     }
 
     /** The sync files' dates as the last sync left them (SyncController's JSON). */
     val syncSeen: Flow<String?> = setting { it[SYNC_SEEN] }
 
     suspend fun setSyncSeen(json: String) {
-        context.dataStore.edit { it[SYNC_SEEN] = json }
+        store.edit { it[SYNC_SEEN] = json }
     }
 
     /** The other devices found at the last sync (SyncController's JSON). */
@@ -349,12 +351,13 @@ class Settings(private val context: Context) {
     val syncOn: Flow<Set<String>?> = setting { it[SYNC_ON] }
 
     suspend fun setSyncDevices(json: String) {
-        context.dataStore.edit { it[SYNC_DEVICES] = json }
+        store.edit { it[SYNC_DEVICES] = json }
     }
 
-    suspend fun setSyncOn(device: String, on: Boolean) {
-        context.dataStore.edit {
-            val synced = it[SYNC_ON].orEmpty()
+    /** [known]: the devices found at the last sync, for the switch to opt-in if it hasn't run yet. */
+    suspend fun setSyncOn(device: String, on: Boolean, known: Set<String>) {
+        store.edit {
+            val synced = it[SYNC_ON] ?: optIn(it, known)
             it[SYNC_ON] = if (on) synced + device else synced - device
         }
     }
@@ -365,53 +368,58 @@ class Settings(private val context: Context) {
      * starts off.
      */
     suspend fun startSyncOptIn(known: Set<String>) {
-        context.dataStore.edit {
-            if (it[SYNC_ON] != null) return@edit
-            it[SYNC_ON] = known - it[SYNC_OFF].orEmpty()
-            it.remove(SYNC_OFF)
+        store.edit {
+            if (it[SYNC_ON] == null) it[SYNC_ON] = optIn(it, known)
         }
+    }
+
+    /** The devices synced with when opt-in begins: those [known], but those switched off. */
+    private fun optIn(prefs: MutablePreferences, known: Set<String>): Set<String> {
+        val kept = known - prefs[SYNC_OFF].orEmpty()
+        prefs.remove(SYNC_OFF)
+        return kept
     }
 
     /** lyrembed's artist aliases, from the desktop's sync file (docs/SYNC.md); empty: none. */
     val artistAliases: Flow<String> = setting { it[ARTIST_ALIASES].orEmpty() }
 
     suspend fun setArtistAliases(text: String) {
-        context.dataStore.edit { it[ARTIST_ALIASES] = text }
+        store.edit { it[ARTIST_ALIASES] = text }
     }
 
     /** The statistics' period (Jewelcase's `statistics-period`: month). */
     val statisticsPeriod: Flow<StatsPeriod> = setting { StatsPeriod.fromKey(it[STATISTICS_PERIOD]) }
 
     suspend fun setStatisticsPeriod(period: StatsPeriod) {
-        context.dataStore.edit { it[STATISTICS_PERIOD] = period.key }
+        store.edit { it[STATISTICS_PERIOD] = period.key }
     }
 
     /** Plays are logged for the listening statistics (Jewelcase's `listening-stats`: on). */
     val listeningStats: Flow<Boolean> = setting { it[LISTENING_STATS] ?: true }
 
     suspend fun setListeningStats(on: Boolean) {
-        context.dataStore.edit { it[LISTENING_STATS] = on }
+        store.edit { it[LISTENING_STATS] = on }
     }
 
     /** Albums as a list instead of the cover grid (the owner's wish, as Artists). */
     val albumsAsList: Flow<Boolean> = setting { it[ALBUMS_AS_LIST] ?: false }
 
     suspend fun setAlbumsAsList(on: Boolean) {
-        context.dataStore.edit { it[ALBUMS_AS_LIST] = on }
+        store.edit { it[ALBUMS_AS_LIST] = on }
     }
 
     /** Artists as a list (as at first) or a grid of pictures, as albums (the owner's wish). */
     val artistsAsList: Flow<Boolean> = setting { it[ARTISTS_AS_LIST] ?: true }
 
     suspend fun setArtistsAsList(on: Boolean) {
-        context.dataStore.edit { it[ARTISTS_AS_LIST] = on }
+        store.edit { it[ARTISTS_AS_LIST] = on }
     }
 
     /** Others' playlists, folded at the end of the Playlists tab (Jewelcase's `show-followed-playlists`: closed). */
     val showFollowedPlaylists: Flow<Boolean> = setting { it[SHOW_FOLLOWED_PLAYLISTS] ?: false }
 
     suspend fun setShowFollowedPlaylists(on: Boolean) {
-        context.dataStore.edit { it[SHOW_FOLLOWED_PLAYLISTS] = on }
+        store.edit { it[SHOW_FOLLOWED_PLAYLISTS] = on }
     }
 
     private companion object {

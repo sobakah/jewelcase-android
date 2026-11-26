@@ -641,9 +641,10 @@ to play, holds commands until then, passes every state to `EndDetector` through 
 - **A lost connection** *(2026-11-26; the owner saw playback stop with an error now and then
   while looking at the Spotify app, Play continuing it after a moment; the error itself was no
   longer in the phone's log)*: App Remote's connection that worked and drops while a Spotify
-  song plays for the queue (`MixedQueue.playsSpotify`) is made again once by itself
-  (`ReconnectRule`), commands waiting meanwhile; only when that fails too is it the player's
-  error. Logged as "connection lost" / "connecting again" (`JcAppRemote`). A guess at the
+  song plays for the queue (`MixedQueue.playsSpotify`) is made again by itself, at most once a
+  minute (`ReconnectRule`: a connection that drops each time it comes up is an error, not an
+  endless restart of the Spotify app), commands waiting meanwhile, a pause too (Spotify still
+  plays our song); only when that fails too is it the player's error. Logged as "connection lost" / "connecting again" (`JcAppRemote`). A guess at the
   cause until the log shows it.
 - **The user's choice in Spotify** (another song with more than 15 s of ours left): the queue
   lets go, pauses at that position and the player shows *Playing in Spotify*; Play starts ours
@@ -835,8 +836,11 @@ choice). A home screen shortcut of the old entry is removed by Android: the dial
 *Fixed 2026-11-26 (the owner: choosing an icon closed the app):* Android closes the window
 opened through an entry that is switched off, `DONT_KILL_APP` or not (the process lives on; seen
 on the emulator). So the choice is kept (`AppIcons.choose`) and switched when the app is left
-(`applyChosen` in the process's `onStop`); the dialog says the icon appears then.
-`AppIconsTest` opens the app through the water slide's entry and checks it stays resumed.
+(`applyChosen` in `MainActivity.onStop`, only when nothing of another app, a picker or the
+login's tab, is over it in its task: switching then would close those too; a code review
+before 0.5.0); the dialog says the icon appears then. `AppIconsTest` opens the app through the
+water slide's entry and checks it stays resumed, with a folder picker over it too, and that
+the home screen switches it.
 `MainActivity` itself has no launcher entry any more, so the first install of this build
 removes the shortcut once too.
 

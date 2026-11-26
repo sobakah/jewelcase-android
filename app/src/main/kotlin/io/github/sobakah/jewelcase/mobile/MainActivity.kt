@@ -1,5 +1,6 @@
 package io.github.sobakah.jewelcase.mobile
 
+import android.app.ActivityManager
 import android.content.Intent
 import android.os.Bundle
 import android.widget.Toast
@@ -46,9 +47,20 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onStop() {
-        (application as JewelcaseApplication).container.player.disconnect()
+        val container = (application as JewelcaseApplication).container
+        container.player.disconnect()
+        // An icon chosen switches when the app is left (switching while its window shows closes
+        // it), not when a picker or the login's tab opens over it in its task: that would close
+        // them too.
+        if (!isChangingConfigurations && onTopOfItsTask()) container.appIcons.applyChosen()
         super.onStop()
     }
+
+    /** Nothing else (a picker, a browser tab) is over this window in its task. */
+    private fun onTopOfItsTask(): Boolean = getSystemService(ActivityManager::class.java).appTasks
+        .mapNotNull { it.taskInfo }
+        .firstOrNull { it.taskId == taskId }
+        ?.topActivity?.className == MainActivity::class.java.name
 
     /** singleTask: the Spotify redirect comes back here and closes the Custom Tab above. */
     override fun onNewIntent(intent: Intent) {

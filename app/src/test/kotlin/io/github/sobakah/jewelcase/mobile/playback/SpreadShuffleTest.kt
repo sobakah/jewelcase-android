@@ -70,6 +70,9 @@ class SpreadShuffleTest {
         assertEquals("bang chan", leadArtist("Bang Chan, Changbin, HAN"))
         assertEquals("tomorrow x together", leadArtist("TOMORROW X TOGETHER"))
         assertEquals("iu", leadArtist("IU feat. SUGA"))
+        // Any case: a tag's "Feat." is the same credit.
+        assertEquals("iu", leadArtist("IU Feat. SUGA"))
+        assertEquals("rm", leadArtist("RM (FEAT. eAeon)"))
         assertEquals(null, leadArtist(" "))
     }
 }

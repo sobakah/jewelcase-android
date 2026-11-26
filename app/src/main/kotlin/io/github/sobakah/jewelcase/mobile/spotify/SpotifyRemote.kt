@@ -40,8 +40,9 @@ class SpotifyRemote(private val context: Context, private val clientId: () -> St
     override fun play(uri: String) = send("play $uri") { it.playerApi.play(uri) }
 
     override fun pause() {
-        // Nothing to pause when not connected: Spotify isn't playing for us.
-        if (remote?.isConnected == true) send("pause") { it.playerApi.pause() }
+        // Nothing to pause when not connected: Spotify isn't playing for us; except while the
+        // connection is made again, when Spotify still plays our song: then it waits.
+        if (remote?.isConnected == true || retry.reconnecting) send("pause") { it.playerApi.pause() }
     }
 
     override fun resume() = send("resume") { it.playerApi.resume() }
@@ -52,7 +53,7 @@ class SpotifyRemote(private val context: Context, private val clientId: () -> St
     fun switchToThisPhone() = send("switch to this phone") { it.connectApi.connectSwitchToLocalDevice() }
 
     fun disconnect() {
-        retry.connected()
+        retry.stopped()
         waiting.clear()
         remote?.let(SpotifyAppRemote::disconnect)
         remote = null
@@ -121,10 +122,11 @@ class SpotifyRemote(private val context: Context, private val clientId: () -> St
                         TAG,
                         "connection ${if (lost) "lost" else "failed"}: ${error.javaClass.simpleName}: ${error.message}"
                     )
-                    if (retry.lost(wasConnected = lost && needed())) {
+                    if (retry.lost(wasConnected = lost && needed(), SystemClock.elapsedRealtime())) {
                         // A connection that worked dropped (seen while the Spotify app was looked
-                        // at): connect again once before calling it an error. Spotify's states
-                        // come again with the new subscription; commands meanwhile wait.
+                        // at): connect again before calling it an error, at most once a minute.
+                        // Spotify's states come again with the new subscription; commands
+                        // meanwhile wait, a pause too.
                         Log.i(TAG, "connecting again")
                         connect()
                     } else {
@@ -136,6 +138,7 @@ class SpotifyRemote(private val context: Context, private val clientId: () -> St
     }
 
     private fun fail(reason: String) {
+        retry.stopped()
         waiting.clear()
         onFailure(reason)
     }
@@ -172,22 +175,33 @@ class SpotifyRemote(private val context: Context, private val clientId: () -> St
 }
 
 /**
- * When App Remote connects again by itself: once after a connection that worked is lost while
- * a Spotify song plays (else it would start the Spotify app for nothing); if
- * that attempt fails too, it's an error (shown, and Play tries again). A connection that comes
- * up allows the next retry.
+ * When App Remote connects again by itself: after a connection that worked is lost while a
+ * Spotify song plays (else it would start the Spotify app for nothing), at most once in
+ * [windowMs]. A loss within that time of the last retry, or a failed attempt, is an error (shown,
+ * and Play tries again): a connection that drops each time it comes up doesn't start the
+ * Spotify app over and over.
  */
-internal class ReconnectRule {
-    private var retried = false
+internal class ReconnectRule(private val windowMs: Long = 60_000) {
+    private var lastRetryAt: Long? = null
+
+    /** A retry's connection is being made: commands wait for it, a pause too. */
+    var reconnecting = false
+        private set
 
     fun connected() {
-        retried = false
+        reconnecting = false
     }
 
-    /** A connection failed ([wasConnected]: one that worked was lost). True: connect again. */
-    fun lost(wasConnected: Boolean): Boolean {
-        if (!wasConnected || retried) return false
-        retried = true
-        return true
+    /** The connection was let go on purpose. */
+    fun stopped() {
+        reconnecting = false
+    }
+
+    /** A connection failed ([wasConnected]: one that worked was lost) at [now] (ms). True: connect again. */
+    fun lost(wasConnected: Boolean, now: Long): Boolean {
+        val recent = lastRetryAt?.let { now - it < windowMs } == true
+        reconnecting = wasConnected && !recent
+        if (reconnecting) lastRetryAt = now
+        return reconnecting
     }
 }

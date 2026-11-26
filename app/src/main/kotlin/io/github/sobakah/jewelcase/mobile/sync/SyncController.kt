@@ -69,7 +69,7 @@ class SyncController(
     /** Turns syncing with [device] on (and syncs, to read it now) or off. */
     fun setSynced(device: String, on: Boolean) {
         scope.launch {
-            settings.setSyncOn(device, on)
+            settings.setSyncOn(device, on, known = decode(settings.syncDevices.first()).mapTo(HashSet()) { it.id })
             if (on) syncNow()
         }
     }

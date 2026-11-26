@@ -694,7 +694,7 @@ class MixedQueue<T>(
         }
         val spread = spreadKey
         val mixed = when {
-            albumOf != null -> albumsShuffled(rest, first, albumOf)
+            albumOf != null -> albumsShuffled(rest, first, albumOf, before = kept.lastOrNull())
             spread != null -> spreadShuffle(rest, { spread(it.item) }, random, after = kept.lastOrNull())
             else -> rest.shuffled(random)
         }
@@ -709,7 +709,13 @@ class MixedQueue<T>(
      * album that come after it lead, its songs before it are an album of their own. Songs
      * without an album are one each.
      */
-    private fun albumsShuffled(rest: List<Entry<T>>, first: Entry<T>?, albumOf: (T) -> String?): List<Entry<T>> {
+    private fun albumsShuffled(
+        rest: List<Entry<T>>,
+        first: Entry<T>?,
+        albumOf: (T) -> String?,
+        // The song before the shuffled part: the current one, or the Next Up block's last.
+        before: Entry<T>?
+    ): List<Entry<T>> {
         val playing = first?.let { albumOf(it.item) }
         val firstAt = entries.indexOf(first)
         val groups = linkedMapOf<Any, MutableList<Entry<T>>>()
@@ -730,7 +736,7 @@ class MixedQueue<T>(
             groups.values.toList(),
             { SpreadKey(spread(it.first().item).artist, null) },
             random,
-            after = (lead.lastOrNull() ?: first)?.let(::listOf)
+            after = (lead.lastOrNull() ?: before)?.let(::listOf)
         )
         return lead + albums.flatten()
     }

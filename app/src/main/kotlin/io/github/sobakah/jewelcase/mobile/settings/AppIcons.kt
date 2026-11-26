@@ -30,9 +30,10 @@ enum class AppIcon(val key: String, @StringRes val title: Int, val mipmap: Int) 
  * exactly one is enabled. The package manager keeps which, so there's nothing to store. A
  * home screen shortcut of the old entry goes with it (Android's rule for disabled entries).
  *
- * The switch waits until the app is left ([applyChosen]): Android closes the window opened
- * through an entry that is switched off, `DONT_KILL_APP` or not (seen on the phone and the
- * emulator, 2026-11-26: choosing an icon closed the app).
+ * The switch waits until the app is left ([applyChosen], MainActivity's `onStop` when nothing
+ * of another app is over it in its task): Android closes the window opened through an entry
+ * that is switched off, `DONT_KILL_APP` or not, and with it a picker open over it (seen on the
+ * phone and the emulator, 2026-11-26: choosing an icon closed the app).
  */
 class AppIcons(private val context: Context) {
     private val packages = context.packageManager

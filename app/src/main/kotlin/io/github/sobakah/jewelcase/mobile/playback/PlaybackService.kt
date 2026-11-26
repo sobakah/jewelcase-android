@@ -336,13 +336,14 @@ private fun spreadKey(item: MediaItem): SpreadKey {
     return SpreadKey(artist, albumKey(item))
 }
 
-/** The first of several artists in a credit, lower case; null when none. */
+/** The first of several artists in a credit, lower case (so "Feat." splits as "feat."); null when none. */
 internal fun leadArtist(credit: String): String? = credit
+    .lowercase()
     .split(", ", " & ", " feat. ", " ft. ", " featuring ", "; ")
     .first()
     .substringBefore(" (feat")
+    .substringBefore(" (ft.")
     .trim()
-    .lowercase()
     .ifEmpty { null }
 
 /** A queue entry's album for *Shuffle Whole Albums*: its title and album artist (else artist), case aside. */

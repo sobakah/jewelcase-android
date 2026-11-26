@@ -1,5 +1,6 @@
 package io.github.sobakah.jewelcase.mobile
 
+import android.accessibilityservice.AccessibilityService
 import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -8,7 +9,6 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.sobakah.jewelcase.mobile.settings.AppIcon
-import io.github.sobakah.jewelcase.mobile.settings.AppIcons
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
@@ -19,7 +19,7 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class AppIconsTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
-    private val icons = AppIcons(context)
+    private val icons = (context.applicationContext as JewelcaseApplication).container.appIcons
 
     /** From the default: an icon chosen earlier on the device stays over updates. */
     @Before
@@ -76,6 +76,34 @@ class AppIconsTest {
             Thread.sleep(2_000)
             InstrumentationRegistry.getInstrumentation().waitForIdleSync()
             assertEquals(Lifecycle.State.RESUMED, window.state)
+        }
+    }
+
+    /**
+     * A picker opened from the app (another app's window in its task) isn't leaving the app: the
+     * icon waits, and the picker and the app stay. Leaving for the home screen switches it.
+     */
+    @Test
+    fun theIconWaitsWhileAPickerIsOpenAndSwitchesOnLeaving() {
+        val launch = Intent(Intent.ACTION_MAIN)
+            .addCategory(Intent.CATEGORY_LAUNCHER)
+            .setComponent(ComponentName(context.packageName, AppIcon.WaterSlide.aliasName))
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+        ActivityScenario.launch<MainActivity>(launch).use { window ->
+            InstrumentationRegistry.getInstrumentation().runOnMainSync { icons.choose(AppIcon.Pearl) }
+            // The system's folder picker, as Settings → Music Folder opens it.
+            window.onActivity { it.startActivity(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)) }
+            Thread.sleep(3_000)
+            assertEquals(listOf(AppIcon.WaterSlide.aliasName), launcherEntries())
+            automation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
+            Thread.sleep(2_000)
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+            assertEquals(Lifecycle.State.RESUMED, window.state)
+
+            automation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME)
+            Thread.sleep(3_000)
+            assertEquals(listOf(AppIcon.Pearl.aliasName), launcherEntries())
         }
     }
 }

@@ -391,6 +391,23 @@ class MixedQueueTest {
     }
 
     @Test
+    fun wholeAlbumsDontStartWithTheArtistOfTheLastNextUpSong() {
+        queue.spreadKey = { SpreadKey(it.substringBefore('/'), it.substringBeforeLast('/')) }
+        queue.albumOf = { it.substringBeforeLast('/') }
+        // Playing E; Next Up holds a song by A; A has an album among others.
+        val albums = listOf("A/one/1", "A/one/2", "B/b/1", "C/c/1", "D/d/1")
+        repeat(50) {
+            queue.setItems(listOf("E/e/1") + albums, 0, 0)
+            queue.add(1, listOf("A/next/1"))
+            queue.setShuffle(true)
+            val shuffled = names()
+            assertEquals(listOf("E/e/1", "A/next/1"), shuffled.take(2))
+            assertTrue(shuffled.toString(), !shuffled[2].startsWith("A/"))
+            queue.setShuffle(false)
+        }
+    }
+
+    @Test
     fun oneAlbumIsShuffledSongBySongEvenWithWholeAlbums() {
         val album = (1..8).map { "A/$it" }
         queue.albumOf = { it.substringBefore('/') }
