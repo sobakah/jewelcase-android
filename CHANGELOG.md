@@ -8,6 +8,9 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
 
 ### Changed
 
+- **Syncing with a device is now your choice**: a device that turns up in the sync folder starts
+  switched off in Settings → *Sync With the Desktop*; switch it on to sync with it. Devices you
+  were syncing with before stay on.
 - **Shuffle spreads artists and albums out**: an artist's songs no longer come one after
   another, and an artist's albums take turns. With *Shuffle Whole Albums*, an artist's albums
   are spread out too.

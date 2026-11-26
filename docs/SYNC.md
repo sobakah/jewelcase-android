@@ -140,8 +140,9 @@ playlists aren't synced: both apps read them from Spotify.
 
 ## What each side does
 
-1. Read the other devices' files (skip unreadable ones and newer versions, and those of devices
-   the user turned off: both apps list the devices found, each with a switch). A device passes
+1. Read the files of the other devices the user switched on (both apps list the devices found,
+   each with a switch; a device found starts off, the owner's choice of 2026-11-26), skipping
+   unreadable ones and newer versions. A device passes
    on what it merged (all but plays), so keeping a device apart takes turning it off on each.
    The development builds name themselves apart: "Jewelcase (Development)", "Jewelcase Mobile
    Dev".

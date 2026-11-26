@@ -10,7 +10,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -38,5 +40,19 @@ class SettingsFlowTest {
         settings.setShuffleAlbums(true)
         assertEquals(true, changed.await())
         settings.setShuffleAlbums(false)
+    }
+
+    @Test
+    fun syncingWithADeviceIsOptIn() = runBlocking {
+        settings.startSyncOptIn(setOf("desk"))
+        // A device that turns up later starts off.
+        assertFalse("new" in settings.syncOn.first().orEmpty())
+        settings.setSyncOn("new", true)
+        assertTrue("new" in settings.syncOn.first().orEmpty())
+        settings.setSyncOn("new", false)
+        assertFalse("new" in settings.syncOn.first().orEmpty())
+        // Begun once, starting again doesn't switch devices on.
+        settings.startSyncOptIn(setOf("other"))
+        assertFalse("other" in settings.syncOn.first().orEmpty())
     }
 }

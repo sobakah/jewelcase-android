@@ -86,7 +86,7 @@ class DesktopSync(
     private val name: String,
     private val clock: () -> Long = System::currentTimeMillis
 ) {
-    /** Another device's file in the folder; [synced]: read, not turned off in Settings. */
+    /** Another device's file in the folder; [synced]: read (switched on in Settings). */
     data class Device(val id: String, val name: String, val written: Long, val synced: Boolean)
 
     /** What a sync did: the other devices' files found, and files skipped (unreadable). */
@@ -96,27 +96,28 @@ class DesktopSync(
     }
 
     /**
-     * Reads the other devices' files but those of the devices [off] (their IDs, turned off in
-     * Settings), merges them, and writes this phone's own file. A device turned off is still
-     * listed; what came from it before stays.
+     * Reads the files of the devices [synced] says (by ID: switched on in Settings), merges
+     * them, and writes this phone's own file. Every device is listed, the others as not
+     * synced; what came from one before stays.
      */
-    suspend fun sync(folder: SyncFolder, off: Set<String> = emptySet()): Result = withContext(Dispatchers.Default) {
-        // Not on the main thread: the files hold every lyric and play, megabytes of JSON.
-        val own = SyncFile.fileName(device)
-        val others = mutableListOf<SyncFile>()
-        val skipped = mutableListOf<String>()
-        for ((fileName, text) in folder.files()) {
-            if (fileName == own) continue
-            val file = SyncJson.decode(text)
-            if (file == null || file.device == device) skipped += fileName else others += file
+    suspend fun sync(folder: SyncFolder, synced: (String) -> Boolean = { true }): Result =
+        withContext(Dispatchers.Default) {
+            // Not on the main thread: the files hold every lyric and play, megabytes of JSON.
+            val own = SyncFile.fileName(device)
+            val others = mutableListOf<SyncFile>()
+            val skipped = mutableListOf<String>()
+            for ((fileName, text) in folder.files()) {
+                if (fileName == own) continue
+                val file = SyncJson.decode(text)
+                if (file == null || file.device == device) skipped += fileName else others += file
+            }
+            ensureSyncIds()
+            others.filter { synced(it.device) }.sortedBy { it.written }.forEach { merge(it) }
+            folder.write(own, SyncJson.encode(snapshot()))
+            val devices = others.sortedByDescending { it.written }
+                .map { Device(it.device, it.name.ifEmpty { it.device }, it.written, synced(it.device)) }
+            Result(devices, skipped)
         }
-        ensureSyncIds()
-        others.filter { it.device !in off }.sortedBy { it.written }.forEach { merge(it) }
-        folder.write(own, SyncJson.encode(snapshot()))
-        val devices = others.sortedByDescending { it.written }
-            .map { Device(it.device, it.name.ifEmpty { it.device }, it.written, it.device !in off) }
-        Result(devices, skipped)
-    }
 
     // Reading ----------------------------------------------------------------------------------
 

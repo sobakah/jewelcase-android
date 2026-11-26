@@ -610,7 +610,7 @@
     <string name="settings_sync_done">Synced with %1$s</string>
     <string name="settings_sync_all_off">Synced; every other device is turned off below</string>
     <string name="settings_sync_devices">Devices in the Folder</string>
-    <string name="settings_sync_devices_body">A device turned off isn\'t read; what came from it stays. Devices pass on what they read, so turn a device off on each of them to keep it apart.</string>
+    <string name="settings_sync_devices_body">A device is synced with once you turn it on; a new one starts off. Turned off again, what came from it stays. Devices pass on what they read, so turn a device off on each of them to keep it apart.</string>
     <string name="settings_sync_device_written">Wrote %1$s</string>
     <string name="settings_sync_device_written_id">Wrote %1$s · %2$s</string>
     <!-- This app's name in its sync file, as other devices list it (debug builds: their own). -->

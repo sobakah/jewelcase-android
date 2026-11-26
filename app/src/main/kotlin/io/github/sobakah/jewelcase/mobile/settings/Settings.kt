@@ -339,9 +339,14 @@ class Settings(private val context: Context) {
         context.dataStore.edit { it[SYNC_SEEN] = json }
     }
 
-    /** The other devices found at the last sync (SyncController's JSON), and those turned off (IDs). */
+    /** The other devices found at the last sync (SyncController's JSON). */
     val syncDevices: Flow<String?> = setting { it[SYNC_DEVICES] }
-    val syncOff: Flow<Set<String>> = setting { it[SYNC_OFF].orEmpty() }
+
+    /**
+     * The devices synced with (IDs): a device is read only once switched on (the owner,
+     * 2026-11-26). Null until [startSyncOptIn] has run once.
+     */
+    val syncOn: Flow<Set<String>?> = setting { it[SYNC_ON] }
 
     suspend fun setSyncDevices(json: String) {
         context.dataStore.edit { it[SYNC_DEVICES] = json }
@@ -349,8 +354,21 @@ class Settings(private val context: Context) {
 
     suspend fun setSyncOn(device: String, on: Boolean) {
         context.dataStore.edit {
-            val off = it[SYNC_OFF].orEmpty()
-            it[SYNC_OFF] = if (on) off - device else off + device
+            val synced = it[SYNC_ON].orEmpty()
+            it[SYNC_ON] = if (on) synced + device else synced - device
+        }
+    }
+
+    /**
+     * Once, from the days when every device was synced unless switched off: the devices [known]
+     * then and not switched off stay on, so a sync that worked goes on; a device found later
+     * starts off.
+     */
+    suspend fun startSyncOptIn(known: Set<String>) {
+        context.dataStore.edit {
+            if (it[SYNC_ON] != null) return@edit
+            it[SYNC_ON] = known - it[SYNC_OFF].orEmpty()
+            it.remove(SYNC_OFF)
         }
     }
 
@@ -409,7 +427,10 @@ class Settings(private val context: Context) {
         val LAST_SYNC = longPreferencesKey("last_sync")
         val SYNC_DEVICES = stringPreferencesKey("sync_devices")
         val SYNC_SEEN = stringPreferencesKey("sync_seen")
+
+        /** Before opt-in: the devices switched off ([startSyncOptIn] reads it once). */
         val SYNC_OFF = stringSetPreferencesKey("sync_off_devices")
+        val SYNC_ON = stringSetPreferencesKey("sync_on_devices")
         val CROSSFADE_ALBUMS = booleanPreferencesKey("crossfade_albums")
         val ARTIST_SORT = stringPreferencesKey("artist_sort")
         val PLAYLISTS_SORT = stringPreferencesKey("playlists_sort")

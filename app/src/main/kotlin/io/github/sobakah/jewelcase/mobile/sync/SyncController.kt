@@ -52,9 +52,18 @@ class SyncController(
     private val running = Mutex()
     private var lastRun = 0L
 
-    /** The other devices found at the last sync, newest first, each on unless turned off. */
-    val devices: Flow<List<DesktopSync.Device>> = combine(settings.syncDevices, settings.syncOff) { json, off ->
-        decode(json).map { it.copy(synced = it.id !in off) }
+    /** The other devices found at the last sync, newest first, each synced once switched on. */
+    val devices: Flow<List<DesktopSync.Device>> = combine(settings.syncDevices, settings.syncOn) { json, on ->
+        decode(json).map { it.copy(synced = on != null && it.id in on) }
+    }
+
+    init {
+        scope.launch { startOptIn() }
+    }
+
+    /** The devices known before opt-in stay synced (Settings.startSyncOptIn). */
+    private suspend fun startOptIn() {
+        settings.startSyncOptIn(decode(settings.syncDevices.first()).mapTo(HashSet()) { it.id })
     }
 
     /** Turns syncing with [device] on (and syncs, to read it now) or off. */
@@ -108,7 +117,9 @@ class SyncController(
                     val sync = SafSyncFolder(context.contentResolver, folder)
                     // The dates before reading: a file written during the sync counts as unread.
                     val seen = runCatching { sync.dates() }.getOrNull()
-                    val result = DesktopSync(store, device(), name).sync(sync, settings.syncOff.first())
+                    startOptIn()
+                    val on = settings.syncOn.first().orEmpty()
+                    val result = DesktopSync(store, device(), name).sync(sync) { it in on }
                     settings.setLastSync(clock())
                     settings.setSyncDevices(encode(result.devices))
                     seen?.let { settings.setSyncSeen(encodeDates(it)) }

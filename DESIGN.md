@@ -1599,8 +1599,10 @@ for the owner.
 
 *As built (the desktop sync, the phone's half, 2026-11-23; the owner's choices):* docs/SYNC.md
 is the format. Settings → *Sync With the Desktop*: a folder (the system's folder picker, kept
-with its permission); this phone writes `jewelcase-sync-<device>.json` there and reads every
-other one, when it comes to the foreground (at most every five minutes), when it's left, and
+with its permission); this phone writes `jewelcase-sync-<device>.json` there and reads the
+other devices' ones switched on in Settings (*opt-in since 2026-11-26, the owner: a device
+found starts off; those synced before stayed on, `Settings.startSyncOptIn`, once*), when it
+comes to the foreground (at most every five minutes), when it's left, and
 on *Sync Now* (`SyncController`, `DesktopSync`, `SafSyncFolder`: a temporary file renamed into
 place). *Later (the owner, 2026-11-23: going into Settings to sync was too much):* the
 Library's ⋮ has *Sync With the Desktop* (a toast says how it went); coming to the foreground
