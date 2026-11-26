@@ -42,6 +42,7 @@ import io.github.sobakah.jewelcase.mobile.matching.RoomMatchStore
 import io.github.sobakah.jewelcase.mobile.playback.PlayLog
 import io.github.sobakah.jewelcase.mobile.playback.PlaybackStatus
 import io.github.sobakah.jewelcase.mobile.playback.PlayerConnection
+import io.github.sobakah.jewelcase.mobile.settings.AppIcons
 import io.github.sobakah.jewelcase.mobile.settings.Settings
 import io.github.sobakah.jewelcase.mobile.spotify.KeystoreTokenStore
 import io.github.sobakah.jewelcase.mobile.spotify.LinkedPlaylists
@@ -108,8 +109,12 @@ class JewelcaseApplication :
                     container.spotifyEdits.schedule()
                 }
 
-                // What changed while open goes to the desktop's side when the app is left.
-                override fun onStop(owner: LifecycleOwner) = container.desktopSync.syncNow()
+                // What changed while open goes to the desktop's side when the app is left; an
+                // icon chosen switches now (switching in the app would close its window).
+                override fun onStop(owner: LifecycleOwner) {
+                    container.desktopSync.syncNow()
+                    container.appIcons.applyChosen()
+                }
             }
         )
     }
@@ -128,6 +133,7 @@ class AppContainer(private val application: Application) {
     /** Work that outlives a screen (a login finishing after the browser closed). */
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     val settings = Settings(application)
+    val appIcons = AppIcons(application)
     private val db = LibraryDatabase.open(application)
     val library = Library(application, scope, settings, db)
     val spotifyDao = db.spotifyDao()

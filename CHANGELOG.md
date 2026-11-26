@@ -17,6 +17,7 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
 
 ### Fixed
 
+- **Choosing an app icon no longer closes the app**: the new icon appears once you leave it.
 - **A shuffled queue no longer shuffles again** each time you leave the app.
 - When the connection to the Spotify app drops while a Spotify song plays, Jewelcase connects
   again by itself instead of stopping with an error.

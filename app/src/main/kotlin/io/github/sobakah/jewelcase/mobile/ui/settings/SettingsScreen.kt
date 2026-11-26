@@ -76,7 +76,6 @@ import io.github.sobakah.jewelcase.mobile.library.PlaylistSongSort
 import io.github.sobakah.jewelcase.mobile.playback.Crossfade
 import io.github.sobakah.jewelcase.mobile.playback.ReplayGainMode
 import io.github.sobakah.jewelcase.mobile.settings.AppIcon
-import io.github.sobakah.jewelcase.mobile.settings.AppIcons
 import io.github.sobakah.jewelcase.mobile.settings.LyricsLayout
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifyAuth
 import io.github.sobakah.jewelcase.mobile.sync.DesktopSync
@@ -181,7 +180,7 @@ fun SettingsScreen(onClose: () -> Unit, viewModel: SettingsViewModel = viewModel
         if (uri != null) viewModel.library.folderChosen(uri)
     }
     val context = LocalContext.current
-    val appIcons = remember(context) { AppIcons(context) }
+    val appIcons = (context.applicationContext as JewelcaseApplication).container.appIcons
     var appIcon by remember { mutableStateOf(appIcons.current()) }
     val version = remember(context) {
         context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()

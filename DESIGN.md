@@ -832,6 +832,11 @@ Appearance → **App Icon** shows the nine as the launcher draws them. Android h
 an app's icon: the manifest has one launcher `activity-alias` per disc, one enabled
 (`AppIcons`, `setComponentEnabledSettings` with `DONT_KILL_APP`; the package manager keeps the
 choice). A home screen shortcut of the old entry is removed by Android: the dialog says so.
+*Fixed 2026-11-26 (the owner: choosing an icon closed the app):* Android closes the window
+opened through an entry that is switched off, `DONT_KILL_APP` or not (the process lives on; seen
+on the emulator). So the choice is kept (`AppIcons.choose`) and switched when the app is left
+(`applyChosen` in the process's `onStop`); the dialog says the icon appears then.
+`AppIconsTest` opens the app through the water slide's entry and checks it stays resumed.
 `MainActivity` itself has no launcher entry any more, so the first install of this build
 removes the shortcut once too.
 

@@ -29,13 +29,25 @@ enum class AppIcon(val key: String, @StringRes val title: Int, val mipmap: Int) 
  * icon: the manifest has one launcher entry per disc (an `activity-alias` with that icon), and
  * exactly one is enabled. The package manager keeps which, so there's nothing to store. A
  * home screen shortcut of the old entry goes with it (Android's rule for disabled entries).
+ *
+ * The switch waits until the app is left ([applyChosen]): Android closes the window opened
+ * through an entry that is switched off, `DONT_KILL_APP` or not (seen on the phone and the
+ * emulator, 2026-11-26: choosing an icon closed the app).
  */
 class AppIcons(private val context: Context) {
     private val packages = context.packageManager
 
+    /** Chosen in Settings, not yet switched to. */
+    @Volatile
+    private var chosen: AppIcon? = null
+
     private fun component(icon: AppIcon) = ComponentName(context.packageName, icon.aliasName)
 
-    fun current(): AppIcon = AppIcon.entries.firstOrNull { enabled(it) } ?: AppIcon.WaterSlide
+    /** The icon chosen: the one the launcher shows, or the one it will show once the app is left. */
+    fun current(): AppIcon = chosen ?: shown()
+
+    /** The icon the launcher shows now. */
+    fun shown(): AppIcon = AppIcon.entries.firstOrNull { enabled(it) } ?: AppIcon.WaterSlide
 
     private fun enabled(icon: AppIcon) = when (packages.getComponentEnabledSetting(component(icon))) {
         PackageManager.COMPONENT_ENABLED_STATE_ENABLED -> true
@@ -43,8 +55,20 @@ class AppIcons(private val context: Context) {
         else -> false
     }
 
-    /** Enables [icon]'s entry and disables the others, at once, without stopping the app. */
+    /** Chooses [icon]: the launcher shows it once the app is left ([applyChosen]). */
     fun choose(icon: AppIcon) {
+        chosen = icon.takeIf { it != shown() }
+    }
+
+    /** The app was left: the chosen icon's entry on, the others off. */
+    fun applyChosen() {
+        val icon = chosen ?: return
+        chosen = null
+        switchTo(icon)
+    }
+
+    /** Enables [icon]'s entry and disables the others, at once, without stopping the process. */
+    private fun switchTo(icon: AppIcon) {
         packages.setComponentEnabledSettings(
             AppIcon.entries.map {
                 PackageManager.ComponentEnabledSetting(
