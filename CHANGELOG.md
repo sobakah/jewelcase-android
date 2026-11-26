@@ -6,6 +6,10 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- **A shuffled queue no longer shuffles again** each time you leave the app.
+
 ## [0.4.0] — 2026-11-26
 
 Save albums and follow artists on Spotify, a dot for songs already in a playlist, and pages
