@@ -378,6 +378,12 @@ first; the sync brings back choices, ISRCs, lyrics, plays and playlists). Its la
 
 ## Open items
 
+- Unreleased (2026-11-26), not tried on the phone: the queue no longer reshuffles on leaving
+  the app (settings' flows emitted on every DataStore write), and App Remote connecting again
+  once when its connection drops (`ReconnectRule`). The second is a guess: the owner's stops
+  while looking at the Spotify app had left the phone's log. When it happens again, read
+  `JcAppRemote` in logcat at once (with the owner's go-ahead): "connection lost" /
+  "connecting again" confirm it.
 - 0.4.0 (2026-11-26): *Save* / *Follow* (`/me/library`, scope `user-follow-modify`, so older
   logins *Connect Again*), the cover labels, the bar with its fade (the owner chose it over a
   blur) and the playlist dot were tried on the phone by the owner (debug builds 1d305bb and
