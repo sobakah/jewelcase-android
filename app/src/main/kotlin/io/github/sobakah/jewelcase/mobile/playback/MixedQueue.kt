@@ -53,11 +53,12 @@ interface SpotifySide {
  *   the current song, as on the desktop (Jewelcase's `Origin::User`).
  * - Shuffle reorders the list; the list is always the play order. Turned on, it shuffles what
  *   comes after the Next Up block, leaving the songs played and the block as they are; a new
- *   queue started shuffled plays its first song, then the rest at random. Turning it off
- *   restores the order, moves included. With [albumOf] set (*Shuffle Whole Albums*,
- *   Jewelcase's `shuffle-albums`) and songs of several albums, the albums come in random
- *   order, each in its order, the rest of the playing album first; one album's songs are
- *   shuffled one by one all the same.
+ *   queue started shuffled plays its first song, then the rest at random. With [spreadKey]
+ *   set, at random spread out ([spreadShuffle]): an artist's songs, and an album's, come apart.
+ *   Turning it off restores the order, moves included. With [albumOf] set (*Shuffle Whole
+ *   Albums*, Jewelcase's `shuffle-albums`) and songs of several albums, the albums come in
+ *   random order (an artist's spread out), each in its order, the rest of the playing album
+ *   first; one album's songs are shuffled one by one all the same.
  * - A move keeps a song in its part, as on the desktop: Next Up songs within the block, the
  *   others after it.
  */
@@ -83,6 +84,9 @@ class MixedQueue<T>(
      * shuffled: [reshuffle].
      */
     var albumOf: ((T) -> String?)? = null
+
+    /** An entry's artist and album, to spread a shuffle out ([spreadShuffle]); `null`: plain random. */
+    var spreadKey: ((T) -> SpreadKey)? = null
 
     /** After every change (MixedPlayer's `invalidateState`). */
     var onChange: () -> Unit = {}
@@ -688,7 +692,12 @@ class MixedQueue<T>(
         val albumOf = albumOf?.takeIf { albumOf ->
             (rest + listOfNotNull(first)).mapNotNullTo(HashSet()) { albumOf(it.item) }.size > 1
         }
-        val mixed = if (albumOf == null) rest.shuffled(random) else albumsShuffled(rest, first, albumOf)
+        val spread = spreadKey
+        val mixed = when {
+            albumOf != null -> albumsShuffled(rest, first, albumOf)
+            spread != null -> spreadShuffle(rest, { spread(it.item) }, random, after = kept.lastOrNull())
+            else -> rest.shuffled(random)
+        }
         entries.clear()
         entries += kept
         entries += mixed
@@ -715,7 +724,15 @@ class MixedQueue<T>(
             groups.getOrPut(key) { mutableListOf() } += entry
         }
         val lead = groups.remove(leadKey).orEmpty()
-        return lead + groups.values.shuffled(random).flatten()
+        val spread = spreadKey ?: return lead + groups.values.shuffled(random).flatten()
+        // Whole albums, an artist's spread out (by the album's first song).
+        val albums = spreadShuffle(
+            groups.values.toList(),
+            { SpreadKey(spread(it.first().item).artist, null) },
+            random,
+            after = (lead.lastOrNull() ?: first)?.let(::listOf)
+        )
+        return lead + albums.flatten()
     }
 
     private fun leaveStream() {

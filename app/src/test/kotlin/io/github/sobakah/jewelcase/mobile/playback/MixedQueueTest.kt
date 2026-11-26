@@ -355,6 +355,42 @@ class MixedQueueTest {
     }
 
     @Test
+    fun aShuffleSpreadsAnArtistsSongsAndWholeAlbumsByArtist() {
+        // "artist/album/n"
+        queue.spreadKey = { SpreadKey(it.substringBefore('/'), it.substringBeforeLast('/')) }
+        val songs = listOf("A", "B").flatMap { a -> (1..4).map { "$a/x/$it" } } + listOf("C/y/1", "D/z/1")
+        var together = 0
+        repeat(50) {
+            queue.setItems(listOf("E/e/1") + songs, 0, 0)
+            queue.setShuffle(true)
+            val shuffled = names()
+            assertEquals("E/e/1", shuffled.first())
+            assertEquals(songs.toSet(), shuffled.drop(1).toSet())
+            together += shuffled.zipWithNext().count { (a, b) -> a.substringBefore('/') == b.substringBefore('/') }
+            queue.setShuffle(false)
+        }
+        // At random about 2.4 a shuffle here (120 in 50).
+        assertTrue("same artist next to each other $together times in 50 shuffles", together < 30)
+
+        // Whole albums: an artist's two albums don't follow each other when others can come between.
+        queue.albumOf = { it.substringBeforeLast('/') }
+        val albums = listOf("A/one/1", "A/one/2", "A/two/1", "A/two/2", "B/b/1", "C/c/1", "D/d/1")
+        var albumsTogether = 0
+        repeat(50) {
+            queue.setItems(listOf("E/e/1") + albums, 0, 0)
+            queue.setShuffle(true)
+            val shuffled = names()
+            if (shuffled.indexOf("A/two/1") - shuffled.indexOf("A/one/2") == 1 ||
+                shuffled.indexOf("A/one/1") - shuffled.indexOf("A/two/2") == 1
+            ) {
+                albumsTogether++
+            }
+            queue.setShuffle(false)
+        }
+        assertTrue("A's albums together $albumsTogether times in 50 shuffles", albumsTogether < 10)
+    }
+
+    @Test
     fun oneAlbumIsShuffledSongBySongEvenWithWholeAlbums() {
         val album = (1..8).map { "A/$it" }
         queue.albumOf = { it.substringBefore('/') }

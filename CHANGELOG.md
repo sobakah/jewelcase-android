@@ -6,6 +6,12 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- **Shuffle spreads artists and albums out**: an artist's songs no longer come one after
+  another, and an artist's albums take turns. With *Shuffle Whole Albums*, an artist's albums
+  are spread out too.
+
 ### Fixed
 
 - **A shuffled queue no longer shuffles again** each time you leave the app.

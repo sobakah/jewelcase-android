@@ -668,7 +668,19 @@ to play, holds commands until then, passes every state to `EndDetector` through 
   queue's), and turning shuffle on shuffles only what follows the block, the songs played
   staying where they are; a new queue started shuffled plays its first song, then the rest at
   random. Off restores the order, moves made while shuffled included. A move keeps a song in
-  its part (Jewelcase's `move_item`); the list is always the play order, so the queue sheet can be rearranged while shuffled. *Shuffle Whole Albums*
+  its part (Jewelcase's `move_item`); the list is always the play order, so the queue sheet can be rearranged while shuffled.
+  *As built (2026-11-26, the owner asked, as Spotify's shuffle feels): the shuffle spreads
+  out* (`playback/SpreadShuffle`, `MixedQueue.spreadKey`). An artist's songs get places spread
+  evenly over the list (`offset + i / n`, the offset random below `1 / n`, each place moved at
+  random by up to a tenth of the gap either way), within an artist its albums take turns the
+  same way, within an album at random; songs of unknown artist land anywhere. The first song
+  after the current one (or the Next Up block) isn't by its artist when another can lead.
+  With *Shuffle Whole Albums* the albums are spread by artist the same way. The artist is the
+  credit's first (split at ", ", " & ", " feat. ", " ft. ", " featuring ", "; ", and before
+  " (feat"; `leadArtist`), the album as for *Shuffle Whole Albums*. Same-artist neighbours:
+  about 2.4 a shuffle at random against 0.3 spread in `MixedQueueTest`'s playlist; two groups
+  starting close together can still swap a pair. Jewelcase gets the same (the owner).
+  *Shuffle Whole Albums*
   (Settings → Playback, off; Jewelcase's `shuffle-albums`): the albums in random order, each in
   its order, the rest of the playing album first, songs before the current one of its album as
   an album of their own (an album is its title and album artist, so a Spotify song and a file

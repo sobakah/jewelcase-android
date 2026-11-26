@@ -89,6 +89,7 @@ class PlaybackService : MediaSessionService() {
                 applyReplayGain()
             }
         }
+        player.queue.spreadKey = ::spreadKey
         scope.launch {
             container.settings.shuffleAlbums.collect { on ->
                 player.queue.albumOf = if (on) ::albumKey else null
@@ -324,6 +325,25 @@ class PlaybackService : MediaSessionService() {
         )
     }
 }
+
+/**
+ * A queue entry's artist and album for spreading a shuffle out: its first artist (as Spotify
+ * songs and files both give it, "A, B" or "A feat. B" counting as A) and its album, case aside.
+ */
+private fun spreadKey(item: MediaItem): SpreadKey {
+    val metadata = item.mediaMetadata
+    val artist = metadata.artist?.toString()?.let(::leadArtist)
+    return SpreadKey(artist, albumKey(item))
+}
+
+/** The first of several artists in a credit, lower case; null when none. */
+internal fun leadArtist(credit: String): String? = credit
+    .split(", ", " & ", " feat. ", " ft. ", " featuring ", "; ")
+    .first()
+    .substringBefore(" (feat")
+    .trim()
+    .lowercase()
+    .ifEmpty { null }
 
 /** A queue entry's album for *Shuffle Whole Albums*: its title and album artist (else artist), case aside. */
 private fun albumKey(item: MediaItem): String? {
