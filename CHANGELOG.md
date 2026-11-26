@@ -6,6 +6,11 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.5.0] — 2026-11-26
+
+A shuffle that keeps an artist's songs apart, syncing only with the devices you choose, and
+fixes for shuffling, the app icon and the connection to the Spotify app.
+
 ### Changed
 
 - **Syncing with a device is now your choice**: a device that turns up in the sync folder starts

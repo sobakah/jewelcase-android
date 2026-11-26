@@ -8,10 +8,11 @@ decision). Kotlin, Jetpack Compose with Material 3 Expressive, Media3, Room; a R
 (UniFFI) with code copied from Jewelcase for tags, matching and lyrics. User docs:
 [README.md](README.md); the design and its reasons: [DESIGN.md](DESIGN.md).
 
-**State (2026-11-26): 0.4.0 released (a pre-release on GitHub, the signed APK attached):
-*Save* and *Follow* on Spotify, the playlist dot on album pages, the cover pages' bar over the
-list with a fade, tapping the player cover's labels, the *Connect Again* toast (DESIGN.md
-§5.3, §7.3). 0.3.0 (2026-11-25) brought the owner's notes from using 0.2.0 (cover-coloured
+**State (2026-11-26): 0.5.0 released (a pre-release on GitHub, the signed APK attached):
+the spread shuffle, opt-in device sync, and fixes for reshuffling, the app icon and App
+Remote's lost connection. 0.4.0 (the same day) brought *Save* and *Follow* on Spotify, the
+playlist dot on album pages, the cover pages' bar over the list with a fade (DESIGN.md §5.3,
+§7.3). 0.3.0 (2026-11-25) brought the owner's notes from using 0.2.0 (cover-coloured
 pages with a disc's sheen, the song sheet, swipe to queue and choosing several songs, an
 artist's About, playlist covers from albums, Search by kind, Japanese and Chinese
 romanization).
@@ -284,7 +285,7 @@ tools/make-test-media.py --copies 700 <scratchpad>/lib   # a library for timing 
 
 The version lives in `app/build.gradle.kts` (`appVersion`; `versionCode` derived from it:
 1.2.3 → 10203). Releases are GitHub pre-releases below 1.0.0 with the signed APK attached
-(0.1.0, 2026-11-23, the first; 0.2.0, 2026-11-24; 0.3.0, 2026-11-25; 0.4.0, 2026-11-26). The steps, after the family's (Versions and releases above):
+(0.1.0, 2026-11-23, the first; 0.2.0, 2026-11-24; 0.3.0, 2026-11-25; 0.4.0 and 0.5.0, 2026-11-26). The steps, after the family's (Versions and releases above):
 
 1. `appVersion` raised; `## [Unreleased]` in CHANGELOG.md becomes `## [X.Y.Z] — YYYY-MM-DD`
    (a fresh empty `## [Unreleased]` above it).
@@ -378,20 +379,15 @@ first; the sync brings back choices, ISRCs, lyrics, plays and playlists). Its la
 
 ## Open items
 
-- Unreleased (2026-11-26, the owner asked): syncing with a device is opt-in, in both apps
-  (Jewelcase 45fcc92). Once, the devices known and not turned off stay on
-  (`Settings.startSyncOptIn`; the desktop's `sync-opt-in`). Not tried on the phone or the
-  desktop: check the existing sync still runs after updating both.
-- Unreleased (2026-11-26), not tried on the phone: the queue no longer reshuffles on leaving
-  the app (settings' flows emitted on every DataStore write), and App Remote connecting again
-  once when its connection drops (`ReconnectRule`). The second is a guess: the owner's stops
-  while looking at the Spotify app had left the phone's log. When it happens again, read
-  `JcAppRemote` in logcat at once (with the owner's go-ahead): "connection lost" /
-  "connecting again" confirm it.
-- Unreleased (2026-11-26, the owner asked): the shuffle spreads an artist's songs and albums
-  out (`playback/SpreadShuffle.kt`, DESIGN.md §6). Jewelcase has the same algorithm in Rust
-  (Jewelcase 7b12023, `core/src/spread.rs`, not released there): change both together. Not
-  tried on the phone.
+- 0.5.0 (2026-11-26): tried on the phone by the owner (debug builds up to c5d3771): the queue
+  no longer reshuffles on leaving the app (settings' flows emitted on every DataStore write),
+  playback "more reliable" with App Remote connecting again when its connection drops, the app
+  icon switching without closing the app. Not confirmed by the owner: the spread shuffle,
+  opt-in sync (check the phone and desktop still sync after updating both; Jewelcase has it
+  unreleased, 45fcc92). The reconnect is a guess at the cause: when a stop happens again,
+  read `JcAppRemote` in logcat at once (with the owner's go-ahead). The spread shuffle is in
+  Jewelcase too (7b12023, `core/src/spread.rs`): change both together. A code review before
+  the release fixed eight findings (30f4cd6), after the owner's try.
 - 0.4.0 (2026-11-26): *Save* / *Follow* (`/me/library`, scope `user-follow-modify`, so older
   logins *Connect Again*), the cover labels, the bar with its fade (the owner chose it over a
   blur) and the playlist dot were tried on the phone by the owner (debug builds 1d305bb and
