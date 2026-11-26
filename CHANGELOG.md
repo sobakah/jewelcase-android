@@ -6,6 +6,11 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.4.0] — 2026-11-26
+
+Save albums and follow artists on Spotify, a dot for songs already in a playlist, and pages
+that slide on behind their bar.
+
 ### Added
 
 - **Save albums and follow artists on Spotify**: *Save* on a Spotify album's page, *Follow* on

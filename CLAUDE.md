@@ -8,11 +8,13 @@ decision). Kotlin, Jetpack Compose with Material 3 Expressive, Media3, Room; a R
 (UniFFI) with code copied from Jewelcase for tags, matching and lyrics. User docs:
 [README.md](README.md); the design and its reasons: [DESIGN.md](DESIGN.md).
 
-**State (2026-11-25): 0.3.0 released (a pre-release on GitHub, the signed APK attached):
-the owner's notes from using 0.2.0 (cover-coloured pages with a disc's sheen, the song sheet,
-swipe to queue and choosing several songs, an artist's About, playlist covers from albums, the
-phone's playlists sorted, Search by kind, Japanese and Chinese romanization, the icon with
-depth; DESIGN.md §7.3, §8).
+**State (2026-11-26): 0.4.0 released (a pre-release on GitHub, the signed APK attached):
+*Save* and *Follow* on Spotify, the playlist dot on album pages, the cover pages' bar over the
+list with a fade, tapping the player cover's labels, the *Connect Again* toast (DESIGN.md
+§5.3, §7.3). 0.3.0 (2026-11-25) brought the owner's notes from using 0.2.0 (cover-coloured
+pages with a disc's sheen, the song sheet, swipe to queue and choosing several songs, an
+artist's About, playlist covers from albums, Search by kind, Japanese and Chinese
+romanization).
 Phases 0 to 5 done and tried on the phone; after them the owner's four features (statistics,
 local playlists, crossfade, the desktop sync over USB) and editing Spotify playlists. No Play
 Store: the app stays an APK (the owner, 2026-11-22).** Phase 0: the toolchain and three
@@ -282,7 +284,7 @@ tools/make-test-media.py --copies 700 <scratchpad>/lib   # a library for timing 
 
 The version lives in `app/build.gradle.kts` (`appVersion`; `versionCode` derived from it:
 1.2.3 → 10203). Releases are GitHub pre-releases below 1.0.0 with the signed APK attached
-(0.1.0, 2026-11-23, the first; 0.2.0, 2026-11-24; 0.3.0, 2026-11-25). The steps, after the family's (Versions and releases above):
+(0.1.0, 2026-11-23, the first; 0.2.0, 2026-11-24; 0.3.0, 2026-11-25; 0.4.0, 2026-11-26). The steps, after the family's (Versions and releases above):
 
 1. `appVersion` raised; `## [Unreleased]` in CHANGELOG.md becomes `## [X.Y.Z] — YYYY-MM-DD`
    (a fresh empty `## [Unreleased]` above it).
@@ -376,12 +378,12 @@ first; the sync brings back choices, ISRCs, lyrics, plays and playlists). Its la
 
 ## Open items
 
-- Built 2026-11-26, not yet in a release: *Save* / *Follow* on Spotify album and artist pages
-  (`/me/library`, scope `user-follow-modify` added, so logins *Connect Again*) and tapping the
-  player cover's labels, both tried on the phone by the owner (debug build 1d305bb, all
-  fine). Not yet tried on the phone: the cover pages' bar over the list with a fade (the
-  owner chose it over a blur), the playlist dot on album pages, the *Connect Again* toast at
-  the start (not tried on the emulator either: it has no Spotify login).
+- 0.4.0 (2026-11-26): *Save* / *Follow* (`/me/library`, scope `user-follow-modify`, so older
+  logins *Connect Again*), the cover labels, the bar with its fade (the owner chose it over a
+  blur) and the playlist dot were tried on the phone by the owner (debug builds 1d305bb and
+  30ee1b8, "looks good"). The *Connect Again* toast wasn't seen (the owner had connected
+  again already; the emulator has no Spotify login). The code review's seven fixes
+  (f124761) came after the owner's try: tested, not tried on the phone.
 - 0.3.0 was tried on the phone by the owner (debug build 540395c; More From Spotify works
   against Spotify). Not tried: the romanization on the owner's Japanese and Chinese songs, the
   light theme. Ported to the desktop at the owner's request (Jewelcase 340a7c6, 2026-11-25,
