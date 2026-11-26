@@ -638,6 +638,13 @@ to play, holds commands until then, passes every state to `EndDetector` through 
   pauses it. A seek before Spotify reports the song playing waits for that.
 - **Pauses made outside the app** (Spotify's notification, the Spotify app, a call): Spotify's
   state is mirrored into the queue, except within 1.5 s of our own command (its echo).
+- **A lost connection** *(2026-11-26; the owner saw playback stop with an error now and then
+  while looking at the Spotify app, Play continuing it after a moment; the error itself was no
+  longer in the phone's log)*: App Remote's connection that worked and drops while a Spotify
+  song plays for the queue (`MixedQueue.playsSpotify`) is made again once by itself
+  (`ReconnectRule`), commands waiting meanwhile; only when that fails too is it the player's
+  error. Logged as "connection lost" / "connecting again" (`JcAppRemote`). A guess at the
+  cause until the log shows it.
 - **The user's choice in Spotify** (another song with more than 15 s of ours left): the queue
   lets go, pauses at that position and the player shows *Playing in Spotify*; Play starts ours
   again there. **Moving Spotify to another device** (the phone, 2026-11-22) reports no song for

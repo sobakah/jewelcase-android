@@ -9,6 +9,8 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
 ### Fixed
 
 - **A shuffled queue no longer shuffles again** each time you leave the app.
+- When the connection to the Spotify app drops while a Spotify song plays, Jewelcase connects
+  again by itself instead of stopping with an error.
 
 ## [0.4.0] — 2026-11-26
 

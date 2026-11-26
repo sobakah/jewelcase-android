@@ -155,6 +155,9 @@ class MixedQueue<T>(
     /** Whether the current song is a Spotify song. */
     val currentIsStream: Boolean get() = current?.let { streamUri(it.item) != null } == true
 
+    /** A Spotify song is playing or starting for the queue: App Remote's connection is needed. */
+    val playsSpotify: Boolean get() = currentIsStream && stream != Stream.None
+
     val phase: Phase
         get() = when {
             entries.isEmpty() || !prepared -> Phase.Idle
@@ -572,7 +575,7 @@ class MixedQueue<T>(
 
     /** App Remote couldn't connect or play: shown as the player's error; Play tries again. */
     fun spotifyFailed(reason: String) {
-        if (!currentIsStream || stream == Stream.None) return
+        if (!playsSpotify) return
         log("Spotify failed: $reason")
         heldPositionMs = positionMs()
         stream = Stream.None

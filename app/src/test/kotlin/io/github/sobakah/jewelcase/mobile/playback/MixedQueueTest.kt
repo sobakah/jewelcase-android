@@ -419,6 +419,16 @@ class MixedQueueTest {
     }
 
     @Test
+    fun appRemoteIsNeededOnlyWhileASpotifySongPlays() {
+        start("a", "spotify:track:x")
+        assertFalse(queue.playsSpotify)
+        queue.seek(1, 0)
+        assertTrue(queue.playsSpotify)
+        queue.spotifyFailed("The connection was lost")
+        assertFalse(queue.playsSpotify)
+    }
+
+    @Test
     fun aFailureIsShownAndPlayTriesAgain() {
         start("spotify:track:x")
         queue.spotifyFailed("The Spotify app isn't installed")

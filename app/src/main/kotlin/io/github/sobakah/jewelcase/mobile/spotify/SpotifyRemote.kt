@@ -28,9 +28,13 @@ class SpotifyRemote(private val context: Context, private val clientId: () -> St
     var onState: (EndDetector.State) -> Unit = {}
     var onFailure: (String) -> Unit = {}
 
+    /** Whether a Spotify song plays for the queue: only then is a lost connection made again. */
+    var needed: () -> Boolean = { false }
+
     private val main = Handler(Looper.getMainLooper())
     private var remote: SpotifyAppRemote? = null
     private var connecting = false
+    private val retry = ReconnectRule()
     private val waiting = mutableListOf<Pair<String, (SpotifyAppRemote) -> CallResult<*>>>()
 
     override fun play(uri: String) = send("play $uri") { it.playerApi.play(uri) }
@@ -48,6 +52,7 @@ class SpotifyRemote(private val context: Context, private val clientId: () -> St
     fun switchToThisPhone() = send("switch to this phone") { it.connectApi.connectSwitchToLocalDevice() }
 
     fun disconnect() {
+        retry.connected()
         waiting.clear()
         remote?.let(SpotifyAppRemote::disconnect)
         remote = null
@@ -88,6 +93,7 @@ class SpotifyRemote(private val context: Context, private val clientId: () -> St
                 override fun onConnected(appRemote: SpotifyAppRemote) = onMain {
                     connecting = false
                     remote = appRemote
+                    retry.connected()
                     Log.i(TAG, "connected after ${SystemClock.elapsedRealtime() - asked} ms")
                     appRemote.playerApi.subscribeToPlayerState()
                         .setEventCallback { state ->
@@ -109,9 +115,21 @@ class SpotifyRemote(private val context: Context, private val clientId: () -> St
                 // Also when a connection that worked is lost later (Spotify stopped, say).
                 override fun onFailure(error: Throwable) = onMain {
                     connecting = false
+                    val lost = remote != null
                     remote = null
-                    Log.w(TAG, "connection failed or lost: ${error.javaClass.simpleName}: ${error.message}")
-                    fail(describe(error))
+                    Log.w(
+                        TAG,
+                        "connection ${if (lost) "lost" else "failed"}: ${error.javaClass.simpleName}: ${error.message}"
+                    )
+                    if (retry.lost(wasConnected = lost && needed())) {
+                        // A connection that worked dropped (seen while the Spotify app was looked
+                        // at): connect again once before calling it an error. Spotify's states
+                        // come again with the new subscription; commands meanwhile wait.
+                        Log.i(TAG, "connecting again")
+                        connect()
+                    } else {
+                        fail(describe(error))
+                    }
                 }
             }
         )
@@ -150,5 +168,26 @@ class SpotifyRemote(private val context: Context, private val clientId: () -> St
             speed = playbackSpeed,
             atMs = SystemClock.elapsedRealtime()
         )
+    }
+}
+
+/**
+ * When App Remote connects again by itself: once after a connection that worked is lost while
+ * a Spotify song plays (else it would start the Spotify app for nothing); if
+ * that attempt fails too, it's an error (shown, and Play tries again). A connection that comes
+ * up allows the next retry.
+ */
+internal class ReconnectRule {
+    private var retried = false
+
+    fun connected() {
+        retried = false
+    }
+
+    /** A connection failed ([wasConnected]: one that worked was lost). True: connect again. */
+    fun lost(wasConnected: Boolean): Boolean {
+        if (!wasConnected || retried) return false
+        retried = true
+        return true
     }
 }

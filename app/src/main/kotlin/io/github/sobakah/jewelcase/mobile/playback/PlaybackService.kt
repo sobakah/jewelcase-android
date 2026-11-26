@@ -67,6 +67,7 @@ class PlaybackService : MediaSessionService() {
         player.local.crossfadeFor = ::crossfade
         container.spotifyRemote.onState = player.queue::spotifyState
         container.spotifyRemote.onFailure = player.queue::spotifyFailed
+        container.spotifyRemote.needed = { player.queue.playsSpotify }
         player.queue.onSpotifyStarted = container::checkSpotifyDevice
         // Songs left after playing long enough go into the listening statistics.
         player.queue.onLeft = container.playLog::left
