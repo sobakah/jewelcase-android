@@ -679,7 +679,8 @@ to play, holds commands until then, passes every state to `EndDetector` through 
   credit's first (split at ", ", " & ", " feat. ", " ft. ", " featuring ", "; ", and before
   " (feat"; `leadArtist`), the album as for *Shuffle Whole Albums*. Same-artist neighbours:
   about 2.4 a shuffle at random against 0.3 spread in `MixedQueueTest`'s playlist; two groups
-  starting close together can still swap a pair. Jewelcase gets the same (the owner).
+  starting close together can still swap a pair. Jewelcase has the same (7b12023,
+  `core/src/spread.rs`).
   *Shuffle Whole Albums*
   (Settings → Playback, off; Jewelcase's `shuffle-albums`): the albums in random order, each in
   its order, the rest of the playing album first, songs before the current one of its album as

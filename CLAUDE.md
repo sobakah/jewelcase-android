@@ -384,6 +384,10 @@ first; the sync brings back choices, ISRCs, lyrics, plays and playlists). Its la
   while looking at the Spotify app had left the phone's log. When it happens again, read
   `JcAppRemote` in logcat at once (with the owner's go-ahead): "connection lost" /
   "connecting again" confirm it.
+- Unreleased (2026-11-26, the owner asked): the shuffle spreads an artist's songs and albums
+  out (`playback/SpreadShuffle.kt`, DESIGN.md §6). Jewelcase has the same algorithm in Rust
+  (Jewelcase 7b12023, `core/src/spread.rs`, not released there): change both together. Not
+  tried on the phone.
 - 0.4.0 (2026-11-26): *Save* / *Follow* (`/me/library`, scope `user-follow-modify`, so older
   logins *Connect Again*), the cover labels, the bar with its fade (the owner chose it over a
   blur) and the playlist dot were tried on the phone by the owner (debug builds 1d305bb and
