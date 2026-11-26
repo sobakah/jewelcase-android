@@ -27,6 +27,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -64,6 +65,8 @@ import io.github.sobakah.jewelcase.mobile.ui.SongMenu
 import io.github.sobakah.jewelcase.mobile.ui.SongRef
 import io.github.sobakah.jewelcase.mobile.ui.SwipeToQueue
 import io.github.sobakah.jewelcase.mobile.ui.components.CoverPage
+import io.github.sobakah.jewelcase.mobile.ui.components.CoverPageIndicator
+import io.github.sobakah.jewelcase.mobile.ui.components.CoverPageLayout
 import io.github.sobakah.jewelcase.mobile.ui.components.SheenHeader
 import io.github.sobakah.jewelcase.mobile.ui.components.formatDuration
 import io.github.sobakah.jewelcase.mobile.ui.components.sheenBarColors
@@ -273,9 +276,9 @@ fun ArtistScreen(key: String, open: (PageKey) -> Unit, back: () -> Unit) {
 
     val gridState = rememberLazyGridState()
     CoverPage(null, picture) { sheen ->
-        Column(Modifier.fillMaxSize()) {
+        CoverPageLayout(gridState.canScrollBackward, bar = {
             TopAppBar(
-                colors = sheenBarColors(scrolled = gridState.canScrollBackward),
+                colors = sheenBarColors(),
                 title = {},
                 navigationIcon = {
                     IconButton(onClick = back) {
@@ -299,9 +302,14 @@ fun ArtistScreen(key: String, open: (PageKey) -> Unit, back: () -> Unit) {
                     }
                 }
             )
+        }) { top ->
             if (choosing) ArtistPictureSheet(viewModel, onDismiss = { choosing = false })
+            val refreshing = pulled && (asked is Asked.Asking || aboutAsk == AboutAsk.Asking)
+            val pull = rememberPullToRefreshState()
             PullToRefreshBox(
-                isRefreshing = pulled && (asked is Asked.Asking || aboutAsk == AboutAsk.Asking),
+                isRefreshing = refreshing,
+                state = pull,
+                indicator = { CoverPageIndicator(pull, refreshing, top) },
                 onRefresh = {
                     pulled = true
                     if (followed != null) viewModel.read(force = true)
@@ -313,7 +321,7 @@ fun ArtistScreen(key: String, open: (PageKey) -> Unit, back: () -> Unit) {
                 LazyVerticalGrid(
                     columns = GridCells.Adaptive(minSize = 156.dp),
                     state = gridState,
-                    contentPadding = PaddingValues(16.dp),
+                    contentPadding = PaddingValues(start = 16.dp, top = top + 16.dp, end = 16.dp, bottom = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                     modifier = Modifier.fillMaxSize()

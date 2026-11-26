@@ -56,6 +56,13 @@ class SpotifyAccount(
         }
     }
 
+    /**
+     * Whether the stored login lacks a permission added since ([SpotifyAuth.ADDED]), so the
+     * app asks to *Connect Again*; waits until the stored login is read.
+     */
+    suspend fun needsConnectAgain(): Boolean = state.first { it != State.Starting } is State.Connected &&
+        SpotifyAuth.lacksAdded(settings.spotifyScopes.first())
+
     /** Starts a login and returns the page for the browser. */
     fun begin(clientId: String): String {
         val started = auth.start(clientId)

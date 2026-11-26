@@ -189,6 +189,7 @@
     <string name="choose_file_none">No songs found.</string>
     <string name="choose_file_chosen">Chosen</string>
     <string name="source_spotify">Plays from Spotify</string>
+    <string name="song_in_playlist">In a playlist</string>
     <string name="source_unavailable">Not available</string>
     <string name="menu_use_library_file">Use Library File…</string>
     <string name="menu_always_stream">Always Stream From Spotify</string>
@@ -233,6 +234,7 @@
     <string name="spotify_app_missing">Not installed. Songs only on Spotify play through it.</string>
     <string name="spotify_reconnect">Connect Again</string>
     <string name="spotify_reconnect_body">Spotify asks once more, so Jewelcase can change your playlists there, follow your artists and see where Spotify plays</string>
+    <string name="spotify_reconnect_toast">Spotify needs one more permission: Connect Again in Settings → Spotify</string>
 
     <!-- App Remote's failures, shown in the player -->
     <string name="spotify_error_no_app">The Spotify app isn\'t installed.</string>

@@ -7,6 +7,7 @@ import io.github.sobakah.jewelcase.mobile.library.db.AlbumEntity
 import io.github.sobakah.jewelcase.mobile.library.db.AlbumTrackEntity
 import io.github.sobakah.jewelcase.mobile.library.db.LibraryDatabase
 import io.github.sobakah.jewelcase.mobile.library.db.LocalPlaylistEntity
+import io.github.sobakah.jewelcase.mobile.library.db.LocalPlaylistItemEntity
 import io.github.sobakah.jewelcase.mobile.library.db.MatchDecisionEntity
 import io.github.sobakah.jewelcase.mobile.library.db.MbIsrcEntity
 import io.github.sobakah.jewelcase.mobile.library.db.MbReleaseEntity
@@ -217,5 +218,45 @@ class SpotifyDaoTest {
         dao.deletePlaylists(listOf("gone"))
         assertEquals(null to null, local.playlistNow(a)?.let { it.spotifyId to it.spotifySnapshot })
         assertEquals("kept", local.playlistNow(b)?.spotifyId)
+    }
+
+    @Test
+    fun theAlbumPagesDotFollowsThePlaylistsNotLikedSongs() = runBlocking {
+        db.dao().upsertTracks((1L..6L).map { track(it, "T$it") })
+        // 1: in a Spotify playlist by a sure match; 2: only a likely one; 3: in Liked Songs only;
+        // 4: on the phone's playlist; 5: the user's choice for a Spotify song; 6: in none.
+        dao.replaceItems(playlist("p", 1), listOf(item("p", 0, "a"), item("p", 1, "b"), item("p", 2, "e")))
+        dao.replaceItems(playlist(SpotifyPlaylistEntity.LIKED_SONGS, -1), listOf(item("liked", 0, "c")))
+        dao.replaceMatches(
+            listOf(
+                SpotifyMatchEntity("spotify:track:a", 1, sure = true),
+                SpotifyMatchEntity("spotify:track:b", 2, sure = false),
+                SpotifyMatchEntity("spotify:track:c", 3, sure = true)
+            )
+        )
+        dao.setDecision(MatchDecisionEntity("spotify:track:e", 5, MatchDecisionEntity.LIBRARY))
+        val local = db.localPlaylistDao()
+        val mine = local.insert(LocalPlaylistEntity(name = "Mine", created = 1, modified = 1, syncId = "m"))
+        local.append(
+            mine,
+            listOf(
+                LocalPlaylistItemEntity(
+                    playlistId = mine, position = 0, trackId = 4, spotifyUri = null, title = "T4",
+                    artists = listOf("A"), album = "X", durationMs = 1000, imageUrl = null, added = 1
+                ),
+                LocalPlaylistItemEntity(
+                    playlistId = mine, position = 0, trackId = null, spotifyUri = "spotify:track:f", title = "F",
+                    artists = listOf("A"), album = "Y", durationMs = 1000, imageUrl = null, added = 1
+                )
+            ),
+            at = 2
+        )
+
+        assertEquals(setOf(1L, 4L, 5L), dao.filesInPlaylists((1L..6L).toList()).first().toSet())
+        val uris = listOf("a", "b", "c", "f", "g").map { "spotify:track:$it" }
+        assertEquals(
+            setOf("spotify:track:a", "spotify:track:b", "spotify:track:f"),
+            dao.songsInPlaylists(uris).first().toSet()
+        )
     }
 }

@@ -139,6 +139,9 @@ class SpotifyAuth(
         /** Scopes added since the first logins: a login without one of them offers *Connect Again*. */
         val ADDED = listOf(PLAYBACK_STATE, FOLLOW_READ, FOLLOW_MODIFY) + EDITING
 
+        /** A login [granted] these scopes (null: from before they were kept) lacks one of [ADDED]. */
+        fun lacksAdded(granted: Set<String>?): Boolean = !granted.orEmpty().containsAll(ADDED)
+
         /** Reading, App Remote's own, and editing playlists (DESIGN.md §5.5). */
         val SCOPES = listOf(
             "playlist-read-private",

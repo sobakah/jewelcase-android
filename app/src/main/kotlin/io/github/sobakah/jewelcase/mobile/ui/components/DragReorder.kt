@@ -1,6 +1,7 @@
 package io.github.sobakah.jewelcase.mobile.ui.components
 
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.lazy.LazyListLayoutInfo
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -91,12 +92,7 @@ class DragReorder<T>(
             haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
         }
         // Near an edge the list scrolls, the row staying under the finger.
-        val top = me.offset + offset
-        val step = when {
-            top + me.size > info.viewportEndOffset - edge -> edge / EDGE_STEPS
-            top < info.viewportStartOffset + edge -> -edge / EDGE_STEPS
-            else -> 0f
-        }
+        val step = edgeStep(me.offset + offset, me.size, info, edge)
         if (step != 0f) offset += listState.dispatchRawDelta(step)
     }
 
@@ -137,8 +133,6 @@ class DragReorder<T>(
     }
 
     companion object {
-        private const val EDGE_STEPS = 6f
-
         /**
          * The drop of row [key] as a move in [source], the screen's list now (it may have
          * changed during the drag: a song ended in the queue): from its place there to after the
@@ -171,3 +165,25 @@ fun <T> rememberDragReorder(
     val edge = with(LocalDensity.current) { 56.dp.toPx() }
     return remember(listState) { DragReorder(listState, haptics, edge, keyOf, canSwap) }
 }
+
+/**
+ * How far the list scrolls for a dragged row at [top] (of [size]) near an edge: the edges are
+ * the list's visible part, inside its content padding (a cover page's list starts behind its
+ * bar, DiscSheen's CoverPageLayout).
+ */
+internal fun edgeStep(top: Float, size: Int, info: LazyListLayoutInfo, edge: Float): Float = edgeStep(
+    top,
+    size,
+    info.viewportStartOffset + info.beforeContentPadding,
+    info.viewportEndOffset - info.afterContentPadding,
+    edge
+)
+
+private fun edgeStep(top: Float, size: Int, start: Int, end: Int, edge: Float): Float = when {
+    top + size > end - edge -> edge / EDGE_STEPS
+    top < start + edge -> -edge / EDGE_STEPS
+    else -> 0f
+}
+
+/** A drag near an edge scrolls by an edge's height in this many steps. */
+private const val EDGE_STEPS = 6f

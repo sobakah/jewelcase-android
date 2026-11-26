@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -121,6 +122,7 @@ import io.github.sobakah.jewelcase.mobile.ui.SongRef
 import io.github.sobakah.jewelcase.mobile.ui.SongSelection
 import io.github.sobakah.jewelcase.mobile.ui.SwipeToQueue
 import io.github.sobakah.jewelcase.mobile.ui.components.CoverPage
+import io.github.sobakah.jewelcase.mobile.ui.components.CoverPageLayout
 import io.github.sobakah.jewelcase.mobile.ui.components.PictureChoice
 import io.github.sobakah.jewelcase.mobile.ui.components.SheenHeader
 import io.github.sobakah.jewelcase.mobile.ui.components.SortMenu
@@ -855,7 +857,7 @@ fun LocalPlaylistScreen(playlistId: Long, back: () -> Unit) {
     val ownCover = playlistCovers().uri(playlist?.cover)
     val listState = rememberLazyListState()
     CoverPage(firstCover?.coverKey.takeIf { ownCover == null }, ownCover ?: firstCover?.imageUrl) { sheen ->
-        Column(Modifier.fillMaxSize()) {
+        CoverPageLayout(listState.canScrollBackward, bar = {
             if (selection.active) {
                 val chosen = songs.orEmpty().let { all ->
                     (
@@ -882,7 +884,7 @@ fun LocalPlaylistScreen(playlistId: Long, back: () -> Unit) {
                 )
             } else {
                 TopAppBar(
-                    colors = sheenBarColors(scrolled = listState.canScrollBackward),
+                    colors = sheenBarColors(),
                     title = {},
                     navigationIcon = {
                         IconButton(onClick = back) {
@@ -972,8 +974,9 @@ fun LocalPlaylistScreen(playlistId: Long, back: () -> Unit) {
                     }
                 )
             }
-            val saved = songs ?: return@Column
-            val shown = playlist ?: return@Column
+        }) { top ->
+            val saved = songs ?: return@CoverPageLayout
+            val shown = playlist ?: return@CoverPageLayout
             val reorder = rememberDragReorder<LocalSong>(listState, keyOf = { it.row.id })
             // Dragged and moved only in its own order; another sort only lists them so.
             val arranged = sort == PlaylistSongSort.Custom
@@ -985,7 +988,11 @@ fun LocalPlaylistScreen(playlistId: Long, back: () -> Unit) {
                 sortedLocalSongs(saved, sort)
             }
             val playable = list.mapNotNull { it.queueSong }
-            LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(top = top)
+            ) {
                 item(key = "header") {
                     SheenHeader(sheen) {
                         Column(

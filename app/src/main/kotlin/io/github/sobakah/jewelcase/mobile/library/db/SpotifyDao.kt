@@ -114,6 +114,34 @@ interface SpotifyDao {
     suspend fun playlistsWithUri(uri: String): List<SpotifyPlaylistEntity>
 
     /**
+     * Of these library files, those a playlist has, as Details lists them: the phone's by the
+     * file, a Spotify one where the file plays its song (a sure match or the user's choice).
+     * Liked Songs doesn't count: the album pages' dot is for songs added to a playlist.
+     */
+    @Query(
+        """
+        SELECT trackId FROM local_playlist_item WHERE trackId IN (:trackIds)
+        UNION
+        SELECT $LOCAL_TRACK FROM playlist_item i
+        LEFT JOIN match_decision d ON d.uri = i.uri LEFT JOIN spotify_match m ON m.uri = i.uri
+        WHERE i.playlistId != '${SpotifyPlaylistEntity.LIKED_SONGS}'
+          AND ((d.decision = 'library' AND d.trackId IN (:trackIds))
+            OR (d.decision IS NULL AND m.sure AND m.trackId IN (:trackIds)))
+        """
+    )
+    fun filesInPlaylists(trackIds: List<Long>): Flow<List<Long>>
+
+    /** Of these Spotify songs, those a playlist has (the phone's or a Spotify one, not Liked Songs). */
+    @Query(
+        """
+        SELECT uri FROM playlist_item WHERE uri IN (:uris) AND playlistId != '${SpotifyPlaylistEntity.LIKED_SONGS}'
+        UNION
+        SELECT spotifyUri FROM local_playlist_item WHERE spotifyUri IN (:uris)
+        """
+    )
+    fun songsInPlaylists(uris: List<String>): Flow<List<String>>
+
+    /**
      * How many of these songs each Spotify playlist has (*Add to Playlist…*, as the desktop's
      * tooltip): a library file where it plays the playlist's song (a sure match or the user's
      * choice), a Spotify song by its URI.

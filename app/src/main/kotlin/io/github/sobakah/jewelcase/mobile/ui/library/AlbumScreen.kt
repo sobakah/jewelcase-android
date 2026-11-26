@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -26,6 +27,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
@@ -56,8 +58,10 @@ import io.github.sobakah.jewelcase.mobile.ui.SongRef
 import io.github.sobakah.jewelcase.mobile.ui.SongSelection
 import io.github.sobakah.jewelcase.mobile.ui.SwipeToQueue
 import io.github.sobakah.jewelcase.mobile.ui.components.CoverPage
+import io.github.sobakah.jewelcase.mobile.ui.components.CoverPageLayout
 import io.github.sobakah.jewelcase.mobile.ui.components.ItemMenu
 import io.github.sobakah.jewelcase.mobile.ui.components.SheenHeader
+import io.github.sobakah.jewelcase.mobile.ui.components.TitleWithDot
 import io.github.sobakah.jewelcase.mobile.ui.components.formatDuration
 import io.github.sobakah.jewelcase.mobile.ui.components.sheenBarColors
 import io.github.sobakah.jewelcase.mobile.ui.covers.Cover
@@ -95,11 +99,16 @@ fun AlbumScreen(albumKey: String, open: (PageKey) -> Unit, back: () -> Unit) {
     // Songs chosen with a long press; the bar then acts on them all.
     val selection = rememberSongSelection<Long>()
 
+    // The songs a playlist has (the dot after the title), updated as songs are added.
+    val dao = (app as JewelcaseApplication).container.spotifyDao
+    val inPlaylists by remember(ids) { dao.filesInPlaylists(ids) }.collectAsStateWithLifecycle(emptyList())
+    val listed = remember(inPlaylists) { inPlaylists.toSet() }
+
     val listState = rememberLazyListState()
     CoverPage(a.coverKey, null) { sheen ->
-        Column(Modifier.fillMaxSize()) {
-            val actions = LocalSongActions.current
-            val chosenIds = ids.filter { it in selection.keys }
+        val actions = LocalSongActions.current
+        val chosenIds = ids.filter { it in selection.keys }
+        CoverPageLayout(listState.canScrollBackward, bar = {
             if (selection.active) {
                 SelectionBar(
                     selection.keys.size,
@@ -110,7 +119,7 @@ fun AlbumScreen(albumKey: String, open: (PageKey) -> Unit, back: () -> Unit) {
                 )
             } else {
                 TopAppBar(
-                    colors = sheenBarColors(scrolled = listState.canScrollBackward),
+                    colors = sheenBarColors(),
                     title = {},
                     navigationIcon = {
                         IconButton(onClick = back) {
@@ -130,7 +139,8 @@ fun AlbumScreen(albumKey: String, open: (PageKey) -> Unit, back: () -> Unit) {
                     }
                 )
             }
-            LazyColumn(Modifier.fillMaxSize(), state = listState) {
+        }) { top ->
+            LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(top = top)) {
                 item {
                     SheenHeader(sheen) {
                         Column(
@@ -218,6 +228,7 @@ fun AlbumScreen(albumKey: String, open: (PageKey) -> Unit, back: () -> Unit) {
                             AlbumTrack(
                                 track,
                                 showArtist = track.artist != a.artistCredit,
+                                inPlaylist = track.id in listed,
                                 selection = selection,
                                 onClick = { player.play(ids, start = index, origin = origin) },
                                 menu = {
@@ -253,6 +264,7 @@ private fun albumFacts(album: AlbumEntity): String {
 private fun AlbumTrack(
     track: TrackRow,
     showArtist: Boolean,
+    inPlaylist: Boolean,
     selection: SongSelection<Long>,
     onClick: () -> Unit,
     menu: @Composable () -> Unit
@@ -285,5 +297,5 @@ private fun AlbumTrack(
                 menu()
             }
         }
-    ) { Text(track.title ?: "", maxLines = 1, overflow = TextOverflow.Ellipsis) }
+    ) { TitleWithDot(track.title.orEmpty(), inPlaylist) }
 }

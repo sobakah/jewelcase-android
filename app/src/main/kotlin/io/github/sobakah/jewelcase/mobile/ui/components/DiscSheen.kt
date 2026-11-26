@@ -1,14 +1,21 @@
 package io.github.sobakah.jewelcase.mobile.ui.components
 
-import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.TopAppBarColors
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.PullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Stable
@@ -16,19 +23,26 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.sobakah.jewelcase.mobile.ui.player.CoverTheme
 import io.github.sobakah.jewelcase.mobile.ui.player.LocalCoverColors
@@ -78,8 +92,8 @@ fun SheenHeader(state: SheenState, modifier: Modifier = Modifier, content: @Comp
 
 /**
  * An album, artist or playlist page in its cover's colours (as the player, DESIGN.md §7.1),
- * with the [DiscSheen] behind its header. The page's bar should be [sheenBarColors], so the
- * sheen shows through it up to the status bar.
+ * with the [DiscSheen] behind its header. The page's bar should be [sheenBarColors], in a
+ * [CoverPageLayout], so the sheen shows through it up to the status bar.
  */
 @Composable
 fun CoverPage(coverKey: String?, imageUrl: String?, content: @Composable BoxScope.(SheenState) -> Unit) {
@@ -94,20 +108,89 @@ fun CoverPage(coverKey: String?, imageUrl: String?, content: @Composable BoxScop
     }
 }
 
+/** A cover page's bar: clear, over the list ([CoverPageLayout]). */
+@Composable
+fun sheenBarColors(): TopAppBarColors =
+    TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent, scrolledContainerColor = Color.Transparent)
+
 /**
- * A page bar the sheen shows through while the page is at its top. Once the list has
- * [scrolled], the bar fills with the sheen's tint, so the header goes under the bar instead of
- * being cut off at an invisible edge (the bar sits above the list, which ends at its lower edge).
+ * A cover page's [bar] (and what goes with it, such as a banner) over its list: the list runs
+ * on behind the bar, so a cover scrolled up stays in sight under it (the owner, 2026-11-26)
+ * instead of being cut off at the bar's edge. Once the list has [scrolled], a fade in the
+ * sheen's tint lies behind the bar and a little below it, so its buttons stay readable over a
+ * light cover. [content] gets the bar's height, to start its list below it.
  */
 @Composable
-fun sheenBarColors(scrolled: Boolean): TopAppBarColors {
-    val colour by animateColorAsState(
-        if (scrolled) sheenTint() else sheenTint().copy(alpha = 0f),
+fun CoverPageLayout(
+    scrolled: Boolean,
+    bar: @Composable ColumnScope.() -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable (top: Dp) -> Unit
+) {
+    val tint = sheenTint()
+    val shown by animateFloatAsState(
+        if (scrolled) 1f else 0f,
         MaterialTheme.motionScheme.defaultEffectsSpec(),
-        label = "bar"
+        label = "fade"
     )
-    return TopAppBarDefaults.topAppBarColors(containerColor = colour, scrolledContainerColor = colour)
+    SubcomposeLayout(modifier.fillMaxSize()) { constraints ->
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val bars = subcompose(CoverSlot.Bar) {
+            Column(
+                Modifier.fillMaxWidth().testTag(COVER_BAR_TAG).drawBehind {
+                    if (shown > 0f) drawBarFade(tint, shown, BAR_FADE.toPx())
+                },
+                content = bar
+            )
+        }.map { it.measure(loose) }
+        val top = bars.maxOfOrNull { it.height } ?: 0
+        val body = subcompose(CoverSlot.Content) { content(top.toDp()) }.map { it.measure(constraints) }
+        layout(constraints.maxWidth, constraints.maxHeight) {
+            body.forEach { it.place(0, 0) }
+            bars.forEach { it.place(0, 0) }
+        }
+    }
 }
+
+private enum class CoverSlot { Bar, Content }
+
+/** Pull to refresh on a cover page: the indicator comes out below the bar ([top]), not behind it. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun BoxScope.CoverPageIndicator(state: PullToRefreshState, refreshing: Boolean, top: Dp) {
+    PullToRefreshDefaults.Indicator(
+        state = state,
+        isRefreshing = refreshing,
+        modifier = Modifier.align(Alignment.TopCenter).padding(top = top)
+    )
+}
+
+/** The test tag of a [CoverPageLayout]'s bar. */
+const val COVER_BAR_TAG = "cover-bar"
+
+/** How far the fade reaches below the bar. */
+private val BAR_FADE = 28.dp
+
+/**
+ * The fade behind a cover page's bar: nearly the tint under the status bar, half of it at the
+ * bar's lower edge, nothing [below] it. [shown] (0 to 1) fades it in when the list scrolls.
+ */
+internal fun DrawScope.drawBarFade(tint: Color, shown: Float, below: Float) {
+    val height = size.height + below
+    val edge = size.height / height
+    drawRect(
+        Brush.verticalGradient(
+            0f to tint.copy(alpha = BAR_FADE_TOP * shown),
+            edge to tint.copy(alpha = BAR_FADE_EDGE * shown),
+            1f to tint.copy(alpha = 0f),
+            endY = height
+        ),
+        size = Size(size.width, height)
+    )
+}
+
+private const val BAR_FADE_TOP = 0.88f
+private const val BAR_FADE_EDGE = 0.55f
 
 /** The cover's colour at a low tone, as a case's tray behind the disc: the sheen's ground. */
 @Composable

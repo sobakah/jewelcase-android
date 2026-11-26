@@ -109,7 +109,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
 
     /** The login lacks a permission added since (the device Spotify plays on, the followed artists). */
     val needsReconnect: StateFlow<Boolean> = settings.spotifyScopes
-        .map { !it.orEmpty().containsAll(SpotifyAuth.ADDED) }
+        .map(SpotifyAuth::lacksAdded)
         .stateIn(viewModelScope, SharingStarted.Eagerly, false)
     val online: StateFlow<Boolean?> = settings.onlineLookups.stateIn(viewModelScope, SharingStarted.Eagerly, false)
 

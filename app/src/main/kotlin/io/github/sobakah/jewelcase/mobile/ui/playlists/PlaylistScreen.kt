@@ -11,6 +11,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -85,6 +86,7 @@ import io.github.sobakah.jewelcase.mobile.ui.SongRef
 import io.github.sobakah.jewelcase.mobile.ui.SongSelection
 import io.github.sobakah.jewelcase.mobile.ui.SwipeToQueue
 import io.github.sobakah.jewelcase.mobile.ui.components.CoverPage
+import io.github.sobakah.jewelcase.mobile.ui.components.CoverPageLayout
 import io.github.sobakah.jewelcase.mobile.ui.components.ItemMenu
 import io.github.sobakah.jewelcase.mobile.ui.components.PictureChoice
 import io.github.sobakah.jewelcase.mobile.ui.components.SheenHeader
@@ -327,8 +329,8 @@ fun PlaylistScreen(playlistId: String, open: (PageKey) -> Unit, back: () -> Unit
     }
 
     CoverPage(null, p.imageUrl) { sheen ->
-        Column(Modifier.fillMaxSize()) {
-            val actions = LocalSongActions.current
+        val actions = LocalSongActions.current
+        CoverPageLayout(listState.canScrollBackward, bar = {
             if (selection.active && !arranging) {
                 val songs = chosen.mapNotNull { it.queueSong }
                 SelectionBar(
@@ -343,7 +345,7 @@ fun PlaylistScreen(playlistId: String, open: (PageKey) -> Unit, back: () -> Unit
                 )
             } else {
                 TopAppBar(
-                    colors = sheenBarColors(scrolled = listState.canScrollBackward),
+                    colors = sheenBarColors(),
                     title = {
                         if (searching) {
                             val focus = remember { FocusRequester() }
@@ -428,7 +430,8 @@ fun PlaylistScreen(playlistId: String, open: (PageKey) -> Unit, back: () -> Unit
                     viewModel.hold(false)
                 }
             }
-            LazyColumn(Modifier.fillMaxSize(), state = listState) {
+        }) { top ->
+            LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(top = top)) {
                 item {
                     SheenHeader(sheen) {
                         Header(

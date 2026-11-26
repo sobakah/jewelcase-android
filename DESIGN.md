@@ -449,6 +449,9 @@ in three stages, each committed on its own:
 1. **Editing one's own Spotify playlists** (owned or collaborative; rename only the owner's):
    - *Scopes*: `playlist-modify-private`, `playlist-modify-public`, `ugc-image-upload`,
      `user-library-modify` join `SpotifyAuth.ADDED`, so Settings asks to *Connect Again*.
+     *As built (2026-11-26, the owner asked):* the app says so at its start too, a toast once
+     the stored login is read (`SpotifyAccount.needsConnectAgain`, `SpotifyAuth.lacksAdded`,
+     the rule Settings uses).
    - *Requests* (Development Mode keeps them): add `POST /playlists/{id}/items {uris, position}`
      (≤ 100 a call); remove `DELETE /playlists/{id}/items {items:[{uri}], snapshot_id}` (Spotify
      removes every copy of a URI: the others are added back at their places); move `PUT
@@ -910,6 +913,16 @@ transform from the mini player. Swiping down or the back gesture closes it.
 
 **Album**: large cover, title, artist, year, Play/Shuffle, then the songs with disc headers.
 
+*As built (2026-11-26, the owner asked): the playlist dot.* On an album page, the library's
+and a Spotify album's, a small dot in the scheme's primary colour after a song's title
+(`TitleWithDot`, `PlaylistDot`, described "In a playlist") when one of the playlists has it,
+as Details lists them: the phone's by the file or the Spotify song, a Spotify playlist where
+the file plays its song (a sure match or the user's choice) or by the song's URI. Liked Songs
+doesn't count (a dot for songs *added* to a playlist). Two Room queries as flows
+(`SpotifyDao.filesInPlaylists`, `songsInPlaylists`), so the dot comes the moment a song is
+added; a Spotify album's song counts by its URI or by the library file it plays from.
+`SpotifyDaoTest` covers the rules; seen on the emulator after *Add to Playlist*.
+
 **Artist** (library artists only): their albums as a grid, then their songs on other albums
 (as Jewelcase's artist page does: a band member's solo track on the band's album is listed on
 the member's page). For a followed artist of the same name, "On Spotify" below (§5.3).
@@ -1043,10 +1056,18 @@ header shows open and doesn't fold.
   layer; the header reports where the cover is), so banners, pull-to-refresh and grids stay as
   they were; the page bars are transparent over it. Tried on the emulator with generated
   covers (dark theme). *(The owner, 2026-11-26: scrolled, the cover was cut off at the bar's
-  lower edge, which the clear bar left invisible.)* The bar sits above the list, so once the
-  list can scroll back (`canScrollBackward`) the bar fills with the sheen's tint
-  (`sheenBarColors(scrolled)`, `sheenTint`, the expressive effects spec), and the cover goes
-  under it; at the top it stays clear. `SheenBarTest` checks the bar's pixels.
+  lower edge, which the clear bar left invisible.)* A first fix filled the bar with the
+  sheen's tint once scrolled; the owner wanted the page to slide on behind a clear bar, the
+  cover still seen, and chose a fade over a blur (a backdrop blur needs a library such as
+  Haze and draws the page twice). *As built (2026-11-26):* `CoverPageLayout` (a
+  `SubcomposeLayout`) lays the bar (and a banner with it, the arranging one) over the list and
+  hands the list the bar's height as its top content padding; once the list can scroll back
+  (`canScrollBackward`), a fade in the sheen's tint lies behind the bar (88 % under the status
+  bar, 55 % at the bar's edge, nothing 28 dp below), faded in with the expressive effects spec.
+  Pull to refresh comes out below the bar (`CoverPageIndicator`); dragging a playlist's songs
+  scrolls at the visible edge, inside the content padding (`edgeStep`). `SheenBarTest` checks
+  the header starting below the bar and the cover showing through it once scrolled (seen
+  failing with the list placed below the bar); tried on the emulator, portrait and landscape.
 - **Artist pages**: the picture is a rounded square (28 dp, up to 260 dp; the owner: lists
   keep round pictures, so the page stands apart). Pulling the page down asks Spotify again
   (as *Ask Spotify Again*; the library artist's page only when a Spotify artist of the name is

@@ -6,6 +6,7 @@ import java.net.URI
 import java.net.URLDecoder
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -105,5 +106,15 @@ class SpotifyAuthTest {
             auth.codeFromRedirect("jewelcase-mobile://callback?code=good-code&state=forged", pending)
         }
         assertTrue(requests.isEmpty())
+    }
+
+    @Test
+    fun aLoginWithoutAPermissionAddedSinceAsksToConnectAgain() {
+        val all = (SpotifyAuth.SCOPES + SpotifyAuth.ADDED).toSet()
+        assertFalse(SpotifyAuth.lacksAdded(all))
+        // A login from before following artists was added (the 0.3.0 logins).
+        assertTrue(SpotifyAuth.lacksAdded(all - SpotifyAuth.FOLLOW_MODIFY))
+        // From before the scopes were kept.
+        assertTrue(SpotifyAuth.lacksAdded(null))
     }
 }

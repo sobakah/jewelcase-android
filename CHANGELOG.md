@@ -13,11 +13,16 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
   Spotify. Your Spotify library changes at once, and so do the shelves in the Library. Settings
   → Spotify asks to connect again once, for the permission to follow artists.
 - Tap a label on the player's cover (*Details*, *Lyrics*) to turn to that page.
+- **A dot after a song's title** on album pages, your library's and Spotify's, when the song is
+  in one of your playlists (the phone's or a Spotify one; Liked Songs doesn't count).
+- When Spotify needs you to connect again for a new permission, a message says so when the app
+  starts.
 
 ### Fixed
 
 - Album, artist and playlist pages no longer cut off the cover at an invisible line below the
-  bar when scrolled: the bar fills with the cover's colour and the page slides under it.
+  bar when scrolled: the page slides on behind the bar, the cover still in sight, with a soft
+  fade in the cover's colour behind the bar's buttons.
 
 ## [0.3.0] — 2026-11-25
 

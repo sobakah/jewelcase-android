@@ -37,6 +37,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -80,10 +81,13 @@ import io.github.sobakah.jewelcase.mobile.ui.SongMenu
 import io.github.sobakah.jewelcase.mobile.ui.SongRef
 import io.github.sobakah.jewelcase.mobile.ui.SwipeToQueue
 import io.github.sobakah.jewelcase.mobile.ui.components.CoverPage
+import io.github.sobakah.jewelcase.mobile.ui.components.CoverPageIndicator
+import io.github.sobakah.jewelcase.mobile.ui.components.CoverPageLayout
 import io.github.sobakah.jewelcase.mobile.ui.components.DelayedLoadingIndicator
 import io.github.sobakah.jewelcase.mobile.ui.components.ItemMenu
 import io.github.sobakah.jewelcase.mobile.ui.components.SheenHeader
 import io.github.sobakah.jewelcase.mobile.ui.components.SourceBadge
+import io.github.sobakah.jewelcase.mobile.ui.components.TitleWithDot
 import io.github.sobakah.jewelcase.mobile.ui.components.formatDuration
 import io.github.sobakah.jewelcase.mobile.ui.components.sheenBarColors
 import io.github.sobakah.jewelcase.mobile.ui.covers.Cover
@@ -210,9 +214,17 @@ fun SpotifyAlbumScreen(albumId: String, open: (PageKey) -> Unit, back: () -> Uni
     // Songs chosen with a long press (by place); the bar then acts on them all.
     val selection = rememberSongSelection<Int>()
 
+    // The songs a playlist has (the dot after the title): by the song, or by the file it plays from.
+    val dao = (app as JewelcaseApplication).container.spotifyDao
+    val uris = songs.map { it.song.song.uri }
+    val files = songs.mapNotNull { it.libraryTrackId }
+    val listedSongs by remember(uris) { dao.songsInPlaylists(uris) }.collectAsStateWithLifecycle(emptyList())
+    val listedFiles by remember(files) { dao.filesInPlaylists(files) }.collectAsStateWithLifecycle(emptyList())
+    val listed = remember(listedSongs, listedFiles) { listedSongs.toSet() to listedFiles.toSet() }
+
     val listState = rememberLazyListState()
     CoverPage(null, album?.imageUrl) { sheen ->
-        Column(Modifier.fillMaxSize()) {
+        CoverPageLayout(listState.canScrollBackward, bar = {
             if (selection.active) {
                 val chosenSongs = songs.filterIndexed { i, _ -> i in selection.keys }.mapNotNull { it.queueSong }
                 val songActions = LocalSongActions.current
@@ -226,7 +238,7 @@ fun SpotifyAlbumScreen(albumId: String, open: (PageKey) -> Unit, back: () -> Uni
                 )
             } else {
                 TopAppBar(
-                    colors = sheenBarColors(scrolled = listState.canScrollBackward),
+                    colors = sheenBarColors(),
                     title = {},
                     navigationIcon = {
                         IconButton(onClick = back) {
@@ -260,8 +272,9 @@ fun SpotifyAlbumScreen(albumId: String, open: (PageKey) -> Unit, back: () -> Uni
                     }
                 )
             }
-            val a = album ?: return@Column
-            LazyColumn(Modifier.fillMaxSize(), state = listState) {
+        }) { top ->
+            val a = album ?: return@CoverPageLayout
+            LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(top = top)) {
                 item {
                     SheenHeader(sheen) {
                         Column(
@@ -426,7 +439,13 @@ fun SpotifyAlbumScreen(albumId: String, open: (PageKey) -> Unit, back: () -> Uni
                                         )
                                     }
                                 }
-                            ) { Text(row.song.song.title, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                            ) {
+                                TitleWithDot(
+                                    row.song.song.title,
+                                    inPlaylist =
+                                        row.song.song.uri in listed.first || row.libraryTrackId in listed.second
+                                )
+                            }
                         }
                     }
                 }
@@ -528,9 +547,9 @@ fun SpotifyArtistScreen(artistId: String, open: (PageKey) -> Unit, back: () -> U
 
     val gridState = rememberLazyGridState()
     CoverPage(null, artist?.imageUrl) { sheen ->
-        Column(Modifier.fillMaxSize()) {
+        CoverPageLayout(gridState.canScrollBackward, bar = {
             TopAppBar(
-                colors = sheenBarColors(scrolled = gridState.canScrollBackward),
+                colors = sheenBarColors(),
                 title = {},
                 navigationIcon = {
                     IconButton(onClick = back) {
@@ -545,9 +564,14 @@ fun SpotifyArtistScreen(artistId: String, open: (PageKey) -> Unit, back: () -> U
                     )
                 }
             )
+        }) { top ->
             // Pulling the page down asks Spotify again, as *Ask Spotify Again* does.
+            val refreshing = pulled && (asked is Asked.Asking || aboutAsk == AboutAsk.Asking)
+            val pull = rememberPullToRefreshState()
             PullToRefreshBox(
-                isRefreshing = pulled && (asked is Asked.Asking || aboutAsk == AboutAsk.Asking),
+                isRefreshing = refreshing,
+                state = pull,
+                indicator = { CoverPageIndicator(pull, refreshing, top) },
                 onRefresh = {
                     pulled = true
                     viewModel.read(force = true)
@@ -558,7 +582,7 @@ fun SpotifyArtistScreen(artistId: String, open: (PageKey) -> Unit, back: () -> U
                 LazyVerticalGrid(
                     columns = GridCells.Adaptive(minSize = 140.dp),
                     state = gridState,
-                    contentPadding = PaddingValues(16.dp),
+                    contentPadding = PaddingValues(start = 16.dp, top = top + 16.dp, end = 16.dp, bottom = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                     modifier = Modifier.fillMaxSize()

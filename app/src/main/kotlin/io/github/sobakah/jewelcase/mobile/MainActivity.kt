@@ -2,18 +2,30 @@ package io.github.sobakah.jewelcase.mobile
 
 import android.content.Intent
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.lifecycle.lifecycleScope
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifyAuth
 import io.github.sobakah.jewelcase.mobile.ui.JewelcaseApp
 import io.github.sobakah.jewelcase.mobile.ui.theme.JewelcaseTheme
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        if (savedInstanceState == null) handleIntent(intent)
+        if (savedInstanceState == null) {
+            handleIntent(intent)
+            // At the app's start, a login lacking a permission added since says so (the owner,
+            // 2026-11-26): Settings → Spotify offers Connect Again.
+            lifecycleScope.launch {
+                if ((application as JewelcaseApplication).container.spotifyAccount.needsConnectAgain()) {
+                    Toast.makeText(this@MainActivity, R.string.spotify_reconnect_toast, Toast.LENGTH_LONG).show()
+                }
+            }
+        }
         setContent {
             JewelcaseTheme {
                 JewelcaseApp()
