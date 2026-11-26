@@ -1,6 +1,12 @@
 package io.github.sobakah.jewelcase.mobile.spotify
 
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -27,16 +33,20 @@ class SpotifyShelvesTest {
     private val dao = FakeShelfDao()
 
     private var signature: String? = null
-    private val shelves = SpotifyShelves(
-        api,
-        dao,
-        object : ShelfMemory {
-            override suspend fun savedAlbumsSignature() = signature
+    private val memory = object : ShelfMemory {
+        override suspend fun savedAlbumsSignature() = signature
 
-            override suspend fun setSavedAlbumsSignature(signature: String?) {
-                this@SpotifyShelvesTest.signature = signature
-            }
-        },
+        override suspend fun setSavedAlbumsSignature(signature: String?) {
+            this@SpotifyShelvesTest.signature = signature
+        }
+    }
+    private val shelves = SpotifyShelves(api, dao, memory, clock = { now })
+
+    /** Shelves asking another stand-in (one answering side by side, say), on the same DAO. */
+    private fun shelvesOn(fake: FakeSpotify) = SpotifyShelves(
+        SpotifyApi(tokens, SpotifyAuth(), apiBase = fake.base, clock = { now }, sleep = {}),
+        dao,
+        memory,
         clock = { now }
     )
 
@@ -197,5 +207,88 @@ class SpotifyShelvesTest {
         spotify.savedAlbums.clear()
         shelves.checkSaved("x")
         assertEquals(2, spotify.requests.count { it.startsWith("GET /v1/me/library/contains") })
+    }
+
+    @Test
+    fun anArtistPageAsksForTheArtistOnceThoughItsReleasesAndItsCheckAskTogether() = runBlocking {
+        spotify.releases["r"] = listOf(FakeSpotify.album("r1"))
+        // As SpotifyArtistViewModel does when the page opens: both want the unknown artist.
+        coroutineScope {
+            launch { shelves.releases("r") }
+            launch { shelves.artist("r") }
+        }
+        assertEquals(1, spotify.requests.count { it == "GET /v1/artists/r" })
+    }
+
+    @Test
+    fun aCheckAnsweredBeforeASaveHereDoesntUndoTheSave() = runBlocking {
+        val fake = FakeSpotify(parallel = true)
+        try {
+            val shelves = shelvesOn(fake)
+            fake.albums["x"] = FakeSpotify.album("x") to emptyList()
+            shelves.albumSongs("x")
+            // The page's check: Spotify answers "not saved"; the answer arrives after the tap.
+            val asked = CountDownLatch(1)
+            val saved = CountDownLatch(1)
+            fake.hold = {
+                if (it == "GET /v1/me/library/contains") {
+                    asked.countDown()
+                    saved.await(5, TimeUnit.SECONDS)
+                }
+            }
+            val check = launch(Dispatchers.IO) { shelves.checkSaved("x") }
+            withContext(Dispatchers.IO) { asked.await(5, TimeUnit.SECONDS) }
+            shelves.setSaved("x", saved = true)
+            saved.countDown()
+            check.join()
+            assertNotNull(dao.albums.getValue("x").savedPosition)
+        } finally {
+            fake.close()
+        }
+    }
+
+    @Test
+    fun aSaveIsKeptHereThoughThePageClosesWhileItIsSent() = runBlocking {
+        spotify.albums["x"] = FakeSpotify.album("x") to emptyList()
+        shelves.albumSongs("x")
+        val sent = CountDownLatch(1)
+        val answer = CountDownLatch(1)
+        spotify.hold = {
+            if (it == "PUT /v1/me/library") {
+                sent.countDown()
+                answer.await(5, TimeUnit.SECONDS)
+            }
+        }
+        val page = launch { shelves.setSaved("x", saved = true) }
+        withContext(Dispatchers.IO) { sent.await(5, TimeUnit.SECONDS) }
+        // Back pressed: the page's scope ends while Spotify is saving it.
+        page.cancel()
+        answer.countDown()
+        page.join()
+        assertEquals(listOf("x"), spotify.savedAlbums.map { it.getString("id") })
+        assertNotNull(dao.albums.getValue("x").savedPosition)
+    }
+
+    @Test
+    fun aRefusedCheckIsNotAskedAgainButAnUnreadableAnswerIsNoCrash() = runBlocking {
+        shelves.artist("a")
+        // A login without the permission: Spotify refuses, and would refuse again.
+        spotify.interruptsFor["/v1/me/library/contains"] = 403 to null
+        shelves.checkFollowed("a")
+        shelves.checkFollowed("a")
+        assertEquals(1, spotify.requests.count { it.startsWith("GET /v1/me/library/contains") })
+
+        // A captive portal's page instead of Spotify's answer: nothing changes, nothing throws.
+        spotify.interruptsFor.clear()
+        spotify.albums["x"] = FakeSpotify.album("x") to emptyList()
+        shelves.albumSongs("x")
+        spotify.containsBody = "<html>Sign in to the Wi-Fi</html>"
+        shelves.checkSaved("x")
+        assertNull(dao.albums.getValue("x").savedPosition)
+        // Not taken as an answer: asked again next time.
+        spotify.containsBody = null
+        spotify.savedAlbums += FakeSpotify.album("x")
+        shelves.checkSaved("x")
+        assertNotNull(dao.albums.getValue("x").savedPosition)
     }
 }

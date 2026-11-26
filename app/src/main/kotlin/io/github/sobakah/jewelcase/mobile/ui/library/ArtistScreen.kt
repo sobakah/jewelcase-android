@@ -77,6 +77,7 @@ import io.github.sobakah.jewelcase.mobile.ui.spotify.SpotifyLibraryButton
 import io.github.sobakah.jewelcase.mobile.ui.spotify.SpotifyLibraryToggle
 import io.github.sobakah.jewelcase.mobile.ui.spotify.spotifyReleases
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -106,9 +107,20 @@ class ArtistViewModel(application: Application, private val key: String) : Andro
     private val _asked = MutableStateFlow<Asked>(Asked.Asking)
     val asked: StateFlow<Asked> = _asked.asStateFlow()
 
-    /** A Spotify artist of this name the app knows (followed, opened, found): *Follow* offers them. */
+    /**
+     * The Spotify artist of this name *Follow* offers ([ShelfDao.knownNamed]: followed, else the
+     * only one known); once shown, kept while the page is open, so an unfollow can be undone.
+     */
     val spotifyArtist: StateFlow<SpotifyArtistEntity?> = artist
-        .flatMapLatest { a -> if (a == null) flowOf(null) else container.shelfDao.knownNamed(a.name) }
+        .flatMapLatest { a ->
+            if (a ==
+                null
+            ) {
+                flowOf(null)
+            } else {
+                keepShown(container.shelfDao.knownNamed(a.name), container.shelfDao::artist)
+            }
+        }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
     val connected: StateFlow<Boolean> = container.spotifyAccount.state
         .map { it is SpotifyAccount.State.Connected }
@@ -435,4 +447,22 @@ private fun LazyGridScope.albumSection(
     if (albums.isEmpty()) return
     if (showHeader) header(title)
     items(albums, key = { it.album.key }) { row -> AlbumTile(row.album, open) }
+}
+
+/**
+ * [known] as it changes, except that once it named an artist, a later "none" keeps that one
+ * ([byId]): unfollowed on the page while another of the name is known, the button stays.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+internal fun keepShown(
+    known: Flow<SpotifyArtistEntity?>,
+    byId: (String) -> Flow<SpotifyArtistEntity?>
+): Flow<SpotifyArtistEntity?> {
+    var shown: String? = null
+    return known.flatMapLatest { now ->
+        when {
+            now != null -> flowOf(now).also { shown = now.id }
+            else -> shown?.let(byId) ?: flowOf(null)
+        }
+    }
 }

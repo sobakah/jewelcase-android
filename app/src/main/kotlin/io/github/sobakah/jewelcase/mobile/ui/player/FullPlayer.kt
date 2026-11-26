@@ -62,6 +62,7 @@ import androidx.compose.material3.rememberStandardBottomSheetState
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -121,7 +122,7 @@ import kotlinx.coroutines.launch
 /** The player's pages, left to right: the details, the cover, the lyrics. */
 private const val DETAILS = 0
 private const val COVER = 1
-private const val LYRICS = 2
+internal const val LYRICS = 2
 
 /**
  * The full player (DESIGN.md §7.3): output and ⋮ at the top; the cover with the title, the
@@ -413,7 +414,7 @@ private fun SongDetailsPage(song: PlayerConnection.Song, modifier: Modifier = Mo
  * page too (the owner). TalkBack has both as the cover's actions.
  */
 @Composable
-private fun CoverPage(pager: PagerState, song: PlayerConnection.Song, playing: Boolean, goTo: (Int) -> Unit) {
+internal fun CoverPage(pager: PagerState, song: PlayerConnection.Song, playing: Boolean, goTo: (Int) -> Unit) {
     val motion = MaterialTheme.motionScheme
     val haptics = LocalHapticFeedback.current
     // Where the cover is: 0 in place, towards 1 swiped to the lyrics, towards -1 to the details.
@@ -428,6 +429,9 @@ private fun CoverPage(pager: PagerState, song: PlayerConnection.Song, playing: B
     }
     val swiping = pager.isScrollInProgress && pager.settledPage == COVER
     val hint by animateFloatAsState(if (hinting || swiping) 1f else 0f, motion.fastEffectsSpec(), label = "hint")
+    // A label takes taps while it can be seen, its fade out included (not only while it's meant
+    // to show): a tap on a fading label turns the page instead of showing the labels again.
+    val labelsTappable by remember { derivedStateOf { hint > 0f } }
     // Past the line one way or the other: a tick when it is crossed.
     var armed by remember { mutableIntStateOf(0) }
     LaunchedEffect(pager) {
@@ -489,7 +493,7 @@ private fun CoverPage(pager: PagerState, song: PlayerConnection.Song, playing: B
                 iconFirst = false,
                 shown = { hint },
                 armed = armed < 0,
-                onClick = { goTo(DETAILS) }.takeIf { hinting || swiping },
+                onClick = { goTo(DETAILS) }.takeIf { labelsTappable },
                 modifier = Modifier.align(Alignment.BottomStart).padding(12.dp)
             )
             CoverHint(
@@ -498,7 +502,7 @@ private fun CoverPage(pager: PagerState, song: PlayerConnection.Song, playing: B
                 iconFirst = true,
                 shown = { hint },
                 armed = armed > 0,
-                onClick = { goTo(LYRICS) }.takeIf { hinting || swiping },
+                onClick = { goTo(LYRICS) }.takeIf { labelsTappable },
                 modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp)
             )
         }
@@ -832,4 +836,4 @@ private const val PAUSED_SCALE = 0.9f
 private const val ARMED_SCALE = 1.12f
 private const val HINT_ALPHA = 0.9f
 private const val HANDLE_ALPHA = 0.4f
-private const val HINT_MS = 2500L
+internal const val HINT_MS = 2500L

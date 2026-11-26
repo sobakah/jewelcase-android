@@ -170,6 +170,11 @@ class ShelfDaoTest {
         shelf.unfollow("f")
         assertEquals(listOf("n"), shelf.followedArtists().first().map { it.id })
         // Not followed any more, still known: the library artist's page still offers Follow.
-        assertEquals("IVE", shelf.knownNamed("IVE").first()?.name)
+        assertEquals("n", shelf.knownNamed("aespa").first()?.id)
+        shelf.unfollow("n")
+        assertEquals("n", shelf.knownNamed("aespa").first()?.id)
+        // Two unfollowed artists called IVE (choosing a picture keeps every one of the name):
+        // Follow would pick one at random, so none is offered.
+        assertEquals(null, shelf.knownNamed("IVE").first())
     }
 }

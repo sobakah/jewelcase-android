@@ -23,6 +23,8 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
 - Album, artist and playlist pages no longer cut off the cover at an invisible line below the
   bar when scrolled: the page slides on behind the bar, the cover still in sight, with a soft
   fade in the cover's colour behind the bar's buttons.
+- An answer from Spotify that can't be read (a Wi-Fi sign-in page, say) no longer closes the
+  app; it counts as a network error.
 
 ## [0.3.0] — 2026-11-25
 

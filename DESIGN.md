@@ -373,8 +373,20 @@ app may have changed it since the last sync; a change made here counts as asked.
 `user-follow-modify` joins `SpotifyAuth.ADDED` (*Connect Again*); saving albums uses
 `user-library-modify`, already asked for. A 403 says to connect again. Unfollowing a library
 artist's Spotify artist drops "On Spotify" from their page (it follows the followed artist), the
-button stays. Tested with `FakeSpotify` and Room's queries (`ShelfDaoTest`); not yet against
-Spotify.
+button stays. Tested with `FakeSpotify` and Room's queries (`ShelfDaoTest`); tried on the
+phone by the owner against Spotify (2026-11-26).
+
+*A code review before 0.4.0 (2026-11-26) fixed:* an artist page asking `/artists/{id}` twice
+(its releases and its check together; `SpotifyShelves.artist` takes a lock of its own); a
+check's answer arriving after a Save or Follow here undoing it (a change made here drops the
+check's answer); a Save or Follow left unstored when the page closed while it was sent (sent
+and stored `NonCancellable`); a refused check (4xx) asked again each time the page opened;
+Follow on a library artist picking any of several unfollowed Spotify artists of the name (now
+only a followed one or the only one known, `ShelfDao.knownNamed`; the page keeps the artist
+it showed, so an unfollow can be undone: `keepShown`); an answer that isn't JSON crashing the
+app (`SpotifyApi.readable`: an `IOException`, for every request); a tap on a cover label
+while it fades out showing the labels again (`CoverLabelsTest`). Each with a test that fails
+without its fix.
 
 *As built (2026-11-22), sorting:* Jewelcase's `album-sort` (artist, then year, then title;
 title; year, newest first; date added) and `artist-sort` (name; date added, an artist's being

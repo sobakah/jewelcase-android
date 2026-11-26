@@ -44,7 +44,9 @@ class FakeShelfDao : ShelfDao {
     }
 
     override fun knownNamed(name: String) = flowOf(
-        artists.values.filter { it.name.equals(name, ignoreCase = true) }.minByOrNull { it.followedPosition == null }
+        artists.values.filter { it.name.equals(name, ignoreCase = true) }.let { named ->
+            named.filter { it.followedPosition != null }.minByOrNull { it.followedPosition!! } ?: named.singleOrNull()
+        }
     )
 
     override suspend fun followFirst(id: String) {

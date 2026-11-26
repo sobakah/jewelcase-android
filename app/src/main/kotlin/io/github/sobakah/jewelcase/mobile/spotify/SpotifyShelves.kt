@@ -7,6 +7,7 @@ import io.github.sobakah.jewelcase.mobile.library.db.SpotifyAlbumEntity
 import io.github.sobakah.jewelcase.mobile.library.db.SpotifyArtistEntity
 import io.github.sobakah.jewelcase.mobile.library.db.SpotifyArtistReleaseEntity
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -45,8 +46,14 @@ class SpotifyShelves(
     private val songs = mutableMapOf<String, List<SpotifyAlbumSong>>()
     private val reading = Mutex()
 
+    /** One artist asked for at a time: a page's releases and its follow check ask together. */
+    private val knowing = Mutex()
+
     /** "album:<id>", "artist:<id>": asked of Spotify (or changed) while the app runs. */
     private val checked = mutableSetOf<String>()
+
+    /** "album:<id>", "artist:<id>": saved or followed here while the app runs; a check's answer then is late. */
+    private val changedHere = mutableSetOf<String>()
 
     /** After the playlists, in each sync. `followedArtists` null: the login lacks the permission. */
     suspend fun sync(): Result = withContext(Dispatchers.IO) {
@@ -173,13 +180,13 @@ class SpotifyShelves(
     }
 
     /** The artist, asked of Spotify when not followed nor seen before. Throws as [SpotifyApi]. */
-    suspend fun artist(id: String): SpotifyArtistEntity {
-        dao.artistNow(id)?.let { return it }
+    suspend fun artist(id: String): SpotifyArtistEntity = knowing.withLock {
+        dao.artistNow(id)?.let { return@withLock it }
         val artist = withContext(Dispatchers.IO) { api.artist(id) }
         val entity =
             SpotifyArtistEntity(artist.id, artist.name, artist.imageUrl, artist.genres, followedPosition = null)
         dao.upsertArtists(listOf(entity))
-        return entity
+        entity
     }
 
     /**
@@ -226,19 +233,25 @@ class SpotifyShelves(
      * Saves an album or takes it out of the saved ones on Spotify (DESIGN.md §5.3; Jewelcase's
      * Save button), then here at once: a saved one is first on the shelf. The album must be
      * known (its page read it). Throws as [SpotifyApi]: a 403 is an older login without the
-     * permission.
+     * permission. Finished even when the page that asked closes meanwhile: Spotify has it then.
      */
-    suspend fun setSaved(albumId: String, saved: Boolean) {
+    suspend fun setSaved(albumId: String, saved: Boolean) = change("album", albumId) {
         withContext(Dispatchers.IO) { api.setInLibrary("spotify:album:$albumId", saved) }
         if (saved) dao.saveFirst(albumId) else dao.unsave(albumId)
-        synchronized(checked) { checked += "album:$albumId" }
     }
 
     /** Follows or unfollows an artist on Spotify, then here at once (followed: first). Throws as [setSaved]. */
-    suspend fun setFollowed(artistId: String, followed: Boolean) {
+    suspend fun setFollowed(artistId: String, followed: Boolean) = change("artist", artistId) {
         withContext(Dispatchers.IO) { api.setInLibrary("spotify:artist:$artistId", followed) }
         if (followed) dao.followFirst(artistId) else dao.unfollow(artistId)
-        synchronized(checked) { checked += "artist:$artistId" }
+    }
+
+    private suspend fun change(kind: String, id: String, send: suspend () -> Unit) = withContext(NonCancellable) {
+        synchronized(checked) {
+            checked += "$kind:$id"
+            changedHere += "$kind:$id"
+        }
+        send()
     }
 
     /**
@@ -259,10 +272,16 @@ class SpotifyShelves(
         if (!synchronized(checked) { checked.add("$kind:$id") }) return
         val on = try {
             withContext(Dispatchers.IO) { api.inLibrary("spotify:$kind:$id") }
+        } catch (e: SpotifyException.Status) {
+            // Refused (4xx: a login without the permission) would be refused again; 5xx may pass.
+            if (e.status >= 500) synchronized(checked) { checked -= "$kind:$id" }
+            return
         } catch (e: java.io.IOException) {
             synchronized(checked) { checked -= "$kind:$id" }
             return
         }
+        // Saved or followed here while it was asked: the answer may be from before.
+        if (synchronized(checked) { "$kind:$id" in changedHere }) return
         store(on)
     }
 
@@ -271,7 +290,10 @@ class SpotifyShelves(
         dao.forgetAccount()
         memory.setSavedAlbumsSignature(null)
         synchronized(songs) { songs.clear() }
-        synchronized(checked) { checked.clear() }
+        synchronized(checked) {
+            checked.clear()
+            changedHere.clear()
+        }
     }
 
     private fun SpotifyAlbum.toEntity(savedPosition: Int?, inLibrary: Boolean) = SpotifyAlbumEntity(

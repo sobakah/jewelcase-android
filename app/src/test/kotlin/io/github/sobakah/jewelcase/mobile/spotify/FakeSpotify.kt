@@ -4,6 +4,7 @@ import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
 import java.net.InetSocketAddress
 import java.net.URLDecoder
+import java.util.concurrent.Executors
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -13,7 +14,10 @@ import org.json.JSONObject
  * other access token than [validToken]; 403 for [hidden] playlists; and answers queued in
  * [interrupts] (429 with a Retry-After, say) for the next requests.
  */
-class FakeSpotify : AutoCloseable {
+class FakeSpotify(
+    /** Answers requests side by side (a request held by [hold] doesn't stop the others). */
+    parallel: Boolean = false
+) : AutoCloseable {
     val playlists = mutableListOf<JSONObject>()
     val items = mutableMapOf<String, List<JSONObject>>()
     val liked = mutableListOf<JSONObject>()
@@ -62,6 +66,17 @@ class FakeSpotify : AutoCloseable {
     /** Covers uploaded: playlist to the base64 JPEG. */
     val covers = mutableMapOf<String, String>()
 
+    /**
+     * Called on the server's thread midway through an answer, to hold it there: "GET
+     * /v1/me/library/contains" once the answer is known (as Spotify had it), "PUT
+     * /v1/me/library" (or DELETE) before the change is made.
+     */
+    @Volatile
+    var hold: (String) -> Unit = {}
+
+    /** Answers given to `GET /me/library/contains` instead of the real one (a broken answer, say). */
+    var containsBody: String? = null
+
     /** URIs whose saving or following Spotify refuses (403), as for a login without the permission. */
     val refusingLibrary = mutableSetOf<String>()
 
@@ -92,6 +107,7 @@ class FakeSpotify : AutoCloseable {
 
     init {
         server.createContext("/") { exchange -> exchange.use { handle(it) } }
+        if (parallel) server.executor = Executors.newCachedThreadPool()
         server.start()
     }
 
@@ -262,7 +278,8 @@ class FakeSpotify : AutoCloseable {
                     uri.startsWith("spotify:artist:") -> followed.any { it.getString("id") == id }
                     else -> false
                 }
-                send(exchange, 200, JSONArray().put(on).toString())
+                hold("GET $path")
+                send(exchange, 200, containsBody ?: JSONArray().put(on).toString())
             }
 
             path == "/v1/me/library" && (exchange.requestMethod == "PUT" || exchange.requestMethod == "DELETE") -> {
@@ -271,6 +288,7 @@ class FakeSpotify : AutoCloseable {
                 if (uri in refusingLibrary) {
                     return send(exchange, 403, """{"error":{"status":403,"message":"Insufficient client scope"}}""")
                 }
+                hold("${exchange.requestMethod} $path")
                 val on = exchange.requestMethod == "PUT"
                 when {
                     uri.startsWith("spotify:playlist:") && !on -> {

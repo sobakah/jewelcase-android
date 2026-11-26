@@ -6,6 +6,7 @@ import java.net.URL
 import java.net.URLEncoder
 import java.time.Instant
 import org.json.JSONArray
+import org.json.JSONException
 import org.json.JSONObject
 
 /** The account (`GET /v1/me`). */
@@ -240,7 +241,7 @@ class SpotifyApi(
     /** Whether an album is saved, an artist followed (`GET /me/library/contains`). */
     fun inLibrary(uri: String): Boolean {
         val text = requestText("GET", "$apiBase/v1/me/library/contains?uris=${encode(uri)}", null, null)
-        return JSONArray(text).optBoolean(0)
+        return readable(text) { JSONArray(it) }.optBoolean(0)
     }
 
     fun renamePlaylist(id: String, name: String) {
@@ -438,7 +439,17 @@ class SpotifyApi(
         request(method, url, body.toString().toByteArray(), "application/json")
 
     private fun request(method: String, url: String, body: ByteArray?, contentType: String?): JSONObject =
-        JSONObject(requestText(method, url, body, contentType).ifEmpty { "{}" })
+        readable(requestText(method, url, body, contentType).ifEmpty { "{}" }) { JSONObject(it) }
+
+    /**
+     * Spotify's answer parsed; one that isn't JSON (a captive portal's page, a cut-off answer)
+     * is an [IOException] as network trouble is, which the callers handle, not a crash.
+     */
+    private fun <T> readable(text: String, parse: (String) -> T): T = try {
+        parse(text)
+    } catch (e: JSONException) {
+        throw IOException("Spotify's answer couldn't be read", e)
+    }
 
     /** The answer's text (an object, or an array as `/me/library/contains` gives); empty: none. */
     private fun requestText(method: String, url: String, body: ByteArray?, contentType: String?): String {

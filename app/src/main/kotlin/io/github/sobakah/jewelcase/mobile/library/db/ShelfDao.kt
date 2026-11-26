@@ -89,8 +89,19 @@ interface ShelfDao {
     @Query("SELECT * FROM spotify_artist WHERE followedPosition IS NOT NULL AND name = :name COLLATE NOCASE LIMIT 1")
     fun followedNamed(name: String): Flow<SpotifyArtistEntity?>
 
-    /** A Spotify artist of this name the app knows, a followed one first (a library artist's Follow). */
-    @Query("SELECT * FROM spotify_artist WHERE name = :name COLLATE NOCASE ORDER BY followedPosition IS NULL LIMIT 1")
+    /**
+     * The Spotify artist of this name a library artist's Follow is for: a followed one, else the
+     * only one the app knows. Of several unfollowed ones of the name (choosing a picture keeps
+     * them all) none: Follow could follow a stranger.
+     */
+    @Query(
+        """
+        SELECT * FROM spotify_artist WHERE name = :name COLLATE NOCASE
+          AND (followedPosition IS NOT NULL
+            OR (SELECT COUNT(*) FROM spotify_artist WHERE name = :name COLLATE NOCASE) = 1)
+        ORDER BY followedPosition IS NULL, followedPosition LIMIT 1
+        """
+    )
     fun knownNamed(name: String): Flow<SpotifyArtistEntity?>
 
     /** Followed just now: first, as Spotify lists them. */
