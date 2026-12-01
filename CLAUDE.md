@@ -154,6 +154,9 @@ app/        the Android app (Kotlin, src/main/kotlin/io/github/sobakah/jewelcase
             stats.rs),
             ui/playlists/LocalPlaylistViews + library/LocalPlaylists: playlists on the phone,
             sync/ (the desktop sync: SyncFormat, DesktopSync, RoomSync, SyncController),
+            nas/ (the pull from the NAS, DESIGN.md §4.4: WebDav (OkHttp), PullPlan, Puller +
+            PulledFiles, SafPullTarget, NasPull: the coordinator, PullJobService: the
+            user-initiated job, NasPassword; NasSyncFolder: the sync files on the NAS),
             playback/ (PlaybackService, MixedQueue: the queue and hand-over logic, MixedPlayer
             + ExoLocal: Media3's player over it (two ExoPlayers for crossfades, Crossfade's
             rules), PlayerConnection, PlaybackStatus, ReplayGain,
@@ -221,8 +224,11 @@ tools/make-test-media.py --copies 700 <scratchpad>/lib   # a library for timing 
 
 ## Rules that must not break
 
-- **Jewelcase Mobile never writes music files**, sidecars or covers in the music folder. It reads
-  them through the Storage Access Framework.
+- **Jewelcase Mobile never changes music files**, sidecars or covers in the music folder. It reads
+  them through the Storage Access Framework. The one writer is the pull from the NAS (the
+  owner, 2026-11-30): it **only copies whole files from the NAS and deletes only its own
+  copies** (the record of what it wrote, and only after the user agreed); never another file
+  of the music folder (DESIGN.md §4.4).
 - **Ask first** also before installing SDKs and tools outside dnf (Android SDK, NDK, emulator
   images, rustup targets, Android Studio). The phone counts as the owner's machine: its
   details belong in `CLAUDE.local.md`.
@@ -276,6 +282,15 @@ tools/make-test-media.py --copies 700 <scratchpad>/lib   # a library for timing 
   tests' `FakeSpotify` takes the writes too. A client ID must have 32 hex digits to be taken. From
   the emulator the host is `10.0.2.2`. App Remote can't be faked: real tests on the phone
   only with the owner.
+- **The pull from the NAS**: JVM tests against `DavStandIn` (a WebDAV server over a temporary
+  folder, the JDK's HttpServer; HTTPS with `src/test/resources/nas/`'s test authority). End to
+  end on the emulator: `rclone serve webdav <scratch>/nas --addr 127.0.0.1:<port> --cert … --key
+  … --htpasswd … --dir-cache-time 1s` on the host with a scratch authority for `IP:10.0.2.2`
+  (a `Music` and a `jewelcase-sync` folder, generated FLACs), the authority pushed to
+  `/sdcard/Android/data/<package>/files/`, then the debug hook `am start … --es nas_address
+  https://10.0.2.2:<port> --es nas_user … --es nas_password … --es nas_certificate ca.crt`
+  (no dialog to type into), the music folder chosen in the picker, Settings → NAS. Never the
+  owner's NAS or library.
 - Accessibility: `AccessibilityTest` (Google's Accessibility Test Framework through Compose)
   fails on unnamed controls, small touch targets and low contrast; new screens reachable
   without data belong in it.
@@ -373,12 +388,25 @@ first; the sync brings back choices, ISRCs, lyrics, plays and playlists). Its la
   isn't installed" (seen on the phone, 2026-11-23). `app/proguard-rules.pro` fixes both;
   `checkReleaseR8Seeds` fails `assembleRelease` when R8 drops the locator again. Gson's types
   are kept by the `.aar`'s rules (`com.spotify.protocol.types`).
+- **WebDAV needs OkHttp**: Android's HttpURLConnection refuses `PROPFIND` and `MOVE`. OkHttp is
+  named in the catalogue at the version Coil's network module brings.
+- **Android's XML parser isn't the JDK's**: it lacks `disallow-doctype-decl` and threw, which
+  crashed the app at the first check (JVM tests can't see it: `WebDavParserTest` is
+  instrumented). It reads no external entities anyway.
+- **rclone serves directory listings from a 5-minute cache** (`serve webdav`'s VFS): files
+  changed or deleted on the NAS stay listed as they were. The NAS's compose file passes
+  `--dir-cache-time 1s`; a stand-in without it shows stale plans.
 - R128 gain tags are ignored when ReplayGain tags exist (some of the owner's cyanrip rips have
   R128 tags 10 dB too high). Some M4A files stop decoding partway on the desktop too: check the
   file before calling it a bug here.
 
 ## Open items
 
+- The pull from the NAS (DESIGN.md §4.4) was built 2026-12-01 in the nas-services repository's
+  clone (`work/jewelcase-android`, branch `server-mode`), tested on the JVM and the emulator;
+  not tried on the phone or against the real NAS. The family block's table still says Jewelcase
+  Mobile "never writes music files": it's the same in all seven repositories, so it changes
+  there all at once, when the owner says so.
 - 0.5.0 (2026-11-26): tried on the phone by the owner (debug builds up to c5d3771): the queue
   no longer reshuffles on leaving the app (settings' flows emitted on every DataStore write),
   playback "more reliable" with App Remote connecting again when its connection drops, the app

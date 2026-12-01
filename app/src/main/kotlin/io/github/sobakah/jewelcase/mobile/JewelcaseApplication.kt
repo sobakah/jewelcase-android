@@ -39,10 +39,15 @@ import io.github.sobakah.jewelcase.mobile.matching.Matcher
 import io.github.sobakah.jewelcase.mobile.matching.MusicBrainz
 import io.github.sobakah.jewelcase.mobile.matching.RoomIsrcStore
 import io.github.sobakah.jewelcase.mobile.matching.RoomMatchStore
+import io.github.sobakah.jewelcase.mobile.nas.NasPassword
+import io.github.sobakah.jewelcase.mobile.nas.NasPull
+import io.github.sobakah.jewelcase.mobile.nas.NasSyncFolder
+import io.github.sobakah.jewelcase.mobile.nas.WebDav
 import io.github.sobakah.jewelcase.mobile.playback.PlayLog
 import io.github.sobakah.jewelcase.mobile.playback.PlaybackStatus
 import io.github.sobakah.jewelcase.mobile.playback.PlayerConnection
 import io.github.sobakah.jewelcase.mobile.settings.AppIcons
+import io.github.sobakah.jewelcase.mobile.settings.NasSettings
 import io.github.sobakah.jewelcase.mobile.settings.Settings
 import io.github.sobakah.jewelcase.mobile.spotify.KeystoreTokenStore
 import io.github.sobakah.jewelcase.mobile.spotify.LinkedPlaylists
@@ -67,6 +72,7 @@ import io.github.sobakah.jewelcase.mobile.sync.SyncController
 import io.github.sobakah.jewelcase.mobile.ui.LibraryLinks
 import io.github.sobakah.jewelcase.mobile.ui.SongLinks
 import io.github.sobakah.jewelcase.mobile.ui.covers.CoverFetcher
+import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -188,7 +194,13 @@ class AppContainer(private val application: Application) {
     val localPlaylists = LocalPlaylists(db.localPlaylistDao(), library.dao)
     val playlistCovers =
         PlaylistCovers(java.io.File(application.filesDir, "playlist-covers"), application.contentResolver)
-    val desktopSync = SyncController(application, scope, settings, db, playlistCovers)
+
+    /** The pull from the NAS (DESIGN.md §4.4). */
+    val nasPull = NasPull(application, scope, settings, NasPassword(application), library)
+    val desktopSync = SyncController(application, scope, settings, db, playlistCovers, nasFolder = {
+        // An address that doesn't parse: no folder (Settings says why when it's saved).
+        settings.nas.first()?.let { runCatching { NasSyncFolder(nasPull.dav(it), it.syncFolder) }.getOrNull() }
+    })
     val playLog = PlayLog(
         scope,
         enabled = { settings.listeningStats.first() },
@@ -323,6 +335,26 @@ class AppContainer(private val application: Application) {
             android.provider.Settings.Global.DEVICE_NAME
         )
         return device.name == name || device.name == Build.MODEL
+    }
+
+    /**
+     * Debug builds only: a NAS for an end-to-end check on the emulator (CLAUDE.md, Testing),
+     * set without the dialog; [certificateFile] names a file in the app's external files folder
+     * (adb can put it there).
+     */
+    fun useTestNas(address: String, user: String, password: String, certificateFile: String?) {
+        if (application.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE == 0) return
+        scope.launch {
+            val pem = certificateFile?.let { name ->
+                withContext(Dispatchers.IO) {
+                    File(application.getExternalFilesDir(null), name).takeIf { it.isFile }?.readText()
+                }
+            }
+            settings.setNas(NasSettings(address, user))
+            settings.setNasCertificates(pem?.let(WebDav::certificateBlocks))
+            withContext(Dispatchers.IO) { nasPull.password.save(password) }
+            Log.w("JcNasPull", "using the test NAS $address")
+        }
     }
 
     /**

@@ -173,6 +173,8 @@ fun SettingsScreen(onClose: () -> Unit, viewModel: SettingsViewModel = viewModel
     val lastSync by viewModel.settings.lastSync.collectAsStateWithLifecycle(null)
     val syncState by sync.state.collectAsStateWithLifecycle()
     val syncDevices by sync.devices.collectAsStateWithLifecycle(emptyList())
+    val nas by viewModel.settings.nas.collectAsStateWithLifecycle(null)
+    val throughNas = nas != null && viewModel.settings.syncThroughNas.collectAsStateWithLifecycle(false).value
     val chooseSyncFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) sync.folderChosen(uri)
     }
@@ -231,6 +233,17 @@ fun SettingsScreen(onClose: () -> Unit, viewModel: SettingsViewModel = viewModel
                 },
                 modifier = Modifier.clickable(enabled = folder != null) { viewModel.library.rescan() }
             ) { Text(stringResource(R.string.library_rescan)) }
+
+            // The pull from the NAS writes into the music folder (DESIGN.md §4.4).
+            Section(R.string.settings_nas)
+            NasSection(folderChosen = folder != null) {
+                chooseFolder.launch(
+                    DocumentsContract.buildDocumentUri(
+                        "com.android.externalstorage.documents",
+                        "primary:${Environment.DIRECTORY_MUSIC}"
+                    )
+                )
+            }
 
             Section(R.string.settings_spotify)
             SpotifySettings(
@@ -349,16 +362,30 @@ fun SettingsScreen(onClose: () -> Unit, viewModel: SettingsViewModel = viewModel
             )
 
             Section(R.string.settings_sync)
-            ListItem(
-                supportingContent = {
-                    Text(
-                        folderName(syncFolder, stringResource(R.string.settings_internal_storage))
-                            ?: stringResource(R.string.settings_sync_no_folder)
-                    )
-                },
-                modifier = Modifier.clickable { chooseSyncFolder.launch(null) }
-            ) { Text(stringResource(R.string.settings_sync_folder)) }
-            if (syncFolder != null) {
+            if (nas != null) {
+                SwitchRow(
+                    R.string.settings_sync_through_nas,
+                    R.string.settings_sync_through_nas_body,
+                    throughNas
+                ) { on ->
+                    scope.launch {
+                        viewModel.settings.setSyncThroughNas(on)
+                        sync.syncNow()
+                    }
+                }
+            }
+            if (!throughNas) {
+                ListItem(
+                    supportingContent = {
+                        Text(
+                            folderName(syncFolder, stringResource(R.string.settings_internal_storage))
+                                ?: stringResource(R.string.settings_sync_no_folder)
+                        )
+                    },
+                    modifier = Modifier.clickable { chooseSyncFolder.launch(null) }
+                ) { Text(stringResource(R.string.settings_sync_folder)) }
+            }
+            if (syncFolder != null || throughNas) {
                 ListItem(
                     supportingContent = { Text(syncStatus(syncState, lastSync)) },
                     modifier = Modifier.clickable(enabled = syncState !is SyncController.State.Syncing) {

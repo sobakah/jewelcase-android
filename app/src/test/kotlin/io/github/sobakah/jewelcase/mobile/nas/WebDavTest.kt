@@ -1,0 +1,149 @@
+package io.github.sobakah.jewelcase.mobile.nas
+
+import io.github.sobakah.jewelcase.mobile.sync.SyncFile
+import java.io.File
+import java.nio.file.Files
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Test
+
+/** The WebDAV client against a stand-in server (no network). */
+class WebDavTest {
+    private val root: File = Files.createTempDirectory("dav").toFile()
+    private val server = DavStandIn(root)
+    private val dav = WebDav(server.address, "phone", "secret")
+
+    @After
+    fun tearDown() {
+        server.close()
+        root.deleteRecursively()
+    }
+
+    private fun write(path: String, text: String) = File(root, path).apply {
+        parentFile.mkdirs()
+        writeText(text)
+    }
+
+    @Test
+    fun walksTheMusicFolderAndLeavesHiddenOnesOut() {
+        write("Music/Artist/Album/01 Song.flac", "song one")
+        write("Music/Artist/Album/cover.jpg", "jpg")
+        write("Music/Ärzte & Co/Ünïcödé 100%.mp3", "umlauts")
+        write("Music/.stfolder/marker", "x")
+        write("Music/Artist/.hidden.flac", "x")
+        write("Other/elsewhere.flac", "x")
+
+        val files = dav.walk("Music").sortedBy { it.path }
+        assertEquals(
+            listOf("Artist/Album/01 Song.flac", "Artist/Album/cover.jpg", "Ärzte & Co/Ünïcödé 100%.mp3"),
+            files.map { it.path }
+        )
+        assertEquals(8L, files[0].size)
+        assertTrue("dates come along", files.all { it.modified > 0 })
+    }
+
+    @Test
+    fun aWrongPasswordSaysSo() {
+        val wrong = WebDav(server.address, "phone", "nope")
+        try {
+            wrong.check("Music")
+            fail("no error")
+        } catch (e: DavException) {
+            assertEquals(401, e.status)
+            assertTrue(e.message!!.contains("user and password"))
+        }
+    }
+
+    @Test
+    fun aMissingFolderAndNoServerSaySo() {
+        try {
+            dav.check("Missing")
+            fail("no error")
+        } catch (e: DavException) {
+            assertEquals(404, e.status)
+        }
+        val gone = WebDav("http://127.0.0.1:1/dav", "phone", "secret")
+        try {
+            gone.check("Music")
+            fail("no error")
+        } catch (e: DavException) {
+            assertTrue(e.message!!.startsWith("The NAS doesn't answer"))
+        }
+    }
+
+    @Test
+    fun downloadsFromAnOffsetUnlessTheFileChanged() {
+        val file = write("Music/a.flac", "0123456789")
+        val modified = dav.walk("Music").single().modified
+        dav.download("Music/a.flac", from = 4, modified = modified).use {
+            assertTrue(it.partial)
+            assertEquals("456789", it.stream.readBytes().decodeToString())
+        }
+        // Changed on the NAS since it was listed: the whole file.
+        file.setLastModified(file.lastModified() + 60_000)
+        dav.download("Music/a.flac", from = 4, modified = modified).use {
+            assertFalse(it.partial)
+            assertEquals("0123456789", it.stream.readBytes().decodeToString())
+        }
+    }
+
+    @Test
+    fun syncFilesGoThroughATemporaryName() = runBlocking {
+        write("jewelcase-sync/${SyncFile.PREFIX}desktop${SyncFile.SUFFIX}", """{"desktop":1}""")
+        write("jewelcase-sync/notes.txt", "not a sync file")
+        val folder = NasSyncFolder(dav, "jewelcase-sync")
+
+        folder.write("${SyncFile.PREFIX}phone${SyncFile.SUFFIX}", """{"phone":1}""")
+        assertEquals(
+            listOf(
+                "PUT /dav/jewelcase-sync/${SyncFile.PREFIX}phone${SyncFile.SUFFIX}.tmp",
+                "MOVE /dav/jewelcase-sync/${SyncFile.PREFIX}phone${SyncFile.SUFFIX}.tmp"
+            ),
+            server.requests.filter { it.startsWith("PUT") || it.startsWith("MOVE") }
+        )
+        assertFalse(File(root, "jewelcase-sync/${SyncFile.PREFIX}phone${SyncFile.SUFFIX}.tmp").exists())
+        val files = folder.files()
+        assertEquals(
+            setOf("${SyncFile.PREFIX}desktop${SyncFile.SUFFIX}", "${SyncFile.PREFIX}phone${SyncFile.SUFFIX}"),
+            files.keys
+        )
+        assertEquals("""{"phone":1}""", files["${SyncFile.PREFIX}phone${SyncFile.SUFFIX}"])
+        assertEquals(files.keys, folder.dates().keys)
+    }
+
+    @Test
+    fun aHomeServersAuthorityIsTrustedWhenSet() {
+        write("Music/a.flac", "x")
+        DavStandIn(root, tls = true).use { https ->
+            try {
+                WebDav(https.address, "phone", "secret").check("Music")
+                fail("trusted without the authority")
+            } catch (e: DavException) {
+                assertTrue(e.message!!, e.message!!.startsWith("The NAS doesn't answer"))
+            }
+            WebDav(https.address, "phone", "secret", certificates = DavStandIn.authority).check("Music")
+        }
+    }
+
+    @Test
+    fun certificatesComeOutOfPemText() {
+        val key = "-----BEGIN PRIVATE KEY-----\nAAAA\n-----END PRIVATE KEY-----\n"
+        val blocks = WebDav.certificateBlocks(key + DavStandIn.authority + "junk")
+        assertFalse(blocks.contains("PRIVATE"))
+        assertEquals(1, WebDav.parseCertificates(blocks).size)
+        assertEquals("", WebDav.certificateBlocks("nothing"))
+        assertTrue(WebDav.parseCertificates("nothing").isEmpty())
+    }
+
+    @Test
+    fun addresses() {
+        assertEquals("https://nas.local:8447/", WebDav.normalize("nas.local:8447").toString())
+        assertEquals("https://nas.local:8447/dav/", WebDav.normalize(" https://nas.local:8447/dav ").toString())
+        assertEquals(null, WebDav.normalize(""))
+        assertEquals(null, WebDav.normalize("ftp://nas"))
+    }
+}

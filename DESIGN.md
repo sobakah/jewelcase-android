@@ -75,8 +75,9 @@ Material3 1.5.0. **compileSdk is 37.2**: Compose 1.13 refuses anything below 37.
 stays 37. The versions live in `gradle/libs.versions.toml`, read from the Maven repositories.
 
 Android 17 behaviour for apps targeting 37 that matters here: local network access is blocked
-by default (irrelevant; nothing local is used except a debug stand-in server on 127.0.0.1, see
-§10), and orientation/resizability can't be opted out of on large screens (§7.8).
+by default (the pull from the NAS asks for `ACCESS_LOCAL_NETWORK`, §4.4; debug builds' stand-in
+server on 10.0.2.2 needs it too, §10), and orientation/resizability can't be opted out of on
+large screens (§7.8).
 
 ## 3. Architecture
 
@@ -170,7 +171,8 @@ Media3's `MetadataRetriever`, provided the tag spike shows it finds the ISRCs an
 - The user picks **one folder** with the system folder picker (`ACTION_OPEN_DOCUMENT_TREE`).
   The app keeps the persisted permission and reads everything below it through
   `DocumentsContract`. That covers sidecar `.lrc`/`.txt` files and cover images, which
-  `READ_MEDIA_AUDIO` would not show. No *All files access*.
+  `READ_MEDIA_AUDIO` would not show. No *All files access*. Since the pull from the NAS
+  (§4.4) the permission includes writing, which only the pull uses.
 - The owner copies the library into the phone's shared **Music** folder (internal storage,
   `Music/`), so the picker opens there (`EXTRA_INITIAL_URI` for the Music folder) and the first
   start suggests it. Copied files are rarely changed, so the scan on start (§4.2) is enough;
@@ -255,6 +257,59 @@ Scans run at start and when the app comes back after five minutes (`ProcessLifec
 700 generated songs on the emulator: first scan 1.8 s, an unchanged folder 0.6–0.8 s (the
 walk). Not built: the 0.4 s rule for the loading indicator, the artist page's songs on other
 albums, aliases.
+
+### 4.4 The pull from the NAS *(the owner, 2026-12-01; built the same day)*
+
+The owner's decisions: the phone **mirrors the whole library** from the NAS (2026-11-30), may
+**write files** once it syncs with the NAS (2026-11-30: it "only copies whole files from the NAS
+and deletes only its own copies"), and the transfer is the app's own, **no Syncthing or other
+sync app** on the phone (2026-12-01; CLAUDE.local.md: no Google Drive or other sync app). The
+NAS side is the nas-services repository's (`docs/jewelcase-mobile.md`; an `rclone serve
+webdav` container behind its Caddy).
+
+- **WebDAV over HTTPS** (`nas/WebDav.kt`, OkHttp: Android's HttpURLConnection refuses
+  `PROPFIND` and `MOVE`), Basic login with the phone's own user on the NAS; the password
+  encrypted like the Spotify tokens (`NasPassword`). Folders are listed one level at a time
+  (`Depth: 1`; servers may refuse `infinity`), names starting with a dot left out, as the scan
+  does. Certificates: the platform's trust manager over the system's authorities plus the ones
+  chosen in Settings (PEM, kept in DataStore), for a home server's own authority such as Caddy's.
+- **The plan** (`PullPlan`), worked out before anything is written: a NAS file is
+  *up to date* when the record of what the pull wrote (`PulledFiles`, a JSON file of the app's)
+  has its size and date and the phone's copy its size; *adopted* (counted as pulled, not
+  downloaded) when it's on the phone already without a record, with the same size and no older
+  than the NAS's (the hand-made copy); else *downloaded*. Pulled files gone from the NAS are
+  offered for deleting (only those: never a file the pull didn't write), and forgotten when
+  they're gone from the phone too. Paths are relative to the music folder, as SYNC.md names
+  songs.
+- **The run** (`Puller`): room first (the downloads minus what they replace and what's
+  downloaded already, plus 1 GB kept free), else nothing is written. Each file goes into
+  `.jcpull-<name>` beside its place (hidden: the scan skips it), with `Range` from the part's
+  end when the part is of the same version (its size and date are recorded when it starts;
+  `If-Range` alone can't tell a part of an older version), checked against the listed size,
+  then renamed into place over the old copy (`SafPullTarget`, the Storage Access Framework,
+  as the sync folder writes). The record is saved after each file.
+- **When**: *Pull From the NAS* in Settings, first a check (what's new, how much), then the
+  pull as a **user-initiated data transfer job** (`PullJobService`, Android 14+: it goes on in
+  the background, with a notification, on an unmetered network; stopped by Android, it runs
+  again and resumes; *Stop the Pull* ends it). The library scans afterwards.
+- **Android 17's local network permission** (`ACCESS_LOCAL_NETWORK`, runtime, in the Nearby
+  devices group) is asked in Settings → NAS; below Android 17 it doesn't exist.
+- **The music folder's write permission**: the folder is taken with reading and writing since;
+  a folder chosen before has reading only, and Settings → NAS asks to choose it again.
+- **The sync through the NAS** (`NasSyncFolder`, docs/SYNC.md): the same files in the NAS's
+  sync folder, written with `PUT` to `<name>.tmp` and `MOVE`d into place.
+
+*As built (2026-12-01)*: tested with a WebDAV stand-in in the JVM tests (listing, Basic login,
+`Range`/`If-Range`, `PUT`/`MOVE`, HTTPS with a test authority; the plan's rules; resuming a
+broken download from its offset; a part of an older version started again; no room, nothing
+written; only own copies deleted), on the emulator against `rclone serve webdav` over HTTPS
+with a scratch authority (check, pull of 5 files with names with umlauts, `&` and `%`, all
+identical to the NAS's; a tag change pulled again; a deleted file's copy deleted after the
+dialog; sync files through the NAS both ways). Not tried: the phone, a real NAS, a pull Android
+stops midway (the resume is tested on the JVM). Two things found there: Android's XML parser
+lacks the JDK's DOCTYPE feature (`WebDavParserTest`, instrumented), and rclone keeps directory
+listings for 5 minutes unless `--dir-cache-time` is short (the NAS's compose file sets it).
+Open: the pull runs only when started (no automatic pull on home Wi-Fi yet).
 
 ## 5. Spotify
 
@@ -1646,7 +1701,8 @@ the statistics tried on the phone (the owner, 2026-11-23). What's left:
   and cdport (new rips), noted in their CLAUDE.md, Open items. Jewelcase itself never writes
   music files. This app's own lookup (§5.4) stays useful for files without them.
 - The desktop sync: the queue isn't synced. The owner syncs over USB (docs/SYNC.md) rather
-  than install an app that keeps a cloud folder in step on the phone (2026-11-23).
+  than install an app that keeps a cloud folder in step on the phone (2026-11-23); with the
+  NAS, through its sync folder (§4.4).
 - **A shared Rust crate with Jewelcase instead of copies** (§3.2): *the code stays copied for
   now (the owner, 2026-11-23).* It would change both repositories: the copied parts (tags,
   grouping, titles and artists, matching, lyrics, the statistics' ranking) would move into a

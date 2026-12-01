@@ -257,7 +257,7 @@
     <string name="settings_lyrics_lrclib_body">For Spotify songs, while their lyrics are shown; with Online on</string>
 
     <string name="library_empty_title">No Music Folder</string>
-    <string name="library_empty_body">Choose the folder your music is in. Jewelcase only reads it.</string>
+    <string name="library_empty_body">Choose the folder your music is in. Jewelcase never changes your music; only a pull from your NAS adds copies there.</string>
     <string name="library_choose_folder">Choose Music Folder</string>
 
     <string name="library_folder_lost">Jewelcase may no longer read your music folder. Choose it again.</string>
@@ -621,4 +621,78 @@
     </plurals>
     <string name="settings_sync_last">Last synced %1$s</string>
     <string name="settings_sync_never">Not synced yet</string>
+    <!-- The NAS (DESIGN.md §4.4): the pull of the library and the sync files over WebDAV. -->
+    <string name="settings_nas">NAS</string>
+    <string name="settings_nas_server">Server</string>
+    <string name="settings_nas_not_set">Not set: a WebDAV server on your NAS that shows the music</string>
+    <string name="settings_nas_certificate">Certificate</string>
+    <string name="settings_nas_certificate_system">The system\'s. For a NAS with an authority of its own (such as Caddy\'s), choose its root certificate</string>
+    <plurals name="settings_nas_certificates">
+        <item quantity="one">%1$d certificate, besides the system\'s</item>
+        <item quantity="other">%1$d certificates, besides the system\'s</item>
+    </plurals>
+    <string name="settings_nas_certificate_remove">Remove the Certificate</string>
+    <string name="settings_nas_certificate_none">No certificate in that file (PEM text is needed)</string>
+    <string name="settings_nas_local_network">Local Network</string>
+    <string name="settings_nas_local_network_body">Allow Jewelcase to reach the NAS on your home network</string>
+    <string name="settings_nas_folder_write">Music Folder</string>
+    <string name="settings_nas_folder_write_body">Choose the music folder again so the pull may write into it</string>
+    <string name="settings_nas_pull">Pull From the NAS</string>
+    <string name="settings_nas_pull_stop">Stop the Pull</string>
+    <string name="settings_nas_check">Tap to see what\'s new on the NAS</string>
+    <string name="settings_nas_checking">Looking at the NAS…</string>
+    <string name="settings_nas_up_to_date">Up to date: %1$s</string>
+    <string name="settings_nas_last_pull">Last pull %1$s</string>
+    <plurals name="settings_nas_to_pull">
+        <item quantity="one">%1$d file to download (%2$s): tap to pull</item>
+        <item quantity="other">%1$d files to download (%2$s): tap to pull</item>
+    </plurals>
+    <plurals name="settings_nas_adopt">
+        <item quantity="one">%1$d file is on the phone already: tap to count it as pulled</item>
+        <item quantity="other">%1$d files are on the phone already: tap to count them as pulled</item>
+    </plurals>
+    <plurals name="settings_nas_pulling">
+        <item quantity="one">%1$d of %2$d file, %3$s of %4$s; stopped, it goes on from there next time</item>
+        <item quantity="other">%1$d of %2$d files, %3$s of %4$s; stopped, it goes on from there next time</item>
+    </plurals>
+    <plurals name="settings_nas_pulled">
+        <item quantity="one">Pulled %1$d file</item>
+        <item quantity="other">Pulled %1$d files</item>
+    </plurals>
+    <plurals name="settings_nas_pull_failed_files">
+        <item quantity="one">; %1$d failed (%2$s)</item>
+        <item quantity="other">; %1$d failed (first: %2$s)</item>
+    </plurals>
+    <string name="settings_nas_no_room">Not enough room: the pull needs %1$s, the phone has %2$s free (and keeps 1 GB)</string>
+    <string name="settings_nas_failed">The pull failed: %1$s</string>
+    <string name="settings_nas_gone">Gone From the NAS</string>
+    <plurals name="settings_nas_gone_body">
+        <item quantity="one">%1$d file the pull put here isn\'t on the NAS any more: tap to delete it from the phone</item>
+        <item quantity="other">%1$d files the pull put here aren\'t on the NAS any more: tap to delete them from the phone</item>
+    </plurals>
+    <plurals name="settings_nas_gone_title">
+        <item quantity="one">Delete %1$d File From the Phone?</item>
+        <item quantity="other">Delete %1$d Files From the Phone?</item>
+    </plurals>
+    <string name="settings_nas_gone_text">They were deleted on the NAS. Files you put in the music folder yourself stay. There\'s no trash: they\'re gone from the phone.</string>
+    <string name="settings_nas_delete">Delete</string>
+    <string name="settings_sync_through_nas">Through the NAS</string>
+    <string name="settings_sync_through_nas_body">The sync files go to the NAS\'s sync folder instead of a folder on the phone</string>
+    <string name="nas_dialog_title">The NAS</string>
+    <string name="nas_dialog_text">The address of the WebDAV server on your NAS, and the user it knows the phone by.</string>
+    <string name="nas_address">Address (https://nas.local:8447)</string>
+    <string name="nas_user">User</string>
+    <string name="nas_password">Password</string>
+    <string name="nas_password_kept">Password (empty: keep the saved one)</string>
+    <string name="nas_music_folder">Music folder on the NAS</string>
+    <string name="nas_sync_folder">Sync folder on the NAS</string>
+    <string name="nas_testing">Testing the connection…</string>
+    <string name="nas_save">Save</string>
+    <string name="nas_forget">Forget the NAS</string>
+    <string name="nas_pull_channel">Pull from the NAS</string>
+    <string name="nas_pull_notification">Pulling the music from the NAS</string>
+    <plurals name="nas_pull_progress">
+        <item quantity="one">%1$d of %2$d file, %3$s of %4$s</item>
+        <item quantity="other">%1$d of %2$d files, %3$s of %4$s</item>
+    </plurals>
 </resources>

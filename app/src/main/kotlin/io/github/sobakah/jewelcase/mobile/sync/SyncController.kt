@@ -27,7 +27,7 @@ import org.json.JSONObject
 /**
  * When the desktop sync runs (docs/SYNC.md): when the app comes to the foreground (at most every
  * five minutes), when it goes to the background, and *Sync Now*; with a folder chosen in
- * Settings → Sync. Its state is what Settings shows.
+ * Settings → Sync, or through the NAS's sync folder. Its state is what Settings shows.
  */
 class SyncController(
     private val context: Context,
@@ -35,7 +35,9 @@ class SyncController(
     private val settings: Settings,
     private val db: LibraryDatabase,
     private val covers: io.github.sobakah.jewelcase.mobile.library.PlaylistCovers? = null,
-    private val clock: () -> Long = System::currentTimeMillis
+    private val clock: () -> Long = System::currentTimeMillis,
+    /** The NAS's sync folder, when Settings → Sync has *Through the NAS* (DESIGN.md §4.4). */
+    private val nasFolder: suspend () -> SyncFolder? = { null }
 ) {
     sealed interface State {
         data object Idle : State
@@ -92,11 +94,18 @@ class SyncController(
         }
     }
 
+    /** Where the sync files are: the NAS's folder, or the one chosen on the phone. */
+    private suspend fun folder(): SyncFolder? {
+        if (settings.syncThroughNas.first()) return nasFolder()
+        val tree = settings.syncFolder.first()?.toUri() ?: return null
+        return SafSyncFolder(context.contentResolver, tree)
+    }
+
     /** One look at the folder's dates (nothing read): did another device's file change? */
     private suspend fun othersChanged(): Boolean {
-        val folder = settings.syncFolder.first()?.toUri() ?: return false
+        val folder = folder() ?: return false
         val now = try {
-            SafSyncFolder(context.contentResolver, folder).dates()
+            folder.dates()
         } catch (e: IOException) {
             return false
         } catch (e: SecurityException) {
@@ -108,13 +117,12 @@ class SyncController(
     /** [done] gets how it went (the Library's menu says so). */
     fun syncNow(done: (State) -> Unit = {}) {
         scope.launch {
-            val folder = settings.syncFolder.first()?.toUri() ?: return@launch
+            val sync = folder() ?: return@launch
             running.withLock {
                 lastRun = clock()
                 _state.value = State.Syncing
                 _state.value = try {
                     val name = context.getString(R.string.sync_device_name)
-                    val sync = SafSyncFolder(context.contentResolver, folder)
                     // The dates before reading: a file written during the sync counts as unread.
                     val seen = runCatching { sync.dates() }.getOrNull()
                     startOptIn()

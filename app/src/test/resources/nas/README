@@ -1,0 +1,3 @@
+A certificate authority and a server key for 127.0.0.1, made for WebDavTest only
+(openssl, 2026-12-01; the PKCS12 password is "test-only"). Public on purpose: nothing
+trusts them outside the test.

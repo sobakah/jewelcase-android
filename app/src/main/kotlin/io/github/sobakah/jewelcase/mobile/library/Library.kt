@@ -65,13 +65,24 @@ class Library(
     private val scans = SerialScans(::scanNow)
     private var lastScanAt = 0L
 
-    /** The user chose a folder: keep the permission, forget the old one, scan everything. */
+    /**
+     * The user chose a folder: keep the permission, forget the old one, scan everything. Reading
+     * and writing: the pull from the NAS writes into it (DESIGN.md §4.4); the app itself never
+     * changes a music file.
+     */
     fun folderChosen(treeUri: Uri) {
         val resolver = context.contentResolver
-        resolver.takePersistableUriPermission(treeUri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+        try {
+            resolver.takePersistableUriPermission(treeUri, flags)
+        } catch (_: SecurityException) {
+            // A provider that grants reading only: the library works, the pull can't write.
+            resolver.takePersistableUriPermission(treeUri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
         scope.launch {
             val old = settings.musicFolder.first()
             if (old != null && old != treeUri.toString()) {
+                runCatching { resolver.releasePersistableUriPermission(old.toUri(), flags) }
                 runCatching {
                     resolver.releasePersistableUriPermission(old.toUri(), Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 }

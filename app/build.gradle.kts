@@ -270,6 +270,8 @@ dependencies {
     implementation(libs.coil.compose)
     // Spotify's covers (playlist and song images).
     implementation(libs.coil.network.okhttp)
+    // WebDAV to the NAS (DESIGN.md §4.4).
+    implementation(libs.okhttp)
     implementation(libs.material.kolor)
     implementation(libs.androidx.media3.exoplayer)
     implementation(libs.androidx.media3.session)

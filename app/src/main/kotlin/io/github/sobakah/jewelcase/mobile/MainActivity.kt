@@ -71,6 +71,16 @@ class MainActivity : ComponentActivity() {
     private fun handleIntent(intent: Intent?) {
         // Debug builds: `adb shell am start … --es stand_in <url>`, also while running.
         intent?.getStringExtra("stand_in")?.let { (application as JewelcaseApplication).container.useStandIn(it) }
+        // Debug builds: a test NAS (`--es nas_address … --es nas_user … --es nas_password …
+        // [--es nas_certificate <file in the app's external files folder>]`).
+        intent?.getStringExtra("nas_address")?.let { address ->
+            (application as JewelcaseApplication).container.useTestNas(
+                address,
+                intent.getStringExtra("nas_user").orEmpty(),
+                intent.getStringExtra("nas_password").orEmpty(),
+                intent.getStringExtra("nas_certificate")
+            )
+        }
         val uri = intent?.data ?: return
         if (uri.toString().startsWith(SpotifyAuth.REDIRECT_URI)) {
             (application as JewelcaseApplication).container.spotifyAccount.finish(uri.toString())

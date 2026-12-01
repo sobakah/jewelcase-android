@@ -6,6 +6,11 @@
     <!-- Playing in the background (DESIGN.md §6.2). -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <!-- The pull from the NAS (DESIGN.md §4.4): Android 17 asks before an app reaches the home
+         network; the pull runs as a user-initiated data transfer job with a notification. -->
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
+    <uses-permission android:name="android.permission.RUN_USER_INITIATED_JOBS" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <!-- Settings → Spotify says whether the Spotify app is installed. -->
     <queries>
@@ -136,6 +141,11 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
+
+        <service
+            android:name=".nas.PullJobService"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
 
         <!-- Exported without a permission on purpose: the system's media controls, Bluetooth
              devices and Android Auto connect to the media session (Media3's rule). -->

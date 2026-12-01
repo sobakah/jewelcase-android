@@ -1,0 +1,135 @@
+package io.github.sobakah.jewelcase.mobile.nas
+
+import android.content.ContentResolver
+import android.net.Uri
+import android.os.StatFs
+import android.provider.DocumentsContract
+import android.provider.DocumentsContract.Document
+import java.io.File
+import java.io.IOException
+import java.io.OutputStream
+
+/**
+ * The phone's music folder as the pull writes it (DESIGN.md §4.4), through the Storage Access
+ * Framework with the folder's write permission. A file arrives as `.jcpull-<name>` beside where
+ * it goes (hidden: the scan skips it), and is renamed once complete. [freeSpace]: a folder on
+ * the same storage, for its free space.
+ */
+class SafPullTarget(private val resolver: ContentResolver, private val tree: Uri, private val freeSpace: File) :
+    PullTarget {
+    private data class Child(val id: String, val name: String, val folder: Boolean, val size: Long, val modified: Long)
+
+    private val rootId = DocumentsContract.getTreeDocumentId(tree)
+
+    private fun uri(id: String) = DocumentsContract.buildDocumentUriUsingTree(tree, id)
+
+    private fun children(folderId: String): List<Child> {
+        val list = mutableListOf<Child>()
+        resolver.query(DocumentsContract.buildChildDocumentsUriUsingTree(tree, folderId), COLUMNS, null, null, null)
+            ?.use { c ->
+                while (c.moveToNext()) {
+                    list += Child(
+                        c.getString(0),
+                        c.getString(1) ?: continue,
+                        c.getString(2) == Document.MIME_TYPE_DIR,
+                        c.getLong(3),
+                        c.getLong(4)
+                    )
+                }
+            } ?: throw IOException("The music folder can't be read")
+        return list
+    }
+
+    override fun files(): Map<String, LocalFile> {
+        val files = HashMap<String, LocalFile>()
+        val pending = ArrayDeque(listOf(rootId to ""))
+        while (pending.isNotEmpty()) {
+            val (id, path) = pending.removeFirst()
+            for (child in children(id)) {
+                if (child.name.startsWith(".")) continue
+                val childPath = if (path.isEmpty()) child.name else "$path/${child.name}"
+                if (child.folder) {
+                    pending += child.id to childPath
+                } else {
+                    files[childPath] = LocalFile(childPath, child.size, child.modified)
+                }
+            }
+        }
+        return files
+    }
+
+    /** The folder's document ID, made with its parents when [create]. */
+    private fun folderId(path: String, create: Boolean): String? {
+        var id = rootId
+        for (name in path.split('/').filter { it.isNotEmpty() }) {
+            val found = children(id).firstOrNull { it.name == name && it.folder }
+            id = when {
+                found != null -> found.id
+
+                create -> DocumentsContract.createDocument(resolver, uri(id), Document.MIME_TYPE_DIR, name)
+                    ?.let(DocumentsContract::getDocumentId)
+                    ?: throw IOException("The folder $name can't be made in the music folder")
+
+                else -> return null
+            }
+        }
+        return id
+    }
+
+    private fun split(path: String) = path.substringBeforeLast('/', "") to path.substringAfterLast('/')
+
+    private fun find(path: String): Child? {
+        val (folder, name) = split(path)
+        val id = folderId(folder, create = false) ?: return null
+        return children(id).firstOrNull { it.name == name && !it.folder }
+    }
+
+    private fun partPath(path: String): String {
+        val (folder, name) = split(path)
+        return if (folder.isEmpty()) "$PART$name" else "$folder/$PART$name"
+    }
+
+    override fun partSize(path: String): Long = find(partPath(path))?.size ?: 0L
+
+    override fun openPart(path: String, append: Boolean): OutputStream {
+        val (folder, name) = split(path)
+        val folderId = folderId(folder, create = true)!!
+        val existing = children(folderId).firstOrNull { it.name == "$PART$name" && !it.folder }
+        val partUri = existing?.let { uri(it.id) }
+            ?: DocumentsContract.createDocument(resolver, uri(folderId), "application/octet-stream", "$PART$name")
+            ?: throw IOException("$path can't be written in the music folder")
+        return resolver.openOutputStream(partUri, if (append && existing != null) "wa" else "wt")
+            ?: throw IOException("$path can't be written in the music folder")
+    }
+
+    override fun commit(path: String) {
+        val (_, name) = split(path)
+        val part = find(partPath(path)) ?: throw IOException("$path's download is gone")
+        try {
+            find(path)?.let { DocumentsContract.deleteDocument(resolver, uri(it.id)) }
+            DocumentsContract.renameDocument(resolver, uri(part.id), name)
+                ?: throw IOException("$path can't be renamed into place")
+        } catch (e: IllegalStateException) {
+            throw IOException("$path can't be renamed into place: ${e.message}")
+        } catch (e: SecurityException) {
+            throw IOException("The music folder can't be written: ${e.message}")
+        }
+    }
+
+    override fun delete(path: String) {
+        find(path)?.let { DocumentsContract.deleteDocument(resolver, uri(it.id)) }
+    }
+
+    override fun freeBytes(): Long = StatFs(freeSpace.path).availableBytes
+
+    private companion object {
+        const val PART = ".jcpull-"
+        val COLUMNS = arrayOf(
+            Document.COLUMN_DOCUMENT_ID,
+            Document.COLUMN_DISPLAY_NAME,
+            Document.COLUMN_MIME_TYPE,
+            Document.COLUMN_SIZE,
+            Document.COLUMN_LAST_MODIFIED
+        )
+    }
+}

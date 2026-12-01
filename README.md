@@ -13,9 +13,10 @@ A music player for Android, for your own music files and Spotify. It's the phone
 - **Synced lyrics** from your files, `.lrc` files and LRCLIB. Japanese, Chinese and Korean lyrics show a romanized line under each line.
 - **Playlists** that mix your files and Spotify songs. Import and export M3U8 and XSPF, sort them, and give them a cover. On album pages, a dot after a song's title shows that it's already in one of your playlists.
 - **Listening statistics**: your most played artists, albums, songs and genres by week, month, year or all time.
-- **Sync with Jewelcase**: playlists, statistics, lyrics and your song choices are kept the same on the phone and the computer, through a shared folder or over USB. Set it up in Settings → *Sync With the Desktop*, and switch on each device to sync with.
+- **Sync with Jewelcase**: playlists, statistics, lyrics and your song choices are kept the same on the phone and the computer, through a shared folder, your NAS or over USB. Set it up in Settings → *Sync With the Desktop*, and switch on each device to sync with.
 - **Nine app icons** to choose from in Settings → Appearance.
-- **Read-only**: Jewelcase Mobile never changes your music files.
+- **Your library from your NAS**: the pull copies your music from a NAS to the phone, and later only what's new or changed there.
+- **Your music stays as it is**: Jewelcase Mobile never changes a music file. The pull from a NAS only copies whole files from it, and deletes only its own copies of files gone from the NAS, when you agree.
 
 ## Spotify
 
@@ -29,7 +30,7 @@ A music player for Android, for your own music files and Spotify. It's the phone
 ## Requirements
 
 - Android 15 or newer.
-- Your music in a folder on the phone.
+- Your music in a folder on the phone, or on a NAS with a WebDAV server to pull it from.
 - For Spotify: Spotify Premium, the Spotify app, and a Spotify client ID of your own.
 
 ## Install
@@ -44,6 +45,21 @@ New releases install over the old one and keep your data. To install a release o
 2. Add the redirect URI and the package that Settings → Spotify shows, and the release SHA-1 fingerprint `94:71:D1:6D:9E:EE:06:75:4C:E1:25:DE:F9:F1:32:6E:00:B8:4A:DB`.
 3. Paste the app's client ID into Settings → Spotify and tap *Connect*.
 
+## Your library from a NAS
+
+With your music on a NAS, Jewelcase Mobile copies it to the phone over your home Wi-Fi, through a WebDAV server on the NAS (the family's NAS setup has one, behind its HTTPS proxy).
+
+1. In Settings → NAS → *Server*, enter the server's address (such as `https://nas.local:8447`), the user and password it has for the phone, and its music and sync folders (`Music` and `jewelcase-sync` unless yours differ). *Save* tests the connection.
+2. If the NAS's certificate comes from an authority of its own (such as Caddy's), choose that authority's root certificate (`root.crt`) under *Certificate*.
+3. Allow *Local Network* when asked: Android 17 asks before an app reaches devices at home.
+4. Choose the music folder (Settings → Library) again if Settings asks: the pull needs to write into it.
+5. Tap *Pull From the NAS*: it lists what's new or changed on the NAS, and a second tap pulls it. The pull goes on when you leave the app, with a notification; *Stop the Pull* stops it, and the next pull goes on where it stopped.
+
+- The pull mirrors the NAS's music folder: new files, and files changed there (new lyrics, for example), come whole. Before it starts, it checks the phone has room (and keeps 1 GB free).
+- Files you copied to the phone yourself stay. One that's already at the same place, with the same size and not older than the NAS's, counts as pulled and isn't downloaded again.
+- When files are deleted on the NAS, Settings → NAS → *Gone From the NAS* offers to delete the phone's copies. Only copies the pull made are deleted, and only when you agree; there's no trash.
+- *Through the NAS* in Settings → Sync With the Desktop puts the sync files in the NAS's sync folder, so the phone and Jewelcase on your computer sync without meeting.
+
 ## Limits
 
 - Only available as an APK, not in the Play Store. English only.
@@ -51,6 +67,7 @@ New releases install over the old one and keep your data. To install a release o
 - The songs of Spotify playlists you follow but don't own aren't shown.
 - Spotify search gives ten results per kind at a time.
 - Korean is romanized letter by letter.
+- The pull runs when you start it, on Wi-Fi; it doesn't run on its own yet.
 
 ## Building
 

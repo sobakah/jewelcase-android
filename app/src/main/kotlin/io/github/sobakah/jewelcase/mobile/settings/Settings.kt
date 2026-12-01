@@ -334,6 +334,53 @@ class Settings(private val store: DataStore<Preferences>) {
         store.edit { it[LAST_SYNC] = at }
     }
 
+    /**
+     * The NAS (DESIGN.md §4.4): its WebDAV address, user, the music and sync folders on it, and
+     * certificates to trust besides the system's (PEM). The password is apart (NasPassword).
+     */
+    val nas: Flow<NasSettings?> = setting { prefs ->
+        val address = prefs[NAS_ADDRESS] ?: return@setting null
+        NasSettings(
+            address = address,
+            user = prefs[NAS_USER].orEmpty(),
+            musicFolder = prefs[NAS_MUSIC_FOLDER] ?: NasSettings.MUSIC,
+            syncFolder = prefs[NAS_SYNC_FOLDER] ?: NasSettings.SYNC,
+            certificates = prefs[NAS_CERTIFICATES].orEmpty()
+        )
+    }
+
+    suspend fun setNas(nas: NasSettings?) {
+        store.edit {
+            if (nas == null) {
+                listOf(NAS_ADDRESS, NAS_USER, NAS_MUSIC_FOLDER, NAS_SYNC_FOLDER).forEach(it::remove)
+                it.remove(SYNC_THROUGH_NAS)
+            } else {
+                it[NAS_ADDRESS] = nas.address
+                it[NAS_USER] = nas.user
+                it[NAS_MUSIC_FOLDER] = nas.musicFolder
+                it[NAS_SYNC_FOLDER] = nas.syncFolder
+            }
+        }
+    }
+
+    suspend fun setNasCertificates(pem: String?) {
+        store.edit { if (pem.isNullOrEmpty()) it.remove(NAS_CERTIFICATES) else it[NAS_CERTIFICATES] = pem }
+    }
+
+    /** The sync files go through the NAS's sync folder instead of a folder on the phone. */
+    val syncThroughNas: Flow<Boolean> = setting { it[SYNC_THROUGH_NAS] ?: false }
+
+    suspend fun setSyncThroughNas(on: Boolean) {
+        store.edit { it[SYNC_THROUGH_NAS] = on }
+    }
+
+    /** When the last pull from the NAS finished (Unix ms). */
+    val lastPull: Flow<Long?> = setting { it[LAST_PULL] }
+
+    suspend fun setLastPull(at: Long) {
+        store.edit { it[LAST_PULL] = at }
+    }
+
     /** The sync files' dates as the last sync left them (SyncController's JSON). */
     val syncSeen: Flow<String?> = setting { it[SYNC_SEEN] }
 
@@ -469,6 +516,28 @@ class Settings(private val store: DataStore<Preferences>) {
         val SPOTIFY_SCOPES = stringSetPreferencesKey("spotify_scopes")
         val ONLINE_LOOKUPS = booleanPreferencesKey("online_lookups")
         val LIBRARY_ONLY = stringSetPreferencesKey("library_only_playlists")
+        val NAS_ADDRESS = stringPreferencesKey("nas_address")
+        val NAS_USER = stringPreferencesKey("nas_user")
+        val NAS_MUSIC_FOLDER = stringPreferencesKey("nas_music_folder")
+        val NAS_SYNC_FOLDER = stringPreferencesKey("nas_sync_folder")
+        val NAS_CERTIFICATES = stringPreferencesKey("nas_certificates")
+        val SYNC_THROUGH_NAS = booleanPreferencesKey("sync_through_nas")
+        val LAST_PULL = longPreferencesKey("last_pull")
+    }
+}
+
+/** The NAS's WebDAV server as Settings → NAS has it (Settings.nas). */
+data class NasSettings(
+    val address: String,
+    val user: String,
+    val musicFolder: String = MUSIC,
+    val syncFolder: String = SYNC,
+    val certificates: String = ""
+) {
+    companion object {
+        /** The folders deploy/compose.yaml's WebDAV server shows (nas-services). */
+        const val MUSIC = "Music"
+        const val SYNC = "jewelcase-sync"
     }
 }
 

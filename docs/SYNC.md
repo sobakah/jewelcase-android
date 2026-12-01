@@ -35,6 +35,15 @@ Jewelcase's in its own repository (`core/src/db/sync.rs`, `app/src/sync.rs`, its
   `checked`: Unix seconds, as both apps store them).
 - Nothing here is written into the music folder; neither app writes music files.
 
+## Through the NAS
+
+With a NAS (Jewelcase Mobile's DESIGN.md §4.4), the folder can be a folder on the NAS that both
+reach: the desktop through its mounted share (Jewelcase's *Sync Folder*), the phone over WebDAV
+(Settings → Sync With the Desktop → *Through the NAS*). The phone lists the folder, reads the
+`jewelcase-sync-*.json` files with `GET`, and writes its own with `PUT` to `<name>.tmp`, then
+`MOVE` into place (overwriting), so the desktop never reads half a file. Nothing else changes:
+the same files, format and merge rules.
+
 ## Format (version 1)
 
 ```json
