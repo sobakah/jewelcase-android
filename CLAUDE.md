@@ -402,9 +402,9 @@ first; the sync brings back choices, ISRCs, lyrics, plays and playlists). Its la
 
 ## Open items
 
-- The pull from the NAS (DESIGN.md §4.4) was built 2026-12-01 in the nas-services repository's
-  clone (`work/jewelcase-android`, branch `server-mode`), tested on the JVM and the emulator;
-  not tried on the phone or against the real NAS. The family block's table still says Jewelcase
+- The pull from the NAS (DESIGN.md §4.4) was built 2026-12-01 (in a clone in the nas-services
+  repository, pulled here the same day), tested on the JVM and the emulator; not tried on the
+  phone or against the real NAS. Unreleased. The family block's table still says Jewelcase
   Mobile "never writes music files": it's the same in all seven repositories, so it changes
   there all at once, when the owner says so.
 - 0.5.0 (2026-11-26): tried on the phone by the owner (debug builds up to c5d3771): the queue
