@@ -300,7 +300,7 @@ tools/make-test-media.py --copies 700 <scratchpad>/lib   # a library for timing 
 
 The version lives in `app/build.gradle.kts` (`appVersion`; `versionCode` derived from it:
 1.2.3 → 10203). Releases are GitHub pre-releases below 1.0.0 with the signed APK attached
-(0.1.0, 2026-11-23, the first; 0.2.0, 2026-11-24; 0.3.0, 2026-11-25; 0.4.0 and 0.5.0, 2026-11-26). The steps, after the family's (Versions and releases above):
+(0.1.0, 2026-11-23, the first; 0.2.0, 2026-11-24; 0.3.0, 2026-11-25; 0.4.0 and 0.5.0, 2026-11-26; 0.6.0, 2026-12-02). The steps, after the family's (Versions and releases above):
 
 1. `appVersion` raised; `## [Unreleased]` in CHANGELOG.md becomes `## [X.Y.Z] — YYYY-MM-DD`
    (a fresh empty `## [Unreleased]` above it).

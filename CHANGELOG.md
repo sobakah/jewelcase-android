@@ -6,6 +6,10 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.6.0] — 2026-12-02
+
+Your library pulled from your NAS, and syncing with the desktop through it.
+
 ### Added
 
 - **Your library from your NAS**: Settings → NAS pulls your music from a WebDAV server on your
