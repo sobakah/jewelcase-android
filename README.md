@@ -53,7 +53,7 @@ With your music on a NAS, Jewelcase Mobile copies it to the phone over your home
 2. If the NAS's certificate comes from an authority of its own (such as Caddy's), choose that authority's root certificate (`root.crt`) under *Certificate*.
 3. Allow *Local Network* when asked: Android 17 asks before an app reaches devices at home.
 4. Choose the music folder (Settings → Library) again if Settings asks: the pull needs to write into it.
-5. Tap *Pull From the NAS*: it lists what's new or changed on the NAS, and a second tap pulls it. The pull goes on when you leave the app, with a notification; *Stop the Pull* stops it, and the next pull goes on where it stopped.
+5. Tap *Pull From the NAS*: it lists what's new or changed on the NAS, and a second tap pulls it. *Check Again* below it looks at the NAS anew first, when it may have changed since. The pull goes on when you leave the app, with a notification; *Stop the Pull* stops it, and the next pull goes on where it stopped.
 
 - The pull mirrors the NAS's music folder: new files, and files changed there (new lyrics, for example), come whole. Before it starts, it checks the phone has room (and keeps 1 GB free).
 - Files you copied to the phone yourself stay. One that's already at the same place, with the same size and not older than the NAS's, counts as pulled and isn't downloaded again.

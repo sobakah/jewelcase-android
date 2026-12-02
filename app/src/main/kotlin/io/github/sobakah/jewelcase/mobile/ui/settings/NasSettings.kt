@@ -46,6 +46,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.sobakah.jewelcase.mobile.JewelcaseApplication
 import io.github.sobakah.jewelcase.mobile.R
 import io.github.sobakah.jewelcase.mobile.nas.NasPull
+import io.github.sobakah.jewelcase.mobile.nas.PullRow
 import io.github.sobakah.jewelcase.mobile.nas.WebDav
 import io.github.sobakah.jewelcase.mobile.settings.NasSettings
 import kotlinx.coroutines.Dispatchers
@@ -154,23 +155,33 @@ fun NasSection(folderChosen: Boolean, onChooseMusicFolder: () -> Unit) {
         ListItem(
             supportingContent = { Text(pullStatus(context, state, lastPull)) },
             modifier = Modifier.clickable(enabled = state !is NasPull.State.Checking && localNetwork) {
-                when (val s = state) {
-                    is NasPull.State.Pulling -> pull.stop()
+                val s = state
+                when (PullRow.tap(s)) {
+                    PullRow.Tap.STOP -> pull.stop()
 
-                    is NasPull.State.Ready -> if (s.plan.download.isEmpty() && s.plan.adopt.isEmpty()) {
-                        pull.check()
-                    } else if (needsNotificationPermission(context)) {
-                        pending = s
-                        askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
-                    } else {
-                        pull.start(s.plan)
+                    PullRow.Tap.START -> if (s is NasPull.State.Ready) {
+                        if (needsNotificationPermission(context)) {
+                            pending = s
+                            askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        } else {
+                            pull.start(s.plan)
+                        }
                     }
 
-                    else -> pull.check()
+                    PullRow.Tap.CHECK -> pull.check()
+
+                    PullRow.Tap.NOTHING -> Unit
                 }
             }
         ) {
             Text(stringResource(if (pulling) R.string.settings_nas_pull_stop else R.string.settings_nas_pull))
+        }
+
+        if (PullRow.offersCheckAgain(state)) {
+            ListItem(
+                supportingContent = { Text(stringResource(R.string.settings_nas_check_again_body)) },
+                modifier = Modifier.clickable(enabled = localNetwork) { pull.check() }
+            ) { Text(stringResource(R.string.settings_nas_check_again)) }
         }
 
         if (gone.isNotEmpty() && !pulling) {

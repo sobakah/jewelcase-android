@@ -641,6 +641,8 @@
     <string name="settings_nas_pull_stop">Stop the Pull</string>
     <string name="settings_nas_check">Tap to see what\'s new on the NAS</string>
     <string name="settings_nas_checking">Looking at the NAS…</string>
+    <string name="settings_nas_check_again">Check Again</string>
+    <string name="settings_nas_check_again_body">Look at the NAS anew before pulling: it may have changed since</string>
     <string name="settings_nas_up_to_date">Up to date: %1$s</string>
     <string name="settings_nas_last_pull">Last pull %1$s</string>
     <plurals name="settings_nas_to_pull">

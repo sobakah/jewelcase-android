@@ -11,7 +11,8 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
 - **Your library from your NAS**: Settings → NAS pulls your music from a WebDAV server on your
   NAS into the music folder, and later only what's new or changed there. It checks for room
   first, goes on in the background with a notification, and picks up where a stopped pull left
-  off. Copies of files deleted on the NAS are deleted only when you agree.
+  off. *Check Again* looks at the NAS anew before a pull. Copies of files deleted on the NAS are
+  deleted only when you agree.
 - **Sync through the NAS**: *Through the NAS* in Settings → *Sync With the Desktop* keeps the
   sync files in the NAS's sync folder instead of a folder on the phone.
 
