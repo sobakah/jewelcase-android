@@ -77,6 +77,7 @@ import io.github.sobakah.jewelcase.mobile.ui.spotify.SpotifyLibraryButton
 import io.github.sobakah.jewelcase.mobile.ui.spotify.SpotifyLibraryToggle
 import io.github.sobakah.jewelcase.mobile.ui.spotify.spotifyReleases
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -215,13 +216,18 @@ class ArtistViewModel(application: Application, private val key: String) : Andro
             name = name,
             mbid = mbid,
             releaseIds = songs.mapNotNull { it.mbAlbumId }.distinct(),
-            spotifyId = followed.value?.id
+            // Read here, not from [followed]: the page may have only just opened.
+            spotifyId = container.shelfDao.followedNamed(name).first()?.id
         )
     }
 
     init {
         viewModelScope.launch { readFor(followed.filterNotNull().first().id, all = false, force = false) }
-        viewModelScope.launch { container.artistPictures.lookUp(artist.filterNotNull().first()) }
+        // In the app's scope: what Deezer answers is kept even when the page closes first.
+        viewModelScope.launch {
+            val named = artist.filterNotNull().first()
+            container.scope.launch { container.artistPictures.lookUp(named) }
+        }
         // Followed in the Spotify app since the last sync? Asked once while the app runs.
         viewModelScope.launch {
             connected.first { it }
@@ -239,7 +245,8 @@ class ArtistViewModel(application: Application, private val key: String) : Andro
         _asked.value = Asked.Asking
         viewModelScope.launch {
             _asked.value = try {
-                container.shelves.releases(id, all, force)
+                // In the app's scope: Spotify's answer is kept even when the page closes first.
+                container.scope.async { container.shelves.releases(id, all, force) }.await()
                 Asked.Done
             } catch (e: java.io.IOException) {
                 Asked.Failed(e.message ?: e.javaClass.simpleName)

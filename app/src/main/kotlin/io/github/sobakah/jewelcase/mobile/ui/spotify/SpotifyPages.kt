@@ -102,6 +102,7 @@ import io.github.sobakah.jewelcase.mobile.ui.rememberSongSelection
 import io.github.sobakah.jewelcase.mobile.ui.songClicks
 import io.github.sobakah.jewelcase.mobile.ui.songRowColors
 import java.io.IOException
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -512,7 +513,8 @@ class SpotifyArtistViewModel(application: Application, private val artistId: Str
         _asked.value = Asked.Asking
         viewModelScope.launch {
             _asked.value = try {
-                container.shelves.releases(artistId, all, force)
+                // In the app's scope: Spotify's answer is kept even when the page closes first.
+                container.scope.async { container.shelves.releases(artistId, all, force) }.await()
                 Asked.Done
             } catch (e: IOException) {
                 Asked.Failed(reason(getApplication(), e))

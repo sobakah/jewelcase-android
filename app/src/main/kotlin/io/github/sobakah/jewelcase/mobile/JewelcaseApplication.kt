@@ -187,7 +187,8 @@ class AppContainer(private val application: Application) {
             override suspend fun save(about: ArtistAboutEntity) = library.dao.saveAbout(about)
         },
         musicBrainz,
-        wikimedia
+        wikimedia,
+        scope
     )
     val ownArtistPictures = OwnArtistPictures(application)
     val statsDao = db.statsDao()

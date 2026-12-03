@@ -1,5 +1,6 @@
 package io.github.sobakah.jewelcase.mobile.library
 
+import android.util.Log
 import io.github.sobakah.jewelcase.mobile.library.db.ArtistAboutEntity
 import io.github.sobakah.jewelcase.mobile.matching.MusicBrainz
 import java.io.FileNotFoundException
@@ -7,8 +8,11 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.async
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -221,52 +225,70 @@ interface AboutStore {
 }
 
 /**
- * Looks an artist up (Jewelcase's `links_and_bio`) when their *About* opens: the MusicBrainz
- * ID (the tags', else their releases' credits, else a confident search; a Spotify artist's
+ * Looks an artist up (Jewelcase's `links_and_bio`) when their page opens: the MusicBrainz ID
+ * (the tags', else their releases' credits, else a confident search; a Spotify artist's
  * through Wikidata's P1902), MusicBrainz's links, Wikidata's (the Spotify ID, Wikipedia in
  * [language], else English) and Wikipedia's summary. Kept 30 days, a miss 7; nothing is kept
- * when a request fails (offline, busy), so it's asked again next time.
+ * when MusicBrainz can't be asked (offline, busy), so it's asked again next time. As on the
+ * desktop, a failed Wikidata or Wikipedia request costs only what it would have brought.
+ *
+ * A lookup runs in [scope] (the app's), one per artist at a time: leaving the page doesn't
+ * throw away what it finds, and opening the page again waits for the same lookup.
  */
 class ArtistAboutLookup(
     private val store: AboutStore,
     private val musicBrainz: MusicBrainz,
     private val wikimedia: Wikimedia,
-    private val clock: () -> Long = System::currentTimeMillis
+    private val scope: CoroutineScope,
+    private val clock: () -> Long = System::currentTimeMillis,
+    private val log: (String) -> Unit = { Log.i(TAG, it) }
 ) {
+    private val running = mutableMapOf<String, Deferred<ArtistAboutEntity>>()
+
     /** What's kept for [query], or a new lookup when there's none, it's old, or [force]. Throws [IOException]. */
-    suspend fun about(query: AboutQuery, language: String, force: Boolean = false): ArtistAboutEntity =
-        withContext(Dispatchers.IO) {
-            val kept = store.about(query.key)
-            val age = kept?.let { clock() - it.checkedAt }
-            val fresh = kept != null && kept.language == language &&
-                age!! < if (kept.mbid != null || kept.wikidataId != null) FOUND_MS else MISSED_MS
-            if (fresh && !force) return@withContext kept!!
-            lookUp(query, language).also { store.save(it) }
+    suspend fun about(query: AboutQuery, language: String, force: Boolean = false): ArtistAboutEntity {
+        val lookup = synchronized(running) {
+            running[query.key] ?: scope.async(Dispatchers.IO, start = CoroutineStart.LAZY) {
+                try {
+                    keptOrLookUp(query, language, force)
+                } finally {
+                    synchronized(running) { running.remove(query.key) }
+                }
+            }.also { running[query.key] = it }
         }
+        lookup.start()
+        return lookup.await()
+    }
+
+    private suspend fun keptOrLookUp(query: AboutQuery, language: String, force: Boolean): ArtistAboutEntity {
+        val kept = store.about(query.key)
+        val age = kept?.let { clock() - it.checkedAt }
+        val fresh = kept != null && kept.language == language &&
+            age!! < if (kept.mbid != null || kept.wikidataId != null) FOUND_MS else MISSED_MS
+        if (fresh && !force) return kept!!
+        return lookUp(query, language).also { store.save(it) }
+    }
 
     private fun lookUp(query: AboutQuery, language: String): ArtistAboutEntity {
         var qid: String? = null
         var spotifyId = query.spotifyId
         var mbid = query.mbid?.takeIf { MusicBrainz.MBID.matches(it) }
         if (mbid == null && spotifyId != null) {
-            qid = wikimedia.searchByClaim("P1902=$spotifyId")?.let(AboutParse::wikidataSearch)
+            qid = tolerant { wikimedia.searchByClaim("P1902=$spotifyId")?.let(AboutParse::wikidataSearch) }
         }
-        var wikidata = qid?.let { id -> wikimedia.entity(id)?.let { AboutParse.wikidata(it, id, language) } }
+        var wikidata = qid?.let { id -> wikidata(id, language) }
         mbid = mbid ?: wikidata?.musicBrainzId?.takeIf { MusicBrainz.MBID.matches(it) } ?: identify(query)
         var links = AboutParse.Links()
         if (mbid != null) {
             links = musicBrainz.json("artist/$mbid", "inc=url-rels")?.let(AboutParse::artistLinks) ?: links
             // MusicBrainz often lacks the Wikidata link Wikidata has (its P434).
-            qid = qid ?: links.wikidataId ?: wikimedia.searchByClaim("P434=$mbid")?.let(AboutParse::wikidataSearch)
-            if (wikidata ==
-                null
-            ) {
-                wikidata = qid?.let { id -> wikimedia.entity(id)?.let { AboutParse.wikidata(it, id, language) } }
-            }
+            qid = qid ?: links.wikidataId
+                ?: tolerant { wikimedia.searchByClaim("P434=$mbid")?.let(AboutParse::wikidataSearch) }
+            if (wikidata == null) wikidata = qid?.let { id -> wikidata(id, language) }
         }
         spotifyId = spotifyId ?: links.spotifyId ?: wikidata?.spotifyId
         val wikipedia = wikidata?.wikipediaUrl ?: links.wikipediaUrl
-        val bio = wikipedia?.let { wikimedia.summary(it)?.let(AboutParse::summary) }
+        val bio = wikipedia?.let { url -> tolerant { wikimedia.summary(url)?.let(AboutParse::summary) } }
         return ArtistAboutEntity(
             key = query.key,
             mbid = mbid,
@@ -278,6 +300,20 @@ class ArtistAboutLookup(
             language = language,
             checkedAt = clock()
         )
+    }
+
+    private fun wikidata(qid: String, language: String): AboutParse.Wikidata? =
+        tolerant { wikimedia.entity(qid)?.let { AboutParse.wikidata(it, qid, language) } }
+
+    /** A Wikimedia request that may fail: logged, and taken as nothing found (Jewelcase's too). */
+    private fun <T> tolerant(request: () -> T?): T? = try {
+        request()
+    } catch (e: IOException) {
+        log("Wikimedia failed: ${e.message ?: e.javaClass.simpleName}")
+        null
+    } catch (e: org.json.JSONException) {
+        log("Wikimedia answered no JSON: ${e.message}")
+        null
     }
 
     /** The MBID through the artist's releases (exact), else a confident search. */
@@ -301,5 +337,6 @@ class ArtistAboutLookup(
         const val FOUND_MS = 30 * 24 * 3600_000L
         const val MISSED_MS = 7 * 24 * 3600_000L
         private const val RELEASES_TRIED = 3
+        private const val TAG = "JcAbout"
     }
 }

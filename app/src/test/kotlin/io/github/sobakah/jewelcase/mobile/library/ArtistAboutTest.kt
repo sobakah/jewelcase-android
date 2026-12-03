@@ -4,11 +4,26 @@ import com.sun.net.httpserver.HttpServer
 import io.github.sobakah.jewelcase.mobile.library.db.ArtistAboutEntity
 import io.github.sobakah.jewelcase.mobile.matching.MusicBrainz
 import java.net.InetSocketAddress
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.yield
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** An artist's text and links: Jewelcase's parsers' test cases (`metadata/src/lib.rs`), and the lookup against a stand-in. */
@@ -98,7 +113,14 @@ class ArtistAboutTest {
 
     // The lookup, against a stand-in for MusicBrainz, Wikidata and Wikipedia ------------------
 
-    private val asked = mutableListOf<String>()
+    private val asked = CopyOnWriteArrayList<String>()
+
+    /** Set: Wikipedia's summary waits for it ([summaryAsked] says it was asked). */
+    @Volatile private var summaryHeld: CountDownLatch? = null
+    private val summaryAsked = CountDownLatch(1)
+
+    /** Wikipedia answers 500 for the summary. */
+    @Volatile private var summaryFails = false
     private val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
         createContext("/") { exchange ->
             val uri = exchange.requestURI
@@ -119,15 +141,25 @@ class ArtistAboutTest {
                                "P434": [{"mainsnak": {"datavalue": {"value": "$MBID"}}}]},
                     "sitelinks": {"dewiki": {"url": "https://de.wikipedia.org/wiki/Die_Band"}}}}}"""
 
-                uri.path == "/wikipedia/de.wikipedia.org/api/rest_v1/page/summary/Die_Band" ->
-                    """{"extract": "Eine Band."}"""
+                uri.path == "/wikipedia/de.wikipedia.org/api/rest_v1/page/summary/Die_Band" -> {
+                    summaryAsked.countDown()
+                    summaryHeld?.await(10, TimeUnit.SECONDS)
+                    if (summaryFails) "" else """{"extract": "Eine Band."}"""
+                }
 
                 else -> null
             }
-            val bytes = (body ?: "{}").toByteArray()
-            exchange.sendResponseHeaders(if (body == null) 404 else 200, bytes.size.toLong())
+            val bytes = (body?.ifEmpty { "{}" } ?: "{}").toByteArray()
+            val status = when (body) {
+                null -> 404
+                "" -> 500
+                else -> 200
+            }
+            exchange.sendResponseHeaders(status, bytes.size.toLong())
             exchange.responseBody.use { it.write(bytes) }
         }
+        // Requests that wait for [summaryHeld] mustn't hold up the others.
+        executor = java.util.concurrent.Executors.newCachedThreadPool()
         start()
     }
     private val base = "http://127.0.0.1:${server.address.port}"
@@ -135,23 +167,35 @@ class ArtistAboutTest {
     private val musicBrainz = MusicBrainz("test", base = base, clock = { now }, sleep = { now += it })
     private val wikimedia = Wikimedia("test", wikidata = base, wikipedia = { "$base/wikipedia/$it" })
 
+    /** The app's scope: lookups outlive the page that asked. */
+    private val app = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    private fun lookup(store: AboutStore) =
+        ArtistAboutLookup(store, musicBrainz, wikimedia, app, clock = { now }, log = {})
+
     private class Memory : AboutStore {
-        val kept = mutableMapOf<String, ArtistAboutEntity>()
+        val kept = ConcurrentHashMap<String, ArtistAboutEntity>()
 
         override suspend fun about(key: String) = kept[key]
 
         override suspend fun save(about: ArtistAboutEntity) {
+            // As Room's: a cancelled coroutine doesn't get to write.
+            yield()
             kept[about.key] = about
         }
     }
 
     @After
-    fun stop() = server.stop(0)
+    fun stop() {
+        summaryHeld?.countDown()
+        app.cancel()
+        server.stop(0)
+    }
 
     @Test
     fun aLibraryArtistByTheTagsMbidWithLinksAndText() = runBlocking {
         val store = Memory()
-        val lookup = ArtistAboutLookup(store, musicBrainz, wikimedia) { now }
+        val lookup = lookup(store)
         val about = lookup.about(AboutQuery("library:x", "Die Band", mbid = MBID), "de")
         assertEquals(MBID, about.mbid)
         assertEquals("Q5", about.wikidataId)
@@ -169,8 +213,7 @@ class ArtistAboutTest {
 
     @Test
     fun aSpotifyArtistThroughWikidata() = runBlocking {
-        val about = ArtistAboutLookup(Memory(), musicBrainz, wikimedia) { now }
-            .about(AboutQuery("spotify:sp1", "Die Band", spotifyId = "sp1"), "de")
+        val about = lookup(Memory()).about(AboutQuery("spotify:sp1", "Die Band", spotifyId = "sp1"), "de")
         // Wikidata's P434 gives the MBID, so MusicBrainz isn't searched.
         assertEquals(MBID, about.mbid)
         assertEquals("https://example.org", about.website)
@@ -181,7 +224,7 @@ class ArtistAboutTest {
     @Test
     fun nothingFoundIsKeptAWeek() = runBlocking {
         val store = Memory()
-        val lookup = ArtistAboutLookup(store, musicBrainz, wikimedia) { now }
+        val lookup = lookup(store)
         val about = lookup.about(AboutQuery("library:y", "Nobody"), "de")
         assertNull(about.mbid)
         val before = asked.size
@@ -191,6 +234,47 @@ class ArtistAboutTest {
         now += 2
         lookup.about(AboutQuery("library:y", "Nobody"), "de")
         assertEquals(true, asked.size > before)
+    }
+
+    @Test
+    fun aLookupGoesOnWhenThePageCloses() = runBlocking {
+        val store = Memory()
+        val lookup = lookup(store)
+        val held = CountDownLatch(1).also { summaryHeld = it }
+        // The page asks, then closes while Wikipedia is being asked.
+        val page = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        page.launch { lookup.about(AboutQuery("library:x", "Die Band", mbid = MBID), "de") }
+        assertTrue(summaryAsked.await(10, TimeUnit.SECONDS))
+        page.cancel()
+        held.countDown()
+        withTimeout(10_000) { while (store.kept["library:x"] == null) delay(20) }
+        assertEquals("Eine Band.", store.kept["library:x"]?.bio)
+    }
+
+    @Test
+    fun twoPagesShareOneLookup() = runBlocking {
+        val lookup = lookup(Memory())
+        val held = CountDownLatch(1).also { summaryHeld = it }
+        val query = AboutQuery("library:x", "Die Band", mbid = MBID)
+        val first = async(Dispatchers.IO) { lookup.about(query, "de") }
+        assertTrue(summaryAsked.await(10, TimeUnit.SECONDS))
+        val second = async(Dispatchers.IO) { lookup.about(query, "de", force = true) }
+        held.countDown()
+        val found = listOf(first, second).awaitAll()
+        assertEquals(listOf("Eine Band.", "Eine Band."), found.map { it.bio })
+        assertEquals(1, asked.count { it.startsWith("/ws/2/artist/$MBID") })
+    }
+
+    @Test
+    fun aWikipediaFailureKeepsWhatWasFound() = runBlocking {
+        summaryFails = true
+        val store = Memory()
+        val about = lookup(store).about(AboutQuery("library:x", "Die Band", mbid = MBID), "de")
+        assertEquals(MBID, about.mbid)
+        assertEquals("https://example.org", about.website)
+        assertEquals("https://de.wikipedia.org/wiki/Die_Band", about.wikipediaUrl)
+        assertNull(about.bio)
+        assertEquals(about, store.kept["library:x"])
     }
 
     private companion object {

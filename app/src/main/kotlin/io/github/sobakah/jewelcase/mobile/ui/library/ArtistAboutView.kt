@@ -58,8 +58,8 @@ sealed interface AboutAsk {
 
 /**
  * An artist page's *About* (the owner, 2026-11-25: a short text and links, as on the desktop,
- * but only when opened below the name): what's kept, and asking when it opens. [query] says
- * who the artist is (asked only then).
+ * but only when opened below the name): what's kept, and asking as the page opens, so it's
+ * usually there when *About* is opened. [query] says who the artist is.
  */
 class ArtistAboutState(
     private val scope: CoroutineScope,
@@ -72,7 +72,14 @@ class ArtistAboutState(
     private val _ask = MutableStateFlow<AboutAsk>(AboutAsk.Idle)
     val ask: StateFlow<AboutAsk> = _ask.asStateFlow()
 
-    /** Asks, unless it was looked up lately ([force]: again now, the page pulled down). */
+    init {
+        open()
+    }
+
+    /**
+     * Asks, unless it was looked up lately ([force]: again now, the page pulled down). The
+     * lookup runs on in the app when the page closes ([ArtistAboutLookup]).
+     */
     fun open(force: Boolean = false) {
         if (_ask.value == AboutAsk.Asking) return
         scope.launch {

@@ -1224,10 +1224,19 @@ header shows open and doesn't fold.
   (`mbAlbumArtistIds` beside the artist's name), else the releases' credits, else a confident
   search; a Spotify artist's through Wikidata's P1902 (whose P434 is the MBID); then
   MusicBrainz's URL relations, Wikidata (by P434 when MusicBrainz has no link), and Wikipedia in
-  the phone's language, else English. Asked only when opened and with *Online* on; MusicBrainz
-  shares the ISRC lookup's one request a second. Room version 19 (`artist_about`, a new table):
-  kept 30 days, nothing found a week, again in another language; pulling the page down with
-  *About* open asks again. Tried on the emulator against a stand-in.
+  the phone's language, else English. With *Online* on; MusicBrainz shares the ISRC lookup's
+  one request a second. Room version 19 (`artist_about`, a new table): kept 30 days, nothing
+  found a week, again in another language; pulling the page down with *About* open asks again.
+  Tried on the emulator against a stand-in.
+  *As built, 2026-12-03* (the owner: it took a while and wasn't kept): asked when the page
+  opens instead of when *About* opens, still shown only when opened; the lookup runs in the
+  app's scope, one per artist, so leaving the page no longer throws its answer away (Room's
+  write ran in the page's cancelled coroutine), and coming back waits for the same lookup. As
+  on the desktop, a failed Wikidata or Wikipedia request costs only its part; a MusicBrainz
+  failure still keeps nothing. The artist picture's lookup and the Spotify releases on both
+  artist pages run in the app's scope too. Not done: Wikidata's `wbgetentities` instead of
+  `Special:EntityData` (213 instead of 265 KB for a large artist; not worth leaving the
+  desktop's request). Tried on the emulator against a stand-in with a slow Wikipedia.
 - **A playlist's cover** (the owner: the artist picture's sheet): `PictureSheet` and its parts
   (`ui/components/PictureSheet`) now make both sheets. *Automatic* (the phone's playlists only:
   Spotify keeps a cover once sent), the covers of the albums in it (one per album, at most 40,

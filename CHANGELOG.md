@@ -11,9 +11,15 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
 - **A faster pull from the NAS**: the check reads the NAS's whole music folder in one request
   instead of one per folder, and the pull starts downloading at once instead of looking up
   each song's folder on the phone first; a pull of many small files takes about 40 % less time.
+- **An artist's *About* is ready sooner**: it's looked up as soon as the artist's page opens,
+  so it's usually there by the time you open *About*.
 
 ### Fixed
 
+- **An artist's *About*, picture and releases on Spotify are kept when you leave the page**
+  before they've arrived, instead of being looked up again next time.
+- An artist's *About* keeps what was found on MusicBrainz when Wikipedia or Wikidata doesn't
+  answer.
 - Playback no longer stops with an error when Spotify refuses to pause (“Unable to pause”),
   for example on the way from a Spotify song to the next song.
 - A pull from the NAS stopped early in a month (the 1st to the 9th) picks up where it left off
