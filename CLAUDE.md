@@ -396,6 +396,13 @@ first; the sync brings back choices, ISRCs, lyrics, plays and playlists). Its la
 - **rclone serves directory listings from a 5-minute cache** (`serve webdav`'s VFS): files
   changed or deleted on the NAS stay listed as they were. The NAS's compose file passes
   `--dir-cache-time 1s`; a stand-in without it shows stale plans.
+- **HTTP dates sent to a server use the fixed form** (`WebDav.httpDate`, "Thu, 03 Dec"):
+  `DateTimeFormatter.RFC_1123_DATE_TIME` writes "Thu, 3 Dec", which Go's servers (rclone)
+  don't parse, so `If-Range` never matched from the 1st to the 9th. The stand-in compares in
+  its own format; don't make it call the client's.
+- **The phone's logcat holds about a minute** (256 KiB main buffer): a playback problem the
+  owner reports later is gone from it. Ask the owner to raise *Logger buffer sizes* in the
+  developer options, or read the log right after it happens.
 - R128 gain tags are ignored when ReplayGain tags exist (some of the owner's cyanrip rips have
   R128 tags 10 dB too high). Some M4A files stop decoding partway on the desktop too: check the
   file before calling it a bug here.

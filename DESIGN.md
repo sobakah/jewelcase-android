@@ -269,9 +269,10 @@ webdav` container behind its Caddy).
 
 - **WebDAV over HTTPS** (`nas/WebDav.kt`, OkHttp: Android's HttpURLConnection refuses
   `PROPFIND` and `MOVE`), Basic login with the phone's own user on the NAS; the password
-  encrypted like the Spotify tokens (`NasPassword`). Folders are listed one level at a time
-  (`Depth: 1`; servers may refuse `infinity`), names starting with a dot left out, as the scan
-  does. Certificates: the platform's trust manager over the system's authorities plus the ones
+  encrypted like the Spotify tokens (`NasPassword`). The music folder is listed in one
+  `PROPFIND` with `Depth: infinity` (rclone answers it with the whole tree); a server that
+  refuses it (403, 400, 405, 501) or answers one level only is walked a level at a time
+  (`Depth: 1`). Names starting with a dot are left out, as the scan does. Certificates: the platform's trust manager over the system's authorities plus the ones
   chosen in Settings (PEM, kept in DataStore), for a home server's own authority such as Caddy's.
 - **The plan** (`PullPlan`), worked out before anything is written: a NAS file is
   *up to date* when the record of what the pull wrote (`PulledFiles`, a JSON file of the app's)
@@ -310,6 +311,25 @@ stops midway (the resume is tested on the JVM). Two things found there: Android'
 lacks the JDK's DOCTYPE feature (`WebDavParserTest`, instrumented), and rclone keeps directory
 listings for 5 minutes unless `--dir-cache-time` is short (the NAS's compose file sets it).
 Open: the pull runs only when started (no automatic pull on home Wi-Fi yet).
+
+*Speed (2026-12-03; the owner found the check and the start of a pull slow on the phone)*: an
+index file in the sync folder was considered and not built: something on the NAS would have to
+write it after every change (rclone only serves files), and a stale one would hide changes;
+`Depth: infinity` gives the same list in one request, always current. The plan lists the NAS
+and the phone at the same time. `SafPullTarget` keeps each folder's listing and the folder IDs
+for the pull (one object per pull) and reads a folder again only after writing into it: before,
+every step of every file (its part's size, writing, renaming) listed its folder and each folder
+above it, and the room check did that for every file before the first download. Measured on the
+emulator against `rclone serve webdav` over HTTPS (451 generated songs and covers in 56 folders,
+three 40 MB files): a full pull 28.7 s → 17.4 s (time outside the transfers 25 s → 14 s); a
+pull of 20 changed files 1.9 s → 0.9 s, the room check 327 ms → 1 ms, the first file done after
+414 ms → 77 ms. The NAS's listing itself took about as long (0.6 s), almost all of it the TLS
+handshake with the scratch rclone (500 ms, the certificate check 3 ms), so the gain over the
+phone's Wi-Fi, a round trip per folder before, isn't measured here. Found on the way: `If-Range`
+was written with RFC 1123's formatter ("Thu, 3 Dec"), which Go's servers don't parse, so from
+the 1st to the 9th a resumed download started over (`httpDate` writes the fixed form now; the
+stand-in compares in its own format); and a progress report arriving after *Stop the Pull* left
+Settings showing the pull as running (`PullStatus`).
 
 ## 5. Spotify
 
@@ -712,6 +732,12 @@ to play, holds commands until then, passes every state to `EndDetector` through 
   the computer and back are followed, Play starts at once on either device.
 - **Errors** (no Spotify app, not logged in, App Remote refused, connection lost) stop the
   queue with the reason in the player; Play tries again; Next goes on to the next song.
+  *(2026-12-03)* A pause or seek Spotify refuses is no error (`MixedQueue.spotifyCommandFailed`):
+  the owner saw playback stop with "Unable to pause" when a Spotify song should have handed
+  over. A refused pause leaves Spotify playing, which its states show (and a library song
+  starting takes the focus anyway); as an error it stopped whatever came next, also when it
+  arrived after the queue had moved on to another Spotify song. The phone's log had rotated
+  (its buffer held about a minute), so which hand-over sent that pause isn't known.
 - **Spotify Connect** *(the owner's choice, 2026-11-22: ask once, show it)*: App Remote can't
   tell the device. When the queue starts a Spotify song after starting or resuming (not on each
   hand-over), one `GET /me/player` 2 s later (scope `user-read-playback-state`, added in phase

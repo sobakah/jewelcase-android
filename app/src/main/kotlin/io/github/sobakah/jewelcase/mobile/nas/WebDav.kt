@@ -11,6 +11,7 @@ import java.time.Instant
 import java.time.ZoneOffset
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 import java.util.concurrent.TimeUnit
 import javax.net.ssl.SSLContext
 import javax.net.ssl.TrustManagerFactory
@@ -40,8 +41,8 @@ data class DavEntry(
 class DavException(message: String, val status: Int = 0) : IOException(message)
 
 /**
- * The NAS's files over WebDAV (HTTPS, Basic login; DESIGN.md §4.4): listing (`PROPFIND`, one
- * level at a time, as servers may refuse `Depth: infinity`), downloading from an offset
+ * The NAS's files over WebDAV (HTTPS, Basic login; DESIGN.md §4.4): listing (`PROPFIND`, the
+ * whole tree at once, or one level at a time where the server refuses that), downloading from an offset
  * (`Range`, with `If-Range` so a file changed meanwhile comes whole), and the sync files
  * (`PUT` to a temporary name, then `MOVE`). [certificates]: PEM text of certificates to trust
  * besides the system's (a home server's own authority, such as Caddy's).
@@ -99,10 +100,13 @@ class WebDav(
     }
 
     /** The folder's direct children (not the folder itself). */
-    fun list(folder: String): List<DavEntry> {
+    fun list(folder: String): List<DavEntry> = propfind(folder, "1")
+
+    /** What's below [folder] (not the folder itself) to [depth]: `1`, or `infinity` (all of it). */
+    private fun propfind(folder: String, depth: String): List<DavEntry> {
         val url = folderUrl(folder)
         val body = PROPFIND_BODY.toRequestBody(XML)
-        call(Request.Builder().url(url).method("PROPFIND", body).header("Depth", "1")).use { response ->
+        call(Request.Builder().url(url).method("PROPFIND", body).header("Depth", depth)).use { response ->
             val xml = response.body?.byteStream() ?: throw DavException("The NAS's answer was empty")
             val prefix = url.encodedPath
             return parseMultistatus(xml).mapNotNull { (href, entry) ->
@@ -113,10 +117,26 @@ class WebDav(
     }
 
     /**
-     * Every file below [folder], its subfolders walked one level at a time; names starting
-     * with a dot (and what's in such folders) are left out, as the library's scan does.
+     * Every file below [folder]; names starting with a dot (and what's in such folders) are
+     * left out, as the library's scan does. One `Depth: infinity` request (rclone answers it
+     * with the whole tree); a server that refuses it, or answers only one level, is walked one
+     * level at a time, a request per folder.
      */
     fun walk(folder: String): List<DavEntry> {
+        val all = try {
+            propfind(folder, "infinity")
+        } catch (e: DavException) {
+            if (e.status !in INFINITY_REFUSED) throw e
+            null
+        }
+        // An answer of one level only has folders but nothing below any of them.
+        if (all != null && (all.none { it.folder } || all.any { '/' in it.path })) {
+            return all.filter { entry -> !entry.folder && entry.path.split('/').none { it.startsWith(".") } }
+        }
+        return walkByLevel(folder)
+    }
+
+    private fun walkByLevel(folder: String): List<DavEntry> {
         val files = mutableListOf<DavEntry>()
         val pending = ArrayDeque(listOf(""))
         while (pending.isNotEmpty()) {
@@ -182,7 +202,23 @@ class WebDav(
         private val OCTETS = "application/octet-stream".toMediaType()
         private const val PROPFIND_BODY = """<?xml version="1.0" encoding="utf-8"?>
 <d:propfind xmlns:d="DAV:"><d:prop><d:resourcetype/><d:getcontentlength/><d:getlastmodified/></d:prop></d:propfind>"""
+
+        /**
+         * How servers refuse `Depth: infinity`: 403 (RFC 4918's `propfind-finite-depth`), 400,
+         * or not at all (405, 501).
+         */
+        private val INFINITY_REFUSED = setOf(400, 403, 405, 501)
+
+        /** Read: RFC 1123 as servers write it (a one-digit day too). */
         private val HTTP_DATE: DateTimeFormatter = DateTimeFormatter.RFC_1123_DATE_TIME
+
+        /**
+         * Written: HTTP's fixed form, the day always with two digits. RFC 1123's formatter
+         * writes "Thu, 3 Dec", which Go's servers (rclone) don't take as a date: `If-Range`
+         * then never matched from the 1st to the 9th, and a resumed download started over.
+         */
+        private val IMF_FIXDATE: DateTimeFormatter =
+            DateTimeFormatter.ofPattern("EEE, dd MMM yyyy HH:mm:ss 'GMT'", Locale.ENGLISH)
 
         /** `https://nas.local:8447` with a trailing slash; plain http only for tests and debug builds' stand-ins. */
         fun normalize(address: String): HttpUrl? {
@@ -193,7 +229,7 @@ class WebDav(
         }
 
         fun httpDate(millis: Long): String =
-            HTTP_DATE.format(ZonedDateTime.ofInstant(Instant.ofEpochMilli(millis), ZoneOffset.UTC))
+            IMF_FIXDATE.format(ZonedDateTime.ofInstant(Instant.ofEpochMilli(millis), ZoneOffset.UTC))
 
         private fun parseDate(text: String): Long =
             runCatching { ZonedDateTime.parse(text.trim(), HTTP_DATE).toInstant().toEpochMilli() }.getOrDefault(0L)

@@ -6,6 +6,20 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- **A faster pull from the NAS**: the check reads the NAS's whole music folder in one request
+  instead of one per folder, and the pull starts downloading at once instead of looking up
+  each song's folder on the phone first; a pull of many small files takes about 40 % less time.
+
+### Fixed
+
+- Playback no longer stops with an error when Spotify refuses to pause (“Unable to pause”),
+  for example on the way from a Spotify song to the next song.
+- A pull from the NAS stopped early in a month (the 1st to the 9th) picks up where it left off
+  instead of downloading the unfinished file again.
+- After *Stop the Pull*, Settings → NAS no longer keeps showing the pull as running.
+
 ## [0.6.0] — 2026-12-02
 
 Your library pulled from your NAS, and syncing with the desktop through it.

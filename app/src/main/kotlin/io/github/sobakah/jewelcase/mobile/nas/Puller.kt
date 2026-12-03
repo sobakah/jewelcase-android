@@ -5,6 +5,9 @@ import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 import kotlin.coroutines.coroutineContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.ensureActive
 import org.json.JSONArray
 import org.json.JSONException
@@ -89,7 +92,13 @@ class PulledFiles(private val file: File) {
  * pull stopped), checked against the NAS's size, then renamed into place; the record is saved
  * after each, so a stopped pull keeps what it finished.
  */
-class Puller(private val remote: RemoteLibrary, private val target: PullTarget, private val record: PulledFiles) {
+class Puller(
+    private val remote: RemoteLibrary,
+    private val target: PullTarget,
+    private val record: PulledFiles,
+    /** How long the steps took (JcNasPull in the app). */
+    private val log: (String) -> Unit = {}
+) {
     /** Room the phone keeps free besides the pull. */
     var reserveBytes: Long = RESERVE
 
@@ -105,8 +114,14 @@ class Puller(private val remote: RemoteLibrary, private val target: PullTarget, 
 
     class NoRoom(val needed: Long, val free: Long) : IOException("Needs $needed bytes, $free free")
 
-    /** The plan for now: the NAS's list, the phone's, and the record. */
-    fun plan(): PullPlan = PullPlan.of(remote.files(), target.files(), record.load())
+    /** The plan for now: the NAS's list and the phone's (read at the same time), and the record. */
+    suspend fun plan(): PullPlan = coroutineScope {
+        val start = System.nanoTime()
+        val nas = async(Dispatchers.IO) { remote.files().also { log("plan: NAS ${it.size} files in ${ms(start)} ms") } }
+        val phone = target.files()
+        log("plan: phone ${phone.size} files in ${ms(start)} ms")
+        PullPlan.of(nas.await(), phone, record.load())
+    }
 
     /** Throws [NoRoom] before writing anything when the phone hasn't room for [plan]. */
     fun checkRoom(plan: PullPlan) {
@@ -120,7 +135,9 @@ class Puller(private val remote: RemoteLibrary, private val target: PullTarget, 
     }
 
     suspend fun run(plan: PullPlan, progress: (Progress) -> Unit = {}): Result {
+        val start = System.nanoTime()
         checkRoom(plan)
+        log("room checked in ${ms(start)} ms")
         val pulled = record.load()
         plan.adopt.forEach { pulled[it.path] = Pulled(it.size, it.modified) }
         plan.forget.forEach { pulled.remove(it) }
@@ -128,11 +145,14 @@ class Puller(private val remote: RemoteLibrary, private val target: PullTarget, 
         val total = plan.bytes
         var done = 0L
         val failed = mutableListOf<Pair<String, String>>()
+        var waiting = 0L
         plan.download.forEachIndexed { i, file ->
             coroutineContext.ensureActive()
+            if (i == 1) log("first file done after ${ms(start)} ms")
             progress(Progress(done, total, i, plan.download.size, file.path))
             try {
-                fetch(file) { bytes -> progress(Progress(done + bytes, total, i, plan.download.size, file.path)) }
+                waiting +=
+                    fetch(file) { bytes -> progress(Progress(done + bytes, total, i, plan.download.size, file.path)) }
                 pulled[file.path] = Pulled(file.size, file.modified)
                 record.save(pulled)
             } catch (e: IOException) {
@@ -141,6 +161,11 @@ class Puller(private val remote: RemoteLibrary, private val target: PullTarget, 
             done += file.size
         }
         progress(Progress(done, total, plan.download.size, plan.download.size, null))
+        log(
+            "${plan.download.size} files, ${total / 1_000_000} MB in ${ms(
+                start
+            )} ms, ${waiting / 1_000_000} ms of it outside the transfers"
+        )
         return Result(plan.download.size - failed.size, plan.adopt.size, failed)
     }
 
@@ -155,7 +180,10 @@ class Puller(private val remote: RemoteLibrary, private val target: PullTarget, 
         record.save(pulled)
     }
 
-    private suspend fun fetch(file: RemoteFile, copied: (Long) -> Unit) {
+    /** Downloads [file] into place; returns the nanoseconds spent besides reading the NAS's bytes. */
+    private suspend fun fetch(file: RemoteFile, copied: (Long) -> Unit): Long {
+        val start = System.nanoTime()
+        var reading = 0L
         val version = Pulled(file.size, file.modified)
         val parts = record.loadParts()
         // A part of another version (the NAS's file changed since) would mix two files.
@@ -171,7 +199,9 @@ class Puller(private val remote: RemoteLibrary, private val target: PullTarget, 
                 val buffer = ByteArray(BUFFER)
                 while (true) {
                     coroutineContext.ensureActive()
+                    val before = System.nanoTime()
                     val n = opened.stream.read(buffer)
+                    reading += System.nanoTime() - before
                     if (n < 0) break
                     out.write(buffer, 0, n)
                     written += n
@@ -185,7 +215,10 @@ class Puller(private val remote: RemoteLibrary, private val target: PullTarget, 
         target.commit(file.path)
         parts.remove(file.path)
         record.saveParts(parts)
+        return System.nanoTime() - start - reading
     }
+
+    private fun ms(from: Long, to: Long = System.nanoTime()) = (to - from) / 1_000_000
 
     private companion object {
         const val BUFFER = 64 * 1024

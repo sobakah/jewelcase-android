@@ -28,22 +28,50 @@ class WebDavTest {
         writeText(text)
     }
 
-    @Test
-    fun walksTheMusicFolderAndLeavesHiddenOnesOut() {
+    private fun writeLibrary() {
         write("Music/Artist/Album/01 Song.flac", "song one")
         write("Music/Artist/Album/cover.jpg", "jpg")
         write("Music/Ärzte & Co/Ünïcödé 100%.mp3", "umlauts")
         write("Music/.stfolder/marker", "x")
         write("Music/Artist/.hidden.flac", "x")
+        write("Music/Artist/.hidden/inside.flac", "x")
         write("Other/elsewhere.flac", "x")
+    }
 
-        val files = dav.walk("Music").sortedBy { it.path }
+    private fun assertLibrary(files: List<DavEntry>) {
+        val sorted = files.sortedBy { it.path }
         assertEquals(
             listOf("Artist/Album/01 Song.flac", "Artist/Album/cover.jpg", "Ärzte & Co/Ünïcödé 100%.mp3"),
-            files.map { it.path }
+            sorted.map { it.path }
         )
-        assertEquals(8L, files[0].size)
-        assertTrue("dates come along", files.all { it.modified > 0 })
+        assertEquals(8L, sorted[0].size)
+        assertTrue("dates come along", sorted.all { it.modified > 0 })
+    }
+
+    private fun propfinds() = server.requests.count { it.startsWith("PROPFIND") }
+
+    @Test
+    fun walksTheMusicFolderInOneRequestAndLeavesHiddenOnesOut() {
+        writeLibrary()
+        assertLibrary(dav.walk("Music"))
+        assertEquals("the whole tree at once", 1, propfinds())
+    }
+
+    @Test
+    fun aServerRefusingInfinityIsWalkedFolderByFolder() {
+        writeLibrary()
+        server.infinity = DavStandIn.Infinity.Refused
+        assertLibrary(dav.walk("Music"))
+        // The refused request, then Music, Artist, Artist/Album, Ärzte & Co.
+        assertEquals(5, propfinds())
+    }
+
+    @Test
+    fun aServerAnsweringOneLevelForInfinityIsWalkedFolderByFolder() {
+        writeLibrary()
+        server.infinity = DavStandIn.Infinity.OneLevel
+        assertLibrary(dav.walk("Music"))
+        assertEquals(5, propfinds())
     }
 
     @Test
@@ -88,6 +116,18 @@ class WebDavTest {
         dav.download("Music/a.flac", from = 4, modified = modified).use {
             assertFalse(it.partial)
             assertEquals("0123456789", it.stream.readBytes().decodeToString())
+        }
+    }
+
+    @Test
+    fun aDownloadResumesEarlyInTheMonthToo() {
+        val file = write("Music/a.flac", "0123456789")
+        // The 3rd: RFC 1123's formatter wrote "Thu, 3 Dec", which rclone didn't take as a date.
+        file.setLastModified(1_796_316_303_000) // Thu, 03 Dec 2026 16:45:03 GMT
+        assertEquals("Thu, 03 Dec 2026 16:45:03 GMT", WebDav.httpDate(file.lastModified()))
+        val modified = dav.walk("Music").single().modified
+        dav.download("Music/a.flac", from = 4, modified = modified).use {
+            assertTrue("resumed", it.partial)
         }
     }
 

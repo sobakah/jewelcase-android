@@ -16,6 +16,7 @@ import com.spotify.android.appremote.api.error.UserNotAuthorizedException
 import com.spotify.protocol.client.CallResult
 import com.spotify.protocol.types.PlayerState
 import io.github.sobakah.jewelcase.mobile.R
+import io.github.sobakah.jewelcase.mobile.playback.SpotifyCommand
 import io.github.sobakah.jewelcase.mobile.playback.SpotifySide
 
 /**
@@ -28,6 +29,9 @@ class SpotifyRemote(private val context: Context, private val clientId: () -> St
     var onState: (EndDetector.State) -> Unit = {}
     var onFailure: (String) -> Unit = {}
 
+    /** Spotify refused a command (connected): which, and why in words for the player. */
+    var onCommandFailed: (SpotifyCommand, String) -> Unit = { _, reason -> onFailure(reason) }
+
     /** Whether a Spotify song plays for the queue: only then is a lost connection made again. */
     var needed: () -> Boolean = { false }
 
@@ -35,22 +39,30 @@ class SpotifyRemote(private val context: Context, private val clientId: () -> St
     private var remote: SpotifyAppRemote? = null
     private var connecting = false
     private val retry = ReconnectRule()
-    private val waiting = mutableListOf<Pair<String, (SpotifyAppRemote) -> CallResult<*>>>()
+    private class Command(val kind: SpotifyCommand, val what: String, val call: (SpotifyAppRemote) -> CallResult<*>)
 
-    override fun play(uri: String) = send("play $uri") { it.playerApi.play(uri) }
+    private val waiting = mutableListOf<Command>()
+
+    override fun play(uri: String) = send(SpotifyCommand.Play, "play $uri") { it.playerApi.play(uri) }
 
     override fun pause() {
         // Nothing to pause when not connected: Spotify isn't playing for us; except while the
         // connection is made again, when Spotify still plays our song: then it waits.
-        if (remote?.isConnected == true || retry.reconnecting) send("pause") { it.playerApi.pause() }
+        if (remote?.isConnected == true ||
+            retry.reconnecting
+        ) {
+            send(SpotifyCommand.Pause, "pause") { it.playerApi.pause() }
+        }
     }
 
-    override fun resume() = send("resume") { it.playerApi.resume() }
+    override fun resume() = send(SpotifyCommand.Resume, "resume") { it.playerApi.resume() }
 
-    override fun seekTo(positionMs: Long) = send("seek ${positionMs / 1000} s") { it.playerApi.seekTo(positionMs) }
+    override fun seekTo(positionMs: Long) =
+        send(SpotifyCommand.Seek, "seek ${positionMs / 1000} s") { it.playerApi.seekTo(positionMs) }
 
     /** Spotify Connect: move Spotify's playback from another device to this phone. */
-    fun switchToThisPhone() = send("switch to this phone") { it.connectApi.connectSwitchToLocalDevice() }
+    fun switchToThisPhone() =
+        send(SpotifyCommand.Other, "switch to this phone") { it.connectApi.connectSwitchToLocalDevice() }
 
     fun disconnect() {
         retry.stopped()
@@ -60,20 +72,21 @@ class SpotifyRemote(private val context: Context, private val clientId: () -> St
         connecting = false
     }
 
-    private fun send(what: String, call: (SpotifyAppRemote) -> CallResult<*>) {
+    private fun send(kind: SpotifyCommand, what: String, call: (SpotifyAppRemote) -> CallResult<*>) {
+        val command = Command(kind, what, call)
         val connected = remote?.takeIf { it.isConnected }
-        if (connected != null) return run(connected, what, call)
-        waiting += what to call
+        if (connected != null) return run(connected, command)
+        waiting += command
         connect()
     }
 
-    private fun run(appRemote: SpotifyAppRemote, what: String, call: (SpotifyAppRemote) -> CallResult<*>) {
+    private fun run(appRemote: SpotifyAppRemote, command: Command) {
         val sent = SystemClock.elapsedRealtime()
-        call(appRemote)
-            .setResultCallback { Log.d(TAG, "$what: done after ${SystemClock.elapsedRealtime() - sent} ms") }
+        command.call(appRemote)
+            .setResultCallback { Log.d(TAG, "${command.what}: done after ${SystemClock.elapsedRealtime() - sent} ms") }
             .setErrorCallback { error ->
-                Log.w(TAG, "$what failed: ${error.javaClass.simpleName}: ${error.message}")
-                onMain { onFailure(describe(error)) }
+                Log.w(TAG, "${command.what} failed: ${error.javaClass.simpleName}: ${error.message}")
+                onMain { onCommandFailed(command.kind, describe(error)) }
             }
     }
 
@@ -110,7 +123,7 @@ class SpotifyRemote(private val context: Context, private val clientId: () -> St
                         .setErrorCallback { Log.w(TAG, "subscription: ${it.message}") }
                     val queued = waiting.toList()
                     waiting.clear()
-                    queued.forEach { (what, call) -> run(appRemote, what, call) }
+                    queued.forEach { run(appRemote, it) }
                 }
 
                 // Also when a connection that worked is lost later (Spotify stopped, say).

@@ -494,6 +494,50 @@ class MixedQueueTest {
     }
 
     @Test
+    fun aPauseSpotifyRefusesDoesntStopTheQueue() {
+        start("spotify:track:x", "b")
+        now += 200
+        queue.spotifyState(state("spotify:track:x", 0))
+        queue.setPlayWhenReady(false)
+        // Spotify answers the pause with an error ("Unable to pause", seen on the phone).
+        queue.spotifyCommandFailed(SpotifyCommand.Pause, "Unable to pause")
+        assertNull(queue.error)
+        assertTrue(queue.prepared)
+        // Spotify plays on: its state is mirrored once our command's echo time is over.
+        now += MixedQueue.COMMAND_GRACE_MS + 1
+        queue.spotifyState(state("spotify:track:x", 5_000))
+        assertTrue(queue.playWhenReady)
+        assertTrue(queue.playsSpotify)
+    }
+
+    @Test
+    fun aLatePauseFailureDoesntStopTheNextSpotifySong() {
+        start("spotify:track:x", "a", "spotify:track:y")
+        now += 200
+        queue.spotifyState(state("spotify:track:x", 0))
+        queue.seek(1, 0) // to the library song: Spotify is paused
+        queue.seek(2, 0) // on to the next Spotify song at once
+        calls.clear()
+        // The pause's failure arrives while the next song starts.
+        queue.spotifyCommandFailed(SpotifyCommand.Pause, "Unable to pause")
+        queue.spotifyCommandFailed(SpotifyCommand.Seek, "Unable to seek")
+        assertNull(queue.error)
+        assertEquals(MixedQueue.Phase.Buffering, queue.phase)
+        now += 200
+        queue.spotifyState(state("spotify:track:y", 0))
+        assertEquals(MixedQueue.Phase.Ready, queue.phase)
+        assertTrue(calls.isEmpty())
+    }
+
+    @Test
+    fun aPlaySpotifyRefusesIsTheQueuesError() {
+        start("spotify:track:x")
+        queue.spotifyCommandFailed(SpotifyCommand.Play, "Unable to play")
+        assertEquals("Unable to play", queue.error)
+        assertEquals(MixedQueue.Phase.Idle, queue.phase)
+    }
+
+    @Test
     fun skippingPastASpotifySongThatFailedPlaysTheNext() {
         start("spotify:track:x", "a")
         queue.spotifyFailed("The Spotify app isn't installed")

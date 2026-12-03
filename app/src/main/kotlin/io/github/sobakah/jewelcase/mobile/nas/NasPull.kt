@@ -13,6 +13,7 @@ import io.github.sobakah.jewelcase.mobile.library.Library
 import io.github.sobakah.jewelcase.mobile.settings.NasSettings
 import io.github.sobakah.jewelcase.mobile.settings.Settings
 import java.io.IOException
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -46,8 +47,8 @@ class NasPull(
         data class Failed(val reason: String) : State
     }
 
-    private val _state = MutableStateFlow<State>(State.Idle)
-    val state: StateFlow<State> = _state.asStateFlow()
+    private val status = PullStatus()
+    val state: StateFlow<State> = status.state
     private val running = Mutex()
     private val record = PulledFiles(java.io.File(context.filesDir, "nas-pulled.json"))
 
@@ -93,7 +94,7 @@ class NasPull(
             NasLibrary(dav(nas), nas.musicFolder),
             SafPullTarget(context.contentResolver, folder, free),
             record
-        )
+        ) { Log.i(TAG, it) }
     }
 
     /** Lists the NAS and the phone: what a pull would do. */
@@ -101,8 +102,8 @@ class NasPull(
         scope.launch {
             if (running.isLocked) return@launch
             running.withLock {
-                _state.value = State.Checking
-                _state.value = withContext(Dispatchers.IO) {
+                status.set(State.Checking)
+                val checked = withContext(Dispatchers.IO) {
                     try {
                         val plan = puller().plan()
                         _gone.value = plan.gone
@@ -114,6 +115,7 @@ class NasPull(
                         State.Failed(e.message ?: e.javaClass.simpleName)
                     }
                 }
+                status.set(checked)
             }
         }
     }
@@ -127,9 +129,9 @@ class NasPull(
             .build()
         val scheduled = context.getSystemService(JobScheduler::class.java).schedule(job)
         if (scheduled != JobScheduler.RESULT_SUCCESS) {
-            _state.value = State.Failed("Android didn't start the pull")
+            status.set(State.Failed("Android didn't start the pull"))
         } else {
-            _state.value = State.Pulling(Puller.Progress(0, plan.bytes, 0, plan.download.size, null))
+            status.started(Puller.Progress(0, plan.bytes, 0, plan.download.size, null))
         }
     }
 
@@ -143,35 +145,41 @@ class NasPull(
 
     /** The job's work: a fresh plan (the NAS may have changed since the check), then the pull. */
     suspend fun runInJob(progress: (Puller.Progress) -> Unit): State = running.withLock {
-        val end = withContext(Dispatchers.IO) {
-            try {
-                val puller = puller()
-                val plan = puller.plan()
-                val result = puller.run(plan) { p ->
-                    _state.value = State.Pulling(p)
-                    progress(p)
+        val end = try {
+            withContext(Dispatchers.IO) {
+                try {
+                    val puller = puller()
+                    val plan = puller.plan()
+                    status.started(Puller.Progress(0, plan.bytes, 0, plan.download.size, null))
+                    val result = puller.run(plan) { p ->
+                        status.progress(p)
+                        progress(p)
+                    }
+                    _gone.value = plan.gone
+                    settings.setLastPull(System.currentTimeMillis())
+                    State.Done(result, plan)
+                } catch (e: Puller.NoRoom) {
+                    State.NoRoom(e.needed, e.free)
+                } catch (e: IOException) {
+                    Log.w(TAG, "pull failed", e)
+                    State.Failed(e.message ?: e.javaClass.simpleName)
+                } catch (e: SecurityException) {
+                    State.Failed(e.message ?: e.javaClass.simpleName)
                 }
-                _gone.value = plan.gone
-                settings.setLastPull(System.currentTimeMillis())
-                State.Done(result, plan)
-            } catch (e: Puller.NoRoom) {
-                State.NoRoom(e.needed, e.free)
-            } catch (e: IOException) {
-                Log.w(TAG, "pull failed", e)
-                State.Failed(e.message ?: e.javaClass.simpleName)
-            } catch (e: SecurityException) {
-                State.Failed(e.message ?: e.javaClass.simpleName)
             }
+        } catch (e: CancellationException) {
+            // Stopped: what's pulled so far goes into the library too.
+            status.stopped()
+            library.rescan()
+            throw e
         }
-        _state.value = end
+        status.finished(end)
         library.rescan()
         end
     }
 
     /** The job was stopped (by Stop, or by Android): back to what's known. */
-    fun stopped() {
-        if (_state.value is State.Pulling) _state.value = State.Idle
-    }
+    fun stopped() = status.stopped()
 
     /** Deletes the copies of files gone from the NAS (the user agreed). */
     fun deleteGone() {
@@ -183,9 +191,9 @@ class NasPull(
                         puller().deleteGone(paths)
                         _gone.value = emptyList()
                     } catch (e: IOException) {
-                        _state.value = State.Failed(e.message ?: e.javaClass.simpleName)
+                        status.set(State.Failed(e.message ?: e.javaClass.simpleName))
                     } catch (e: SecurityException) {
-                        _state.value = State.Failed(e.message ?: e.javaClass.simpleName)
+                        status.set(State.Failed(e.message ?: e.javaClass.simpleName))
                     }
                 }
                 library.rescan()

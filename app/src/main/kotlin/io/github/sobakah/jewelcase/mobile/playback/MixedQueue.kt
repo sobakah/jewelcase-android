@@ -36,6 +36,9 @@ interface SpotifySide {
     fun seekTo(positionMs: Long)
 }
 
+/** A command sent to Spotify, for what its failure means ([MixedQueue.spotifyCommandFailed]). */
+enum class SpotifyCommand { Play, Resume, Pause, Seek, Other }
+
 /**
  * The mixed queue (DESIGN.md §6.1): library songs and Spotify songs in one list, each played by
  * its side, and the hand-over between them. Pure logic on one thread (the player's), so tests
@@ -575,6 +578,19 @@ class MixedQueue<T>(
         letGo = true
         playWhenReady = false
         changed()
+    }
+
+    /**
+     * Spotify refused a command. A pause or a seek: noted only. A refused pause leaves Spotify
+     * playing, which its states then show (and a library song starting takes the audio focus
+     * from it anyway); its failure, arriving after the queue moved on, stopped the next song
+     * ("Unable to pause", seen on the phone). Anything else: nothing plays, the player's error.
+     */
+    fun spotifyCommandFailed(command: SpotifyCommand, reason: String) {
+        when (command) {
+            SpotifyCommand.Pause, SpotifyCommand.Seek -> log("Spotify refused $command: $reason")
+            else -> spotifyFailed(reason)
+        }
     }
 
     /** App Remote couldn't connect or play: shown as the player's error; Play tries again. */

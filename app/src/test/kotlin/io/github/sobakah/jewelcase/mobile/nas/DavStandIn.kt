@@ -15,7 +15,8 @@ import javax.net.ssl.KeyManagerFactory
 import javax.net.ssl.SSLContext
 
 /**
- * A WebDAV server over [root] for the tests (no network): PROPFIND (Depth 1), GET with
+ * A WebDAV server over [root] for the tests (no network): PROPFIND (Depth 1, and infinity as
+ * [infinity] says), GET with
  * Range/If-Range, PUT, MOVE, behind Basic login [user]/[password]; over HTTPS with the test
  * authority's certificate when [tls]. Records each request's method and path.
  */
@@ -29,6 +30,12 @@ class DavStandIn(
 
     /** The offset each GET started at (0 without a Range or when If-Range didn't match). */
     val starts = mutableListOf<Int>()
+
+    /** How `Depth: infinity` is answered: the whole tree (as rclone does), refused, or one level only. */
+    enum class Infinity { Whole, Refused, OneLevel }
+
+    @Volatile
+    var infinity = Infinity.Whole
 
     /** Breaks each GET off after this many bytes (a lost connection), when set. */
     @Volatile
@@ -102,8 +109,14 @@ class DavStandIn(
 
     private fun propfind(exchange: HttpExchange, file: File, path: String) {
         if (!file.exists()) return exchange.sendResponseHeaders(404, -1)
-        val entries =
-            listOf(file) + (if (file.isDirectory) file.listFiles().orEmpty().sortedBy { it.name } else emptyList())
+        val whole = exchange.requestHeaders.getFirst("Depth") == "infinity"
+        if (whole && infinity == Infinity.Refused) return exchange.sendResponseHeaders(403, -1)
+        val below = when {
+            !file.isDirectory -> emptyList()
+            whole && infinity == Infinity.Whole -> file.walk().drop(1).sortedBy { it.path }.toList()
+            else -> file.listFiles().orEmpty().sortedBy { it.name }
+        }
+        val entries = listOf(file) + below
         val xml = buildString {
             append("""<?xml version="1.0" encoding="utf-8"?><D:multistatus xmlns:D="DAV:">""")
             for (entry in entries) {
@@ -117,7 +130,7 @@ class DavStandIn(
                 } else {
                     append("<D:resourcetype/><D:getcontentlength>${entry.length()}</D:getcontentlength>")
                 }
-                append("<D:getlastmodified>${WebDav.httpDate(entry.lastModified())}</D:getlastmodified>")
+                append("<D:getlastmodified>${fixdate(entry.lastModified())}</D:getlastmodified>")
                 append("</D:prop><D:status>HTTP/1.1 200 OK</D:status></D:propstat></D:response>")
             }
             append("</D:multistatus>")
@@ -132,7 +145,8 @@ class DavStandIn(
         val bytes = file.readBytes()
         val range = exchange.requestHeaders.getFirst("Range")?.let { Regex("bytes=(\\d+)-").find(it) }
         val ifRange = exchange.requestHeaders.getFirst("If-Range")
-        val unchanged = ifRange == null || ifRange == WebDav.httpDate(file.lastModified())
+        // As Go's servers (rclone) do: a date not in HTTP's fixed form doesn't match.
+        val unchanged = ifRange == null || ifRange == fixdate(file.lastModified())
         val from = if (range != null && unchanged) range.groupValues[1].toInt() else 0
         synchronized(starts) { starts += from }
         val body = bytes.copyOfRange(from, bytes.size)
@@ -150,6 +164,11 @@ class DavStandIn(
     }
 
     companion object {
+        /** HTTP's fixed date form, written here apart from the client's. */
+        fun fixdate(millis: Long): String = java.time.format.DateTimeFormatter
+            .ofPattern("EEE, dd MMM yyyy HH:mm:ss 'GMT'", java.util.Locale.ENGLISH)
+            .format(java.time.Instant.ofEpochMilli(millis).atZone(java.time.ZoneOffset.UTC))
+
         val authority: String = DavStandIn::class.java.getResource("/nas/test-authority.crt")!!.readText()
 
         private fun tlsContext(): SSLContext {
