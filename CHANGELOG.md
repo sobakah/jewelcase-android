@@ -6,6 +6,10 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.6.1] — 2026-12-03
+
+A faster pull from the NAS, and artist pages that keep what they find.
+
 ### Changed
 
 - **A faster pull from the NAS**: the check reads the NAS's whole music folder in one request

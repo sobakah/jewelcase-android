@@ -8,8 +8,10 @@ decision). Kotlin, Jetpack Compose with Material 3 Expressive, Media3, Room; a R
 (UniFFI) with code copied from Jewelcase for tags, matching and lyrics. User docs:
 [README.md](README.md); the design and its reasons: [DESIGN.md](DESIGN.md).
 
-**State (2026-11-26): 0.5.0 released (a pre-release on GitHub, the signed APK attached):
-the spread shuffle, opt-in device sync, and fixes for reshuffling, the app icon and App
+**State (2026-12-03): 0.6.1 released (a pre-release on GitHub, the signed APK attached):
+the faster NAS pull, and artist pages that keep what they find (About asked as the page
+opens). 0.6.0 (2026-12-02) brought the library pulled from the NAS and the sync through it.
+0.5.0 (2026-11-26) brought the spread shuffle, opt-in device sync, and fixes for reshuffling, the app icon and App
 Remote's lost connection. 0.4.0 (the same day) brought *Save* and *Follow* on Spotify, the
 playlist dot on album pages, the cover pages' bar over the list with a fade (DESIGN.md §5.3,
 §7.3). 0.3.0 (2026-11-25) brought the owner's notes from using 0.2.0 (cover-coloured
@@ -300,7 +302,7 @@ tools/make-test-media.py --copies 700 <scratchpad>/lib   # a library for timing 
 
 The version lives in `app/build.gradle.kts` (`appVersion`; `versionCode` derived from it:
 1.2.3 → 10203). Releases are GitHub pre-releases below 1.0.0 with the signed APK attached
-(0.1.0, 2026-11-23, the first; 0.2.0, 2026-11-24; 0.3.0, 2026-11-25; 0.4.0 and 0.5.0, 2026-11-26; 0.6.0, 2026-12-02). The steps, after the family's (Versions and releases above):
+(0.1.0, 2026-11-23, the first; 0.2.0, 2026-11-24; 0.3.0, 2026-11-25; 0.4.0 and 0.5.0, 2026-11-26; 0.6.0, 2026-12-02; 0.6.1, 2026-12-03). The steps, after the family's (Versions and releases above):
 
 1. `appVersion` raised; `## [Unreleased]` in CHANGELOG.md becomes `## [X.Y.Z] — YYYY-MM-DD`
    (a fresh empty `## [Unreleased]` above it).
