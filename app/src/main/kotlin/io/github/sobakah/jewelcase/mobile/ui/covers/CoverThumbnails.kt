@@ -31,7 +31,9 @@ class CoverThumbnails(
         val small = shrink(picture, SIZE) ?: return picture
         try {
             folder.mkdirs()
-            val part = File(folder, "${file.name}.part")
+            // A name of its own: the grid and a list can make the same copy at once, and with one
+            // shared name one could rename it into place while the other was still writing it.
+            val part = File.createTempFile("${file.name}.", ".part", folder)
             part.writeBytes(small)
             if (!part.renameTo(file)) part.delete()
         } catch (_: IOException) {
