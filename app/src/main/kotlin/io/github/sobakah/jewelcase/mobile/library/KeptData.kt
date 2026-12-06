@@ -1,7 +1,7 @@
 package io.github.sobakah.jewelcase.mobile.library
 
 import io.github.sobakah.jewelcase.mobile.library.db.KeptDao
-import io.github.sobakah.jewelcase.mobile.ui.covers.CoverThumbnails
+import io.github.sobakah.jewelcase.mobile.library.db.KeptRows
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -10,7 +10,7 @@ enum class KeptKind {
     /** Spotify's covers and Deezer's artist pictures: Coil's disk cache. */
     Pictures,
 
-    /** The small copies of covers in songs ([CoverThumbnails]). */
+    /** The small copies of covers in songs (`CoverThumbnails`). */
     CoverThumbnails,
 
     /** Artists' releases, albums' songs, songs' albums and artists. */
@@ -29,46 +29,86 @@ enum class KeptKind {
     ArtistPictures
 }
 
-/** How much of a kind is kept: entries (`null` where not counted) and bytes (`null`: rows in the database). */
-data class KeptAmount(val count: Int?, val bytes: Long?) {
-    val empty get() = count == 0 || (count == null && bytes == 0L)
+/** *Clear Older Data*: what was kept longer ago than this goes, of every kind. */
+enum class KeptAge(val ms: Long) {
+    Week(7L * DAY_MS),
+    Month(30L * DAY_MS),
+    ThreeMonths(90L * DAY_MS),
+    Year(365L * DAY_MS)
+}
+
+private const val DAY_MS = 24L * 3600 * 1000
+
+/** How much is kept: entries, and bytes (for the database, about as much as their text). */
+data class KeptAmount(val count: Int, val bytes: Long) {
+    val empty get() = count == 0
+
+    operator fun plus(other: KeptAmount) = KeptAmount(count + other.count, bytes + other.bytes)
+
+    companion object {
+        val NONE = KeptAmount(0, 0)
+    }
 }
 
 /**
- * Counts and clears what the app keeps; nothing of the user's own (saved albums, followed
- * artists, chosen pictures, playlists, the library's covers). Clearing a kind also forgets what
- * is held of it in memory ([forget]).
+ * Counts and clears what the app keeps, all of a kind or what was kept before a time (Unix ms);
+ * nothing of the user's own (saved albums, followed artists, chosen pictures, playlists, the
+ * library's covers). Clearing a kind also forgets what is held of it in memory ([forget]).
  */
 class KeptData(
     private val dao: KeptDao,
-    private val thumbnails: CoverThumbnails,
-    /** Coil's disk cache: its bytes, and clearing it (with the memory cache). */
-    private val imageBytes: () -> Long,
-    private val clearImages: () -> Unit,
+    private val thumbnails: KeptFiles,
+    /** Coil's disk cache folder. */
+    private val images: KeptFiles,
+    /** Coil's caches cleared as a whole (its disk cache's own way, and the memory cache). */
+    private val clearAllImages: () -> Unit,
+    private val clock: () -> Long = System::currentTimeMillis,
     private val forget: (KeptKind) -> Unit = {}
 ) {
-    suspend fun amount(kind: KeptKind): KeptAmount = withContext(Dispatchers.IO) {
+    suspend fun amount(kind: KeptKind, before: Long = Long.MAX_VALUE): KeptAmount = withContext(Dispatchers.IO) {
         when (kind) {
-            KeptKind.Pictures -> KeptAmount(null, imageBytes())
-            KeptKind.CoverThumbnails -> thumbnails.usage().let { (count, bytes) -> KeptAmount(count, bytes) }
-            KeptKind.Spotify -> KeptAmount(dao.spotifyCount(), null)
-            KeptKind.Lyrics -> KeptAmount(dao.lyricsCount(), null)
-            KeptKind.Romanized -> KeptAmount(dao.romanizedCount(), null)
-            KeptKind.About -> KeptAmount(dao.aboutCount(), null)
-            KeptKind.ArtistPictures -> KeptAmount(dao.pictureCount(), null)
+            KeptKind.Pictures -> images.amount(before)
+
+            KeptKind.CoverThumbnails -> thumbnails.amount(before)
+
+            KeptKind.Spotify ->
+                dao.albumSongs(before).amount() + dao.trackLinks(before).amount() + dao.releases(before).amount()
+
+            KeptKind.Lyrics -> dao.lyrics(before).amount()
+
+            KeptKind.Romanized -> dao.romanizedRows(before).amount()
+
+            KeptKind.About -> dao.about(before).amount()
+
+            KeptKind.ArtistPictures -> dao.pictures(before).amount()
         }
     }
 
-    suspend fun clear(kind: KeptKind) = withContext(Dispatchers.IO) {
+    /** Every kind together. */
+    suspend fun total(before: Long = Long.MAX_VALUE): KeptAmount =
+        KeptKind.entries.fold(KeptAmount.NONE) { sum, kind -> sum + amount(kind, before) }
+
+    /** The time [age] ago: what was kept before it is older. */
+    fun cutoff(age: KeptAge) = clock() - age.ms
+
+    suspend fun clear(kind: KeptKind, before: Long = Long.MAX_VALUE) = withContext(Dispatchers.IO) {
         when (kind) {
-            KeptKind.Pictures -> clearImages()
-            KeptKind.CoverThumbnails -> thumbnails.clear()
-            KeptKind.Spotify -> dao.clearSpotify()
-            KeptKind.Lyrics -> dao.clearLyrics()
-            KeptKind.Romanized -> dao.clearRomanized()
-            KeptKind.About -> dao.clearAbout()
-            KeptKind.ArtistPictures -> dao.clearPictures()
+            KeptKind.Pictures -> if (before == Long.MAX_VALUE) clearAllImages() else images.clear(before)
+            KeptKind.CoverThumbnails -> thumbnails.clear(before)
+            KeptKind.Spotify -> dao.clearSpotify(before)
+            KeptKind.Lyrics -> dao.clearLyrics(before)
+            KeptKind.Romanized -> dao.clearRomanized(before)
+            KeptKind.About -> dao.clearAbout(before)
+            KeptKind.ArtistPictures -> dao.clearPictures(before)
         }
         forget(kind)
     }
+
+    /** *Clear Older Data*: what was kept more than [age] ago, of every kind. */
+    suspend fun clearOlder(age: KeptAge) {
+        val before = cutoff(age)
+        KeptKind.entries.forEach { clear(it, before) }
+    }
+
+    private fun KeptRows.amount() = KeptAmount(count, bytes)
 }

@@ -213,7 +213,13 @@ data class SpotifyAlbumSongsEntity(
 
 /**
  * A Spotify song's album and artists (`GET /tracks/{id}`, for *Go to Album* and *Go to Artist*),
- * kept for good: they don't change (version 20). [artists]: JSON `[[id, name], …]`.
+ * kept until cleared: they don't change (version 20). [artists]: JSON `[[id, name], …]`.
  */
 @Entity(tableName = "spotify_track_links")
-data class SpotifyTrackLinksEntity(@PrimaryKey val trackId: String, val albumId: String?, val artists: String)
+data class SpotifyTrackLinksEntity(
+    @PrimaryKey val trackId: String,
+    val albumId: String?,
+    val artists: String,
+    /** Unix ms, for *Clear Older Data* (version 21; 0 for those kept before). */
+    @ColumnInfo(defaultValue = "0") val keptAt: Long = 0
+)

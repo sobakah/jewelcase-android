@@ -21,6 +21,7 @@ import io.github.sobakah.jewelcase.mobile.library.ArtistAboutLookup
 import io.github.sobakah.jewelcase.mobile.library.ArtistPictures
 import io.github.sobakah.jewelcase.mobile.library.Deezer
 import io.github.sobakah.jewelcase.mobile.library.KeptData
+import io.github.sobakah.jewelcase.mobile.library.KeptFiles
 import io.github.sobakah.jewelcase.mobile.library.KeptKind
 import io.github.sobakah.jewelcase.mobile.library.Library
 import io.github.sobakah.jewelcase.mobile.library.LocalPlaylists
@@ -245,9 +246,9 @@ class AppContainer(private val application: Application) {
     /** Settings → *Kept on This Phone*. */
     val kept = KeptData(
         keptDao,
-        coverThumbnails,
-        imageBytes = { SingletonImageLoader.get(application).diskCache?.size ?: 0L },
-        clearImages = {
+        thumbnails = KeptFiles { coverThumbnails.folder },
+        images = KeptFiles { SingletonImageLoader.get(application).diskCache?.directory?.toFile() },
+        clearAllImages = {
             SingletonImageLoader.get(application).let { loader ->
                 loader.diskCache?.clear()
                 loader.memoryCache?.clear()

@@ -44,6 +44,8 @@ class KeptDaoTest {
         trackCount = 10, imageUrl = null, largeImageUrl = null, upc = null, savedPosition = saved, inLibrary = false
     )
 
+    private val all = Long.MAX_VALUE
+
     @Test
     fun clearingSpotifyKeepsSavedAlbumsAndFollowedArtists() = runBlocking {
         shelf.replaceSaved(listOf(album("s", 0)))
@@ -53,11 +55,28 @@ class KeptDaoTest {
         )
         shelf.insertReleases(listOf(SpotifyArtistReleaseEntity("x", 0, "r")))
         shelf.saveAlbumSongs(SpotifyAlbumSongsEntity("r", "[]", 5))
-        shelf.saveTrackLinks(SpotifyTrackLinksEntity("t", "r", "[]"))
-        assertEquals(3, kept.spotifyCount())
+        shelf.saveTrackLinks(SpotifyTrackLinksEntity("t", "r", "[]", keptAt = 5))
+        assertEquals(
+            listOf(1, 1, 1),
+            listOf(kept.albumSongs(all), kept.trackLinks(all), kept.releases(all)).map {
+                it.count
+            }
+        )
+        // The text's bytes: "r" + "[]", "t" + "r" + "[]", "x" + "r" + 4.
+        assertEquals(
+            listOf(3L, 4L, 6L),
+            listOf(kept.albumSongs(all), kept.trackLinks(all), kept.releases(all)).map {
+                it.bytes
+            }
+        )
 
-        kept.clearSpotify()
-        assertEquals(0, kept.spotifyCount())
+        kept.clearSpotify(all)
+        assertEquals(
+            listOf(0, 0, 0),
+            listOf(kept.albumSongs(all), kept.trackLinks(all), kept.releases(all)).map {
+                it.count
+            }
+        )
         assertNull(shelf.albumSongs("r"))
         assertNull(shelf.trackLinks("t"))
         assertEquals(listOf("s"), shelf.savedAlbums().first().map { it.id })
@@ -67,25 +86,83 @@ class KeptDaoTest {
     }
 
     @Test
+    fun onlyWhatWasKeptBeforeTheTimeIsCleared() = runBlocking {
+        shelf.upsertAlbums(listOf(album("old", null), album("new", null)))
+        shelf.upsertArtists(
+            listOf(
+                SpotifyArtistEntity("o", "Old", null, emptyList(), null, releasesReadAt = 10, releasesTotal = 1),
+                SpotifyArtistEntity("n", "New", null, emptyList(), null, releasesReadAt = 100, releasesTotal = 1)
+            )
+        )
+        shelf.insertReleases(
+            listOf(SpotifyArtistReleaseEntity("o", 0, "old"), SpotifyArtistReleaseEntity("n", 0, "new"))
+        )
+        shelf.saveAlbumSongs(SpotifyAlbumSongsEntity("old", "[]", 10))
+        shelf.saveAlbumSongs(SpotifyAlbumSongsEntity("new", "[]", 100))
+        shelf.saveTrackLinks(SpotifyTrackLinksEntity("before", null, "[]"))
+        shelf.saveTrackLinks(SpotifyTrackLinksEntity("t", null, "[]", keptAt = 100))
+        val library = db.dao()
+        library.savePicture(ArtistPictureEntity("name:old", null, null, 10))
+        library.savePicture(ArtistPictureEntity("name:new", null, null, 100))
+        db.spotifyDao().saveOnlineLyrics(OnlineLyricsEntity("spotify:track:old", 10, false, null, null, false))
+        db.spotifyDao().saveOnlineLyrics(OnlineLyricsEntity("spotify:track:new", 100, false, null, null, false))
+        library.saveAbout(ArtistAboutEntity("name:old", null, null, null, null, null, null, "en", 10))
+        library.saveAbout(ArtistAboutEntity("name:new", null, null, null, null, null, null, "en", 100))
+        kept.saveRomanized(AutoRomanizedEntity("old", null, 10))
+        kept.saveRomanized(AutoRomanizedEntity("new", null, 100))
+
+        assertEquals(1, kept.releases(50).count)
+        kept.clearSpotify(50)
+        kept.clearPictures(50)
+        kept.clearLyrics(50)
+        kept.clearAbout(50)
+        kept.clearRomanized(50)
+
+        assertEquals(listOf("new"), shelf.releases("n").first().map { it.id })
+        assertEquals(0, shelf.releaseCount("o"))
+        assertNull(shelf.artistNow("o")?.releasesReadAt)
+        assertEquals(100L, shelf.artistNow("n")?.releasesReadAt)
+        assertNull(shelf.albumSongs("old"))
+        assertEquals(100L, shelf.albumSongs("new")?.readAt)
+        // Kept before version 21: no time, so older than any.
+        assertNull(shelf.trackLinks("before"))
+        assertEquals(100L, shelf.trackLinks("t")?.keptAt)
+        for (rows in listOf(kept.pictures(all), kept.lyrics(all), kept.about(all), kept.romanizedRows(all))) {
+            assertEquals(1, rows.count)
+        }
+        assertEquals("new", kept.romanized("new")?.key)
+    }
+
+    @Test
     fun clearingPicturesKeepsTheChosenOnesAndTheOtherKindsClearAll() = runBlocking {
         val library = db.dao()
         library.savePicture(ArtistPictureEntity("name:a", "https://deezer/a", "deezer", 1))
         library.savePicture(ArtistPictureEntity("name:b", null, null, 1))
         library.savePicture(ArtistPictureEntity("name:c", "content://photo", "own", 1, pinned = true))
-        assertEquals(2, kept.pictureCount())
-        kept.clearPictures()
-        assertEquals(0, kept.pictureCount())
+        assertEquals(2, kept.pictures(all).count)
+        kept.clearPictures(all)
+        assertEquals(0, kept.pictures(all).count)
         assertEquals("content://photo", library.pictureEntryNow("name:c")?.url)
 
         db.spotifyDao().saveOnlineLyrics(OnlineLyricsEntity("spotify:track:t", 1, false, null, null, false))
         library.saveAbout(ArtistAboutEntity("name:a", null, null, null, null, null, null, "en", 1))
         kept.saveRomanized(AutoRomanizedEntity("k", "[\"a\"]", 1))
-        assertEquals(listOf(1, 1, 1), listOf(kept.lyricsCount(), kept.aboutCount(), kept.romanizedCount()))
+        assertEquals(
+            listOf(1, 1, 1),
+            listOf(kept.lyrics(all), kept.about(all), kept.romanizedRows(all)).map {
+                it.count
+            }
+        )
         assertEquals("[\"a\"]", kept.romanized("k")?.lines)
-        kept.clearLyrics()
-        kept.clearAbout()
-        kept.clearRomanized()
-        assertEquals(listOf(0, 0, 0), listOf(kept.lyricsCount(), kept.aboutCount(), kept.romanizedCount()))
+        kept.clearLyrics(all)
+        kept.clearAbout(all)
+        kept.clearRomanized(all)
+        assertEquals(
+            listOf(0, 0, 0),
+            listOf(kept.lyrics(all), kept.about(all), kept.romanizedRows(all)).map {
+                it.count
+            }
+        )
     }
 
     @Test

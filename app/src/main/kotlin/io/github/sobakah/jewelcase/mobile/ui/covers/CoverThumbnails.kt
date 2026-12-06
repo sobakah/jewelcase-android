@@ -14,7 +14,11 @@ import java.security.MessageDigest
  * A copy is at most [SIZE] pixels a side ([shrink]: the picture's bytes and the size, the copy's
  * bytes, or `null` if it can't be read); the scan forgets the copies of songs that changed.
  */
-class CoverThumbnails(private val folder: File, private val shrink: (ByteArray, Int) -> ByteArray? = ::shrinkPicture) {
+class CoverThumbnails(
+    /** Counted and cleared by Settings → *Kept on This Phone* (`KeptFiles`). */
+    val folder: File,
+    private val shrink: (ByteArray, Int) -> ByteArray? = ::shrinkPicture
+) {
     /** The copy of [key]'s cover, made from [original] when there is none yet. */
     fun thumbnail(key: String, original: () -> ByteArray?): ByteArray? {
         val file = file(key)
@@ -38,16 +42,6 @@ class CoverThumbnails(private val folder: File, private val shrink: (ByteArray, 
 
     /** The songs' covers changed or went: their copies go. */
     fun forget(keys: Collection<String>) = keys.forEach { file(it).delete() }
-
-    /** How many copies there are, and their bytes. */
-    fun usage(): Pair<Int, Long> {
-        val files = folder.listFiles()?.filter { it.isFile }.orEmpty()
-        return files.size to files.sumOf { it.length() }
-    }
-
-    fun clear() {
-        folder.listFiles()?.forEach { it.delete() }
-    }
 
     private fun file(key: String): File {
         val hash = MessageDigest.getInstance("SHA-256").digest(key.toByteArray())

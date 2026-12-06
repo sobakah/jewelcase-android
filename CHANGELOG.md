@@ -8,9 +8,11 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
 
 ### Added
 
-- **Settings → *Kept on This Phone***: what the app keeps from Spotify, LRCLIB, MusicBrainz,
-  Wikipedia and Deezer, and to be quicker, with how much of each, and a *Clear* button for each
-  kind. Your saved albums, followed artists, chosen pictures and playlists stay.
+- **Settings → Online → *Kept on This Phone***: how much the app keeps from Spotify, LRCLIB,
+  MusicBrainz, Wikipedia and Deezer, and to be quicker. Open it to see each kind with a *Clear*
+  button; *Clear Older Data…* clears what was kept more than a week, a month, three months or
+  a year ago, of every kind at once. Your saved albums, followed artists, chosen pictures and
+  playlists stay.
 
 ### Changed
 

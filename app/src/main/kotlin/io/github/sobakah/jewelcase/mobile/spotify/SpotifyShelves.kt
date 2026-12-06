@@ -197,7 +197,7 @@ class SpotifyShelves(
     }
 
     suspend fun keepLinks(trackId: String, albumId: String?, artists: List<Pair<String, String>>) =
-        dao.saveTrackLinks(SpotifyTrackLinksEntity(trackId, albumId, KeptJson.encodeArtists(artists)))
+        dao.saveTrackLinks(SpotifyTrackLinksEntity(trackId, albumId, KeptJson.encodeArtists(artists), clock()))
 
     /** Settings cleared what's kept: the songs held while the app runs go too. */
     fun forgetKept() = synchronized(songs) { songs.clear() }

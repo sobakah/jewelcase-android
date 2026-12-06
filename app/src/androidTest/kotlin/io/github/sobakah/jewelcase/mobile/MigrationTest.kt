@@ -355,6 +355,19 @@ class MigrationTest {
         }
     }
 
+    @Test
+    fun version20To21GivesKeptLinksNoTime() {
+        helper.createDatabase(DB21, 20).use { db ->
+            db.execSQL("INSERT INTO spotify_track_links (trackId, albumId, artists) VALUES ('t', NULL, '[]')")
+        }
+        helper.runMigrationsAndValidate(DB21, 21, true).use { db ->
+            db.query("SELECT keptAt FROM spotify_track_links").use {
+                it.moveToFirst()
+                assertEquals(0L, it.getLong(0))
+            }
+        }
+    }
+
     private companion object {
         const val DB = "migration-test"
         const val DB3 = "migration-test-3"
@@ -374,5 +387,6 @@ class MigrationTest {
         const val DB17 = "migration-test-17"
         const val DB18 = "migration-test-18"
         const val DB20 = "migration-test-20"
+        const val DB21 = "migration-test-21"
     }
 }

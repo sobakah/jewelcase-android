@@ -1290,12 +1290,18 @@ header shows open and doesn't fold.
   on).
 - *Online*: Look up lyrics and ISRCs online (the master switch for LRCLIB and MusicBrainz,
   off until asked once, like Jewelcase's `online-metadata`).
-- *Kept on This Phone* (as Jewelcase's *Kept on This Computer*, 2026-12-06): each kind with how
-  much is kept and *Clear* (with a question): pictures from Spotify and Deezer (Coil's disk
-  cache), covers from your songs (the small copies), Spotify (artists' releases, albums' songs,
-  songs' links; saved albums and followed artists stay), lyrics from LRCLIB, romanized lyrics,
-  artist information, artists' pictures found (chosen ones stay). `library/KeptData`,
-  `db/KeptDao`, `ui/settings/KeptSettings`.
+- *Kept on This Phone* (in *Online*; as Jewelcase's *Kept on This Computer*, 2026-12-06; the
+  owner the same day: folded, with only the total, and one general cleanup): a row with the
+  total and a chevron; opened, each kind with how much is kept and *Clear* (with a question):
+  pictures from Spotify and Deezer (Coil's disk cache), covers from your songs (the small
+  copies), Spotify (artists' releases, albums' songs, songs' links; saved albums and followed
+  artists stay), lyrics from LRCLIB, romanized lyrics, artist information, artists' pictures
+  found (chosen ones stay). Below it, *Clear Older Data…*: a week, a month (chosen first),
+  three months or a year, each with how much it would clear, for every kind at once. Ages:
+  the rows' times (song links' `keptAt` since Room version 21, 0 before), the files' modified
+  time (a Coil entry is as old as its newest file; Coil drops an entry whose files went). The
+  database's sizes are its text's bytes. `library/KeptData`, `KeptFiles`, `db/KeptDao`,
+  `ui/settings/KeptSettings`.
 - *About*: version, licences (including the Spotify SDK's terms), source.
 
 *As built (phase 1):* `ui/settings/SettingsScreen`, opened from ⋮ in the Library bar until the

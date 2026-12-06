@@ -48,7 +48,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         SpotifyTrackLinksEntity::class,
         AutoRomanizedEntity::class
     ],
-    version = 20,
+    version = 21,
     exportSchema = true,
     autoMigrations = [
         // 2: the play queue (new tables only).
@@ -91,7 +91,9 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         AutoMigration(from = 18, to = 19),
         // 20: Spotify albums' songs, songs' links and automatic romanizations kept (new tables
         // only).
-        AutoMigration(from = 19, to = 20)
+        AutoMigration(from = 19, to = 20),
+        // 21: when a song's links were kept, for Settings → Clear Older Data (a new column only).
+        AutoMigration(from = 20, to = 21)
     ]
 )
 @TypeConverters(Converters::class)

@@ -273,9 +273,21 @@
     <string name="kept_clear_title">Clear %1$s?</string>
     <string name="kept_cleared">%1$s cleared</string>
     <plurals name="kept_count">
-        <item quantity="one">%1$d kept</item>
-        <item quantity="other">%1$d kept</item>
+        <item quantity="one">%1$d kept · %2$s</item>
+        <item quantity="other">%1$d kept · %2$s</item>
     </plurals>
+    <string name="kept_total">%1$s in all</string>
+    <string name="kept_kinds_shown">Each kind shown</string>
+    <string name="kept_kinds_hidden">Each kind hidden</string>
+    <string name="kept_older">Clear Older Data…</string>
+    <string name="kept_older_body">Everything kept longer ago than you choose, of every kind</string>
+    <string name="kept_older_title">Clear Older Data</string>
+    <string name="kept_older_question">It\'s asked for or made again when it\'s needed. Your saved albums, followed artists and the pictures you chose stay.</string>
+    <string name="kept_age_week">Older Than a Week</string>
+    <string name="kept_age_month">Older Than a Month</string>
+    <string name="kept_age_three_months">Older Than Three Months</string>
+    <string name="kept_age_year">Older Than a Year</string>
+    <string name="kept_older_cleared">Older data cleared</string>
     <plurals name="kept_pictures_size">
         <item quantity="one">%1$d picture · %2$s</item>
         <item quantity="other">%1$d pictures · %2$s</item>
