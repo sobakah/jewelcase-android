@@ -112,7 +112,7 @@ class SpotifyAuthTest {
     fun aLoginWithoutAPermissionAddedSinceAsksToConnectAgain() {
         val all = (SpotifyAuth.SCOPES + SpotifyAuth.ADDED).toSet()
         assertFalse(SpotifyAuth.lacksAdded(all))
-        // A login from before following artists was added (the 0.3.0 logins).
+        // A login from before following artists was added.
         assertTrue(SpotifyAuth.lacksAdded(all - SpotifyAuth.FOLLOW_MODIFY))
         // From before the scopes were kept.
         assertTrue(SpotifyAuth.lacksAdded(null))

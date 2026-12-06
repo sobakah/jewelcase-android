@@ -8,16 +8,10 @@ decision). Kotlin, Jetpack Compose with Material 3 Expressive, Media3, Room; a R
 (UniFFI) with code copied from Jewelcase for tags, matching and lyrics. User docs:
 [README.md](README.md); the design and its reasons: [DESIGN.md](DESIGN.md).
 
-**State (2026-12-03): 0.6.1 released (a pre-release on GitHub, the signed APK attached):
-the faster NAS pull, and artist pages that keep what they find (About asked as the page
-opens). 0.6.0 (2026-12-02) brought the library pulled from the NAS and the sync through it.
-0.5.0 (2026-11-26) brought the spread shuffle, opt-in device sync, and fixes for reshuffling, the app icon and App
-Remote's lost connection. 0.4.0 (the same day) brought *Save* and *Follow* on Spotify, the
-playlist dot on album pages, the cover pages' bar over the list with a fade (DESIGN.md §5.3,
-§7.3). 0.3.0 (2026-11-25) brought the owner's notes from using 0.2.0 (cover-coloured
-pages with a disc's sheen, the song sheet, swipe to queue and choosing several songs, an
-artist's About, playlist covers from albums, Search by kind, Japanese and Chinese
-romanization).
+**State (2026-12-06): 1.0.0, the first release (a GitHub release with the signed APK
+attached), with Jewelcase 1.0.0; the pre-releases before it stay on GitHub as an archive and
+aren't mentioned in the repository. It brought *Kept on This Phone* and fewer requests to
+Spotify since the last pre-release.
 Phases 0 to 5 done and tried on the phone; after them the owner's four features (statistics,
 local playlists, crossfade, the desktop sync over USB) and editing Spotify playlists. No Play
 Store: the app stays an APK (the owner, 2026-11-22).** Phase 0: the toolchain and three
@@ -195,7 +189,7 @@ gradle/     version catalogue (libs.versions.toml), wrapper
   signing key's SHA-1 is registered with Spotify too).
 - Target: the Pixel 11 Pro, Android 17; `minSdk` 35, `targetSdk`/`compileSdk` 37.
 - Repository: `sobakah/jewelcase-android` on GitHub, private like the family's (created
-  2026-11-23 for 0.1.0, the owner asked).
+  2026-11-23, the owner asked).
 
 ## Commands
 
@@ -310,8 +304,8 @@ tools/make-test-media.py --copies 700 <scratchpad>/lib   # a library for timing 
 ## Releasing
 
 The version lives in `app/build.gradle.kts` (`appVersion`; `versionCode` derived from it:
-1.2.3 → 10203). Releases are GitHub pre-releases below 1.0.0 with the signed APK attached
-(0.1.0, 2026-11-23, the first; 0.2.0, 2026-11-24; 0.3.0, 2026-11-25; 0.4.0 and 0.5.0, 2026-11-26; 0.6.0, 2026-12-02; 0.6.1, 2026-12-03). The steps, after the family's (Versions and releases above):
+1.2.3 → 10203). Releases are GitHub releases with the signed APK attached (1.0.0,
+2026-12-06, the first). The steps, after the family's (Versions and releases above):
 
 1. `appVersion` raised; `## [Unreleased]` in CHANGELOG.md becomes `## [X.Y.Z] — YYYY-MM-DD`
    (a fresh empty `## [Unreleased]` above it).
@@ -323,7 +317,7 @@ The version lives in `app/build.gradle.kts` (`appVersion`; `versionCode` derived
 4. The owner's rule: the release build goes on the phone (`adb -s <serial> install -r --user 0`)
    to try before it's published.
 5. `git tag -a X.Y.Z -m "Jewelcase Mobile X.Y.Z"`, `git push origin main X.Y.Z`, then
-   `gh release create X.Y.Z --prerelease --title "Jewelcase Mobile X.Y.Z" --notes-file <that
+   `gh release create X.Y.Z --latest --title "Jewelcase Mobile X.Y.Z" --notes-file <that
    version's CHANGELOG section> <the APK>`.
 
 What's known about the release build (DESIGN.md §10, *As built*): R8 for arm64 only;
@@ -425,27 +419,26 @@ first; the sync brings back choices, ISRCs, lyrics, plays and playlists). Its la
   phone or against the real NAS. Unreleased. The family block's table still says Jewelcase
   Mobile "never writes music files": it's the same in all seven repositories, so it changes
   there all at once, when the owner says so.
-- 0.5.0 (2026-11-26): tried on the phone by the owner (debug builds up to c5d3771): the queue
+- 2026-11-26: tried on the phone by the owner (debug builds up to c5d3771): the queue
   no longer reshuffles on leaving the app (settings' flows emitted on every DataStore write),
   playback "more reliable" with App Remote connecting again when its connection drops, the app
   icon switching without closing the app. Not confirmed by the owner: the spread shuffle,
   opt-in sync (check the phone and desktop still sync after updating both; Jewelcase has it
-  unreleased, 45fcc92). The reconnect is a guess at the cause: when a stop happens again,
+  too, 45fcc92). The reconnect is a guess at the cause: when a stop happens again,
   read `JcAppRemote` in logcat at once (with the owner's go-ahead). The spread shuffle is in
-  Jewelcase too (7b12023, `core/src/spread.rs`): change both together. A code review before
-  the release fixed eight findings (30f4cd6), after the owner's try.
-- 0.4.0 (2026-11-26): *Save* / *Follow* (`/me/library`, scope `user-follow-modify`, so older
+  Jewelcase too (7b12023, `core/src/spread.rs`): change both together. A code review fixed
+  eight findings (30f4cd6), after the owner's try.
+- 2026-11-26: *Save* / *Follow* (`/me/library`, scope `user-follow-modify`, so older
   logins *Connect Again*), the cover labels, the bar with its fade (the owner chose it over a
   blur) and the playlist dot were tried on the phone by the owner (debug builds 1d305bb and
   30ee1b8, "looks good"). The *Connect Again* toast wasn't seen (the owner had connected
   again already; the emulator has no Spotify login). The code review's seven fixes
   (f124761) came after the owner's try: tested, not tried on the phone.
-- 0.3.0 was tried on the phone by the owner (debug build 540395c; More From Spotify works
+- The owner's notes of 2026-11-25 were tried on the phone by the owner (debug build 540395c; More From Spotify works
   against Spotify). Not tried: the romanization on the owner's Japanese and Chinese songs, the
-  light theme. Ported to the desktop at the owner's request (Jewelcase 340a7c6, 2026-11-25,
-  not yet released there): choosing several songs, a playlist cover from its albums, More From
+  light theme. Ported to the desktop at the owner's request (Jewelcase 340a7c6, 2026-11-25): choosing several songs, a playlist cover from its albums, More From
   Spotify, the disc sheen.
-- 0.2.0's player, Search and Playlists changes were tried on the phone by the owner
+- The player, Search and Playlists changes of 2026-11-24 were tried on the phone by the owner
   (2026-11-24, debug builds up to 501476d). Not tried: the landscape player (side insets added
   after a code review), a Spotify song's details in the player.
 - The owner's plan of 2026-11-23 is built. Tried on the phone (the owner, 2026-11-23): the

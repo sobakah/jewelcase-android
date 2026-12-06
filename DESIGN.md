@@ -455,7 +455,7 @@ artist's Spotify artist drops "On Spotify" from their page (it follows the follo
 button stays. Tested with `FakeSpotify` and Room's queries (`ShelfDaoTest`); tried on the
 phone by the owner against Spotify (2026-11-26).
 
-*A code review before 0.4.0 (2026-11-26) fixed:* an artist page asking `/artists/{id}` twice
+*A code review (2026-11-26) fixed:* an artist page asking `/artists/{id}` twice
 (its releases and its check together; `SpotifyShelves.artist` takes a lock of its own); a
 check's answer arriving after a Save or Follow here undoing it (a change made here drops the
 check's answer); a Save or Follow left unstored when the page closed while it was sent (sent
@@ -923,7 +923,7 @@ opened through an entry that is switched off, `DONT_KILL_APP` or not (the proces
 on the emulator). So the choice is kept (`AppIcons.choose`) and switched when the app is left
 (`applyChosen` in `MainActivity.onStop`, only when nothing of another app, a picker or the
 login's tab, is over it in its task: switching then would close those too; a code review
-before 0.5.0); the dialog says the icon appears then. `AppIconsTest` opens the app through the
+on 2026-11-26); the dialog says the icon appears then. `AppIconsTest` opens the app through the
 water slide's entry and checks it stays resumed, with a folder picker over it too, and that
 the home screen switches it.
 `MainActivity` itself has no launcher entry any more, so the first install of this build
@@ -1155,7 +1155,7 @@ length, format, playlists, lyrics, ReplayGain, channels, artist, album, ISRC, Sp
 the rest. A tap on the time after the seek bar switches between what is left and the song's
 length (the desktop's `show-remaining-time`; on the phone what is left stays the default, as it
 was).
-*(A code review before 0.2.0:)* a gesture that scrolled a sheet's list and flicked it back
+*(A code review, 2026-11-24:)* a gesture that scrolled a sheet's list and flicked it back
 to the top gave its speed to the sheet, which closed (`SheetScroll` now keeps a gesture that
 moved the list with the list); the player keeps clear of side insets again (landscape); a
 file gone since a search or match shows the Spotify song's details; Details stays open when
@@ -1163,7 +1163,7 @@ the activity restarts (`SongRefSaver`); Search keeps only Spotify's answer and f
 library's copies anew each time; while searching, the Playlists tab's *Others' Playlists*
 header shows open and doesn't fold.
 
-*As built (2026-11-25, the owner's notes from using 0.2.0):*
+*As built (2026-11-25, the owner's notes from using the app):*
 - **Pages in their cover's colours** (`ui/components/DiscSheen`: `CoverPage`, `SheenHeader`):
   album, artist and playlist pages (the library's, Spotify's, the phone's) take the scheme of
   their cover or picture as the player does (`CoverTheme`, whose seeds are now kept for the

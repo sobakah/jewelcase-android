@@ -55,7 +55,7 @@ class SettingsFlowTest {
 
     @Test
     fun theDevicesSyncedBeforeOptInStayOnAndALaterOneStartsOff() = runBlocking {
-        // 0.4.0 synced with every device but those switched off ("dev").
+        // Before the opt-in, every device but those switched off ("dev") was synced with.
         val settings = freshSettings(before = setOf("dev"))
         settings.startSyncOptIn(known = setOf("desk", "dev"))
         assertEquals(setOf("desk"), settings.syncOn.first())
