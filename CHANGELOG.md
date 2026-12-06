@@ -6,6 +6,24 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Settings → *Kept on This Phone***: what the app keeps from Spotify, LRCLIB, MusicBrainz,
+  Wikipedia and Deezer, and to be quicker, with how much of each, and a *Clear* button for each
+  kind. Your saved albums, followed artists, chosen pictures and playlists stay.
+
+### Changed
+
+- **Fewer requests to Spotify**: a Spotify album's songs are kept for 90 days, and where a
+  Spotify song's *Go to Album* and *Go to Artist* lead is kept for good, instead of asking
+  Spotify again after every start.
+- **Album grids fill faster after a start**: the covers in your music files are kept as small
+  copies, so they aren't read from the songs again.
+- **Romanized lyrics show sooner** when a song plays again: the romanization made on the phone
+  is kept.
+- An artist page opened while the Artists list is still looking up pictures gets its picture
+  next, instead of after the whole list.
+
 ## [0.6.1] — 2026-12-03
 
 A faster pull from the NAS, and artist pages that keep what they find.

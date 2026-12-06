@@ -4,7 +4,6 @@ import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.listSaver
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifyApi
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifyShelves
-import io.github.sobakah.jewelcase.mobile.spotify.SpotifyTrackLinks
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -73,11 +72,15 @@ interface LibraryLinks {
 /**
  * Where *Go to Album* and *Go to Artist* lead (Jewelcase's player links): the library's page
  * when the library has the album or the artist, else Spotify's. A Spotify song's album and
- * artists are asked of Spotify when chosen (`GET /tracks/{id}`, one request, kept while the
- * app runs), and the album once more for its barcode, as on the desktop.
+ * artists are asked of Spotify when chosen (`GET /tracks/{id}`, one request, kept for good:
+ * they don't change), and the album once more for its barcode (its songs, kept 90 days), as on
+ * the desktop.
  */
 class SongLinks(private val library: LibraryLinks, private val shelves: SpotifyShelves, private val api: SpotifyApi) {
-    private val asked = mutableMapOf<String, SpotifyTrackLinks>()
+    /** A song's Spotify album ID and its artists (ID, name). */
+    private data class Links(val albumId: String?, val artists: List<Pair<String, String>>)
+
+    private val asked = mutableMapOf<String, Links>()
 
     fun hasAlbum(song: SongRef) = song.trackId != null || song.spotifyAlbumId != null || spotifyId(song) != null
 
@@ -86,7 +89,7 @@ class SongLinks(private val library: LibraryLinks, private val shelves: SpotifyS
     /** The album's page; `null` when there's none to open. Throws as [SpotifyApi]. */
     suspend fun album(song: SongRef): PageKey? {
         song.trackId?.let { id -> return library.albumKeyOf(id)?.let(PageKey::AlbumPage) }
-        val albumId = song.spotifyAlbumId ?: links(song)?.album?.id ?: return null
+        val albumId = song.spotifyAlbumId ?: links(song)?.albumId ?: return null
         return shelves.libraryAlbumKey(albumId)?.let(PageKey::AlbumPage) ?: PageKey.SpotifyAlbumPage(albumId)
     }
 
@@ -107,13 +110,19 @@ class SongLinks(private val library: LibraryLinks, private val shelves: SpotifyS
         return PageKey.SpotifyArtistPage(id)
     }
 
-    private suspend fun links(song: SongRef): SpotifyTrackLinks? {
+    private suspend fun links(song: SongRef): Links? {
         val id = spotifyId(song) ?: return null
         synchronized(asked) { asked[id] }?.let { return it }
-        val links = withContext(Dispatchers.IO) { api.trackLinks(id) }
+        val links = shelves.keptLinks(id)?.let { (albumId, artists) -> Links(albumId, artists) }
+            ?: withContext(Dispatchers.IO) { api.trackLinks(id) }.let { asked ->
+                Links(asked.album?.id, asked.artists).also { shelves.keepLinks(id, it.albumId, it.artists) }
+            }
         synchronized(asked) { asked[id] = links }
         return links
     }
+
+    /** Settings cleared what's kept. */
+    fun forgetKept() = synchronized(asked) { asked.clear() }
 
     private fun spotifyId(song: SongRef) =
         song.spotifyUri?.takeIf { it.startsWith("spotify:track:") }?.removePrefix("spotify:track:")?.ifEmpty { null }

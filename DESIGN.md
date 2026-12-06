@@ -191,7 +191,10 @@ Media3's `MetadataRetriever`, provided the tag spike shows it finds the ISRCs an
 - Album grouping follows Jewelcase's album-artist rule (CONCEPT.md §3.3): `ALBUMARTIST` decides,
   then the folder.
 - Covers: the embedded picture or `cover.jpg`/`folder.jpg` in the album folder, decoded at the
-  size shown (Coil with a custom fetcher for document URIs and embedded pictures).
+  size shown (Coil with a custom fetcher for document URIs and embedded pictures). An embedded
+  picture asked for at 600 px or less comes from a small copy in the cache folder
+  (`CoverThumbnails`, a JPEG of at most 600 px a side); the scan deletes the copies of songs
+  that changed or went.
 - **R128 rule from Jewelcase**: R128 gain tags are ignored when ReplayGain tags exist (some of
   the owner's cyanrip rips have R128 tags 10 dB too high).
 
@@ -426,7 +429,8 @@ song count and a word of the title), again after each scan; followed artists who
 library artist's too. Room version 9: `spotify_album`, `spotify_artist`,
 `spotify_artist_release`. In the Library: *Saved on Spotify (N)* after the albums and
 *Followed on Spotify (N)* after the artists, folded by default and remembered. A Spotify album
-opens as an album page (`/albums/{id}` once while the app runs; songs the matcher is sure of
+opens as an album page (`/albums/{id}`, its songs kept 90 days, `spotify_album_songs`, Room
+version 20; songs the matcher is sure of
 play from the files, the rest stream); a Spotify artist page shows picture, genres, Albums and
 EPs & Singles: the first 10 releases when it opens (`/artists/{id}/albums`, one request, kept a
 week), *Show All N Releases* for the rest, "Read from Spotify …" with *Ask Spotify Again*. A
@@ -1058,7 +1062,7 @@ Jewelcase's choice (`metadata/src/lib.rs` at 8544d30: `deezer_artists_named`, `a
 (the first 3 compared), the one whose albums share the library's titles, else one with ten
 times the fans of the next, else none. Only with *Online* on; asked once a run for the whole
 Artists list (when it shows) and when an artist page opens; one request a second, one artist
-at a time; after Deezer refuses (its quota error, a 429 or 5xx) nothing for an hour, a
+at a time (the round takes the lock per artist, so an opened page's comes next); after Deezer refuses (its quota error, a 429 or 5xx) nothing for an hour, a
 network error ends the round. Room version 10: `artist_picture` (by artist key: the URL or
 none, the source, when checked), a found one asked again after 30 days, a miss after 7. The
 page credits "Picture from Deezer". Tried on the emulator against a stand-in Deezer.
@@ -1286,6 +1290,12 @@ header shows open and doesn't fold.
   on).
 - *Online*: Look up lyrics and ISRCs online (the master switch for LRCLIB and MusicBrainz,
   off until asked once, like Jewelcase's `online-metadata`).
+- *Kept on This Phone* (as Jewelcase's *Kept on This Computer*, 2026-12-06): each kind with how
+  much is kept and *Clear* (with a question): pictures from Spotify and Deezer (Coil's disk
+  cache), covers from your songs (the small copies), Spotify (artists' releases, albums' songs,
+  songs' links; saved albums and followed artists stay), lyrics from LRCLIB, romanized lyrics,
+  artist information, artists' pictures found (chosen ones stay). `library/KeptData`,
+  `db/KeptDao`, `ui/settings/KeptSettings`.
 - *About*: version, licences (including the Spotify SDK's terms), source.
 
 *As built (phase 1):* `ui/settings/SettingsScreen`, opened from ⋮ in the Library bar until the
@@ -1312,7 +1322,8 @@ above. *Go to* opens the page on the current tab and closes the player (`SongLin
 Jewelcase's player links): a song with a library file goes to its album, and to the library
 artist of the song's artist's name or else the album's artist; a Spotify song goes to the
 library's artist of that name, a Spotify artist the app knows, or asks Spotify
-(`GET /tracks/{id}`, once per song while the app runs) and opens Spotify's artist, and for the
+(`GET /tracks/{id}`, once per song, kept for good in `spotify_track_links`, version 20) and
+opens Spotify's artist, and for the
 album reads it (`GET /albums/{id}`, which its page uses too) to open the library's album when
 it is the same release (Rust `library_albums_for`), else Spotify's. No answer: a toast.
 **Details** (songs with a file; a sheet, selectable) shows what the desktop's track details
@@ -1394,7 +1405,9 @@ designing a tablet layout.
 descriptor: `rust/UPSTREAM.md`); UniFFI: `read_lyrics`, `romanized_sidecar_name`,
 `online_lyrics`. `lyrics/SongLyrics`: a library song's sidecars are found in its folder through
 the Storage Access Framework (the path's folders walked from the music folder, a few queries,
-only for the song shown); `LyricsFinder` keeps the last 20 songs' lyrics in memory.
+only for the song shown); `LyricsFinder` keeps the last 20 songs' lyrics in memory, and the
+romanizations made on the phone in Room (`auto_romanized`, version 20: by a hash of the lines
+and `ROMANIZER_VERSION`, what needs none too; `KeptRomanizations`).
 `lyrics/Lrclib`: LRCLIB as Jewelcase asks it (`app/src/lrclib.rs`): only from the lyrics view,
 every answer kept in Room (`online_lyrics`, version 7), misses for 30 days, an hour's pause
 after a 429 or 5xx (`Retry-After` if longer), 10 minutes after a network error, one request at

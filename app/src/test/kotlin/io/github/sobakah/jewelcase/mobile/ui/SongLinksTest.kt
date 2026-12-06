@@ -96,6 +96,32 @@ class SongLinksTest {
     }
 
     @Test
+    fun aSpotifySongsLinksAreKeptForTheNextStart() = runBlocking {
+        spotify.albums["al"] = FakeSpotify.album("al") to listOf(FakeSpotify.albumTrack("s1", "Song s1", 1))
+        spotify.tracks["s1"] = track("s1", FakeSpotify.album("al"), "ar" to "Artist")
+        val song = SongRef("Song s1", spotifyUri = "spotify:track:s1")
+        assertEquals(PageKey.SpotifyAlbumPage("al"), links.album(song))
+        spotify.requests.clear()
+        // The next start: new links and shelves on the same database.
+        val again = SongLinks(
+            library,
+            SpotifyShelves(
+                api,
+                shelfDao,
+                object : ShelfMemory {
+                    override suspend fun savedAlbumsSignature() = null
+
+                    override suspend fun setSavedAlbumsSignature(signature: String?) = Unit
+                }
+            ),
+            api
+        )
+        assertEquals(PageKey.SpotifyAlbumPage("al"), again.album(song))
+        assertEquals(PageKey.SpotifyArtistPage("ar"), again.artist(song))
+        assertEquals(0, spotify.apiRequests().size)
+    }
+
+    @Test
     fun aKnownSpotifyArtistNeedsNoRequestAndNothingToGoToIsNull() = runBlocking {
         shelfDao.artists["f"] = SpotifyArtistEntity("f", "IVE", null, emptyList(), followedPosition = 0)
         assertEquals(

@@ -5,6 +5,8 @@ import io.github.sobakah.jewelcase.mobile.core.LyricsSource
 import io.github.sobakah.jewelcase.mobile.core.SongLyrics
 import io.github.sobakah.jewelcase.mobile.core.lyricsJapanese
 import io.github.sobakah.jewelcase.mobile.core.romanizeCjk
+import io.github.sobakah.jewelcase.mobile.library.db.AutoRomanizedEntity
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -70,5 +72,44 @@ class AutoRomanizationTest {
         assertEquals("wǒ ài nǐ", romanizeCjk("我爱你", false))
         assertNull(romanizeCjk("Hello", true))
         assertTrue(lyricsJapanese(listOf("東京", "夜に駆ける")))
+    }
+
+    private class MemoryRomanizations : RomanizationStore {
+        val entries = mutableMapOf<String, AutoRomanizedEntity>()
+
+        override suspend fun entry(key: String) = entries[key]
+
+        override suspend fun save(entry: AutoRomanizedEntity) {
+            entries[entry.key] = entry
+        }
+    }
+
+    @Test
+    fun romanizationsAreKeptAndMadeAgainForANewRomanizer() = runBlocking {
+        val store = MemoryRomanizations()
+        var made = 0
+        val make = { l: SongLyrics ->
+            made++
+            autoRomanized(l) { line, _ -> romanizer[line] }
+        }
+        val song = lyrics("사랑해" to null, "Hello" to null, "또 만나" to null)
+        val kept = KeptRomanizations(store)
+        val first = kept.romanized(song, make)
+        assertEquals(first, KeptRomanizations(store).romanized(song, make))
+        assertEquals(1, made)
+        assertEquals(listOf("salanghae", null, "tto manna"), first?.lines?.map { it.secondary })
+
+        // Nothing to romanize is kept too; lyrics with their own are left alone.
+        assertNull(kept.romanized(lyrics("Hello" to null), make))
+        assertNull(kept.romanized(lyrics("Hello" to null), make))
+        assertNull(kept.romanized(lyrics("사랑해" to "saranghae", dual = true), make))
+        assertEquals(2, made)
+
+        // Another romanizer: made anew; a damaged entry too.
+        KeptRomanizations(store, version = ROMANIZER_VERSION + 1).romanized(song, make)
+        assertEquals(3, made)
+        store.entries.replaceAll { _, e -> e.copy(lines = e.lines?.let { "[" }) }
+        assertEquals(first, kept.romanized(song, make))
+        assertEquals(4, made)
     }
 }

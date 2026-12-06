@@ -4,8 +4,10 @@ import io.github.sobakah.jewelcase.mobile.library.db.AlbumArtistEntity
 import io.github.sobakah.jewelcase.mobile.library.db.LibraryAlbumFactsRow
 import io.github.sobakah.jewelcase.mobile.library.db.ShelfDao
 import io.github.sobakah.jewelcase.mobile.library.db.SpotifyAlbumEntity
+import io.github.sobakah.jewelcase.mobile.library.db.SpotifyAlbumSongsEntity
 import io.github.sobakah.jewelcase.mobile.library.db.SpotifyArtistEntity
 import io.github.sobakah.jewelcase.mobile.library.db.SpotifyArtistReleaseEntity
+import io.github.sobakah.jewelcase.mobile.library.db.SpotifyTrackLinksEntity
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 
@@ -111,4 +113,19 @@ class FakeShelfDao : ShelfDao {
     override suspend fun deleteArtists() = artists.clear()
 
     override suspend fun deleteReleases() = releases.clear()
+
+    val albumSongs = mutableMapOf<String, SpotifyAlbumSongsEntity>()
+    val trackLinks = mutableMapOf<String, SpotifyTrackLinksEntity>()
+
+    override suspend fun albumSongs(albumId: String) = albumSongs[albumId]
+
+    override suspend fun saveAlbumSongs(songs: SpotifyAlbumSongsEntity) {
+        albumSongs[songs.albumId] = songs
+    }
+
+    override suspend fun trackLinks(trackId: String) = trackLinks[trackId]
+
+    override suspend fun saveTrackLinks(links: SpotifyTrackLinksEntity) {
+        trackLinks[links.trackId] = links
+    }
 }

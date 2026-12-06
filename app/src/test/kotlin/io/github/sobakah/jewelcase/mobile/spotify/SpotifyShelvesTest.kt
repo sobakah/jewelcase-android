@@ -1,5 +1,6 @@
 package io.github.sobakah.jewelcase.mobile.spotify
 
+import io.github.sobakah.jewelcase.mobile.library.db.SpotifyAlbumSongsEntity
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
@@ -125,6 +126,39 @@ class SpotifyShelvesTest {
         spotify.requests.clear()
         shelves.albumSongs("x")
         assertEquals(0, spotify.apiRequests().size)
+    }
+
+    @Test
+    fun anAlbumsSongsAreKeptAcrossStartsForNinetyDays() = runBlocking {
+        spotify.albums["x"] = FakeSpotify.album("x", tracks = 2) to listOf(
+            FakeSpotify.albumTrack("t1", "One", 1),
+            FakeSpotify.albumTrack("t2", "Two", 2, disc = 2)
+        )
+        val first = shelves.albumSongs("x")
+        spotify.requests.clear()
+        // The next start: nothing in memory, the database has them.
+        assertEquals(first, shelvesOn(spotify).albumSongs("x"))
+        assertEquals(0, spotify.apiRequests().size)
+        now += SpotifyShelves.ALBUM_SONGS_MS
+        shelvesOn(spotify).albumSongs("x")
+        assertEquals(1, spotify.apiRequests().count { it.contains("/albums/x") })
+    }
+
+    @Test
+    fun keptSongsThatCantBeReadAreAskedForAgain() = runBlocking {
+        spotify.albums["x"] = FakeSpotify.album("x", tracks = 1) to listOf(FakeSpotify.albumTrack("t1", "One", 1))
+        dao.saveAlbumSongs(SpotifyAlbumSongsEntity("x", "{not songs", now))
+        assertEquals(listOf("One"), shelves.albumSongs("x").map { it.song.title })
+        assertEquals(listOf("One"), KeptJson.decodeSongs(dao.albumSongs.getValue("x").songs)?.map { it.song.title })
+    }
+
+    @Test
+    fun aSongsLinksAreKept() = runBlocking {
+        assertNull(shelves.keptLinks("t1"))
+        shelves.keepLinks("t1", "a1", listOf("r1" to "RM", "e1" to "eAeon"))
+        shelves.keepLinks("t2", null, emptyList())
+        assertEquals("a1" to listOf("r1" to "RM", "e1" to "eAeon"), shelvesOn(spotify).keptLinks("t1"))
+        assertEquals(null to emptyList<Pair<String, String>>(), shelves.keptLinks("t2"))
     }
 
     @Test

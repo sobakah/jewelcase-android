@@ -38,7 +38,9 @@ class Scanner(
     private val albumFolderOf: (String) -> String = ::albumFolder,
     private val nowSeconds: () -> Long = { System.currentTimeMillis() / 1000 },
     private val clock: () -> Long = System::nanoTime,
-    private val parallelism: Int = 4
+    private val parallelism: Int = 4,
+    /** Embedded covers (`e:` keys) of songs that changed or went: their thumbnails go. */
+    private val forgetCovers: (Collection<String>) -> Unit = {}
 ) {
     suspend fun scan(
         source: DocumentSource,
@@ -55,7 +57,12 @@ class Scanner(
             k == null || k.lastModified != doc.lastModified || k.size != doc.size || k.documentUri != doc.uri
         }
         val foundPaths = listing.audio.mapTo(HashSet()) { it.relativePath }
-        val removed = known.values.filter { it.relativePath !in foundPaths }.map { it.id }
+        val gone = known.values.filter { it.relativePath !in foundPaths }
+        val removed = gone.map { it.id }
+        (changed.mapNotNull { known[it.relativePath] } + gone)
+            .mapNotNull { k -> k.coverKey?.takeIf { it.startsWith("e:") } }
+            .takeIf { it.isNotEmpty() }
+            ?.let(forgetCovers)
 
         val done = AtomicInteger()
         val unreadable = mutableListOf<String>()

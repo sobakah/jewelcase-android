@@ -150,6 +150,20 @@ interface ShelfDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertReleases(releases: List<SpotifyArtistReleaseEntity>)
 
+    // Kept answers (version 20) --------------------------------------------------------------
+
+    @Query("SELECT * FROM spotify_album_songs WHERE albumId = :albumId")
+    suspend fun albumSongs(albumId: String): SpotifyAlbumSongsEntity?
+
+    @Upsert
+    suspend fun saveAlbumSongs(songs: SpotifyAlbumSongsEntity)
+
+    @Query("SELECT * FROM spotify_track_links WHERE trackId = :trackId")
+    suspend fun trackLinks(trackId: String): SpotifyTrackLinksEntity?
+
+    @Upsert
+    suspend fun saveTrackLinks(links: SpotifyTrackLinksEntity)
+
     // The library, for the same release -------------------------------------------------------
 
     @Query(

@@ -144,6 +144,25 @@ class ScannerTest {
     }
 
     @Test
+    fun theThumbnailsOfChangedAndGoneSongsCoversAreForgotten() {
+        val forgotten = mutableListOf<String>()
+        val scanner = Scanner(store, nowSeconds = { 1000 }, forgetCovers = { forgotten += it })
+        source.add("A/Album/01 a.flac", tags("a", hasCover = true))
+        source.add("A/Album/02 b.flac", tags("b", number = 2, hasCover = true))
+        source.add("A/Album/03 c.flac", tags("c", number = 3, hasCover = true))
+        source.add("A/Album/04 d.flac", tags("d", number = 4))
+        runBlocking { scanner.scan(source) }
+        assertEquals(emptyList<String>(), forgotten)
+
+        source.add("A/Album/01 a.flac", tags("a", hasCover = true), modified = 2)
+        source.audio.remove("A/Album/02 b.flac")
+        source.add("A/Album/04 d.flac", tags("d", number = 4), modified = 2)
+        runBlocking { scanner.scan(source) }
+        // c is unchanged; d had no embedded picture.
+        assertEquals(setOf("e:doc:A/Album/01 a.flac", "e:doc:A/Album/02 b.flac"), forgotten.toSet())
+    }
+
+    @Test
     fun anEmbeddedPictureWinsElseTheAlbumFoldersCoverByName() {
         source.add("A/Album/CD1/01 a.flac", tags("a", disc = 1))
         source.add("A/Album/CD1/02 b.flac", tags("b", disc = 1, number = 2, hasCover = true))

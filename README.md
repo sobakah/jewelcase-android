@@ -15,6 +15,7 @@ A music player for Android, for your own music files and Spotify. It's the phone
 - **Listening statistics**: your most played artists, albums, songs and genres by week, month, year or all time.
 - **Sync with Jewelcase**: playlists, statistics, lyrics and your song choices are kept the same on the phone and the computer, through a shared folder, your NAS or over USB. Set it up in Settings → *Sync With the Desktop*, and switch on each device to sync with.
 - **Nine app icons** to choose from in Settings → Appearance.
+- **Fewer requests**: what Spotify, LRCLIB, MusicBrainz, Wikipedia and Deezer answered is kept on the phone, and so are small copies of your covers. Settings → *Kept on This Phone* shows how much of each kind is kept and clears it.
 - **Your library from your NAS**: the pull copies your music from a NAS to the phone, and later only what's new or changed there.
 - **Your music stays as it is**: Jewelcase Mobile never changes a music file. The pull from a NAS only copies whole files from it, and deletes only its own copies of files gone from the NAS, when you agree.
 

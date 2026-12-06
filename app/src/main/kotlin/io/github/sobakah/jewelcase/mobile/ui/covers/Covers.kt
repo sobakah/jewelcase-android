@@ -25,6 +25,7 @@ import coil3.fetch.SourceFetchResult
 import coil3.key.Keyer
 import coil3.request.Options
 import coil3.request.allowHardware
+import coil3.size.Dimension
 import coil3.toBitmap
 import io.github.sobakah.jewelcase.mobile.R
 import io.github.sobakah.jewelcase.mobile.library.embeddedCover
@@ -40,20 +41,34 @@ import okio.source
  */
 data class CoverKey(val key: String)
 
-/** Loads [CoverKey]s for Coil. Only reads. */
-class CoverFetcher(private val key: CoverKey, private val resolver: ContentResolver) : Fetcher {
+/**
+ * Loads [CoverKey]s for Coil. Only reads the library; an embedded picture asked for at a
+ * thumbnail's size comes from [thumbnails].
+ */
+class CoverFetcher(
+    private val key: CoverKey,
+    private val resolver: ContentResolver,
+    private val thumbnails: CoverThumbnails?,
+    private val options: Options
+) : Fetcher {
     override suspend fun fetch(): FetchResult? {
         val (kind, uri) = key.key.split(':', limit = 2).let { it[0] to it.getOrElse(1) { "" } }
+        val embedded = { resolver.embeddedCover(uri, uri.substringAfterLast("%2F")) }
+        val small = thumbnails?.takeIf {
+            CoverThumbnails.fits(options.size.width.pxOrNull(), options.size.height.pxOrNull())
+        }
         val source = when (kind) {
-            "e" -> resolver.embeddedCover(uri, uri.substringAfterLast("%2F"))?.let { Buffer().write(it) }
+            "e" -> (if (small != null) small.thumbnail(key.key, embedded) else embedded())?.let { Buffer().write(it) }
             "f" -> resolver.openInputStream(uri.toUri())?.source()?.buffer()
             else -> null
         } ?: return null
         return SourceFetchResult(ImageSource(source, FileSystem.SYSTEM), null, DataSource.DISK)
     }
 
-    class Factory(private val resolver: ContentResolver) : Fetcher.Factory<CoverKey> {
-        override fun create(data: CoverKey, options: Options, imageLoader: ImageLoader) = CoverFetcher(data, resolver)
+    class Factory(private val resolver: ContentResolver, private val thumbnails: () -> CoverThumbnails?) :
+        Fetcher.Factory<CoverKey> {
+        override fun create(data: CoverKey, options: Options, imageLoader: ImageLoader) =
+            CoverFetcher(data, resolver, thumbnails(), options)
     }
 
     /** The memory cache's key: the cover key itself. */
@@ -129,3 +144,5 @@ suspend fun coverBitmap(context: android.content.Context, coverKey: String?, url
         val result = coil3.SingletonImageLoader.get(context).execute(request) as? coil3.request.SuccessResult
         result?.image?.toBitmap()
     }
+
+private fun Dimension.pxOrNull() = (this as? Dimension.Pixels)?.px

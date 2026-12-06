@@ -339,6 +339,22 @@ class MigrationTest {
         }
     }
 
+    @Test
+    fun version19To20AddsWhatIsKeptAndLeavesTheRest() {
+        helper.createDatabase(DB20, 19).use { db ->
+            db.execSQL("INSERT INTO local_playlist (id, name, created, modified, syncId) VALUES (1, 'Mine', 1, 1, 'p')")
+        }
+        helper.runMigrationsAndValidate(DB20, 20, true).use { db ->
+            db.execSQL("INSERT INTO spotify_album_songs (albumId, songs, readAt) VALUES ('a', '[]', 1)")
+            db.execSQL("INSERT INTO spotify_track_links (trackId, albumId, artists) VALUES ('t', NULL, '[]')")
+            db.execSQL("INSERT INTO auto_romanized (`key`, lines, checkedAt) VALUES ('k', NULL, 1)")
+            db.query("SELECT name FROM local_playlist").use {
+                it.moveToFirst()
+                assertEquals("Mine", it.getString(0))
+            }
+        }
+    }
+
     private companion object {
         const val DB = "migration-test"
         const val DB3 = "migration-test-3"
@@ -357,5 +373,6 @@ class MigrationTest {
         const val DB16 = "migration-test-16"
         const val DB17 = "migration-test-17"
         const val DB18 = "migration-test-18"
+        const val DB20 = "migration-test-20"
     }
 }

@@ -45,8 +45,9 @@ class RoomArtistPictureStore(private val dao: LibraryDao) : ArtistPictureStore {
  * Jewelcase's portraits ([DeezerPick]):
  * - asked when an artist page opens, and for the whole Artists list once while the app runs;
  * - kept: a found picture for 30 days, a miss for 7;
- * - one request a second at most, one artist at a time; after Deezer refuses (its quota, a
- *   429, a 5xx) nothing for an hour; a network error ends the round.
+ * - one request a second at most, one artist at a time (an opened page's comes between the
+ *   list's artists, not after them); after Deezer refuses (its quota, a 429, a 5xx) nothing for
+ *   an hour; a network error ends the round.
  *
  * A picture chosen by hand ([pin]: Spotify's, one of Deezer's [candidates], or a photo) comes
  * first and is never looked up again; [reset] goes back to the automatic one.
@@ -59,6 +60,9 @@ class ArtistPictures(
     private val sleep: suspend (Long) -> Unit = { kotlinx.coroutines.delay(it) }
 ) {
     private val asking = Mutex()
+
+    /** Held while the Artists list's round runs: one round at a time. */
+    private val round = Mutex()
     private var last = Long.MIN_VALUE / 2
     private var pausedUntil = 0L
     private var listDone = false
@@ -77,23 +81,36 @@ class ArtistPictures(
         }
     }
 
-    /** For the Artists list: every artist that is due, once while the app runs. */
+    /**
+     * For the Artists list: every artist that is due, once while the app runs. Each artist takes
+     * the lock on its own, so a page opened meanwhile is looked up next.
+     */
     suspend fun lookUpAll() {
         if (listDone || !online()) return
-        asking.withLock {
+        if (!round.tryLock()) return
+        try {
             if (listDone) return
             val now = clock()
             val due = store.artistsWithoutPicture(now - FOUND_KEPT_MS, now - MISS_KEPT_MS)
-            try {
-                for (artist in due) {
-                    if (!online()) return
-                    ask(artist)
+            for (artist in due) {
+                if (!online()) return
+                asking.withLock {
+                    // A page may have looked it up (or a picture been chosen) in between.
+                    val entry = store.entry(artist.key)
+                    if (entry?.pinned != true && due(entry)) ask(artist)
                 }
-                listDone = true
-            } catch (_: IOException) {
-                // Again on the next run (or an hour after Deezer refused).
             }
+            listDone = true
+        } catch (_: IOException) {
+            // Again on the next run (or an hour after Deezer refused).
+        } finally {
+            round.unlock()
         }
+    }
+
+    /** Settings cleared the pictures found: the Artists list looks them up again. */
+    fun forgetKept() {
+        listDone = false
     }
 
     /**

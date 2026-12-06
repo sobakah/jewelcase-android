@@ -2,7 +2,13 @@ package io.github.sobakah.jewelcase.mobile.library
 
 import io.github.sobakah.jewelcase.mobile.library.db.ArtistEntity
 import io.github.sobakah.jewelcase.mobile.library.db.ArtistPictureEntity
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -51,11 +57,15 @@ class ArtistPicturesTest {
     private class FakeDeezer : DeezerSource {
         val searches = mutableMapOf<String, String>()
         val albums = mutableMapOf<Long, String>()
-        val requests = mutableListOf<String>()
+        val requests: MutableList<String> = java.util.Collections.synchronizedList(mutableListOf())
         var refuse = false
+
+        /** Runs as a search is answered (on Deezer's thread): to hold one. */
+        var answering: (String) -> Unit = {}
 
         override fun searchArtists(name: String): JSONObject {
             requests += "search $name"
+            answering(name)
             if (refuse) throw Deezer.Refused("Quota limit exceeded")
             return JSONObject(searches[name] ?: """{"data": []}""")
         }
@@ -143,6 +153,33 @@ class ArtistPicturesTest {
         pictures.lookUp(nobody)
         pictures.lookUp(ive)
         assertEquals(listOf("search Nobody"), deezer.requests)
+    }
+
+    @Test
+    fun aPageOpenedDuringTheListsRoundIsLookedUpNext() = runBlocking {
+        val a = artist("A")
+        val b = artist("B")
+        val page = artist("Page")
+        val store = FakeStore(listOf(a, b))
+        val pictures = pictures(store)
+        val asked = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        deezer.answering = { name ->
+            if (name == "A") {
+                asked.countDown()
+                release.await(10, TimeUnit.SECONDS)
+            }
+        }
+        val round = launch(Dispatchers.Default) { pictures.lookUpAll() }
+        withContext(Dispatchers.IO) { asked.await(10, TimeUnit.SECONDS) }
+        // Opened while A is asked: it waits for A, not for the whole list.
+        val opened = launch(start = CoroutineStart.UNDISPATCHED) { pictures.lookUp(page) }
+        release.countDown()
+        round.join()
+        opened.join()
+        assertEquals(listOf("search A", "search Page", "search B"), deezer.requests.toList())
+        // Each looked up once: the round doesn't ask again for what the page asked.
+        assertEquals(setOf(a.key, b.key, page.key), store.entries.keys)
     }
 
     @Test

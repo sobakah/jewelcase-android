@@ -143,7 +143,8 @@ Terms used in all seven:
 ```
 app/        the Android app (Kotlin, src/main/kotlin/io/github/sobakah/jewelcase/mobile/):
             ui/ (theme/, components/ (ItemMenu, SourceBadge, TabTopBar: the Library's and Playlists'
-            bar, SheetScroll, PressScale, DiscSheen: the pages' cover colours and sheen), covers/ (Coil fetcher),
+            bar, SheetScroll, PressScale, DiscSheen: the pages' cover colours and sheen), covers/ (Coil fetcher,
+            CoverThumbnails: small copies of embedded covers),
             PageNav (Navigation 3, all tabs), SongActions + SongLinks (every song's ⋮:
             Go to Album / Artist, Details, Copy Title), library/ (home, album, artist), playlists/
             (tab, playlist page, sheets), search/, player/ (mini, full, lyrics, QueueList (in the
@@ -151,7 +152,8 @@ app/        the Android app (Kotlin, src/main/kotlin/io/github/sobakah/jewelcase
             player's two layers),
             settings/),
             library/ (MusicFolder: the SAF walk; Scanner; Library: folder and scans;
-            ArtistPictures + Deezer + OwnArtistPictures: artists' pictures; db/: Room),
+            ArtistPictures + Deezer + OwnArtistPictures: artists' pictures; KeptData: Settings →
+            Kept on This Phone; db/: Room),
             ui/stats/ (listening statistics; the log is playback/PlayLog, the ranking Rust's
             stats.rs),
             ui/playlists/LocalPlaylistViews + library/LocalPlaylists: playlists on the phone,
@@ -265,6 +267,13 @@ tools/make-test-media.py --copies 700 <scratchpad>/lib   # a library for timing 
 - Common symbols (play, pause, next, close, ⋮) have a content description, no tooltip. Shuffle
   and repeat name the current mode. Title case for buttons and menu items.
 - Strings in `strings.xml` from the first screen on; no hard-coded text in composables.
+- **Keep what's learnt online, and cache what's slow** (the owner, 2026-12-06, as on the
+  desktop): anything that saves requests to Spotify's API (its artist allowance is the account's,
+  shared with the desktop) or to free services (MusicBrainz, Wikidata, LRCLIB, Deezer), and any
+  local cache that makes the app quicker, is worth doing unasked; suggest the larger ones.
+  Answers that don't change are kept for good, misses and changing ones for a while; each kept
+  kind gets a row in Settings → *Kept on This Phone* (`library/KeptData`, `KeptKind`). Raise
+  `ROMANIZER_VERSION` when the romanization's output changes.
 - Jewelcase's names for shared ideas: *Only Songs in My Library*, *Use Library File…*, *Always
   Stream From Spotify*, the lyrics source labels (*In the File*, *LRC File*, *Text File*,
   *LRCLIB*), the lyrics layouts.

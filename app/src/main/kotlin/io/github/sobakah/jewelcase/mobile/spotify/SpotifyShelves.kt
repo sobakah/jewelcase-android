@@ -4,8 +4,10 @@ import io.github.sobakah.jewelcase.mobile.core.AlbumFacts
 import io.github.sobakah.jewelcase.mobile.core.libraryAlbumsFor
 import io.github.sobakah.jewelcase.mobile.library.db.ShelfDao
 import io.github.sobakah.jewelcase.mobile.library.db.SpotifyAlbumEntity
+import io.github.sobakah.jewelcase.mobile.library.db.SpotifyAlbumSongsEntity
 import io.github.sobakah.jewelcase.mobile.library.db.SpotifyArtistEntity
 import io.github.sobakah.jewelcase.mobile.library.db.SpotifyArtistReleaseEntity
+import io.github.sobakah.jewelcase.mobile.library.db.SpotifyTrackLinksEntity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.Mutex
@@ -28,7 +30,8 @@ interface ShelfMemory {
  *   answer 403 and the shelf asks to connect again).
  * - Saved albums the library has (Rust `library_albums_for`: barcode, else artists and title,
  *   else artists, year, song count) are marked, and the shelf leaves them out.
- * - An album's songs when its page opens, kept while the app runs.
+ * - An album's songs when its page opens, kept 90 days (they hardly change; Jewelcase's rule).
+ * - A song's album and artists (*Go to Album*, *Go to Artist*), kept for good.
  * - An artist's releases when their page opens: the first 10 (one request), kept a week;
  *   *Show All Releases* reads the rest, *Ask Spotify Again* reads as many again. Jewelcase's
  *   rule: the artist requests are what Spotify blocks first.
@@ -169,15 +172,35 @@ class SpotifyShelves(
 
     private fun SpotifyAlbumEntity.facts() = AlbumFacts(name, artists, year, trackCount.toUInt(), upc)
 
-    /** An album's songs (one request the first time while the app runs). Throws as [SpotifyApi]. */
+    /** An album's songs: kept (90 days), else one request. Throws as [SpotifyApi]. */
     suspend fun albumSongs(id: String): List<SpotifyAlbumSong> {
         synchronized(songs) { songs[id] }?.let { return it }
+        dao.albumSongs(id)
+            ?.takeIf { clock() - it.readAt in 0 until ALBUM_SONGS_MS }
+            ?.let { KeptJson.decodeSongs(it.songs) }
+            ?.let { kept ->
+                synchronized(songs) { songs[id] = kept }
+                return kept
+            }
         val (album, list) = withContext(Dispatchers.IO) { api.album(id) }
         val known = dao.albumNow(id)
         dao.upsertAlbums(listOf(album.toEntity(known?.savedPosition, known?.inLibrary ?: false)))
+        dao.saveAlbumSongs(SpotifyAlbumSongsEntity(id, KeptJson.encodeSongs(list), clock()))
         synchronized(songs) { songs[id] = list }
         return list
     }
+
+    /** A song's album ID and artists as kept, if they are. */
+    suspend fun keptLinks(trackId: String): Pair<String?, List<Pair<String, String>>>? {
+        val kept = dao.trackLinks(trackId) ?: return null
+        return KeptJson.decodeArtists(kept.artists)?.let { kept.albumId to it }
+    }
+
+    suspend fun keepLinks(trackId: String, albumId: String?, artists: List<Pair<String, String>>) =
+        dao.saveTrackLinks(SpotifyTrackLinksEntity(trackId, albumId, KeptJson.encodeArtists(artists)))
+
+    /** Settings cleared what's kept: the songs held while the app runs go too. */
+    fun forgetKept() = synchronized(songs) { songs.clear() }
 
     /** The artist, asked of Spotify when not followed nor seen before. Throws as [SpotifyApi]. */
     suspend fun artist(id: String): SpotifyArtistEntity = knowing.withLock {
@@ -314,5 +337,6 @@ class SpotifyShelves(
     companion object {
         const val PAGE = 10
         const val WEEK_MS = 7L * 24 * 3600 * 1000
+        const val ALBUM_SONGS_MS = 90L * 24 * 3600 * 1000
     }
 }

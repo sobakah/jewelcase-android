@@ -134,7 +134,7 @@ private fun folderName(treeUri: String?, internal: String): String? {
     return id.substringAfter(':').ifEmpty { internal }
 }
 
-/** Settings (DESIGN.md §7.3): Library, Spotify, Playback, Online, About. Lyrics come with phase 4. */
+/** Settings (DESIGN.md §7.3): Library, Spotify, Playback, Online, Kept on This Phone, About. Lyrics come with phase 4. */
 @Composable
 fun SettingsScreen(onClose: () -> Unit, viewModel: SettingsViewModel = viewModel()) {
     val folder by viewModel.folder.collectAsStateWithLifecycle()
@@ -360,6 +360,9 @@ fun SettingsScreen(onClose: () -> Unit, viewModel: SettingsViewModel = viewModel
                 online == true,
                 viewModel::setOnline
             )
+
+            Section(R.string.settings_kept)
+            KeptSection((LocalContext.current.applicationContext as JewelcaseApplication).container.kept)
 
             Section(R.string.settings_sync)
             if (nas != null) {

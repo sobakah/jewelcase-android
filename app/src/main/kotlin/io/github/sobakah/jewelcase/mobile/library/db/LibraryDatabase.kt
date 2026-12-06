@@ -43,9 +43,12 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         LocalPlaylistDeletedEntity::class,
         SpotifyOutboxEntity::class,
         SpotifyVersionEntity::class,
-        ArtistAboutEntity::class
+        ArtistAboutEntity::class,
+        SpotifyAlbumSongsEntity::class,
+        SpotifyTrackLinksEntity::class,
+        AutoRomanizedEntity::class
     ],
-    version = 19,
+    version = 20,
     exportSchema = true,
     autoMigrations = [
         // 2: the play queue (new tables only).
@@ -85,7 +88,10 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         // 18: a local playlist linked with a Spotify playlist (new columns only).
         AutoMigration(from = 17, to = 18),
         // 19: an artist's text and links found online (a new table only).
-        AutoMigration(from = 18, to = 19)
+        AutoMigration(from = 18, to = 19),
+        // 20: Spotify albums' songs, songs' links and automatic romanizations kept (new tables
+        // only).
+        AutoMigration(from = 19, to = 20)
     ]
 )
 @TypeConverters(Converters::class)
@@ -99,6 +105,8 @@ abstract class LibraryDatabase : RoomDatabase() {
     abstract fun statsDao(): StatsDao
 
     abstract fun localPlaylistDao(): LocalPlaylistDao
+
+    abstract fun keptDao(): KeptDao
 
     /**
      * 4 → 5 (Jewelcase's migration 034): files with an ISRC are read again, so their other ISRCs

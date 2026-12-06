@@ -25,7 +25,9 @@ class Library(
     private val context: Context,
     private val scope: CoroutineScope,
     private val settings: Settings,
-    val db: LibraryDatabase
+    val db: LibraryDatabase,
+    /** The scan's changed and removed songs' embedded covers ([Scanner]). */
+    forgetCovers: (Collection<String>) -> Unit = {}
 ) {
     sealed interface State {
         /** Not known yet (settings loading). */
@@ -50,7 +52,8 @@ class Library(
     /** lyrembed's aliases from the desktop's sync: artists spelt differently are one. */
     @Volatile
     private var aliases = ""
-    private val scanner = Scanner(RoomLibraryStore(db), group = { buildLibrary(it, aliases) })
+    private val scanner =
+        Scanner(RoomLibraryStore(db), group = { buildLibrary(it, aliases) }, forgetCovers = forgetCovers)
 
     init {
         // New aliases group the artists again (and the matches are redone after it).

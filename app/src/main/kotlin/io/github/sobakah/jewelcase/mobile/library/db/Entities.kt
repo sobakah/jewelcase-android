@@ -268,3 +268,11 @@ data class ArtistAboutEntity(
     val language: String,
     val checkedAt: Long
 )
+
+/**
+ * Lyrics romanized on the phone (`autoRomanized`), by a hash of their lines and the romanizer's
+ * version, so the same lyrics aren't romanized again (version 20). [lines]: JSON, a romanized
+ * line or null for each line; null: nothing to romanize.
+ */
+@Entity(tableName = "auto_romanized")
+data class AutoRomanizedEntity(@PrimaryKey val key: String, val lines: String?, val checkedAt: Long)

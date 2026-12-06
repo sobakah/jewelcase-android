@@ -198,3 +198,22 @@ data class SpotifyVersionEntity(
     /** When it was looked for (Unix ms). */
     val checked: Long
 )
+
+/**
+ * A Spotify album's songs as read (`GET /albums/{id}`; JSON of the album's songs, written by
+ * `AlbumSongsJson`), kept 90 days so an album page opened again asks nothing (version 20).
+ */
+@Entity(tableName = "spotify_album_songs")
+data class SpotifyAlbumSongsEntity(
+    @PrimaryKey val albumId: String,
+    val songs: String,
+    /** Unix ms. */
+    val readAt: Long
+)
+
+/**
+ * A Spotify song's album and artists (`GET /tracks/{id}`, for *Go to Album* and *Go to Artist*),
+ * kept for good: they don't change (version 20). [artists]: JSON `[[id, name], …]`.
+ */
+@Entity(tableName = "spotify_track_links")
+data class SpotifyTrackLinksEntity(@PrimaryKey val trackId: String, val albumId: String?, val artists: String)

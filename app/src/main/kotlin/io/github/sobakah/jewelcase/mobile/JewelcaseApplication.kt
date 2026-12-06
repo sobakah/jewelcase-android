@@ -20,6 +20,8 @@ import io.github.sobakah.jewelcase.mobile.library.AboutStore
 import io.github.sobakah.jewelcase.mobile.library.ArtistAboutLookup
 import io.github.sobakah.jewelcase.mobile.library.ArtistPictures
 import io.github.sobakah.jewelcase.mobile.library.Deezer
+import io.github.sobakah.jewelcase.mobile.library.KeptData
+import io.github.sobakah.jewelcase.mobile.library.KeptKind
 import io.github.sobakah.jewelcase.mobile.library.Library
 import io.github.sobakah.jewelcase.mobile.library.LocalPlaylists
 import io.github.sobakah.jewelcase.mobile.library.OwnArtistPictures
@@ -27,10 +29,13 @@ import io.github.sobakah.jewelcase.mobile.library.PlaylistCovers
 import io.github.sobakah.jewelcase.mobile.library.RoomArtistPictureStore
 import io.github.sobakah.jewelcase.mobile.library.Wikimedia
 import io.github.sobakah.jewelcase.mobile.library.db.ArtistAboutEntity
+import io.github.sobakah.jewelcase.mobile.library.db.AutoRomanizedEntity
 import io.github.sobakah.jewelcase.mobile.library.db.LibraryDatabase
 import io.github.sobakah.jewelcase.mobile.lyrics.AndroidRomanizer
+import io.github.sobakah.jewelcase.mobile.lyrics.KeptRomanizations
 import io.github.sobakah.jewelcase.mobile.lyrics.Lrclib
 import io.github.sobakah.jewelcase.mobile.lyrics.LyricsFinder
+import io.github.sobakah.jewelcase.mobile.lyrics.RomanizationStore
 import io.github.sobakah.jewelcase.mobile.lyrics.RoomOnlineLyricsStore
 import io.github.sobakah.jewelcase.mobile.lyrics.SafLyricsFolder
 import io.github.sobakah.jewelcase.mobile.lyrics.SpotifyLyrics
@@ -72,6 +77,7 @@ import io.github.sobakah.jewelcase.mobile.sync.SyncController
 import io.github.sobakah.jewelcase.mobile.ui.LibraryLinks
 import io.github.sobakah.jewelcase.mobile.ui.SongLinks
 import io.github.sobakah.jewelcase.mobile.ui.covers.CoverFetcher
+import io.github.sobakah.jewelcase.mobile.ui.covers.CoverThumbnails
 import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
@@ -124,7 +130,7 @@ class JewelcaseApplication :
     /** Coil, with the library's covers (embedded pictures and cover.jpg documents). */
     override fun newImageLoader(context: PlatformContext): ImageLoader = ImageLoader.Builder(context)
         .components {
-            add(CoverFetcher.Factory(contentResolver))
+            add(CoverFetcher.Factory(contentResolver) { container.coverThumbnails })
             add(CoverFetcher.CoverKeyer())
         }
         .build()
@@ -137,7 +143,10 @@ class AppContainer(private val application: Application) {
     val settings = Settings(application)
     val appIcons = AppIcons(application)
     private val db = LibraryDatabase.open(application)
-    val library = Library(application, scope, settings, db)
+
+    /** Small copies of the covers in songs, for the grids and lists (the scan forgets changed ones). */
+    val coverThumbnails = CoverThumbnails(File(application.cacheDir, "cover-thumbnails"))
+    val library = Library(application, scope, settings, db, forgetCovers = coverThumbnails::forget)
     val spotifyDao = db.spotifyDao()
     val playbackStatus = MutableStateFlow(PlaybackStatus())
     val player = PlayerConnection(application, scope, playbackStatus)
@@ -152,6 +161,7 @@ class AppContainer(private val application: Application) {
     )
     val spotifyAccount = SpotifyAccount(spotifyAuth, tokens, settings, scope)
     val shelfDao = db.shelfDao()
+    private val keptDao = db.keptDao()
     val shelves = SpotifyShelves(
         spotifyApi,
         shelfDao,
@@ -222,7 +232,41 @@ class AppContainer(private val application: Application) {
             enabled = { settings.onlineLookups.first() == true && settings.lyricsLrclib.first() },
             log = { Log.i("JcLyrics", it) }
         ),
-        romanize = AndroidRomanizer()::romanize
+        romanize = AndroidRomanizer()::romanize,
+        kept = KeptRomanizations(
+            object : RomanizationStore {
+                override suspend fun entry(key: String) = keptDao.romanized(key)
+
+                override suspend fun save(entry: AutoRomanizedEntity) = keptDao.saveRomanized(entry)
+            }
+        )
+    )
+
+    /** Settings → *Kept on This Phone*. */
+    val kept = KeptData(
+        keptDao,
+        coverThumbnails,
+        imageBytes = { SingletonImageLoader.get(application).diskCache?.size ?: 0L },
+        clearImages = {
+            SingletonImageLoader.get(application).let { loader ->
+                loader.diskCache?.clear()
+                loader.memoryCache?.clear()
+            }
+        },
+        forget = { kind ->
+            when (kind) {
+                KeptKind.Spotify -> {
+                    shelves.forgetKept()
+                    songLinks.forgetKept()
+                }
+
+                KeptKind.Lyrics, KeptKind.Romanized -> lyrics.forgetKept()
+
+                KeptKind.ArtistPictures -> artistPictures.forgetKept()
+
+                else -> Unit
+            }
+        }
     )
 
     val matcher = Matcher(RoomMatchStore(spotifyDao)) { settings.artistAliases.first() }

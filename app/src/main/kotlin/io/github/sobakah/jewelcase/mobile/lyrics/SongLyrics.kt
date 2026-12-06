@@ -7,6 +7,7 @@ import android.provider.DocumentsContract.Document
 import androidx.core.net.toUri
 import io.github.sobakah.jewelcase.mobile.core.LyricLine
 import io.github.sobakah.jewelcase.mobile.core.LyricsResult
+import io.github.sobakah.jewelcase.mobile.core.SongLyrics
 import io.github.sobakah.jewelcase.mobile.core.readLyrics
 import io.github.sobakah.jewelcase.mobile.core.romanizedSidecarName
 import io.github.sobakah.jewelcase.mobile.library.db.TrackEntity
@@ -121,7 +122,9 @@ class LyricsFinder(
     private val track: suspend (Long) -> TrackEntity?,
     private val spotify: SpotifyLyrics,
     /** The romanization for lyrics without one ([autoRomanized]): a line, and whether its Han is Japanese. */
-    private val romanize: (String, Boolean) -> String?
+    private val romanize: (String, Boolean) -> String?,
+    /** Romanizations made before; `null`: made each time. */
+    private val kept: KeptRomanizations? = null
 ) {
     /** Lyrics to show, and whether their romanization is Android's ([autoRomanized]). */
     data class Found(val result: LyricsResult, val autoRomanized: Boolean)
@@ -137,10 +140,15 @@ class LyricsFinder(
     suspend fun find(request: LyricsRequest, romanizeAutomatically: Boolean): Found? {
         val found = lyrics(request) ?: return null
         if (!romanizeAutomatically || found !is LyricsResult.Lyrics) return Found(found, false)
-        val romanized = withContext(Dispatchers.Default) { autoRomanized(found.lyrics, romanize = romanize) }
-            ?: return Found(found, false)
+        val romanized = withContext(Dispatchers.Default) {
+            val make = { lyrics: SongLyrics -> autoRomanized(lyrics, romanize = romanize) }
+            if (kept != null) kept.romanized(found.lyrics, make) else make(found.lyrics)
+        } ?: return Found(found, false)
         return Found(LyricsResult.Lyrics(romanized), true)
     }
+
+    /** Settings cleared what's kept: the lyrics held in memory go too. */
+    fun forgetKept() = synchronized(recent) { recent.clear() }
 
     /** A library song's sidecars; `null` without the folder. */
     suspend fun sidecars(entity: TrackEntity): SidecarFiles? {
