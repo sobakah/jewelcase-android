@@ -4,6 +4,10 @@ import android.text.format.Formatter
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -31,6 +35,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -87,7 +92,14 @@ fun KeptSection(kept: KeptData) {
             .semantics { stateDescription = state }
     ) { Text(stringResource(R.string.settings_kept)) }
 
-    AnimatedVisibility(expanded) {
+    // Down from the row, as About on an artist's page (a Column's default; out of one, it'd grow
+    // sideways too).
+    AnimatedVisibility(
+        expanded,
+        enter = fadeIn() + expandVertically(),
+        exit = fadeOut() + shrinkVertically(),
+        modifier = Modifier.testTag(KINDS_TAG)
+    ) {
         Column(Modifier.padding(start = 16.dp)) {
             KeptKind.entries.forEach { kind ->
                 val amount by produceState<KeptAmount?>(null, kind, round) { value = kept.amount(kind) }
@@ -192,6 +204,9 @@ fun KeptSection(kept: KeptData) {
         )
     }
 }
+
+/** The unfolded kinds, for tests. */
+const val KINDS_TAG = "kept-kinds"
 
 @Composable
 private fun describe(kind: KeptKind, amount: KeptAmount): String {
