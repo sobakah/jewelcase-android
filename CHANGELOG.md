@@ -11,6 +11,10 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
 - **Cantonese lyrics in Jyutping**: songs whose language tag is `yue`, whose genre is Cantopop
   (also Cantonese, Hong Kong, HK-Pop) or whose lyrics are written in colloquial Cantonese have
   their Chinese romanized as Cantonese instead of Pīnyīn.
+- **Take songs out of a playlist from anywhere**: *Add to Playlist…* on a playlist that has the
+  song already asks whether to remove it or add it once more.
+- **Copy a song's details**: *Copy All* in Details copies them all; a tap on a row copies that
+  one.
 
 ### Changed
 

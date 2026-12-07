@@ -69,6 +69,20 @@ class LocalPlaylistDaoTest {
         assertEquals("Gone", songs[3].title)
     }
 
+    /** Add to Playlist… on a playlist that has the song: Remove takes out every copy, only there. */
+    @Test
+    fun songsAlreadyInAPlaylistAreTakenOut() = runBlocking {
+        db.dao().upsertTracks(listOf(file(1, "A/one.flac", "One", "A", 1_000)))
+        val mine = playlists.create("Mine", listOf(stream("a"), stream("b"), QueueSong.Library(1), stream("a")))
+        val other = playlists.create("Other", listOf(stream("a")))
+        assertEquals(true, playlists.remove(mine, listOf(stream("a"), QueueSong.Library(1))))
+        val songs = dao.songs(mine).first()
+        assertEquals(listOf("Song b"), songs.map { it.title })
+        assertEquals(listOf(0), songs.map { it.position })
+        assertEquals(false, playlists.remove(mine, listOf(stream("a"))))
+        assertEquals(listOf("Song a"), dao.songs(other).first().map { it.title })
+    }
+
     @Test
     fun songsInOrderMovedRemovedAndGoneWithThePlaylist() = runBlocking {
         val mine = playlists.create("Mine", listOf(stream("a"), stream("b")))

@@ -117,6 +117,12 @@ class SpotifyDaoTest {
             dao.holding(listOf(3), listOf("spotify:track:s3")).associate { it.playlistId to it.songs }
         )
         assertEquals(emptyList<Any>(), dao.holding(emptyList(), listOf("spotify:track:none")))
+        // Taking them out again: where they are, by the same rules, the last first.
+        assertEquals(listOf(4), dao.positionsHolding("p", listOf(2), emptyList()))
+        assertEquals(listOf(4, 2), dao.positionsHolding("p", listOf(2, 3), emptyList()))
+        assertEquals(listOf(3, 2), dao.positionsHolding("p", listOf(3), listOf("spotify:track:s3")))
+        assertEquals(listOf(0), dao.positionsHolding(SpotifyPlaylistEntity.LIKED_SONGS, listOf(1), emptyList()))
+        assertEquals(emptyList<Int>(), dao.positionsHolding("p", emptyList(), listOf("spotify:track:none")))
         // Details of a streamed song: the playlists that have it.
         assertEquals(
             listOf(SpotifyPlaylistEntity.LIKED_SONGS, "p"),

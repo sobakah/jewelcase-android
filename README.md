@@ -8,7 +8,7 @@ A music player for Android, for your own music files and Spotify. It's the phone
 
 - **Albums and artists** from your music folder, as a grid or a list. Album, artist and playlist pages take their colours from the cover. Artist pages show a picture, a short text from Wikipedia and links.
 - **Search** across your library and Spotify, for songs, albums and artists, or only one kind.
-- **Quick song actions**: swipe a song to the right to add it to the queue, or press and hold to select several. The ⋮ menu has *Add to Playlist…*, *Add to Queue* and *Play Next* at the top.
+- **Quick song actions**: swipe a song to the right to add it to the queue, or press and hold to select several. The ⋮ menu has *Add to Playlist…*, *Add to Queue* and *Play Next* at the top; on a playlist that has the song already, *Add to Playlist…* offers to remove it or add it again. A song's details can be copied, all at once or a row with a tap.
 - **Player** with the lyrics and the song's details beside the cover (swipe the cover, or tap it and then a label), a queue you can reorder, a shuffle that keeps an artist's songs apart, ReplayGain and crossfade.
 - **Synced lyrics** from your files, `.lrc` files and LRCLIB. Japanese, Chinese and Korean lyrics show a romanized line under each line; Cantonese in Jyutping (songs tagged `yue` or with the genre Cantopop, or written in colloquial Cantonese).
 - **Playlists** that mix your files and Spotify songs. Import and export M3U8 and XSPF, sort them, and give them a cover. On album pages, a dot after a song's title shows that it's already in one of your playlists.

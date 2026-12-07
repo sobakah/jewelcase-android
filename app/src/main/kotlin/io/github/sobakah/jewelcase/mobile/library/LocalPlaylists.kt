@@ -69,6 +69,20 @@ class LocalPlaylists(
     /** Gone here, and remembered as deleted so the desktop deletes it too (docs/SYNC.md). */
     suspend fun delete(id: Long) = dao.deleteRemembering(id, clock())
 
+    /**
+     * These songs taken out, every copy (what *Add to Playlist…* counts as holding them: a library
+     * song by its file, a Spotify song by its URI). False when it had none of them.
+     */
+    suspend fun remove(id: Long, songs: List<QueueSong>): Boolean {
+        val trackIds = songs.filterIsInstance<QueueSong.Library>().map { it.trackId }.toSet()
+        val uris = songs.filterIsInstance<QueueSong.Stream>().map { it.uri }.toSet()
+        val items = dao.itemsNow(id).sortedBy { it.position }
+        val kept = items.filterNot { it.trackId in trackIds || it.spotifyUri in uris }
+        if (kept.size == items.size) return false
+        reorder(id, kept.map { it.id })
+        return true
+    }
+
     /** The songs in this order (item ids); songs left out are removed. */
     suspend fun reorder(id: Long, itemIds: List<Long>) {
         dao.reorder(id, itemIds, clock())

@@ -340,6 +340,8 @@
     <string name="menu_show_album">Go to Album</string>
     <string name="menu_go_to_artist">Go to Artist</string>
     <string name="menu_details">Details</string>
+    <string name="details_copy_all">Copy All</string>
+    <string name="details_copy">Copy</string>
     <string name="menu_copy_title">Copy Title</string>
     <string name="go_to_unanswered">Spotify can\'t be asked right now</string>
     <string name="details_artist">Artist</string>
@@ -556,6 +558,15 @@
     <string name="local_playlist_add_title">Add to Playlist</string>
     <string name="local_playlist_added">Added to %1$s</string>
     <string name="playlist_has_song">Already in this playlist</string>
+    <string name="playlist_already_title">Already in %1$s</string>
+    <string name="playlist_already_song">Take it out of the playlist, or add it once more?</string>
+    <plurals name="playlist_already_songs">
+        <item quantity="one">%1$d of the %2$d songs is in it already. Take it out, or add all of them?</item>
+        <item quantity="other">%1$d of the %2$d songs are in it already. Take them out, or add all of them?</item>
+    </plurals>
+    <string name="playlist_take_out">Remove</string>
+    <string name="playlist_add_again">Add Again</string>
+    <string name="playlist_removed">Removed from %1$s</string>
     <string name="playlist_has_all">Has all of these</string>
     <string name="playlist_has_marked">In this playlist</string>
     <plurals name="local_playlist_publish_found">

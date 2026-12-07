@@ -160,6 +160,20 @@ interface SpotifyDao {
     )
     suspend fun holding(trackIds: List<Long>, uris: List<String>): List<SpotifyHolding>
 
+    /** Where playlist [playlistId] has these songs (as [holding] counts them), last first. */
+    @Query(
+        """
+        SELECT i.position FROM playlist_item i
+        LEFT JOIN match_decision d ON d.uri = i.uri LEFT JOIN spotify_match m ON m.uri = i.uri
+        WHERE i.playlistId = :playlistId AND (
+              i.uri IN (:uris)
+           OR (d.decision = 'library' AND d.trackId IN (:trackIds))
+           OR (d.decision IS NULL AND m.sure AND m.trackId IN (:trackIds)))
+        ORDER BY i.position DESC
+        """
+    )
+    suspend fun positionsHolding(playlistId: String, trackIds: List<Long>, uris: List<String>): List<Int>
+
     @Query("SELECT * FROM spotify_playlist")
     suspend fun playlists(): List<SpotifyPlaylistEntity>
 

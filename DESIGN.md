@@ -1018,6 +1018,15 @@ transform from the mini player. Swiping down or the back gesture closes it.
 - *Add to Playlist…* marks the playlists that have the songs already, Spotify's too
   (`SpotifyDao.holding`: a file where it plays the playlist's song, a Spotify song by URI),
   as the desktop's tooltip names them: "Already in this playlist" and a check.
+  *As built (2026-12-07, the owner asked):* tapping such a playlist asks first ("Already in
+  …": Cancel, **Remove**, **Add Again**), so a song can be taken out of a playlist from the
+  player too. Remove takes out every copy: `LocalPlaylists.remove` for the phone's, for
+  Spotify's the positions `SpotifyDao.positionsHolding` finds (the rules of `holding`),
+  removed from the last up through the queued edits. Of several songs, Remove takes out those
+  already in it, Add Again adds all of them.
+- *Details* (the sheet and the player's details page) can be copied (2026-12-07, the owner
+  asked): *Copy All* copies the title and every "Label: value" line, a tap on a row its value;
+  the text stays selectable as well.
 - Settings → Playlists: **Sort Songs in Playlists**, the sort of playlists without one of
   their own; choosing that sort on a playlist makes it follow the default again.
 

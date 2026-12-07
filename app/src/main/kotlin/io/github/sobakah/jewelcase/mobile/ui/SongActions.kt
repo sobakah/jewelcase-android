@@ -2,27 +2,36 @@ package io.github.sobakah.jewelcase.mobile.ui
 
 import android.content.ClipData
 import android.widget.Toast
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
@@ -200,19 +209,47 @@ fun SongDetailsSheet(song: SongRef, onDismiss: () -> Unit) {
     }
 }
 
-/** The details' rows: a label over each value, selectable. */
+/**
+ * The details' rows: a label over each value, selectable; a tap on a row copies its value, and
+ * *Copy All* the title and every row as "Label: value" lines (the owner, 2026-12-07: selecting
+ * was hard to find, and in the player the page swipes).
+ */
 @Composable
 fun DetailRows(details: SongDetails, modifier: Modifier = Modifier, horizontalPadding: Dp = 0.dp) {
-    SelectionContainer(modifier) {
-        Column {
-            detailRows(details).forEach { (label, value) ->
-                Column(Modifier.fillMaxWidth().padding(horizontal = horizontalPadding, vertical = 6.dp)) {
-                    Text(
-                        stringResource(label),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Text(value, style = MaterialTheme.typography.bodyLarge)
+    val rows = detailRows(details)
+    val copy = rememberCopy()
+    val resources = LocalResources.current
+    val copyLabel = stringResource(R.string.details_copy)
+    Column(modifier) {
+        TextButton(
+            onClick = {
+                copy(
+                    (listOf(details.title) + rows.map { (label, value) -> "${resources.getString(label)}: $value" })
+                        .joinToString("\n")
+                )
+            },
+            modifier = Modifier.align(Alignment.End).padding(end = (horizontalPadding - 12.dp).coerceAtLeast(0.dp))
+        ) {
+            Icon(painterResource(R.drawable.ic_content_copy), contentDescription = null, Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(stringResource(R.string.details_copy_all))
+        }
+        SelectionContainer {
+            Column {
+                rows.forEach { (label, value) ->
+                    Column(
+                        Modifier
+                            .fillMaxWidth()
+                            .clickable(onClickLabel = copyLabel) { copy(value) }
+                            .padding(horizontal = horizontalPadding, vertical = 6.dp)
+                    ) {
+                        Text(
+                            stringResource(label),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(value, style = MaterialTheme.typography.bodyLarge)
+                    }
                 }
             }
         }
