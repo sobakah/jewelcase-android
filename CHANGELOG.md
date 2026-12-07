@@ -6,6 +6,8 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.1.0] — 2026-12-07
+
 ### Added
 
 - **Cantonese lyrics in Jyutping**: songs whose language tag is `yue`, whose genre is Cantopop
@@ -58,5 +60,6 @@ app where you don't, in one queue, with synced lyrics.
   only copies whole files.
 - **Install** the signed APK on Android 15 or newer.
 
-[Unreleased]: https://github.com/sobakah/jewelcase-android/compare/1.0.0...HEAD
+[Unreleased]: https://github.com/sobakah/jewelcase-android/compare/1.1.0...HEAD
+[1.1.0]: https://github.com/sobakah/jewelcase-android/compare/1.0.0...1.1.0
 [1.0.0]: https://github.com/sobakah/jewelcase-android/releases/tag/1.0.0
