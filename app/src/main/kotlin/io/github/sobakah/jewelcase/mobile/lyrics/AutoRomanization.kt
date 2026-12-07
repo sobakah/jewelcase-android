@@ -1,9 +1,10 @@
 package io.github.sobakah.jewelcase.mobile.lyrics
 
 import android.icu.text.Transliterator
+import io.github.sobakah.jewelcase.mobile.core.HanReading
 import io.github.sobakah.jewelcase.mobile.core.SongLyrics
 import io.github.sobakah.jewelcase.mobile.core.isLatin
-import io.github.sobakah.jewelcase.mobile.core.lyricsJapanese
+import io.github.sobakah.jewelcase.mobile.core.lyricsHanReading
 import io.github.sobakah.jewelcase.mobile.core.romanizeCjk
 import io.github.sobakah.jewelcase.mobile.library.db.AutoRomanizedEntity
 import java.security.MessageDigest
@@ -13,23 +14,24 @@ import org.json.JSONObject
 
 /**
  * Lyrics without a romanization get one line by line from [romanize] (DESIGN.md §8): Japanese
- * and Chinese through the Rust core (kakasi, pinyin), Korean through Android's transliteration.
- * [romanize] is told whether the song's Han reads as Japanese ([japanese]: it has kana).
+ * and Chinese through the Rust core (kakasi; pinyin, or Jyutping for Cantonese), Korean through
+ * Android's transliteration. [romanize] is told how the song's Han reads ([reading]: Japanese
+ * with kana, Cantonese with colloquial Cantonese characters, else by the language tag).
  * Lyrics that have any romanization (from the file, or from LRCLIB's other versions) keep
  * theirs; Latin lines need none; a line [romanize] can't do stays single. `null`: nothing
  * changed.
  */
 fun autoRomanized(
     lyrics: SongLyrics,
-    japanese: (List<String>) -> Boolean = ::lyricsJapanese,
-    romanize: (String, Boolean) -> String?
+    reading: (SongLyrics) -> HanReading = ::lyricsHanReading,
+    romanize: (String, HanReading) -> String?
 ): SongLyrics? {
     if (lyrics.dual) return null
     var changed = false
-    val readAsJapanese = japanese(lyrics.lines.map { it.primary })
+    val han = reading(lyrics)
     val lines = lyrics.lines.map { line ->
         if (line.secondary != null || line.primary.isBlank() || isLatin(line.primary)) return@map line
-        val romanized = romanize(line.primary, readAsJapanese)?.trim()?.takeIf { it.isNotEmpty() && it != line.primary }
+        val romanized = romanize(line.primary, han)?.trim()?.takeIf { it.isNotEmpty() && it != line.primary }
             ?: return@map line
         changed = true
         line.copy(secondary = romanized)
@@ -41,7 +43,7 @@ fun autoRomanized(
  * The romanizer's version: raise it when [AndroidRomanizer] or the core's `romanize_cjk` writes
  * different lines, so what [KeptRomanizations] kept is made anew.
  */
-const val ROMANIZER_VERSION = 1
+const val ROMANIZER_VERSION = 2
 
 /** Where [KeptRomanizations] keeps its lines (Room's `auto_romanized` in the app). */
 interface RomanizationStore {
@@ -51,7 +53,8 @@ interface RomanizationStore {
 }
 
 /**
- * [autoRomanized]'s answers, kept by the lyrics' lines (and [version]), so a song played again
+ * [autoRomanized]'s answers, kept by the lyrics' lines and language tag (which may make them
+ * Cantonese), and [version], so a song played again
  * isn't romanized again: kakasi and ICU take a while for a long song. What was found to need
  * nothing is kept too.
  */
@@ -76,6 +79,8 @@ class KeptRomanizations(
     private fun key(lyrics: SongLyrics): String {
         val digest = MessageDigest.getInstance("SHA-256")
         digest.update("$version\n".toByteArray())
+        // Since version 2: the language tag (or the genre's "yue") can change the reading.
+        digest.update("${lyrics.language.orEmpty()}\n".toByteArray())
         lyrics.lines.forEach { digest.update((it.primary + "\n").toByteArray()) }
         return digest.digest().joinToString("") { "%02x".format(it) }
     }
@@ -103,15 +108,16 @@ class KeptRomanizations(
 
 /**
  * Romanizes a lyrics line: kana and Han through the Rust core ([romanizeCjk]: kakasi, as the
- * desktop's lyrembed, and pinyin for Chinese; the owner's choice of 2026-11-25), then Hangul
+ * desktop's lyrembed, and pinyin for Mandarin, the owner's choice of 2026-11-25; Jyutping for
+ * Cantonese, 2026-12-07), then Hangul
  * through Android's ICU transliteration (`Hangul-Latin`; the owner: Korean works well so). ICU
  * spells letter by letter (사랑해 → salanghae, not lyrembed's saranghae).
  */
 class AndroidRomanizer {
     private val transliterator by lazy { Transliterator.getInstance("Hangul-Latin; Hiragana-Latin; Katakana-Latin") }
 
-    fun romanize(line: String, japanese: Boolean): String? {
-        val text = romanizeCjk(line, japanese) ?: line
+    fun romanize(line: String, reading: HanReading): String? {
+        val text = romanizeCjk(line, reading) ?: line
         if (!text.codePoints().anyMatch(::needsIcu)) return text.takeIf { it != line }
         val romanized = transliterator.transliterate(text)
         // ICU separates ambiguous syllables with hyphens ("gyeong-go"); the line had none.

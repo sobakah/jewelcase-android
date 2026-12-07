@@ -13,13 +13,14 @@ Jewelcase too, suggest the fix there (DESIGN.md §3.2).
 | `src/library/grouping.rs` | `core/src/library/grouping.rs` | `bccc5abd59b6` |
 | `src/library/artists.rs` | `core/src/library/artists.rs` | `bccc5abd59b6` |
 | `src/matching.rs` | `core/src/matching.rs` | `99252feb5d68` |
-| `src/lyrics/mod.rs` | `lyrics/src/lib.rs` | `99252feb5d68` |
+| `src/lyrics/mod.rs` | `lyrics/src/lib.rs` | `e8a3279` |
 | `src/lyrics/lrc.rs` | `lyrics/src/lrc.rs` | `99252feb5d68` |
 | `src/lyrics/sources.rs` | `lyrics/src/sources.rs` | `99252feb5d68` |
 | `src/stats.rs` (part) | `core/src/db/stats.rs` | `8544d30` |
 
 Not copied: `src/cjk.rs` (Japanese and Chinese romanization, the phone's own, modelled on
-lyrembed's `text.py`, not Jewelcase code: kakasi and pinyin crates), `src/lib.rs` (the UniFFI
+lyrembed's `text.py`, not Jewelcase code: kakasi and pinyin crates), `src/jyutping.rs` and
+`build.rs` (Cantonese: rime-cantonese's data and rust-canto's segmentation, `data/jyutping/`), `src/lib.rs` (the UniFFI
 front, including the gain rule below), `src/library/mod.rs`
 (only `TrackRecord`, as in Jewelcase's `library/mod.rs`), `tests/` (new tests on generated
 media). `matching.rs` sits at the crate root as in Jewelcase's `core`, so its

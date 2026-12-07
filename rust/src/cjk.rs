@@ -3,9 +3,11 @@
 //! Jewelcase Mobile's own, modelled on lyrembed's `text.py` (the desktop's romanizer): a line
 //! is split into script runs; kana, and kanji with the kana around them, go to kakasi (a port
 //! of pykakasi, lyrembed's engine, with its dictionary); Han in a song without kana goes to
-//! pinyin (by pypinyin's author), with tone marks; Latin, Hangul (Android romanizes it well)
-//! and everything else stay as they are. What lyrembed does and this doesn't: telling Chinese
-//! from Japanese Han by the national character sets, and its Korean romanizer.
+//! pinyin (by pypinyin's author), with tone marks, or to Jyutping (`jyutping.rs`, rime-cantonese's
+//! dictionary as lyrembed's ToJyutping) when the song is Cantonese ([reading]); Latin, Hangul
+//! (Android romanizes it well) and everything else stay as they are. What lyrembed does and
+//! this doesn't: telling Chinese from Japanese Han by the national character sets, and its
+//! Korean romanizer.
 
 use pinyin::ToPinyin;
 
@@ -89,6 +91,51 @@ fn kinds(chars: &[char]) -> Vec<Kind> {
     kinds
 }
 
+/// How a song's Han characters are read.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, uniffi::Enum)]
+pub enum HanReading {
+    /// kakasi (kana in the lyrics, or a Japanese language tag).
+    Japanese,
+    /// Pīnyīn.
+    Mandarin,
+    /// Jyutping.
+    Cantonese,
+}
+
+/// Characters only colloquial Cantonese writes (lyrembed's `_CANTONESE_CHARS`); Mandarin
+/// never does. Most Cantopop is written in standard Chinese, so their absence says nothing.
+const CANTONESE_CHARS: &str = "嘅咗喺啲冇嘢佢哋嚟睇嗰噉咁啱攞㗎搵揾諗谂瞓嘥唞喎冧嬲喐";
+/// Two, so one quoted word in a Mandarin song doesn't make it Cantonese.
+const CANTONESE_MIN: usize = 2;
+
+/// Whether lyrics are written in colloquial Cantonese (lyrembed's `is_cantonese`).
+pub fn cantonese(lines: &[String]) -> bool {
+    lines
+        .iter()
+        .flat_map(|line| line.chars())
+        .filter(|&c| CANTONESE_CHARS.contains(c))
+        .take(CANTONESE_MIN)
+        .count()
+        >= CANTONESE_MIN
+}
+
+/// How the lyrics' Han reads, as lyrembed decides: kana make it Japanese, colloquial Cantonese
+/// characters Cantonese; else the hint from the song's language tag or genres ("ja", "zh",
+/// "yue": `Lyrics::han_hint`), and Mandarin without one.
+pub fn reading(lines: &[String], hint: Option<&str>) -> HanReading {
+    if japanese(lines) {
+        HanReading::Japanese
+    } else if cantonese(lines) {
+        HanReading::Cantonese
+    } else {
+        match hint {
+            Some("ja") => HanReading::Japanese,
+            Some("yue") => HanReading::Cantonese,
+            _ => HanReading::Mandarin,
+        }
+    }
+}
+
 /// Whether lyrics are Japanese where their Han could be either: any kana in them (lyrembed's
 /// `contains_kana`, the first of its hints). Without kana, Han is read as Chinese.
 pub fn japanese(lines: &[String]) -> bool {
@@ -104,9 +151,9 @@ pub fn needs(line: &str) -> bool {
         .any(|c| matches!(kind(c), Kind::Kana | Kind::Han))
 }
 
-/// The line romanized where it's kana or Han ([japanese]: Han read as Japanese, else as
-/// Chinese), the rest as it is; `None` when there was nothing to romanize.
-pub fn romanize(line: &str, japanese: bool) -> Option<String> {
+/// The line romanized where it's kana or Han (its Han read as [reading] says), the rest as it
+/// is; `None` when there was nothing to romanize.
+pub fn romanize(line: &str, reading: HanReading) -> Option<String> {
     if !needs(line) {
         return None;
     }
@@ -117,8 +164,11 @@ pub fn romanize(line: &str, japanese: bool) -> Option<String> {
     for (&c, &k) in chars.iter().zip(&kinds) {
         let target = match k {
             Kind::Kana => Some(Lang::Japanese),
-            Kind::Han if japanese => Some(Lang::Japanese),
-            Kind::Han => Some(Lang::Chinese),
+            Kind::Han => Some(match reading {
+                HanReading::Japanese => Lang::Japanese,
+                HanReading::Mandarin => Lang::Chinese,
+                HanReading::Cantonese => Lang::Cantonese,
+            }),
             _ => None,
         };
         match runs.last_mut() {
@@ -131,6 +181,7 @@ pub fn romanize(line: &str, japanese: bool) -> Option<String> {
         .map(|(target, text)| match target {
             Some(Lang::Japanese) => (japanese_run(&text), true),
             Some(Lang::Chinese) => (chinese_run(&text), true),
+            Some(Lang::Cantonese) => (cantonese_run(&text), true),
             None => (latin_punctuation(&text), false),
         })
         .collect();
@@ -142,6 +193,7 @@ pub fn romanize(line: &str, japanese: bool) -> Option<String> {
 enum Lang {
     Japanese,
     Chinese,
+    Cantonese,
 }
 
 /// Kana and kanji through kakasi, a stretch of kanji with the kana after it at a time. kakasi
@@ -237,6 +289,17 @@ fn chinese_run(run: &str) -> String {
         .join(" ")
 }
 
+/// Han as Jyutping, a syllable each: the run is split into words (`jyutping.rs`), which decide
+/// a character's reading (行 reads hang4, but hong4 in 銀行). A character the dictionary doesn't
+/// have goes to pinyin, as kanji kakasi can't read do.
+fn cantonese_run(run: &str) -> String {
+    crate::jyutping::segment(run)
+        .into_iter()
+        .map(|(word, reading)| reading.map_or_else(|| chinese_run(&word), str::to_owned))
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
 /// Full-width punctuation as a Latin line has it ("、" as ", "); lyrembed keeps it as it is,
 /// which reads oddly between romanized words.
 fn latin_punctuation(text: &str) -> String {
@@ -294,7 +357,7 @@ mod tests {
     use super::*;
 
     fn ja(line: &str) -> String {
-        romanize(line, true).unwrap()
+        romanize(line, HanReading::Japanese).unwrap()
     }
 
     #[test]
@@ -312,18 +375,59 @@ mod tests {
         assert_eq!(ja("ありがとう、さようなら"), "arigatou, sayounara");
         // Hangul is left for Android's romanization.
         assert_eq!(ja("사랑 愛"), "사랑 ai");
-        assert_eq!(romanize("Just English", true), None);
-        assert_eq!(romanize("사랑해", true), None);
+        assert_eq!(romanize("Just English", HanReading::Japanese), None);
+        assert_eq!(romanize("사랑해", HanReading::Japanese), None);
     }
 
     #[test]
     fn han_without_kana_is_chinese() {
         let lines = vec!["我爱你".to_owned(), "中国".to_owned()];
         assert!(!japanese(&lines));
-        assert_eq!(romanize("我爱你", japanese(&lines)).unwrap(), "wǒ ài nǐ");
+        assert_eq!(reading(&lines, None), HanReading::Mandarin);
+        assert_eq!(
+            romanize("我爱你", reading(&lines, None)).unwrap(),
+            "wǒ ài nǐ"
+        );
         assert!(japanese(&["夜に駆ける".to_owned(), "東京".to_owned()]));
         // In Japanese, Han kakasi can't read (simplified forms) becomes pinyin.
         assert_eq!(ja("爱"), "ài");
+    }
+
+    fn lines(text: &[&str]) -> Vec<String> {
+        text.iter().map(|&line| line.to_owned()).collect()
+    }
+
+    #[test]
+    fn cantonese_reads_in_jyutping() {
+        let canto = |line: &str| romanize(line, HanReading::Cantonese).unwrap();
+        assert_eq!(canto("我愛你"), "ngo5 oi3 nei5");
+        // Words decide a character's reading.
+        assert_eq!(canto("銀行門前"), "ngan4 hong4 mun4 cin4");
+        assert_eq!(canto("音樂響起"), "jam1 ngok6 hoeng2 hei2");
+        assert_eq!(canto("佢話唔鍾意你"), "keoi5 waa6 m4 zung1 ji3 nei5");
+        // Latin and punctuation as with the others.
+        assert_eq!(
+            canto("Baby 我愛你，好嗎？"),
+            "Baby ngo5 oi3 nei5, hou2 maa1?"
+        );
+    }
+
+    #[test]
+    fn the_reading_follows_kana_colloquial_characters_and_the_hint() {
+        let standard = lines(&["我們一起", "走過的路"]);
+        assert_eq!(reading(&standard, None), HanReading::Mandarin);
+        assert_eq!(reading(&standard, Some("zh")), HanReading::Mandarin);
+        assert_eq!(reading(&standard, Some("yue")), HanReading::Cantonese);
+        assert_eq!(reading(&standard, Some("ja")), HanReading::Japanese);
+        // Two colloquial characters outweigh "zh"; one doesn't.
+        let colloquial = lines(&["我哋一齊", "佢唔知"]);
+        assert_eq!(reading(&colloquial, Some("zh")), HanReading::Cantonese);
+        assert_eq!(reading(&lines(&["我哋一齊"]), None), HanReading::Mandarin);
+        // Kana first.
+        assert_eq!(
+            reading(&lines(&["東京の夜", "佢哋"]), Some("yue")),
+            HanReading::Japanese
+        );
     }
 
     #[test]

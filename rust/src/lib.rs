@@ -11,6 +11,7 @@ use std::path::PathBuf;
 use lofty::file::FileType;
 
 pub mod cjk;
+mod jyutping;
 pub mod library;
 pub mod lyrics;
 pub mod matching;
@@ -169,17 +170,49 @@ pub struct LibraryModel {
     pub artists: Vec<Artist>,
 }
 
-/// Whether lyrics' Han is Japanese (they have kana) or Chinese, for [`romanize_cjk`].
-#[uniffi::export]
-pub fn lyrics_japanese(lines: Vec<String>) -> bool {
-    cjk::japanese(&lines)
+pub use cjk::HanReading;
+
+/// The language tag's hint about Han characters ("ja", "zh", "yue"), as Jewelcase reads it.
+fn han_hint(language: Option<String>) -> Option<&'static str> {
+    lyrics::Lyrics {
+        lines: Vec::new(),
+        synced: false,
+        dual: false,
+        source: lyrics::Source::Online,
+        language,
+    }
+    .han_hint()
 }
 
-/// A lyrics line's kana and Han romanized (kakasi; pinyin for Chinese), the rest as it is;
-/// `None`: nothing to romanize (`cjk.rs`).
+/// How the lyrics' Han reads, for [`romanize_cjk`]: Japanese with kana, Cantonese with
+/// colloquial Cantonese characters, else as the language tag hints (`cjk::reading`).
 #[uniffi::export]
-pub fn romanize_cjk(line: String, japanese: bool) -> Option<String> {
-    cjk::romanize(&line, japanese)
+pub fn lyrics_han_reading(lyrics: SongLyrics) -> HanReading {
+    let lines: Vec<String> = lyrics.lines.into_iter().map(|line| line.primary).collect();
+    cjk::reading(&lines, han_hint(lyrics.language))
+}
+
+/// The lyrics as Cantonese (language `yue`) when the song's genres say Cantopop and its
+/// language tag says no more than Chinese (Jewelcase's `Lyrics::hinted_by_genres`).
+#[uniffi::export]
+pub fn lyrics_with_genres(lyrics: SongLyrics, genres: Vec<String>) -> SongLyrics {
+    let language = lyrics::Lyrics {
+        lines: Vec::new(),
+        synced: false,
+        dual: false,
+        source: lyrics::Source::Online,
+        language: lyrics.language.clone(),
+    }
+    .hinted_by_genres(&genres)
+    .language;
+    SongLyrics { language, ..lyrics }
+}
+
+/// A lyrics line's kana and Han romanized (kakasi; pinyin for Mandarin, Jyutping for
+/// Cantonese), the rest as it is; `None`: nothing to romanize (`cjk.rs`).
+#[uniffi::export]
+pub fn romanize_cjk(line: String, reading: HanReading) -> Option<String> {
+    cjk::romanize(&line, reading)
 }
 
 /// Groups the library's files into albums, by Jewelcase's rules.

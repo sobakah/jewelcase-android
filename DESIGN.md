@@ -1481,6 +1481,24 @@ language tag as a hint. The two dictionaries add about 2 MB to the library (3.5 
 arm64). Tested in `cjk.rs`, `AutoRomanizationTest` (through the bindings) and
 `AndroidRomanizerTest` on the emulator; not yet on the owner's songs.
 
+*Cantonese (2026-12-07, the owner asked, with Jewelcase's and lyrembed 1.3.0's Jyutping)*: Han
+reads as one of three (`HanReading`, `lyrics_han_reading`, as lyrembed decides): Japanese with
+kana; Cantonese with two or more colloquial Cantonese characters (lyrembed's list: 嘅咗喺啲冇嘢佢哋…);
+else by the language tag (`jpn` Japanese, `yue` Cantonese; now a hint here too) and Mandarin
+without one. A library song whose genre is Cantopop (Cantonese, Hong Kong, HK-Pop) and whose tag
+says no more than Chinese counts as `yue` (`lyrics_with_genres`, Jewelcase's
+`hinted_by_genres`). Cantonese goes to `rust/src/jyutping.rs`: rime-cantonese's dictionary
+(CC BY 4.0, lyrembed's ToJyutping's source) as rust-canto 0.3.4 converted it, with rust-canto's
+segmentation (fewest words, then the most frequent; MIT), for Han runs only. Copied, not a
+dependency (the owner's choice): the crate is a Typst plugin whose exports call functions only
+a Typst host has (the library didn't load), and its tree of maps took 56 MB of memory; here
+`build.rs` makes a sorted table (word, first reading, frequency) deflated into the library
+(1.3 MB), unpacked on first use (16 ms, a few MB) and searched by binary search. It segments
+30,000 generated lines exactly as rust-canto does. Kept romanizations are keyed by the
+language tag too (`ROMANIZER_VERSION` 2). Spotify songs get no hint (no genres from Spotify;
+the desktop asks Wikidata, the phone doesn't): their lyrics are Cantonese only by colloquial
+characters.
+
 ## 9. Phases
 
 Each phase ends with something the owner can try on the phone, and a commit. These are

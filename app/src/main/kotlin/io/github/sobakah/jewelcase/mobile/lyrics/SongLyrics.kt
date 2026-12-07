@@ -5,9 +5,11 @@ import android.net.Uri
 import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
 import androidx.core.net.toUri
+import io.github.sobakah.jewelcase.mobile.core.HanReading
 import io.github.sobakah.jewelcase.mobile.core.LyricLine
 import io.github.sobakah.jewelcase.mobile.core.LyricsResult
 import io.github.sobakah.jewelcase.mobile.core.SongLyrics
+import io.github.sobakah.jewelcase.mobile.core.lyricsWithGenres
 import io.github.sobakah.jewelcase.mobile.core.readLyrics
 import io.github.sobakah.jewelcase.mobile.core.romanizedSidecarName
 import io.github.sobakah.jewelcase.mobile.library.db.TrackEntity
@@ -121,8 +123,8 @@ class LyricsFinder(
     private val folder: suspend () -> LyricsFolder?,
     private val track: suspend (Long) -> TrackEntity?,
     private val spotify: SpotifyLyrics,
-    /** The romanization for lyrics without one ([autoRomanized]): a line, and whether its Han is Japanese. */
-    private val romanize: (String, Boolean) -> String?,
+    /** The romanization for lyrics without one ([autoRomanized]): a line, and how its Han reads. */
+    private val romanize: (String, HanReading) -> String?,
     /** Romanizations made before; `null`: made each time. */
     private val kept: KeptRomanizations? = null
 ) {
@@ -164,7 +166,12 @@ class LyricsFinder(
             val entity = track(parsed.trackId) ?: return null
             val source = folder() ?: return null
             withContext(Dispatchers.IO) {
-                libraryLyrics(source, entity.relativePath, entity.documentUri, entity.title)
+                when (val read = libraryLyrics(source, entity.relativePath, entity.documentUri, entity.title)) {
+                    // Cantopop reads as Cantonese (Jyutping).
+                    is LyricsResult.Lyrics -> LyricsResult.Lyrics(lyricsWithGenres(read.lyrics, entity.genres))
+
+                    else -> read
+                }
             }
         } ?: return null
         synchronized(recent) { recent[request.mediaId] = found }

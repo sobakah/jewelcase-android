@@ -33,6 +33,11 @@ unicode-script = "0.5"
 # tables) on the phone: CJK.md in src/, the owner's choice of 2026-11-25.
 kakasi = "0.1"
 pinyin = { version = "0.11", default-features = false, features = ["with_tone"] }
+# The Jyutping table (src/jyutping.rs), packed by build.rs; already in the tree through lofty.
+flate2 = "1"
+
+[build-dependencies]
+flate2 = "1"
 
 [dev-dependencies]
 tempfile = "3"

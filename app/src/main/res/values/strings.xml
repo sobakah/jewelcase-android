@@ -135,6 +135,7 @@
         <item>UniFFI — MPL-2.0</item>
         <item>lofty, thiserror, unicode-script — MIT or Apache-2.0; tracing — MIT</item>
         <item>kakasi (pykakasi\'s dictionary) — GPL-3.0; pinyin — MIT</item>
+        <item>rime-cantonese\'s Jyutping dictionary — CC BY 4.0; rust-canto\'s segmentation (Vincent Tam) — MIT</item>
         <item>Material Symbols — Apache-2.0</item>
         <item>The Spotify icon (Simple Icons) — CC0-1.0, Spotify\'s trademark</item>
         <item>ISRCs from MusicBrainz — CC0-1.0; lyrics from LRCLIB (lrclib.net)</item>

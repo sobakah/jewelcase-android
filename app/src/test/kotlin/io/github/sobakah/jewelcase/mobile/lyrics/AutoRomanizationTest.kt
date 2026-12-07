@@ -1,9 +1,11 @@
 package io.github.sobakah.jewelcase.mobile.lyrics
 
+import io.github.sobakah.jewelcase.mobile.core.HanReading
 import io.github.sobakah.jewelcase.mobile.core.LyricLine
 import io.github.sobakah.jewelcase.mobile.core.LyricsSource
 import io.github.sobakah.jewelcase.mobile.core.SongLyrics
-import io.github.sobakah.jewelcase.mobile.core.lyricsJapanese
+import io.github.sobakah.jewelcase.mobile.core.lyricsHanReading
+import io.github.sobakah.jewelcase.mobile.core.lyricsWithGenres
 import io.github.sobakah.jewelcase.mobile.core.romanizeCjk
 import io.github.sobakah.jewelcase.mobile.library.db.AutoRomanizedEntity
 import kotlinx.coroutines.runBlocking
@@ -15,13 +17,14 @@ import org.junit.Test
 class AutoRomanizationTest {
     private val romanizer = mapOf("사랑해" to "salanghae", "또 만나" to "tto manna")
 
-    private fun lyrics(vararg lines: Pair<String, String?>, dual: Boolean = false) = SongLyrics(
-        lines.mapIndexed { i, (primary, secondary) -> LyricLine((i * 1000).toULong(), primary, secondary) },
-        synced = true,
-        dual = dual,
-        source = LyricsSource.ONLINE,
-        language = null
-    )
+    private fun lyrics(vararg lines: Pair<String, String?>, dual: Boolean = false, language: String? = null) =
+        SongLyrics(
+            lines.mapIndexed { i, (primary, secondary) -> LyricLine((i * 1000).toULong(), primary, secondary) },
+            synced = true,
+            dual = dual,
+            source = LyricsSource.ONLINE,
+            language = language
+        )
 
     @Test
     fun linesWithoutOneGetIt() {
@@ -48,30 +51,45 @@ class AutoRomanizationTest {
         assertNull(autoRomanized(lyrics("夜に駆ける" to null)) { _, _ -> null })
     }
 
-    /** Whether Han reads as Japanese is the song's: a kanji-only line in a song with kana is Japanese. */
+    /** How Han reads is the song's: a kanji-only line in a song with kana is Japanese. */
     @Test
     fun hanIsReadAsTheSongsLanguage() {
-        val asked = mutableListOf<Pair<String, Boolean>>()
-        autoRomanized(lyrics("東京" to null, "夜に駆ける" to null)) { line, japanese ->
-            asked += line to japanese
-            null
+        val asked = mutableListOf<Pair<String, HanReading>>()
+        val ask = { song: SongLyrics ->
+            asked.clear()
+            autoRomanized(song) { line, reading ->
+                asked += line to reading
+                null
+            }
+            asked.toList()
         }
-        assertEquals(listOf("東京" to true, "夜に駆ける" to true), asked)
-        asked.clear()
-        autoRomanized(lyrics("我爱你" to null)) { line, japanese ->
-            asked += line to japanese
-            null
-        }
-        assertEquals(listOf("我爱你" to false), asked)
+        assertEquals(
+            listOf("東京" to HanReading.JAPANESE, "夜に駆ける" to HanReading.JAPANESE),
+            ask(lyrics("東京" to null, "夜に駆ける" to null))
+        )
+        assertEquals(listOf("我爱你" to HanReading.MANDARIN), ask(lyrics("我爱你" to null)))
+        assertEquals(listOf("我愛你" to HanReading.CANTONESE), ask(lyrics("我愛你" to null, language = "yue")))
+    }
+
+    /** A Cantopop genre makes lyrics without a more precise tag Cantonese. */
+    @Test
+    fun cantopopGenresReadAsCantonese() {
+        val song = lyrics("我愛你" to null)
+        assertEquals("yue", lyricsWithGenres(song, listOf("Pop", "Cantopop")).language)
+        assertNull(lyricsWithGenres(song, listOf("Mandopop")).language)
+        assertEquals("cmn", lyricsWithGenres(song.copy(language = "cmn"), listOf("Cantopop")).language)
+        assertEquals(HanReading.CANTONESE, lyricsHanReading(lyricsWithGenres(song, listOf("HK-Pop"))))
     }
 
     /** The Rust core through its bindings (kakasi, pinyin; `cjk.rs` has the cases). */
     @Test
     fun theCoreRomanizesKanjiAndHanzi() {
-        assertEquals("yoru ni kakeru", romanizeCjk("夜に駆ける", true))
-        assertEquals("wǒ ài nǐ", romanizeCjk("我爱你", false))
-        assertNull(romanizeCjk("Hello", true))
-        assertTrue(lyricsJapanese(listOf("東京", "夜に駆ける")))
+        assertEquals("yoru ni kakeru", romanizeCjk("夜に駆ける", HanReading.JAPANESE))
+        assertEquals("wǒ ài nǐ", romanizeCjk("我爱你", HanReading.MANDARIN))
+        assertEquals("ngo5 oi3 nei5", romanizeCjk("我愛你", HanReading.CANTONESE))
+        assertNull(romanizeCjk("Hello", HanReading.JAPANESE))
+        assertEquals(HanReading.JAPANESE, lyricsHanReading(lyrics("東京" to null, "夜に駆ける" to null)))
+        assertEquals(HanReading.CANTONESE, lyricsHanReading(lyrics("我哋一齊" to null, "佢唔知" to null)))
     }
 
     private class MemoryRomanizations : RomanizationStore {
@@ -105,11 +123,15 @@ class AutoRomanizationTest {
         assertNull(kept.romanized(lyrics("사랑해" to "saranghae", dual = true), make))
         assertEquals(2, made)
 
+        // Another language tag: made anew (it can make Chinese Cantonese).
+        kept.romanized(song.copy(language = "yue"), make)
+        assertEquals(3, made)
+
         // Another romanizer: made anew; a damaged entry too.
         KeptRomanizations(store, version = ROMANIZER_VERSION + 1).romanized(song, make)
-        assertEquals(3, made)
+        assertEquals(4, made)
         store.entries.replaceAll { _, e -> e.copy(lines = e.lines?.let { "[" }) }
         assertEquals(first, kept.romanized(song, make))
-        assertEquals(4, made)
+        assertEquals(5, made)
     }
 }

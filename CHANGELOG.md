@@ -6,6 +6,17 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Cantonese lyrics in Jyutping**: songs whose language tag is `yue`, whose genre is Cantopop
+  (also Cantonese, Hong Kong, HK-Pop) or whose lyrics are written in colloquial Cantonese have
+  their Chinese romanized as Cantonese instead of Pīnyīn.
+
+### Changed
+
+- A Japanese language tag makes kanji-only lyrics read as Japanese. Romanized lyrics already
+  kept are made again once.
+
 ## [1.0.0] — 2026-12-06
 
 The first release. Jewelcase Mobile is the phone companion of Jewelcase: your Spotify playlists

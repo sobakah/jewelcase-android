@@ -95,7 +95,7 @@ ktlint {
 
 /** The crate's sources, as task inputs (not its target/ folder). */
 val rustSources = rootProject.fileTree("rust") {
-    include("Cargo.toml", "Cargo.lock", "uniffi.toml", "rust-toolchain.toml", "src/**")
+    include("Cargo.toml", "Cargo.lock", "uniffi.toml", "rust-toolchain.toml", "build.rs", "src/**", "data/**")
 }
 
 /** Builds the crate for Android with cargo-ndk: <outputDir>/<abi>/libjewelcase_mobile_core.so. */
