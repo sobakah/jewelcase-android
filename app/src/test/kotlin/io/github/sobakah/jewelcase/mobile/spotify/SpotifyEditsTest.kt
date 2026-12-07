@@ -122,6 +122,20 @@ class SpotifyEditsTest {
     }
 
     @Test
+    fun removingSeveralCopiesIsOneEdit() = runBlocking {
+        playlist("a", "b", "a", "c", "a")
+        // Two of the three a's and c; the a at 4 stays.
+        assertEquals(SpotifyEdits.Edit.Done, edits.removeAll("p", listOf(0, 2, 3)))
+        assertEquals(listOf("b", "a"), mine())
+        assertEquals(1, store.outbox.size)
+        edits.flush()
+        assertEquals(listOf("b", "a"), theirs())
+        // Nothing at those positions any more.
+        assertEquals(SpotifyEdits.Edit.NotFound, edits.removeAll("p", listOf(7)))
+        assertTrue(store.outbox.isEmpty())
+    }
+
+    @Test
     fun aPlaylistChangedElsewhereGetsTheChangesPlacedAndSpotifysVersionWins() = runBlocking {
         playlist("a", "b", "c")
         edits.add("p", listOf(song("x")))

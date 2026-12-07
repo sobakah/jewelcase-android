@@ -196,6 +196,35 @@ class SpotifyEdits(
         Op.Remove(listOf(gone.uri), restore)
     }
 
+    /**
+     * The songs at Spotify's [positions], in one edit (all or none waits): a removal per
+     * [SpotifyApi.MAX_ITEMS] of their songs, with the copies at other positions put back.
+     * [Edit.NotFound] also when none of the positions holds a song any more.
+     */
+    suspend fun removeAll(id: String, positions: Collection<Int>): Edit {
+        var removed = 0
+        val edit = editAll(id) { slots ->
+            val at = positions.filter { slots.getOrNull(it) != null }.toSet()
+            removed = at.size
+            val uris = at.map { slots[it]!!.uri }.distinct()
+            var gone = at
+            uris.chunked(SpotifyApi.MAX_ITEMS).map { chunk ->
+                // Removed from the last, so the positions before stay where they were.
+                val now = gone.filter { slots[it]!!.uri in chunk }.sortedDescending()
+                now.forEach { slots.removeAt(it) }
+                gone = gone.filterNot { it in now }.map { p -> p - now.count { it < p } }.toSet()
+                val restore = slots.withIndex().mapNotNull { (i, item) ->
+                    item?.uri?.takeIf { it in chunk }?.let {
+                        it to
+                            i
+                    }
+                }
+                Op.Remove(chunk, restore)
+            }
+        }
+        return if (edit == Edit.Done && removed == 0) Edit.NotFound else edit
+    }
+
     /** The song at [from] to [to] (Spotify's positions, as the page shows them in its order). */
     suspend fun move(id: String, from: Int, to: Int): Edit = edit(id) { slots ->
         if (from == to) return@edit null

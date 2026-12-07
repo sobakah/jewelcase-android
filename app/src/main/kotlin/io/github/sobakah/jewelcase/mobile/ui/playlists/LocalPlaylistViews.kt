@@ -432,23 +432,27 @@ fun AddToPlaylistSheet(songs: List<QueueSong>, onDismiss: () -> Unit) {
     }
     fun remove(target: AlreadyIn) {
         scope.launch {
-            when (target) {
+            val removed = when (target) {
                 is AlreadyIn.Local -> playlists.remove(target.id, songs)
 
                 is AlreadyIn.Spotify -> {
                     val id = target.playlist.id
-                    // The last first: each removal moves the songs after it.
-                    for (position in container.spotifyDao.positionsHolding(id, trackIds, uris)) {
-                        if (container.spotifyEdits.remove(id, position) == SpotifyEdits.Edit.Busy) {
+                    val positions = container.spotifyDao.positionsHolding(id, trackIds, uris)
+                    when (container.spotifyEdits.removeAll(id, positions)) {
+                        SpotifyEdits.Edit.Busy -> {
                             say(resources.getString(R.string.playlist_busy, target.name))
                             onDismiss()
                             return@launch
                         }
+
+                        SpotifyEdits.Edit.NotFound -> false
+
+                        SpotifyEdits.Edit.Done -> true.also { container.playlists.matchAgain() }
                     }
-                    container.playlists.matchAgain()
                 }
             }
-            Toast.makeText(context, removedText.format(target.name), Toast.LENGTH_SHORT).show()
+            // Gone meanwhile (a sync, Spotify read again): nothing to say it was removed.
+            if (removed) Toast.makeText(context, removedText.format(target.name), Toast.LENGTH_SHORT).show()
             onDismiss()
         }
     }
