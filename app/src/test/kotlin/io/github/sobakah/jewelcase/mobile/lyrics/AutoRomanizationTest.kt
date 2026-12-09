@@ -134,4 +134,42 @@ class AutoRomanizationTest {
         assertEquals(first, kept.romanized(song, make))
         assertEquals(5, made)
     }
+
+    @Test
+    fun theReadingMenuIsForChineseThePhoneRomanizes() {
+        // Chinese without kana: Mandarin by itself, Cantonese once chosen, Mandarin again.
+        val chinese = lyrics("我愛你" to null, "夢中人" to null)
+        assertEquals(HanReading.MANDARIN, chineseReading(chinese))
+        assertEquals(HanReading.CANTONESE, chineseReading(readAs(chinese, "yue")))
+        // The choice comes before a Cantopop genre's hint.
+        val cantopop = lyricsWithGenres(chinese, listOf("Cantopop"))
+        assertEquals(HanReading.CANTONESE, chineseReading(cantopop))
+        assertEquals(HanReading.MANDARIN, chineseReading(readAs(cantopop, "zh")))
+        assertEquals(cantopop, readAs(cantopop, null))
+        // Japanese, Korean, and lyrics with their own romanization: no menu.
+        assertNull(chineseReading(lyrics("東京" to null, "夜に駆ける" to null)))
+        assertNull(chineseReading(lyrics("사랑해" to null)))
+        assertNull(chineseReading(lyrics("我愛你" to "wo ai ni", dual = true)))
+    }
+
+    @Test
+    fun aChosenReadingIsRomanizedAndKeptApart() = runBlocking {
+        val store = object : RomanizationStore {
+            val entries = mutableMapOf<String, AutoRomanizedEntity>()
+
+            override suspend fun entry(key: String) = entries[key]
+
+            override suspend fun save(entry: AutoRomanizedEntity) {
+                entries[entry.key] = entry
+            }
+        }
+        val kept = KeptRomanizations(store, clock = { 1L })
+        val chinese = lyrics("我愛你" to null)
+        val make = { it: SongLyrics -> autoRomanized(it) { line, han -> romanizeCjk(line, han) } }
+        val mandarin = kept.romanized(chinese, make)!!
+        val cantonese = kept.romanized(readAs(chinese, "yue"), make)!!
+        assertEquals("ngo5 oi3 nei5", cantonese.lines.single().secondary)
+        assertTrue(mandarin.lines.single().secondary != cantonese.lines.single().secondary)
+        assertEquals(2, store.entries.size)
+    }
 }

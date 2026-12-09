@@ -40,6 +40,28 @@ fun autoRomanized(
 }
 
 /**
+ * How Chinese lyrics' Han reads, for the reading menu over the lyrics (Mandarin or Cantonese, as
+ * the desktop's): only for lyrics with Han and no kana that get [autoRomanized] (not those with a
+ * romanization of their own); `null` otherwise.
+ */
+fun chineseReading(lyrics: SongLyrics, reading: (SongLyrics) -> HanReading = ::lyricsHanReading): HanReading? {
+    if (lyrics.dual) return null
+    val text = lyrics.lines.joinToString("\n") { it.primary }
+    val scripts = text.codePoints().toArray().map { Character.UnicodeScript.of(it) }.toSet()
+    val kana = Character.UnicodeScript.HIRAGANA in scripts || Character.UnicodeScript.KATAKANA in scripts
+    if (Character.UnicodeScript.HAN !in scripts || kana) return null
+    return reading(lyrics)
+}
+
+/**
+ * The lyrics read as the user chose for the song ([language]: "zh" Mandarin, "yue" Cantonese;
+ * `null`: by themselves): before the language tag and the genres. Colloquial Cantonese still
+ * reads as Cantonese, as lyrembed reads it.
+ */
+fun readAs(lyrics: SongLyrics, language: String?): SongLyrics =
+    if (language == null) lyrics else lyrics.copy(language = language)
+
+/**
  * The romanizer's version: raise it when [AndroidRomanizer] or the core's `romanize_cjk` writes
  * different lines, so what [KeptRomanizations] kept is made anew.
  */

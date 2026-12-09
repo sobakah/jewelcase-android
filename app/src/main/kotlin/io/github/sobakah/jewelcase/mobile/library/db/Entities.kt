@@ -270,6 +270,14 @@ data class ArtistAboutEntity(
 )
 
 /**
+ * How a song's Chinese lyrics read, as the user chose over the lyrics (version 22): [language]
+ * "zh" (Mandarin) or "yue" (Cantonese); [song] a Spotify URI, or `file:` and the path in the
+ * music folder. A choice, not something kept: *Clear Older Data* leaves it.
+ */
+@Entity(tableName = "song_language")
+data class SongLanguageEntity(@PrimaryKey val song: String, val language: String, val chosenAt: Long)
+
+/**
  * Lyrics romanized on the phone (`autoRomanized`), by a hash of their lines and the romanizer's
  * version, so the same lyrics aren't romanized again (version 20). [lines]: JSON, a romanized
  * line or null for each line; null: nothing to romanize.

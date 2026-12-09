@@ -46,9 +46,10 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         ArtistAboutEntity::class,
         SpotifyAlbumSongsEntity::class,
         SpotifyTrackLinksEntity::class,
-        AutoRomanizedEntity::class
+        AutoRomanizedEntity::class,
+        SongLanguageEntity::class
     ],
-    version = 21,
+    version = 22,
     exportSchema = true,
     autoMigrations = [
         // 2: the play queue (new tables only).
@@ -93,7 +94,9 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         // only).
         AutoMigration(from = 19, to = 20),
         // 21: when a song's links were kept, for Settings → Clear Older Data (a new column only).
-        AutoMigration(from = 20, to = 21)
+        AutoMigration(from = 20, to = 21),
+        // 22: how a song's Chinese lyrics read, chosen by the user (a new table only).
+        AutoMigration(from = 21, to = 22)
     ]
 )
 @TypeConverters(Converters::class)

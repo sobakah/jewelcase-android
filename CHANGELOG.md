@@ -6,6 +6,11 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Choose how a song's Chinese lyrics are read**: *Mandarin* or *Cantonese* over the lyrics
+  switches a song between Pīnyīn and Jyutping, and the choice is kept for that song.
+
 ## [1.1.0] — 2026-12-07
 
 ### Added

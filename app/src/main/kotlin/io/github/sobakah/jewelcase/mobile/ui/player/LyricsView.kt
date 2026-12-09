@@ -3,24 +3,33 @@ package io.github.sobakah.jewelcase.mobile.ui.player
 import android.os.SystemClock
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -30,17 +39,22 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.sobakah.jewelcase.mobile.JewelcaseApplication
 import io.github.sobakah.jewelcase.mobile.R
+import io.github.sobakah.jewelcase.mobile.core.HanReading
 import io.github.sobakah.jewelcase.mobile.core.LyricLine
 import io.github.sobakah.jewelcase.mobile.core.LyricsResult
 import io.github.sobakah.jewelcase.mobile.core.LyricsSource
 import io.github.sobakah.jewelcase.mobile.core.SongLyrics
+import io.github.sobakah.jewelcase.mobile.library.db.SongLanguageEntity
 import io.github.sobakah.jewelcase.mobile.lyrics.LyricsFinder
 import io.github.sobakah.jewelcase.mobile.lyrics.LyricsRequest
 import io.github.sobakah.jewelcase.mobile.lyrics.activeLine
@@ -49,13 +63,17 @@ import io.github.sobakah.jewelcase.mobile.playback.PlayerConnection
 import io.github.sobakah.jewelcase.mobile.settings.LyricsLayout
 import io.github.sobakah.jewelcase.mobile.ui.components.DelayedLoadingIndicator
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
-/** What the lyrics view knows: still looking, or the answer (`null`: nothing to show). */
+/** What the lyrics view knows: still looking, or the answer for a song (`null`: nothing to show). */
 private sealed interface Loaded {
     data object Looking : Loaded
 
-    data class Done(val found: LyricsFinder.Found?) : Loaded
+    data class Done(val mediaId: String, val found: LyricsFinder.Found?) : Loaded
 }
+
+/** The song's key for its chosen reading (`null`: none, nothing to keep by) and the choice. */
+private data class Choice(val song: String?, val language: String?)
 
 /**
  * The lyrics of the song that plays (DESIGN.md §7.3): synced lines centred, the current one
@@ -77,10 +95,36 @@ fun LyricsView(
     val layout by container.settings.lyricsLayout.collectAsStateWithLifecycle(LyricsLayout.OriginalTop)
     val romanize by container.settings.lyricsRomanize.collectAsStateWithLifecycle(null)
     val request = LyricsRequest(song.mediaId, song.title, song.artist, song.album, song.durationMs)
-    val loaded by produceState<Loaded>(Loaded.Looking, song.mediaId, romanize) {
-        value = Loaded.Looking
+    // The reading chosen for the song (Mandarin, Cantonese), as it changes.
+    val choice by produceState<Choice?>(null, song.mediaId) {
+        value = null
+        val key = container.lyrics.songKey(request)
+        if (key == null) {
+            value = Choice(null, null)
+            return@produceState
+        }
+        container.library.dao.songLanguage(key).collect { value = Choice(key, it) }
+    }
+    val loaded by produceState<Loaded>(Loaded.Looking, song.mediaId, romanize, choice) {
+        // Another reading of the same song: the lines stay until the new ones are there.
+        if ((value as? Loaded.Done)?.mediaId != song.mediaId) value = Loaded.Looking
         val automatically = romanize ?: return@produceState
-        value = Loaded.Done(container.lyrics.find(request, automatically))
+        val chosen = choice ?: return@produceState
+        value = Loaded.Done(song.mediaId, container.lyrics.find(request, automatically, chosen.language))
+    }
+    val scope = rememberCoroutineScope()
+    val choose: ((String?) -> Unit)? = choice?.song?.let { key ->
+        { language: String? ->
+            scope.launch {
+                if (language == null) {
+                    container.library.dao.forgetSongLanguage(key)
+                } else {
+                    container.library.dao.chooseSongLanguage(
+                        SongLanguageEntity(key, language, System.currentTimeMillis())
+                    )
+                }
+            }
+        }
     }
     LaunchedEffect(loaded) {
         val lyrics = ((loaded as? Loaded.Done)?.found?.result as? LyricsResult.Lyrics)?.lyrics
@@ -91,7 +135,16 @@ fun LyricsView(
             Loaded.Looking -> DelayedLoadingIndicator()
 
             is Loaded.Done -> when (val result = state.found?.result) {
-                is LyricsResult.Lyrics -> Lines(result.lyrics, state.found.autoRomanized, positionMs, layout, onSeek)
+                is LyricsResult.Lyrics -> Lines(
+                    result.lyrics,
+                    state.found.autoRomanized,
+                    positionMs,
+                    layout,
+                    onSeek,
+                    reading = state.found.reading?.takeIf { layout != LyricsLayout.OriginalOnly },
+                    chosen = choice?.language,
+                    onChoose = choose
+                )
 
                 LyricsResult.Instrumental -> Note(stringResource(R.string.lyrics_instrumental))
 
@@ -125,7 +178,10 @@ private fun Lines(
     autoRomanized: Boolean,
     positionMs: Long,
     layout: LyricsLayout,
-    onSeek: (Long) -> Unit
+    onSeek: (Long) -> Unit,
+    reading: HanReading? = null,
+    chosen: String? = null,
+    onChoose: ((String?) -> Unit)? = null
 ) {
     val listState = rememberLazyListState()
     val active = if (lyrics.synced) activeLine(lyrics.lines, positionMs) else -1
@@ -152,13 +208,19 @@ private fun Lines(
         listState.animateScrollToItem(active)
     }
     Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(
-            stringResource(lyrics.source.label()) +
-                if (autoRomanized) " · " + stringResource(R.string.lyrics_romanized_automatically) else "",
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.padding(bottom = 4.dp)
-        )
+        ) {
+            Text(
+                stringResource(lyrics.source.label()) +
+                    if (autoRomanized) " · " + stringResource(R.string.lyrics_romanized_automatically) else "",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            if (reading != null && onChoose != null) ReadingMenu(reading, chosen, onChoose)
+        }
         BoxWithConstraints(Modifier.fillMaxSize()) {
             // The current line sits a third of the way down; the first and last can get there too.
             LazyColumn(
@@ -179,6 +241,57 @@ private fun Lines(
                         onClick = line.timeMs?.takeIf { lyrics.synced }?.let { time -> { onSeek(time.toLong()) } }
                     )
                 }
+            }
+        }
+    }
+}
+
+/**
+ * How the lyrics' Chinese reads, and the choice for the song: Mandarin (Pīnyīn), Cantonese
+ * (Jyutping), or by itself again (the desktop's pill over its lyrics).
+ */
+@Composable
+private fun ReadingMenu(reading: HanReading, chosen: String?, onChoose: (String?) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    val described = stringResource(R.string.lyrics_reading_description)
+    Box {
+        TextButton(
+            onClick = { open = true },
+            contentPadding = PaddingValues(horizontal = 8.dp),
+            modifier = Modifier.heightIn(min = 32.dp).semantics { stateDescription = described }
+        ) {
+            Text(
+                stringResource(
+                    if (reading ==
+                        HanReading.CANTONESE
+                    ) {
+                        R.string.lyrics_reading_cantonese
+                    } else {
+                        R.string.lyrics_reading_mandarin
+                    }
+                ),
+                style = MaterialTheme.typography.labelMedium
+            )
+            Icon(painterResource(R.drawable.ic_keyboard_arrow_down), contentDescription = null)
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            listOf(
+                "zh" to R.string.lyrics_reading_choose_mandarin,
+                "yue" to R.string.lyrics_reading_choose_cantonese,
+                null to R.string.lyrics_reading_automatic
+            ).forEach { (language, label) ->
+                DropdownMenuItem(
+                    text = { Text(stringResource(label)) },
+                    trailingIcon = if (language == chosen) {
+                        { Icon(painterResource(R.drawable.ic_check), contentDescription = null) }
+                    } else {
+                        null
+                    },
+                    onClick = {
+                        open = false
+                        if (language != chosen) onChoose(language)
+                    }
+                )
             }
         }
     }

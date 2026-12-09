@@ -128,8 +128,11 @@ class LyricsFinder(
     /** Romanizations made before; `null`: made each time. */
     private val kept: KeptRomanizations? = null
 ) {
-    /** Lyrics to show, and whether their romanization is Android's ([autoRomanized]). */
-    data class Found(val result: LyricsResult, val autoRomanized: Boolean)
+    /**
+     * Lyrics to show, whether their romanization is Android's ([autoRomanized]), and how their
+     * Chinese reads ([chineseReading]; `null`: no choice to make).
+     */
+    data class Found(val result: LyricsResult, val autoRomanized: Boolean, val reading: HanReading? = null)
 
     private val recent = object : LinkedHashMap<String, LyricsResult>(16, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, LyricsResult>?) = size > KEEP
@@ -137,17 +140,27 @@ class LyricsFinder(
 
     /**
      * `null`: nothing to show yet and nothing known (LRCLIB not asked: off, or waiting).
-     * [romanizeAutomatically]: the setting *Romanize Automatically*.
+     * [romanizeAutomatically]: the setting *Romanize Automatically*. [language]: the reading
+     * chosen for the song ([readAs]).
      */
-    suspend fun find(request: LyricsRequest, romanizeAutomatically: Boolean): Found? {
+    suspend fun find(request: LyricsRequest, romanizeAutomatically: Boolean, language: String? = null): Found? {
         val found = lyrics(request) ?: return null
         if (!romanizeAutomatically || found !is LyricsResult.Lyrics) return Found(found, false)
+        val lyrics = readAs(found.lyrics, language)
+        val reading = chineseReading(lyrics)
         val romanized = withContext(Dispatchers.Default) {
-            val make = { lyrics: SongLyrics -> autoRomanized(lyrics, romanize = romanize) }
-            if (kept != null) kept.romanized(found.lyrics, make) else make(found.lyrics)
-        } ?: return Found(found, false)
-        return Found(LyricsResult.Lyrics(romanized), true)
+            val make = { it: SongLyrics -> autoRomanized(it, romanize = romanize) }
+            if (kept != null) kept.romanized(lyrics, make) else make(lyrics)
+        } ?: return Found(found, false, reading)
+        return Found(LyricsResult.Lyrics(romanized), true, reading)
     }
+
+    /**
+     * The key a song's chosen reading is kept by: a Spotify song's URI, a library song's
+     * `file:` and its path in the music folder (as the desktop, whose paths are its own).
+     */
+    suspend fun songKey(request: LyricsRequest): String? = MediaIds.streamUri(request.mediaId)
+        ?: MediaIds.parse(request.mediaId)?.let { parsed -> track(parsed.trackId)?.let { "file:${it.relativePath}" } }
 
     /** Settings cleared what's kept: the lyrics held in memory go too. */
     fun forgetKept() = synchronized(recent) { recent.clear() }

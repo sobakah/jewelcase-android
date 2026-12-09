@@ -66,6 +66,16 @@ data class ArtistMbids(val albumArtists: List<String>, val mbAlbumArtistIds: Lis
 
 @Dao
 interface LibraryDao {
+    /** The reading chosen for a song's Chinese lyrics ([SongLanguageEntity]). */
+    @Query("SELECT language FROM song_language WHERE song = :song")
+    fun songLanguage(song: String): Flow<String?>
+
+    @Upsert
+    suspend fun chooseSongLanguage(choice: SongLanguageEntity)
+
+    @Query("DELETE FROM song_language WHERE song = :song")
+    suspend fun forgetSongLanguage(song: String)
+
     @Query(
         "SELECT id, relativePath, lastModified, size, added, coverKey, hasCover, documentUri FROM track"
     )

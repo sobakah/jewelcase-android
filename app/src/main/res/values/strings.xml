@@ -80,6 +80,12 @@
     <string name="lyrics_source_text_file">Text File</string>
     <string name="lyrics_source_lrclib">LRCLIB</string>
     <string name="lyrics_instrumental">Instrumental</string>
+    <string name="lyrics_reading_mandarin">Mandarin</string>
+    <string name="lyrics_reading_cantonese">Cantonese</string>
+    <string name="lyrics_reading_choose_mandarin">Mandarin (Pīnyīn)</string>
+    <string name="lyrics_reading_choose_cantonese">Cantonese (Jyutping)</string>
+    <string name="lyrics_reading_automatic">Automatic</string>
+    <string name="lyrics_reading_description">How Chinese is romanized</string>
     <string name="lyrics_romanized_automatically">Romanized Automatically</string>
     <string name="lyrics_none">No lyrics in this song\'s file.</string>
     <string name="lyrics_none_lrclib">LRCLIB has no lyrics for this song.</string>
