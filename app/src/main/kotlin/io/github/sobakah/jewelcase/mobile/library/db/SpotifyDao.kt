@@ -283,18 +283,34 @@ interface SpotifyDao {
     @Query("DELETE FROM spotify_match")
     suspend fun clearMatches()
 
-    @Insert
-    suspend fun insertMatches(matches: List<SpotifyMatchEntity>)
+    @Query("SELECT * FROM spotify_match")
+    suspend fun allMatches(): List<SpotifyMatchEntity>
+
+    @Query("DELETE FROM spotify_match WHERE uri IN (:uris)")
+    suspend fun deleteMatches(uris: List<String>)
+
+    @Upsert
+    suspend fun upsertMatches(matches: List<SpotifyMatchEntity>)
 
     /** A decision for a file that's gone (moved, deleted) is dropped: the song is matched anew. */
     @Query("DELETE FROM match_decision WHERE decision = 'library' AND trackId NOT IN (SELECT id FROM track)")
     suspend fun dropDanglingDecisions()
 
+    /**
+     * Keeps [matches] as the matches: writes only those that are new or changed and deletes
+     * those that went. A run that changes nothing writes nothing, so the playlist screens that
+     * read the matches aren't queried and drawn again (Room re-runs them on any write to the
+     * table; as Jewelcase's rematch, 8a891fb).
+     */
     @Transaction
     suspend fun replaceMatches(matches: List<SpotifyMatchEntity>) {
         dropDanglingDecisions()
-        clearMatches()
-        insertMatches(matches)
+        val kept = allMatches().associateBy { it.uri }
+        val wanted = matches.associateBy { it.uri }
+        // SQLite's limit on bound values.
+        (kept.keys - wanted.keys).chunked(900).forEach { deleteMatches(it) }
+        val changed = wanted.values.filter { kept[it.uri] != it }
+        if (changed.isNotEmpty()) upsertMatches(changed)
     }
 
     @Upsert

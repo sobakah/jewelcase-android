@@ -15,6 +15,7 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
 
 - The edition of an Opus file (`RELEASECOMMENT`, such as "L version") is read now.
 - Looking for new and changed songs reads each file once instead of twice.
+- Playlists no longer reload after every Spotify sync when no song's library copy changed.
 
 ## [1.1.0] — 2026-12-07
 

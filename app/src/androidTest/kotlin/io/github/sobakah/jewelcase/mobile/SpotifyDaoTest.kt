@@ -64,6 +64,61 @@ class SpotifyDaoTest {
         isLocal = false, isPlayable = true
     )
 
+    /**
+     * A match run that changes nothing writes nothing (Room would query and draw the playlist
+     * screens again after any write); one that changes some writes only those.
+     */
+    @Test
+    fun matchingAgainWritesOnlyWhatChanged() = runBlocking {
+        val sql = db.openHelper.writableDatabase
+        dao.replaceMatches(
+            listOf(
+                SpotifyMatchEntity("spotify:track:a", 1, sure = true),
+                SpotifyMatchEntity("spotify:track:b", 2, sure = false),
+                SpotifyMatchEntity("spotify:track:c", 3, sure = true)
+            )
+        )
+        // Counts row writes as Room's own triggers see them.
+        sql.execSQL("CREATE TEMP TABLE match_writes(n INTEGER)")
+        for (event in listOf("INSERT", "UPDATE", "DELETE")) {
+            sql.execSQL(
+                "CREATE TEMP TRIGGER count_$event AFTER $event ON main.spotify_match " +
+                    "BEGIN INSERT INTO match_writes VALUES (1); END"
+            )
+        }
+        fun writes() = sql.query("SELECT count(*) FROM match_writes").use {
+            it.moveToFirst()
+            it.getInt(0)
+        }
+
+        dao.replaceMatches(
+            listOf(
+                SpotifyMatchEntity("spotify:track:c", 3, sure = true),
+                SpotifyMatchEntity("spotify:track:a", 1, sure = true),
+                SpotifyMatchEntity("spotify:track:b", 2, sure = false)
+            )
+        )
+        assertEquals(0, writes())
+
+        // b now sure, c gone, d new.
+        dao.replaceMatches(
+            listOf(
+                SpotifyMatchEntity("spotify:track:a", 1, sure = true),
+                SpotifyMatchEntity("spotify:track:b", 2, sure = true),
+                SpotifyMatchEntity("spotify:track:d", 4, sure = false)
+            )
+        )
+        assertEquals(3, writes())
+        assertEquals(
+            listOf(
+                SpotifyMatchEntity("spotify:track:a", 1, sure = true),
+                SpotifyMatchEntity("spotify:track:b", 2, sure = true),
+                SpotifyMatchEntity("spotify:track:d", 4, sure = false)
+            ),
+            dao.allMatches().sortedBy { it.uri }
+        )
+    }
+
     @Test
     fun countsAndSourcesFollowMatchesAndDecisions() = runBlocking {
         db.dao().upsertTracks(listOf(track(1, "One"), track(2, "Two"), track(3, "Three")))
