@@ -8,10 +8,12 @@ decision). Kotlin, Jetpack Compose with Material 3 Expressive, Media3, Room; a R
 (UniFFI) with code copied from Jewelcase for tags, matching and lyrics. User docs:
 [README.md](README.md); the design and its reasons: [DESIGN.md](DESIGN.md).
 
-**State (2026-12-06): 1.0.0, the first release (a GitHub release with the signed APK
-attached), with Jewelcase 1.0.0; the pre-releases before it stay on GitHub as an archive and
-aren't mentioned in the repository. It brought *Kept on This Phone* and fewer requests to
-Spotify since the last pre-release.
+**State (2026-12-10): 1.2.0, a GitHub release with the signed APK attached. 1.0.0
+(2026-12-06, with Jewelcase 1.0.0) was the first release; the pre-releases before it stay on
+GitHub as an archive and aren't mentioned in the repository. 1.1.0 (2026-12-07) brought
+Cantonese lyrics in Jyutping and removing a song from a playlist through *Add to Playlist…*;
+1.2.0 the Mandarin/Cantonese choice over a song's lyrics (Room version 22) and a scan that
+reads each file once.
 Phases 0 to 5 done and tried on the phone; after them the owner's four features (statistics,
 local playlists, crossfade, the desktop sync over USB) and editing Spotify playlists. No Play
 Store: the app stays an APK (the owner, 2026-11-22).** Phase 0: the toolchain and three
@@ -305,7 +307,8 @@ tools/make-test-media.py --copies 700 <scratchpad>/lib   # a library for timing 
 
 The version lives in `app/build.gradle.kts` (`appVersion`; `versionCode` derived from it:
 1.2.3 → 10203). Releases are GitHub releases with the signed APK attached (1.0.0,
-2026-12-06, the first). The steps, after the family's (Versions and releases above):
+2026-12-06, the first; 1.2.0, 2026-12-10, the latest). The steps, after the family's
+(Versions and releases above):
 
 1. `appVersion` raised; `## [Unreleased]` in CHANGELOG.md becomes `## [X.Y.Z] — YYYY-MM-DD`
    (a fresh empty `## [Unreleased]` above it).
