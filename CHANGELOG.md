@@ -11,6 +11,11 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
 - **Choose how a song's Chinese lyrics are read**: *Mandarin* or *Cantonese* over the lyrics
   switches a song between Pīnyīn and Jyutping, and the choice is kept for that song.
 
+### Fixed
+
+- The edition of an Opus file (`RELEASECOMMENT`, such as "L version") is read now.
+- Looking for new and changed songs reads each file once instead of twice.
+
 ## [1.1.0] — 2026-12-07
 
 ### Added

@@ -4,7 +4,7 @@ use std::fs::File;
 use std::io::{BufReader, Seek, SeekFrom};
 
 use lofty::config::ParseOptions;
-use lofty::file::{AudioFile, FileType, TaggedFileExt};
+use lofty::file::{AudioFile, FileType, TaggedFile, TaggedFileExt};
 use lofty::picture::PictureType;
 use lofty::tag::{Accessor, ItemKey, Tag};
 
@@ -77,7 +77,7 @@ pub fn read_tags(
     file: &mut File,
     hint: Option<FileType>,
 ) -> Result<(TrackTags, Option<Vec<u8>>), TagError> {
-    let tagged = read_tagged(file, hint)?;
+    let (tagged, release_comment) = read_file(file, hint)?;
     let properties = tagged.properties();
     let mut tags = TrackTags {
         duration_ms: u64::try_from(properties.duration().as_millis()).unwrap_or(u64::MAX),
@@ -105,7 +105,7 @@ pub fn read_tags(
     if let Some(tag) = tag {
         fill_from_tag(&mut tags, tag);
     }
-    tags.release_comment = read_release_comment(file, tagged.file_type());
+    tags.release_comment = release_comment;
     Ok((tags, cover))
 }
 
@@ -221,45 +221,78 @@ fn parse_q78(value: &str) -> Option<f64> {
         .map(|q| f64::from(q) / 256.0)
 }
 
-/// `RELEASECOMMENT` isn't a generic lofty key, so it's read from the
-/// format's own tag (Picard's names for MP4 and ID3v2).
-fn read_release_comment(file: &mut File, file_type: FileType) -> Option<String> {
+/// Reads the file once from its start, as [`read_tagged`] does, and takes `RELEASECOMMENT`
+/// from the format's own tag on the way: it isn't a generic lofty key, so the generic tag
+/// leaves it out (Picard's names for MP4 and ID3v2).
+fn read_file(
+    file: &mut File,
+    hint: Option<FileType>,
+) -> Result<(TaggedFile, Option<String>), TagError> {
     const DESCRIPTION: &str = "MusicBrainz Album Comment";
-    let options = ParseOptions::new()
-        .read_properties(false)
-        .read_cover_art(false);
-    file.seek(SeekFrom::Start(0)).ok()?;
-    let mut file = BufReader::new(file);
-    let value = match file_type {
-        FileType::Flac => lofty::flac::FlacFile::read_from(&mut file, options)
-            .ok()?
-            .vorbis_comments()?
-            .get("RELEASECOMMENT")
-            .map(str::to_owned),
-        FileType::Opus | FileType::Vorbis => lofty::ogg::VorbisFile::read_from(&mut file, options)
-            .ok()?
-            .vorbis_comments()
-            .get("RELEASECOMMENT")
-            .map(str::to_owned),
-        FileType::Mp4 => {
-            let mp4 = lofty::mp4::Mp4File::read_from(&mut file, options).ok()?;
+    file.seek(SeekFrom::Start(0))?;
+    let mut reader = BufReader::new(&mut *file);
+    let mut probe = lofty::probe::Probe::new(&mut reader);
+    if let Some(hint) = hint {
+        probe = probe.set_file_type(hint);
+    }
+    let probe = probe.guess_file_type()?;
+    let options = ParseOptions::default();
+    let (tagged, comment): (TaggedFile, Option<String>) = match probe.file_type() {
+        Some(FileType::Flac) => {
+            let file = lofty::flac::FlacFile::read_from(&mut probe.into_inner(), options)?;
+            let comment = file
+                .vorbis_comments()
+                .and_then(|tag| tag.get("RELEASECOMMENT"))
+                .map(str::to_owned);
+            (file.into(), comment)
+        }
+        Some(FileType::Opus) => {
+            let file = lofty::ogg::OpusFile::read_from(&mut probe.into_inner(), options)?;
+            let comment = file
+                .vorbis_comments()
+                .get("RELEASECOMMENT")
+                .map(str::to_owned);
+            (file.into(), comment)
+        }
+        Some(FileType::Vorbis) => {
+            let file = lofty::ogg::VorbisFile::read_from(&mut probe.into_inner(), options)?;
+            let comment = file
+                .vorbis_comments()
+                .get("RELEASECOMMENT")
+                .map(str::to_owned);
+            (file.into(), comment)
+        }
+        Some(FileType::Mp4) => {
+            let file = lofty::mp4::Mp4File::read_from(&mut probe.into_inner(), options)?;
             let ident = lofty::mp4::AtomIdent::Freeform {
                 mean: "com.apple.iTunes".into(),
                 name: DESCRIPTION.into(),
             };
-            mp4.ilst()?.get(&ident)?.data().find_map(|data| match data {
-                lofty::mp4::AtomData::UTF8(text) => Some(text.clone()),
-                _ => None,
-            })
+            let comment = file
+                .ilst()
+                .and_then(|ilst| ilst.get(&ident))
+                .and_then(|atom| {
+                    atom.data().find_map(|data| match data {
+                        lofty::mp4::AtomData::UTF8(text) => Some(text.clone()),
+                        _ => None,
+                    })
+                });
+            (file.into(), comment)
         }
-        FileType::Mpeg => lofty::mpeg::MpegFile::read_from(&mut file, options)
-            .ok()?
-            .id3v2()?
-            .get_user_text(DESCRIPTION)
-            .map(str::to_owned),
-        _ => None,
+        Some(FileType::Mpeg) => {
+            let file = lofty::mpeg::MpegFile::read_from(&mut probe.into_inner(), options)?;
+            let comment = file
+                .id3v2()
+                .and_then(|tag| tag.get_user_text(DESCRIPTION))
+                .map(str::to_owned);
+            (file.into(), comment)
+        }
+        _ => (probe.read()?, None),
     };
-    value.map(|v| v.trim().to_owned()).filter(|v| !v.is_empty())
+    let comment = comment
+        .map(|c| c.trim().to_owned())
+        .filter(|c| !c.is_empty());
+    Ok((tagged, comment))
 }
 
 fn format_name(file_type: FileType) -> &'static str {
@@ -394,6 +427,86 @@ mod tests {
             Some("DEQ021801392".into())
         );
         assert_eq!(isrc_from_xid("label:upc:123".into()), None);
+    }
+
+    /// An Ogg page (CRC as in RFC 3533) around one packet.
+    fn ogg_page(flags: u8, granule: u64, sequence: u32, packet: &[u8]) -> Vec<u8> {
+        let mut page = b"OggS\0".to_vec();
+        page.push(flags);
+        page.extend(granule.to_le_bytes());
+        page.extend(7u32.to_le_bytes()); // the stream's serial number
+        page.extend(sequence.to_le_bytes());
+        page.extend([0; 4]); // the CRC, filled in below
+        let mut lacing = vec![255; packet.len() / 255];
+        lacing.push((packet.len() % 255) as u8);
+        page.push(lacing.len() as u8);
+        page.extend(lacing);
+        page.extend(packet);
+        let mut crc = 0u32;
+        for byte in &page {
+            crc ^= u32::from(*byte) << 24;
+            for _ in 0..8 {
+                crc = if crc & 0x8000_0000 != 0 {
+                    (crc << 1) ^ 0x04c1_1db7
+                } else {
+                    crc << 1
+                };
+            }
+        }
+        page[22..26].copy_from_slice(&crc.to_le_bytes());
+        page
+    }
+
+    /// An Ogg Opus stream with these comments and 20 ms of silence.
+    fn opus_with_comments(comments: &[&str]) -> Vec<u8> {
+        let mut head = b"OpusHead".to_vec();
+        head.extend([1, 2]); // version, stereo
+        head.extend(312u16.to_le_bytes()); // pre-skip
+        head.extend(48_000u32.to_le_bytes());
+        head.extend([0, 0, 0]); // gain, channel mapping
+        let mut tags = b"OpusTags".to_vec();
+        tags.extend(4u32.to_le_bytes());
+        tags.extend(b"test");
+        tags.extend((comments.len() as u32).to_le_bytes());
+        for comment in comments {
+            tags.extend((comment.len() as u32).to_le_bytes());
+            tags.extend(comment.as_bytes());
+        }
+        [
+            ogg_page(0x02, 0, 0, &head),
+            ogg_page(0x00, 0, 1, &tags),
+            ogg_page(0x04, 312 + 960, 2, &[0xf8, 0xff, 0xfe]),
+        ]
+        .concat()
+    }
+
+    /// `RELEASECOMMENT` (an edition such as "L version") comes from the same read as the
+    /// other tags, in Opus files too (they were read as Ogg Vorbis, which failed).
+    #[test]
+    fn the_release_comment_of_flac_and_opus() {
+        let dir = tempfile::tempdir().unwrap();
+        let read = |name: &str, bytes: Vec<u8>| {
+            let path = dir.path().join(name);
+            std::fs::write(&path, bytes).unwrap();
+            read_tags(&mut File::open(&path).unwrap(), None).unwrap().0
+        };
+        let tags = read(
+            "a.flac",
+            flac_with_comments(&["TITLE=Airbag", "RELEASECOMMENT= L version "]),
+        );
+        assert_eq!(tags.title.as_deref(), Some("Airbag"));
+        assert_eq!(tags.release_comment.as_deref(), Some("L version"));
+        assert_eq!(tags.duration_ms, 10_000);
+
+        let tags = read(
+            "a.opus",
+            opus_with_comments(&["TITLE=Airbag", "RELEASECOMMENT=F version"]),
+        );
+        assert_eq!(tags.format, "Opus");
+        assert_eq!(tags.title.as_deref(), Some("Airbag"));
+        assert_eq!(tags.release_comment.as_deref(), Some("F version"));
+        let tags = read("b.opus", opus_with_comments(&["TITLE=Airbag"]));
+        assert_eq!(tags.release_comment, None);
     }
 
     /// A FLAC stream with these Vorbis comments and no audio.

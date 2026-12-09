@@ -7,7 +7,7 @@ Jewelcase too, suggest the fix there (DESIGN.md §3.2).
 
 | File here | Jewelcase file | Commit |
 |---|---|---|
-| `src/library/tags.rs` | `core/src/library/tags.rs` | `99252feb5d68` |
+| `src/library/tags.rs` | `core/src/library/tags.rs` | `5d5b2e18a013` |
 | `src/library/flac.rs` | `core/src/library/flac.rs` | `bccc5abd59b6` |
 | `src/library/titles.rs` | `core/src/library/titles.rs` | `bccc5abd59b6` |
 | `src/library/grouping.rs` | `core/src/library/grouping.rs` | `bccc5abd59b6` |
@@ -33,8 +33,10 @@ media). `matching.rs` sits at the crate root as in Jewelcase's `core`, so its
 - **Files, not paths.** `read_tags` and `read_front_cover` take `&mut File` (Android hands out
   file descriptors for documents, never paths) and a `hint: Option<FileType>` from the
   document's name, used only when the contents don't tell the type (`read_tagged`, new).
-  Every read seeks to the start first, as the same file is read up to three times.
-- `read_release_comment` reads the same `File` instead of opening the path again.
+  Every read seeks to the start first: the same file is read for its tags in the scan and
+  for its cover when the cover loader shows it.
+- `read_file` (Jewelcase's, which reads the tags and `RELEASECOMMENT` in one go) probes the
+  open `File` with the hint instead of opening the path.
 - **Peaks and R128 gains** are read too (`replaygain_track_peak`, `replaygain_album_peak`,
   `r128_track`, `r128_album`, `parse_q78`): Jewelcase leaves them to GStreamer's `rgvolume`,
   which Android doesn't have. `lib.rs` applies Jewelcase's rule (`prefer_replaygain_tags` in
