@@ -112,26 +112,26 @@ class AutoRomanizationTest {
         }
         val song = lyrics("사랑해" to null, "Hello" to null, "또 만나" to null)
         val kept = KeptRomanizations(store)
-        val first = kept.romanized(song, make)
-        assertEquals(first, KeptRomanizations(store).romanized(song, make))
+        val first = kept.romanized(song, null, make)
+        assertEquals(first, KeptRomanizations(store).romanized(song, null, make))
         assertEquals(1, made)
         assertEquals(listOf("salanghae", null, "tto manna"), first?.lines?.map { it.secondary })
 
         // Nothing to romanize is kept too; lyrics with their own are left alone.
-        assertNull(kept.romanized(lyrics("Hello" to null), make))
-        assertNull(kept.romanized(lyrics("Hello" to null), make))
-        assertNull(kept.romanized(lyrics("사랑해" to "saranghae", dual = true), make))
+        assertNull(kept.romanized(lyrics("Hello" to null), null, make))
+        assertNull(kept.romanized(lyrics("Hello" to null), null, make))
+        assertNull(kept.romanized(lyrics("사랑해" to "saranghae", dual = true), null, make))
         assertEquals(2, made)
 
         // Another language tag: made anew (it can make Chinese Cantonese).
-        kept.romanized(song.copy(language = "yue"), make)
+        kept.romanized(song.copy(language = "yue"), null, make)
         assertEquals(3, made)
 
         // Another romanizer: made anew; a damaged entry too.
-        KeptRomanizations(store, version = ROMANIZER_VERSION + 1).romanized(song, make)
+        KeptRomanizations(store, version = ROMANIZER_VERSION + 1).romanized(song, null, make)
         assertEquals(4, made)
         store.entries.replaceAll { _, e -> e.copy(lines = e.lines?.let { "[" }) }
-        assertEquals(first, kept.romanized(song, make))
+        assertEquals(first, kept.romanized(song, null, make))
         assertEquals(5, made)
     }
 
@@ -140,12 +140,12 @@ class AutoRomanizationTest {
         // Chinese without kana: Mandarin by itself, Cantonese once chosen, Mandarin again.
         val chinese = lyrics("我愛你" to null, "夢中人" to null)
         assertEquals(HanReading.MANDARIN, chineseReading(chinese))
-        assertEquals(HanReading.CANTONESE, chineseReading(readAs(chinese, "yue")))
+        assertEquals(HanReading.CANTONESE, chineseReading(chinese, "yue"))
         // The choice comes before a Cantopop genre's hint.
         val cantopop = lyricsWithGenres(chinese, listOf("Cantopop"))
         assertEquals(HanReading.CANTONESE, chineseReading(cantopop))
-        assertEquals(HanReading.MANDARIN, chineseReading(readAs(cantopop, "zh")))
-        assertEquals(cantopop, readAs(cantopop, null))
+        assertEquals(HanReading.MANDARIN, chineseReading(cantopop, "zh"))
+        assertEquals(HanReading.CANTONESE, chineseReading(cantopop, null))
         // Japanese, Korean, and lyrics with their own romanization: no menu.
         assertNull(chineseReading(lyrics("東京" to null, "夜に駆ける" to null)))
         assertNull(chineseReading(lyrics("사랑해" to null)))
@@ -165,11 +165,64 @@ class AutoRomanizationTest {
         }
         val kept = KeptRomanizations(store, clock = { 1L })
         val chinese = lyrics("我愛你" to null)
-        val make = { it: SongLyrics -> autoRomanized(it) { line, han -> romanizeCjk(line, han) } }
-        val mandarin = kept.romanized(chinese, make)!!
-        val cantonese = kept.romanized(readAs(chinese, "yue"), make)!!
+        val make = { chosen: String? ->
+            { it: SongLyrics ->
+                autoRomanized(it, { l -> songReading(l, chosen) }) { line, han -> romanizeCjk(line, han) }
+            }
+        }
+        val mandarin = kept.romanized(chinese, null, make(null))!!
+        val cantonese = kept.romanized(chinese, "yue", make("yue"))!!
         assertEquals("ngo5 oi3 nei5", cantonese.lines.single().secondary)
         assertTrue(mandarin.lines.single().secondary != cantonese.lines.single().secondary)
         assertEquals(2, store.entries.size)
+    }
+
+    /** Kanji-only lyrics tagged Japanese are romanized by kakasi: no Mandarin menu over them. */
+    @Test
+    fun kanjiOnlyJapaneseLyricsGetNoMenu() {
+        val japanese = lyrics("東京駅" to null, "桜色" to null, language = "ja")
+        assertEquals(HanReading.JAPANESE, lyricsHanReading(japanese))
+        assertNull(chineseReading(japanese))
+        // Not with a choice left from before either, and the reading stays Japanese.
+        assertNull(chineseReading(japanese, "zh"))
+        assertEquals(HanReading.JAPANESE, songReading(japanese, "zh"))
+    }
+
+    /** Korean lyrics with a few Hanja aren't Chinese; Chinese with a Korean word still is. */
+    @Test
+    fun koreanLyricsWithHanjaGetNoMenu() {
+        assertNull(chineseReading(lyrics("사랑 (愛)" to null, "너를 기다려" to null)))
+        assertEquals(HanReading.MANDARIN, chineseReading(lyrics("我愛你" to null, "我想你 사랑" to null)))
+    }
+
+    /** A chosen Mandarin wins over colloquial Cantonese characters, which read as Cantonese by themselves. */
+    @Test
+    fun aChosenReadingWinsOverColloquialCantonese() {
+        val colloquial = lyrics("我哋一齊" to null, "佢唔知" to null, language = "zh")
+        assertEquals(HanReading.CANTONESE, chineseReading(colloquial))
+        assertEquals(HanReading.MANDARIN, chineseReading(colloquial, "zh"))
+        val asked = mutableListOf<HanReading>()
+        autoRomanized(colloquial, { songReading(it, "zh") }) { _, han ->
+            asked += han
+            null
+        }
+        assertEquals(listOf(HanReading.MANDARIN, HanReading.MANDARIN), asked)
+    }
+
+    /** The same lines and tag read by hand and by themselves are kept apart. */
+    @Test
+    fun aChosenMandarinIsKeptApartFromTheLyricsOwnReading() = runBlocking {
+        val store = MemoryRomanizations()
+        val kept = KeptRomanizations(store, clock = { 1L })
+        val colloquial = lyrics("佢哋" to null, language = "zh")
+        val make = { chosen: String? ->
+            { it: SongLyrics ->
+                autoRomanized(it, { l -> songReading(l, chosen) }) { line, han -> romanizeCjk(line, han) }
+            }
+        }
+        val own = kept.romanized(colloquial, null, make(null))!!.lines.single().secondary
+        val mandarin = kept.romanized(colloquial, "zh", make("zh"))!!.lines.single().secondary
+        assertEquals(romanizeCjk("佢哋", HanReading.CANTONESE), own)
+        assertEquals(romanizeCjk("佢哋", HanReading.MANDARIN), mandarin)
     }
 }

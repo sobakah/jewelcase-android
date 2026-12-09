@@ -41,25 +41,45 @@ fun autoRomanized(
 
 /**
  * How Chinese lyrics' Han reads, for the reading menu over the lyrics (Mandarin or Cantonese, as
- * the desktop's): only for lyrics with Han and no kana that get [autoRomanized] (not those with a
- * romanization of their own); `null` otherwise.
+ * the desktop's), with the reading [chosen] for the song ([songReading]): only for lyrics with
+ * Han and no kana that get [autoRomanized] (not those with a romanization of their own), not
+ * for Korean lyrics with a few Hanja (more Hangul than Han), nor for Han read as Japanese (a
+ * Japanese language tag); `null` otherwise.
  */
-fun chineseReading(lyrics: SongLyrics, reading: (SongLyrics) -> HanReading = ::lyricsHanReading): HanReading? {
+fun chineseReading(
+    lyrics: SongLyrics,
+    chosen: String? = null,
+    reading: (SongLyrics) -> HanReading = ::lyricsHanReading
+): HanReading? {
     if (lyrics.dual) return null
-    val text = lyrics.lines.joinToString("\n") { it.primary }
-    val scripts = text.codePoints().toArray().map { Character.UnicodeScript.of(it) }.toSet()
-    val kana = Character.UnicodeScript.HIRAGANA in scripts || Character.UnicodeScript.KATAKANA in scripts
-    if (Character.UnicodeScript.HAN !in scripts || kana) return null
-    return reading(lyrics)
+    val counts = mutableMapOf<Character.UnicodeScript, Int>()
+    lyrics.lines.forEach { line ->
+        line.primary.codePoints().forEach { counts.merge(Character.UnicodeScript.of(it), 1, Int::plus) }
+    }
+    val han = counts[Character.UnicodeScript.HAN] ?: 0
+    val kana = Character.UnicodeScript.HIRAGANA in counts || Character.UnicodeScript.KATAKANA in counts
+    if (han == 0 || kana || (counts[Character.UnicodeScript.HANGUL] ?: 0) > han) return null
+    return songReading(lyrics, chosen, reading).takeIf { it != HanReading.JAPANESE }
 }
 
 /**
- * The lyrics read as the user chose for the song ([language]: "zh" Mandarin, "yue" Cantonese;
- * `null`: by themselves): before the language tag and the genres. Colloquial Cantonese still
- * reads as Cantonese, as lyrembed reads it.
+ * How the lyrics' Han reads with the reading [chosen] for the song ("zh" Mandarin, "yue"
+ * Cantonese; `null`: by themselves, [reading]). The choice wins over the language tag, the
+ * genres and colloquial Cantonese characters; lyrics read as Japanese stay Japanese.
  */
-fun readAs(lyrics: SongLyrics, language: String?): SongLyrics =
-    if (language == null) lyrics else lyrics.copy(language = language)
+fun songReading(
+    lyrics: SongLyrics,
+    chosen: String?,
+    reading: (SongLyrics) -> HanReading = ::lyricsHanReading
+): HanReading {
+    val automatic = reading(lyrics)
+    if (automatic == HanReading.JAPANESE) return automatic
+    return when (chosen) {
+        "zh" -> HanReading.MANDARIN
+        "yue" -> HanReading.CANTONESE
+        else -> automatic
+    }
+}
 
 /**
  * The romanizer's version: raise it when [AndroidRomanizer] or the core's `romanize_cjk` writes
@@ -76,7 +96,7 @@ interface RomanizationStore {
 
 /**
  * [autoRomanized]'s answers, kept by the lyrics' lines and language tag (which may make them
- * Cantonese), and [version], so a song played again
+ * Cantonese), the reading chosen for the song, and [version], so a song played again
  * isn't romanized again: kakasi and ICU take a while for a long song. What was found to need
  * nothing is kept too.
  */
@@ -85,10 +105,13 @@ class KeptRomanizations(
     private val version: Int = ROMANIZER_VERSION,
     private val clock: () -> Long = System::currentTimeMillis
 ) {
-    /** As [autoRomanized]; [make] is it, called only for lyrics not kept. */
-    suspend fun romanized(lyrics: SongLyrics, make: (SongLyrics) -> SongLyrics?): SongLyrics? {
+    /**
+     * As [autoRomanized]; [make] is it, called only for lyrics not kept. [chosen]: the reading
+     * chosen for the song ([songReading]), kept apart from the lyrics' own.
+     */
+    suspend fun romanized(lyrics: SongLyrics, chosen: String? = null, make: (SongLyrics) -> SongLyrics?): SongLyrics? {
         if (lyrics.dual) return null
-        val key = key(lyrics)
+        val key = key(lyrics, chosen)
         store.entry(key)?.let { kept ->
             val lines = kept.lines ?: return null
             apply(lyrics, lines)?.let { return it }
@@ -98,11 +121,13 @@ class KeptRomanizations(
         return made
     }
 
-    private fun key(lyrics: SongLyrics): String {
+    private fun key(lyrics: SongLyrics, chosen: String?): String {
         val digest = MessageDigest.getInstance("SHA-256")
         digest.update("$version\n".toByteArray())
         // Since version 2: the language tag (or the genre's "yue") can change the reading.
         digest.update("${lyrics.language.orEmpty()}\n".toByteArray())
+        // A reading chosen by hand; none leaves the key as it was before choices.
+        chosen?.let { digest.update("chosen:$it\n".toByteArray()) }
         lyrics.lines.forEach { digest.update((it.primary + "\n").toByteArray()) }
         return digest.digest().joinToString("") { "%02x".format(it) }
     }

@@ -41,8 +41,8 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
@@ -72,8 +72,14 @@ private sealed interface Loaded {
     data class Done(val mediaId: String, val found: LyricsFinder.Found?) : Loaded
 }
 
-/** The song's key for its chosen reading (`null`: none, nothing to keep by) and the choice. */
-private data class Choice(val song: String?, val language: String?)
+/**
+ * The chosen reading of the song [mediaId]: its key (`null`: none, nothing to keep by) and the
+ * choice. A song change leaves the last song's for a moment: [forSong] passes only the song's own.
+ */
+internal data class Choice(val mediaId: String, val song: String?, val language: String?)
+
+/** This choice if it is [mediaId]'s, else `null` (not known yet). */
+internal fun Choice?.forSong(mediaId: String): Choice? = this?.takeIf { it.mediaId == mediaId }
 
 /**
  * The lyrics of the song that plays (DESIGN.md §7.3): synced lines centred, the current one
@@ -100,20 +106,20 @@ fun LyricsView(
         value = null
         val key = container.lyrics.songKey(request)
         if (key == null) {
-            value = Choice(null, null)
+            value = Choice(song.mediaId, null, null)
             return@produceState
         }
-        container.library.dao.songLanguage(key).collect { value = Choice(key, it) }
+        container.library.dao.songLanguage(key).collect { value = Choice(song.mediaId, key, it) }
     }
     val loaded by produceState<Loaded>(Loaded.Looking, song.mediaId, romanize, choice) {
         // Another reading of the same song: the lines stay until the new ones are there.
         if ((value as? Loaded.Done)?.mediaId != song.mediaId) value = Loaded.Looking
         val automatically = romanize ?: return@produceState
-        val chosen = choice ?: return@produceState
+        val chosen = choice.forSong(song.mediaId) ?: return@produceState
         value = Loaded.Done(song.mediaId, container.lyrics.find(request, automatically, chosen.language))
     }
     val scope = rememberCoroutineScope()
-    val choose: ((String?) -> Unit)? = choice?.song?.let { key ->
+    val choose: ((String?) -> Unit)? = choice.forSong(song.mediaId)?.song?.let { key ->
         { language: String? ->
             scope.launch {
                 if (language == null) {
@@ -142,7 +148,7 @@ fun LyricsView(
                     layout,
                     onSeek,
                     reading = state.found.reading?.takeIf { layout != LyricsLayout.OriginalOnly },
-                    chosen = choice?.language,
+                    chosen = choice.forSong(song.mediaId)?.language,
                     onChoose = choose
                 )
 
@@ -253,23 +259,18 @@ private fun Lines(
 @Composable
 private fun ReadingMenu(reading: HanReading, chosen: String?, onChoose: (String?) -> Unit) {
     var open by remember { mutableStateOf(false) }
-    val described = stringResource(R.string.lyrics_reading_description)
+    val name = stringResource(
+        if (reading == HanReading.CANTONESE) R.string.lyrics_reading_cantonese else R.string.lyrics_reading_mandarin
+    )
+    val described = stringResource(R.string.lyrics_reading_description, name)
     Box {
         TextButton(
             onClick = { open = true },
             contentPadding = PaddingValues(horizontal = 8.dp),
-            modifier = Modifier.heightIn(min = 32.dp).semantics { stateDescription = described }
+            modifier = Modifier.heightIn(min = 32.dp).semantics { contentDescription = described }
         ) {
             Text(
-                stringResource(
-                    if (reading ==
-                        HanReading.CANTONESE
-                    ) {
-                        R.string.lyrics_reading_cantonese
-                    } else {
-                        R.string.lyrics_reading_mandarin
-                    }
-                ),
+                name,
                 style = MaterialTheme.typography.labelMedium
             )
             Icon(painterResource(R.drawable.ic_keyboard_arrow_down), contentDescription = null)

@@ -141,16 +141,20 @@ class LyricsFinder(
     /**
      * `null`: nothing to show yet and nothing known (LRCLIB not asked: off, or waiting).
      * [romanizeAutomatically]: the setting *Romanize Automatically*. [language]: the reading
-     * chosen for the song ([readAs]).
+     * chosen for the song ([songReading]).
      */
     suspend fun find(request: LyricsRequest, romanizeAutomatically: Boolean, language: String? = null): Found? {
         val found = lyrics(request) ?: return null
         if (!romanizeAutomatically || found !is LyricsResult.Lyrics) return Found(found, false)
-        val lyrics = readAs(found.lyrics, language)
-        val reading = chineseReading(lyrics)
+        val lyrics = found.lyrics
+        val reading = chineseReading(lyrics, language)
+        // A choice left from before counts only where the menu shows.
+        val chosen = language.takeIf { reading != null }
         val romanized = withContext(Dispatchers.Default) {
-            val make = { it: SongLyrics -> autoRomanized(it, romanize = romanize) }
-            if (kept != null) kept.romanized(lyrics, make) else make(lyrics)
+            val make = { it: SongLyrics ->
+                autoRomanized(it, reading = { l -> songReading(l, chosen) }, romanize = romanize)
+            }
+            if (kept != null) kept.romanized(lyrics, chosen, make) else make(lyrics)
         } ?: return Found(found, false, reading)
         return Found(LyricsResult.Lyrics(romanized), true, reading)
     }

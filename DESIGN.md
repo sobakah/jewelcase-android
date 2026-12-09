@@ -1511,11 +1511,14 @@ characters.
 *The reading chosen by hand (2026-12-09, the owner asked, as Jewelcase's pill: many Cantonese
 songs read as Mandarin)*: beside the source label over the lyrics, *Mandarin ▾* or
 *Cantonese ▾* names the reading (`chineseReading`: Chinese without kana that the phone
-romanizes, not lyrics with a romanization of their own; not with *Original Only*), and its
-menu offers *Mandarin (Pīnyīn)*, *Cantonese (Jyutping)* and *Automatic*. The choice becomes the
-lyrics' language tag before romanizing (`readAs`: before the tag and the genre; colloquial
-Cantonese still reads as Cantonese, as in lyrembed), so kept romanizations of either reading
-stay apart. Kept per song in `song_language` (version 22): a Spotify song by its URI, a library
+romanizes, not lyrics with a romanization of their own; not with *Original Only*; not Korean
+lyrics with a few Hanja (more Hangul than Han), nor kanji-only lyrics tagged Japanese, which
+kakasi reads), and its menu offers *Mandarin (Pīnyīn)*, *Cantonese (Jyutping)* and
+*Automatic*. The choice decides the reading (`songReading`): over the language tag, the genre
+and colloquial Cantonese characters too (else choosing Mandarin there changed nothing); lyrics
+read as Japanese stay so. Kept romanizations of a chosen reading are keyed by the choice as
+well, apart from the lyrics' own. The view takes a choice only for the song it was read for
+(`Choice.forSong`), so a song change doesn't romanize the next song with the last one's. Kept per song in `song_language` (version 22): a Spotify song by its URI, a library
 song by `file:` and its path in the music folder; *Automatic* removes it. A choice, not kept
 data: *Clear Older Data* leaves it. Not synced with the desktop. Seen on the emulator: Pīnyīn
 to Jyutping and back, the choice kept after the app was stopped.
