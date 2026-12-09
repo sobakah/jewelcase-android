@@ -6,6 +6,8 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.2.0] — 2026-12-10
+
 ### Added
 
 - **Choose how a song's Chinese lyrics are read**: *Mandarin* or *Cantonese* over the lyrics
