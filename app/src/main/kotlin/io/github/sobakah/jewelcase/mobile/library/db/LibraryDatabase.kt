@@ -47,9 +47,12 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         SpotifyAlbumSongsEntity::class,
         SpotifyTrackLinksEntity::class,
         AutoRomanizedEntity::class,
-        SongLanguageEntity::class
+        SongLanguageEntity::class,
+        DeezerArtistEntity::class,
+        DeezerPopularEntity::class,
+        DeezerSpotifyMatchEntity::class
     ],
-    version = 22,
+    version = 23,
     exportSchema = true,
     autoMigrations = [
         // 2: the play queue (new tables only).
@@ -96,7 +99,9 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         // 21: when a song's links were kept, for Settings → Clear Older Data (a new column only).
         AutoMigration(from = 20, to = 21),
         // 22: how a song's Chinese lyrics read, chosen by the user (a new table only).
-        AutoMigration(from = 21, to = 22)
+        AutoMigration(from = 21, to = 22),
+        // 23: artist pages' popular songs from Deezer, and those found on Spotify (new tables only).
+        AutoMigration(from = 22, to = 23)
     ]
 )
 @TypeConverters(Converters::class)
@@ -112,6 +117,8 @@ abstract class LibraryDatabase : RoomDatabase() {
     abstract fun localPlaylistDao(): LocalPlaylistDao
 
     abstract fun keptDao(): KeptDao
+
+    abstract fun popularDao(): PopularDao
 
     /**
      * 4 → 5 (Jewelcase's migration 034): files with an ISRC are read again, so their other ISRCs

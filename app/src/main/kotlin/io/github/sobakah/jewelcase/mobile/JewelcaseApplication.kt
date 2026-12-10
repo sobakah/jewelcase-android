@@ -27,6 +27,7 @@ import io.github.sobakah.jewelcase.mobile.library.Library
 import io.github.sobakah.jewelcase.mobile.library.LocalPlaylists
 import io.github.sobakah.jewelcase.mobile.library.OwnArtistPictures
 import io.github.sobakah.jewelcase.mobile.library.PlaylistCovers
+import io.github.sobakah.jewelcase.mobile.library.PopularSongs
 import io.github.sobakah.jewelcase.mobile.library.RoomArtistPictureStore
 import io.github.sobakah.jewelcase.mobile.library.SpotifyKeep
 import io.github.sobakah.jewelcase.mobile.library.Wikimedia
@@ -293,6 +294,18 @@ class AppContainer(private val application: Application) {
     }
 
     val matcher = Matcher(RoomMatchStore(spotifyDao)) { settings.artistAliases.first() }
+
+    /** Artist pages' Popular section: Deezer's top lists, and their songs found on Spotify when played. */
+    val popularSongs = PopularSongs(
+        deezer,
+        db.popularDao(),
+        searchSpotify = { query ->
+            spotifyApi.searchSongs(query).also {
+                spotifyApi.takeRequestCounts()?.let { counts -> Log.i("JcSpotify", "popular song: $counts") }
+            }
+        },
+        compare = matcher::compare
+    )
 
     private val spotifySync = SpotifySync(spotifyApi, RoomSpotifyStore(spotifyDao))
 

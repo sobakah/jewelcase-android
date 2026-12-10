@@ -463,6 +463,16 @@ class Settings(private val store: DataStore<Preferences>) {
         store.edit { it[LISTENING_STATS] = on }
     }
 
+    /**
+     * Artist pages' Popular section (Jewelcase's `popular-songs`): off by default on the phone
+     * (the owner, 2026-12-10; the desktop's default is the songs played most).
+     */
+    val popularSongs: Flow<PopularMode> = setting { PopularMode.fromKey(it[POPULAR_SONGS]) }
+
+    suspend fun setPopularSongs(mode: PopularMode) {
+        store.edit { it[POPULAR_SONGS] = mode.key }
+    }
+
     /** Albums as a list instead of the cover grid (the owner's wish, as Artists). */
     val albumsAsList: Flow<Boolean> = setting { it[ALBUMS_AS_LIST] ?: false }
 
@@ -486,6 +496,7 @@ class Settings(private val store: DataStore<Preferences>) {
 
     private companion object {
         val ALBUM_SORT = stringPreferencesKey("album_sort")
+        val POPULAR_SONGS = stringPreferencesKey("popular_songs")
         val ALBUMS_AS_LIST = booleanPreferencesKey("albums_as_list")
         val ARTISTS_AS_LIST = booleanPreferencesKey("artists_as_list")
         val LISTENING_STATS = booleanPreferencesKey("listening_stats")
@@ -566,6 +577,21 @@ enum class LyricsLayout(val key: String) {
 
     companion object {
         fun fromKey(key: String?) = entries.firstOrNull { it.key == key } ?: OriginalTop
+    }
+}
+
+/**
+ * Artist pages' Popular section (Jewelcase's `popular-songs` choices): none, the songs played
+ * most (the play log), or those and the artist's most popular songs on Deezer (with *Online* on).
+ */
+enum class PopularMode(val key: String) {
+    Off("off"),
+    Played("local"),
+    WithDeezer("deezer")
+    ;
+
+    companion object {
+        fun fromKey(key: String?) = entries.firstOrNull { it.key == key } ?: Off
     }
 }
 

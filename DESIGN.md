@@ -1089,6 +1089,36 @@ Deezer's and is never looked up again; *Automatic* deletes it (and the copy) and
 again. The credit under the picture names Spotify or Deezer. Tried on the emulator: Deezer's
 second artist, a photo, and back to Automatic.
 
+*As built (2026-12-10, the owner's wish: the desktop's list, behind a setting, off by default):
+the Popular section.* Jewelcase's (CONCEPT.md §4.2, `widgets/popular_songs.rs`), above the
+albums on library and Spotify artist pages, as Settings → Library → *Popular Songs* says: *Off*
+(the phone's default; the desktop's is the songs played most), *Your Most Played*, or *Yours and
+Deezer's* (Deezer's part needs *Online*). *Your Most Played*: up to 5 of the artist's songs from
+the play log, most plays first, then the latest (`StatsDao.artistMostPlayed`, Jewelcase's
+`artist_most_played`: library songs on their albums or with them as a track artist, Spotify
+songs whose artist or first artist has the name; a song whose file is gone is left out; the
+desktop's plays count too); a tap plays them from there. *Popular on Deezer*: Deezer's
+`/artist/{id}/top` (5), `library/PopularSongs`: the Deezer artist through a barcode of their
+Spotify albums known (`/album/upc:`, 3 tried; Deezer's error 800 is `Deezer.NotFound`), else
+by name as for pictures (`DeezerPick`, all artists of the name, not only those with a picture),
+kept under the followed Spotify artist's ID or "name:" and the name for good, a miss a week;
+the list kept a day, and on while Deezer can't be asked; requests 250 ms apart. Its songs play
+from the library when the matcher is sure (`Matcher.find`, the file's cover then); the others
+are found on Spotify only when played or chosen in the ⋮ menu (*Play Next*, *Add to Queue*,
+*Add to Playlist…*, which find it first): the song's ISRC from Deezer (`/track/{id}`), then
+`isrc:`, `track:"…" artist:"…"`, title and artist, the title, 250 ms apart, stopping at a sure
+one, compared by the library's own matching (`Matcher.compare`, a one-song index); the best by
+sureness, then length. A found one is kept (`deezer_spotify_match`, Spotify's data: it goes
+with *Keep Spotify's Data*), a miss isn't (it says "wasn't found on Spotify"). Without Spotify
+connected, such a song says "Not in your library; connect Spotify to play it". Room version
+23: `deezer_artist`, `deezer_popular` (JSON), `deezer_spotify_match`. *Kept on This Phone* has
+*Popular Songs From Deezer*. Phone differences from the desktop: the two parts one above the
+other (no side by side), a tap on a Deezer song replaces the queue with it (as Search's Spotify
+songs do). `PopularSongsTest`, `DeezerTest`, `LibraryDaoTest.anArtistsSongsPlayedMost`, the
+migration; tried on the emulator against a stand-in Deezer (the matched song with its cover,
+the unmatched one, *Your Most Played* after a play, the list not asked again on reopening).
+Not tried: finding a song on Spotify (no Spotify app or login on the emulator; JVM tests only).
+
 **Player** (full screen, the cover's colour scheme):
 - A large cover (rounded), the title and artist (marquee for long ones), the source badge.
 - A seek bar with a **wavy** active track while playing that flattens when paused, as in
@@ -1314,8 +1344,9 @@ header shows open and doesn't fold.
   total and a chevron; opened, each kind with how much is kept and *Clear* (with a question):
   pictures from Spotify and Deezer (Coil's disk cache), covers from your songs (the small
   copies), Spotify (artists' releases, albums' songs, songs' links; saved albums and followed
-  artists stay), lyrics from LRCLIB, romanized lyrics, artist information, artists' pictures
-  found (chosen ones stay). Below it, *Clear Older Data…*: a week, a month (chosen first),
+  artists stay; Deezer's popular songs found on Spotify), lyrics from LRCLIB, romanized
+  lyrics, artist information, artists' pictures found (chosen ones stay), popular songs from
+  Deezer. Below it, *Clear Older Data…*: a week, a month (chosen first),
   three months or a year, each with how much it would clear, for every kind at once. Ages:
   the rows' times (song links' `keptAt` since Room version 21, 0 before), the files' modified
   time (a Coil entry is as old as its newest file; Coil drops an entry whose files went). The

@@ -26,7 +26,10 @@ enum class KeptKind {
     About,
 
     /** Artists' pictures found on Deezer, and the artists it had none for; chosen ones stay. */
-    ArtistPictures
+    ArtistPictures,
+
+    /** Artists' most popular songs on Deezer (artist pages' Popular sections). */
+    Popular
 }
 
 /** *Clear Older Data*: what was kept longer ago than this goes, of every kind. */
@@ -89,7 +92,8 @@ class KeptData(
             KeptKind.CoverThumbnails -> thumbnails.amount(before)
 
             KeptKind.Spotify ->
-                dao.albumSongs(before).amount() + dao.trackLinks(before).amount() + dao.releases(before).amount()
+                dao.albumSongs(before).amount() + dao.trackLinks(before).amount() + dao.releases(before).amount() +
+                    dao.popularMatches(before).amount()
 
             KeptKind.Lyrics -> dao.lyrics(before).amount()
 
@@ -98,6 +102,8 @@ class KeptData(
             KeptKind.About -> dao.about(before).amount()
 
             KeptKind.ArtistPictures -> dao.pictures(before).amount()
+
+            KeptKind.Popular -> dao.popular(before).amount()
         }
     }
 
@@ -117,6 +123,7 @@ class KeptData(
             KeptKind.Romanized -> dao.clearRomanized(before)
             KeptKind.About -> dao.clearAbout(before)
             KeptKind.ArtistPictures -> dao.clearPictures(before)
+            KeptKind.Popular -> dao.clearPopular(before)
         }
         forget(kind)
     }

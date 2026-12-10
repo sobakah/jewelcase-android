@@ -236,6 +236,7 @@ private fun KeptKind.title() = when (this) {
     KeptKind.Romanized -> R.string.kept_romanized
     KeptKind.About -> R.string.kept_about
     KeptKind.ArtistPictures -> R.string.kept_artist_pictures
+    KeptKind.Popular -> R.string.kept_popular
 }
 
 private fun KeptKind.body() = when (this) {
@@ -246,6 +247,7 @@ private fun KeptKind.body() = when (this) {
     KeptKind.Romanized -> R.string.kept_romanized_body
     KeptKind.About -> R.string.kept_about_body
     KeptKind.ArtistPictures -> R.string.kept_artist_pictures_body
+    KeptKind.Popular -> R.string.kept_popular_body
 }
 
 private fun KeptKind.question() = when (this) {
@@ -256,4 +258,5 @@ private fun KeptKind.question() = when (this) {
     KeptKind.Romanized -> R.string.kept_romanized_question
     KeptKind.About -> R.string.kept_about_question
     KeptKind.ArtistPictures -> R.string.kept_artist_pictures_question
+    KeptKind.Popular -> R.string.kept_popular_question
 }

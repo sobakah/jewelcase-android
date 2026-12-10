@@ -67,6 +67,21 @@ class Matcher(
         if (songs.isEmpty()) emptyList() else LibraryIndex(localSongs(), aliases()).use { it.findAll(songs) }
     }
 
+    /**
+     * How surely each of [songs] (Spotify's) is [song], a song from elsewhere (Deezer's popular
+     * songs), by the library's own matching; null: not it.
+     */
+    suspend fun compare(song: LocalSong, songs: List<RemoteSong>): List<MatchConfidence?> =
+        withContext(Dispatchers.Default) {
+            if (songs.isEmpty()) {
+                emptyList()
+            } else {
+                LibraryIndex(listOf(song), aliases()).use { index ->
+                    index.findAll(songs).map { it?.confidence }
+                }
+            }
+        }
+
     private suspend fun localSongs() = store.matchSongs().map {
         LocalSong(
             trackId = it.id,

@@ -78,6 +78,7 @@ import io.github.sobakah.jewelcase.mobile.playback.Crossfade
 import io.github.sobakah.jewelcase.mobile.playback.ReplayGainMode
 import io.github.sobakah.jewelcase.mobile.settings.AppIcon
 import io.github.sobakah.jewelcase.mobile.settings.LyricsLayout
+import io.github.sobakah.jewelcase.mobile.settings.PopularMode
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifyAuth
 import io.github.sobakah.jewelcase.mobile.sync.DesktopSync
 import io.github.sobakah.jewelcase.mobile.sync.SyncController
@@ -167,6 +168,8 @@ fun SettingsScreen(onClose: () -> Unit, viewModel: SettingsViewModel = viewModel
     var showingLicences by rememberSaveable { mutableStateOf(false) }
     var choosingIcon by rememberSaveable { mutableStateOf(false) }
     val lyricsLayout by viewModel.lyricsLayout.collectAsStateWithLifecycle()
+    val popular by viewModel.settings.popularSongs.collectAsStateWithLifecycle(PopularMode.Off)
+    var choosingPopular by rememberSaveable { mutableStateOf(false) }
     val lyricsLrclib by viewModel.lyricsLrclib.collectAsStateWithLifecycle()
     val lyricsRomanize by viewModel.lyricsRomanize.collectAsStateWithLifecycle()
     var editingClientId by rememberSaveable { mutableStateOf(false) }
@@ -236,6 +239,11 @@ fun SettingsScreen(onClose: () -> Unit, viewModel: SettingsViewModel = viewModel
                 },
                 modifier = Modifier.clickable(enabled = folder != null) { viewModel.library.rescan() }
             ) { Text(stringResource(R.string.library_rescan)) }
+            // Jewelcase's *Popular Songs* (Artist Pages); off by default here (the owner).
+            ListItem(
+                supportingContent = { Text(stringResource(popular.label())) },
+                modifier = Modifier.clickable { choosingPopular = true }
+            ) { Text(stringResource(R.string.settings_popular)) }
 
             // The pull from the NAS writes into the music folder (DESIGN.md §4.4).
             Section(R.string.settings_nas)
@@ -585,6 +593,20 @@ fun SettingsScreen(onClose: () -> Unit, viewModel: SettingsViewModel = viewModel
             onDismiss = { choosingSpotifyKeep = false }
         )
     }
+    if (choosingPopular) {
+        ChoiceDialog(
+            R.string.settings_popular,
+            PopularMode.entries,
+            popular,
+            label = { it.label() },
+            description = { it.description() },
+            onChoose = { mode ->
+                scope.launch { viewModel.settings.setPopularSongs(mode) }
+                choosingPopular = false
+            },
+            onDismiss = { choosingPopular = false }
+        )
+    }
     if (choosingLayout) {
         ChoiceDialog(
             R.string.settings_lyrics_layout,
@@ -642,6 +664,18 @@ private fun SpotifyKeep.label() = when (this) {
     SpotifyKeep.Month -> R.string.spotify_keep_month
     SpotifyKeep.ThreeMonths -> R.string.spotify_keep_three_months
     SpotifyKeep.ForGood -> R.string.spotify_keep_for_good
+}
+
+private fun PopularMode.label() = when (this) {
+    PopularMode.Off -> R.string.settings_popular_off
+    PopularMode.Played -> R.string.settings_popular_played
+    PopularMode.WithDeezer -> R.string.settings_popular_deezer
+}
+
+private fun PopularMode.description() = when (this) {
+    PopularMode.Off -> R.string.settings_popular_off_body
+    PopularMode.Played -> R.string.settings_popular_played_body
+    PopularMode.WithDeezer -> R.string.settings_popular_deezer_body
 }
 
 private fun LyricsLayout.label() = when (this) {

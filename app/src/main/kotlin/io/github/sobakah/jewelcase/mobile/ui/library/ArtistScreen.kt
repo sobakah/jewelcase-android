@@ -53,6 +53,7 @@ import io.github.sobakah.jewelcase.mobile.R
 import io.github.sobakah.jewelcase.mobile.library.AboutQuery
 import io.github.sobakah.jewelcase.mobile.library.ArtistPictures
 import io.github.sobakah.jewelcase.mobile.library.DeezerPick
+import io.github.sobakah.jewelcase.mobile.library.PopularSongs
 import io.github.sobakah.jewelcase.mobile.library.db.ArtistAlbumRow
 import io.github.sobakah.jewelcase.mobile.library.db.ArtistEntity
 import io.github.sobakah.jewelcase.mobile.library.db.ArtistPictureEntity
@@ -255,6 +256,22 @@ class ArtistViewModel(application: Application, private val key: String) : Andro
     }
     val albums: StateFlow<List<ArtistAlbumRow>?> =
         dao.artistAlbums(key).stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /**
+     * The Popular section: their Deezer artist kept under a followed Spotify artist's ID (else the
+     * name), told apart by the library's album titles and the Spotify releases known.
+     */
+    val popular = PopularState(viewModelScope, application as JewelcaseApplication, key) {
+        val name = artist.filterNotNull().first().name
+        val spotifyId = container.shelfDao.followedNamed(name).first()?.id
+        val releases = spotifyId?.let { container.shelfDao.releases(it).first() }.orEmpty()
+        PopularSongs.Artist(
+            PopularSongs.keyFor(spotifyId, name),
+            name,
+            dao.artistAlbumTitles(key) + releases.map { it.name },
+            releases.mapNotNull { it.upc }
+        )
+    }
     val appearsOn: StateFlow<List<TrackRow>> =
         dao.artistAppearsOn(key).stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 }
@@ -279,6 +296,8 @@ fun ArtistScreen(key: String, open: (PageKey) -> Unit, back: () -> Unit) {
     val connected by viewModel.connected.collectAsStateWithLifecycle()
     val following by viewModel.following.busy.collectAsStateWithLifecycle()
     val credit by viewModel.pictureCredit.collectAsStateWithLifecycle()
+    val popularPlayed by viewModel.popular.played.collectAsStateWithLifecycle()
+    val popularDeezer by viewModel.popular.deezer.collectAsStateWithLifecycle()
     var choosing by rememberSaveable { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
     var aboutOpen by rememberSaveable { mutableStateOf(false) }
@@ -372,12 +391,15 @@ fun ArtistScreen(key: String, open: (PageKey) -> Unit, back: () -> Unit) {
                             }
                         }
                     }
+                    // Above the albums, as on the desktop.
+                    popularSection(popularPlayed, popularDeezer, connected, "artist:$key", viewModel.popular::find)
                     albumSection(
                         R.string.artist_albums,
                         own,
                         open,
                         showHeader =
-                            joint.isNotEmpty() || appearsOn.isNotEmpty()
+                            joint.isNotEmpty() || appearsOn.isNotEmpty() ||
+                                popularPlayed.isNotEmpty() || popularDeezer.isNotEmpty()
                     )
                     albumSection(R.string.artist_collaborations, joint, open)
                     if (appearsOn.isNotEmpty()) {

@@ -65,6 +65,7 @@ import io.github.sobakah.jewelcase.mobile.R
 import io.github.sobakah.jewelcase.mobile.core.MatchConfidence
 import io.github.sobakah.jewelcase.mobile.core.RemoteSong
 import io.github.sobakah.jewelcase.mobile.library.AboutQuery
+import io.github.sobakah.jewelcase.mobile.library.PopularSongs
 import io.github.sobakah.jewelcase.mobile.library.db.SpotifyAlbumEntity
 import io.github.sobakah.jewelcase.mobile.library.db.SpotifyArtistEntity
 import io.github.sobakah.jewelcase.mobile.matching.Source
@@ -96,6 +97,8 @@ import io.github.sobakah.jewelcase.mobile.ui.library.AlbumTile
 import io.github.sobakah.jewelcase.mobile.ui.library.ArtistAbout
 import io.github.sobakah.jewelcase.mobile.ui.library.ArtistAboutState
 import io.github.sobakah.jewelcase.mobile.ui.library.ArtistHeader
+import io.github.sobakah.jewelcase.mobile.ui.library.PopularState
+import io.github.sobakah.jewelcase.mobile.ui.library.popularSection
 import io.github.sobakah.jewelcase.mobile.ui.player.LocalPlayer
 import io.github.sobakah.jewelcase.mobile.ui.rememberCopy
 import io.github.sobakah.jewelcase.mobile.ui.rememberSongSelection
@@ -123,7 +126,7 @@ sealed interface Asked {
 }
 
 /** Why Spotify couldn't be asked, in words for the page. */
-private fun reason(context: Context, e: IOException): String = when (e) {
+internal fun reason(context: Context, e: IOException): String = when (e) {
     is SpotifyException.RateLimited -> context.getString(R.string.spotify_wait_minutes, e.waitSeconds / 60 + 1)
     else -> e.message ?: e.javaClass.simpleName
 }
@@ -487,6 +490,13 @@ class SpotifyArtistViewModel(application: Application, private val artistId: Str
     /** *Follow* (Jewelcase's): on Spotify, then here at once. */
     val following = SpotifyLibraryToggle(viewModelScope, application)
 
+    /** The Popular section (Jewelcase's): their Spotify songs played most, and Deezer's. */
+    val popular = PopularState(viewModelScope, application as JewelcaseApplication, null) {
+        val name = artist.filterNotNull().first().name
+        val releases = container.shelfDao.releases(artistId).first()
+        PopularSongs.Artist(artistId, name, releases.map { it.name }, releases.mapNotNull { it.upc })
+    }
+
     fun setFollowed(followed: Boolean, name: String) =
         following.set(followed, { container.shelves.setFollowed(artistId, it) }) {
             getApplication<Application>().getString(
@@ -539,6 +549,8 @@ fun SpotifyArtistScreen(artistId: String, open: (PageKey) -> Unit, back: () -> U
     val asked by viewModel.asked.collectAsStateWithLifecycle()
     val connected by viewModel.connected.collectAsStateWithLifecycle()
     val following by viewModel.following.busy.collectAsStateWithLifecycle()
+    val popularPlayed by viewModel.popular.played.collectAsStateWithLifecycle()
+    val popularDeezer by viewModel.popular.deezer.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
     var aboutOpen by rememberSaveable { mutableStateOf(false) }
@@ -614,6 +626,13 @@ fun SpotifyArtistScreen(artistId: String, open: (PageKey) -> Unit, back: () -> U
                             }
                         }
                     }
+                    popularSection(
+                        popularPlayed,
+                        popularDeezer,
+                        connected,
+                        "spotify-artist:$artistId",
+                        viewModel.popular::find
+                    )
                     spotifyReleases(releases, artist, asked, open, onShowAll = { viewModel.read(all = true) }) {
                         viewModel.read(force = true)
                     }

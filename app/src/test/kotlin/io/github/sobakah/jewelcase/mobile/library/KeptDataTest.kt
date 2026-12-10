@@ -60,6 +60,22 @@ class KeptDataTest {
             cleared += "pictures" to before
         }
 
+        override suspend fun popularMatches(before: Long) = one
+
+        override suspend fun deletePopularMatches(before: Long) {
+            cleared += "popular matches" to before
+        }
+
+        override suspend fun popular(before: Long) = one
+
+        override suspend fun deletePopular(before: Long) {
+            cleared += "popular" to before
+        }
+
+        override suspend fun deleteDeezerArtists(before: Long) {
+            cleared += "deezer artists" to before
+        }
+
         override suspend fun romanized(key: String): AutoRomanizedEntity? = null
 
         override suspend fun saveRomanized(romanized: AutoRomanizedEntity) = Unit
@@ -90,8 +106,8 @@ class KeptDataTest {
         file(thumbnails, "t", 1)
         file(images, "i.0", 1)
         file(images, "i.1", 1)
-        // Spotify's three tables, lyrics, romanized, about, pictures: 7 rows; a copy; an image.
-        assertEquals(KeptAmount(9, 700 + 10 + 20), kept.total())
+        // Spotify's four tables, lyrics, romanized, about, pictures, popular: 9 rows; a copy; an image.
+        assertEquals(KeptAmount(11, 900 + 10 + 20), kept.total())
     }
 
     @Test
@@ -104,7 +120,10 @@ class KeptDataTest {
 
         val monthAgo = now - KeptAge.Month.ms
         assertEquals(
-            listOf("album songs", "track links", "releases", "lyrics", "romanized", "about", "pictures"),
+            listOf(
+                "popular matches", "album songs", "track links", "releases", "lyrics", "romanized", "about",
+                "pictures", "popular", "deezer artists"
+            ),
             dao.cleared.map { it.first }
         )
         assertEquals(setOf(monthAgo), dao.cleared.map { it.second }.toSet())
@@ -128,12 +147,17 @@ class KeptDataTest {
         file(images, "old.0", 40)
         file(images, "new.0", 2)
         file(thumbnails, "old", 40)
-        // Spotify's three tables (one entry each in the fake) and the old picture.
-        assertEquals(4, kept.expireSpotify(SpotifyKeep.Month))
+        // Spotify's four tables (one entry each in the fake) and the old picture.
+        assertEquals(5, kept.expireSpotify(SpotifyKeep.Month))
 
         val monthAgo = now - 30L * 24 * 3600 * 1000
         assertEquals(
-            listOf("album songs" to monthAgo, "track links" to monthAgo, "releases" to monthAgo),
+            listOf(
+                "popular matches" to monthAgo,
+                "album songs" to monthAgo,
+                "track links" to monthAgo,
+                "releases" to monthAgo
+            ),
             dao.cleared
         )
         assertEquals(listOf("new.0"), images.list()!!.toList())

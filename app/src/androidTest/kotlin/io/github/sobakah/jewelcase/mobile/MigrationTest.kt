@@ -368,6 +368,29 @@ class MigrationTest {
         }
     }
 
+    @Test
+    fun version22To23AddsPopularSongsAndKeepsThePlayLog() {
+        helper.createDatabase(DB23, 22).use { db ->
+            db.execSQL(
+                "INSERT INTO play_log (played, msPlayed, durationMs, trackId, spotifyUri, title, artist, album, " +
+                    "albumArtist, genre, imageUrl, remoteId) VALUES (1, 30000, 60000, NULL, 'spotify:track:x', 'X', " +
+                    "'A', NULL, 'A', NULL, NULL, NULL)"
+            )
+        }
+        helper.runMigrationsAndValidate(DB23, 23, true).use { db ->
+            db.execSQL("INSERT INTO deezer_artist (`key`, deezerId, checkedAt) VALUES ('name:a', 7, 1)")
+            db.execSQL("INSERT INTO deezer_popular (deezerArtistId, songs, readAt) VALUES (7, '[]', 1)")
+            db.execSQL(
+                "INSERT INTO deezer_spotify_match (deezerSongId, uri, title, artists, album, durationMs, imageUrl, " +
+                    "keptAt) VALUES (3, 'spotify:track:y', 'Y', 'A', NULL, 1000, NULL, 1)"
+            )
+            db.query("SELECT title FROM play_log").use {
+                it.moveToFirst()
+                assertEquals("X", it.getString(0))
+            }
+        }
+    }
+
     private companion object {
         const val DB = "migration-test"
         const val DB3 = "migration-test-3"
@@ -388,5 +411,6 @@ class MigrationTest {
         const val DB18 = "migration-test-18"
         const val DB20 = "migration-test-20"
         const val DB21 = "migration-test-21"
+        const val DB23 = "migration-test-23"
     }
 }

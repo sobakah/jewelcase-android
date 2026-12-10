@@ -148,8 +148,9 @@ app/        the Android app (Kotlin, src/main/kotlin/io/github/sobakah/jewelcase
             player's two layers),
             settings/),
             library/ (MusicFolder: the SAF walk; Scanner; Library: folder and scans;
-            ArtistPictures + Deezer + OwnArtistPictures: artists' pictures; KeptData: Settings →
-            Kept on This Phone; db/: Room),
+            ArtistPictures + Deezer + OwnArtistPictures: artists' pictures; PopularSongs: Deezer's
+            popular songs and finding them on Spotify (ui/library/PopularSection: artist pages'
+            Popular section); KeptData: Settings → Kept on This Phone; db/: Room),
             ui/stats/ (listening statistics; the log is playback/PlayLog, the ranking Rust's
             stats.rs),
             ui/playlists/LocalPlaylistViews + library/LocalPlaylists: playlists on the phone,

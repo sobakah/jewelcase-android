@@ -6,6 +6,13 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Popular songs on artist pages**, as on the desktop: *Your Most Played*, the artist's songs
+  you played most, and with *Online* on, their most popular songs on Deezer, which play from
+  your files when you have them and from Spotify otherwise. Off by default: turn it on in
+  Settings → Library → *Popular Songs*.
+
 ### Changed
 
 - **What Spotify told is kept for a month**, then asked for again when it's needed: Spotify's

@@ -252,7 +252,7 @@
     <string name="spotify_error_other">Spotify couldn\'t play it: %1$s</string>
     <string name="settings_online">Online</string>
     <string name="settings_online_lookups">Look Up ISRCs, Lyrics and Pictures Online</string>
-    <string name="settings_online_body">Asks MusicBrainz for the ISRCs of your albums, so more Spotify songs play from your files, LRCLIB for the lyrics of Spotify songs, and Deezer for artists\' pictures</string>
+    <string name="settings_online_body">Asks MusicBrainz for the ISRCs of your albums, so more Spotify songs play from your files, LRCLIB for the lyrics of Spotify songs, and Deezer for artists\' pictures and (with Popular Songs) their most popular songs</string>
     <string name="settings_kept">Kept on This Phone</string>
     <string name="settings_spotify_keep">Keep Spotify’s Data</string>
     <string name="settings_spotify_keep_body">%1$s. Its answers and pictures; Spotify’s developer terms allow keeping them only for a while. What’s older is asked for again when it’s needed.</string>
@@ -281,6 +281,9 @@
     <string name="kept_artist_pictures">Artists\' Pictures Found</string>
     <string name="kept_artist_pictures_body">Which picture Deezer has for each artist, and the artists it has none for</string>
     <string name="kept_artist_pictures_question">Deezer is asked again for each artist. The pictures you chose stay.</string>
+    <string name="kept_popular">Popular Songs From Deezer</string>
+    <string name="kept_popular_body">Artists\' most popular songs on Deezer, and which Deezer artist each is</string>
+    <string name="kept_popular_question">Deezer is asked again when an artist page opens.</string>
     <string name="kept_nothing">Nothing kept</string>
     <string name="kept_clear">Clear</string>
     <string name="kept_clear_title">Clear %1$s?</string>
@@ -307,6 +310,13 @@
     </plurals>
     <string name="settings_lyrics">Lyrics</string>
     <string name="settings_lyrics_layout">Lyrics Layout</string>
+    <string name="settings_popular">Popular Songs</string>
+    <string name="settings_popular_off">Off</string>
+    <string name="settings_popular_played">Your Most Played</string>
+    <string name="settings_popular_deezer">Yours and Deezer\'s</string>
+    <string name="settings_popular_off_body">No Popular section on artist pages</string>
+    <string name="settings_popular_played_body">The artist\'s songs you played most, from the listening statistics</string>
+    <string name="settings_popular_deezer_body">Also their most popular songs on Deezer; needs Online</string>
     <string name="lyrics_layout_original_top">Original on Top</string>
     <string name="lyrics_layout_romanization_top">Romanization on Top</string>
     <string name="lyrics_layout_original_only">Original Only</string>
@@ -393,6 +403,16 @@
     <string name="artist_albums">Albums</string>
     <string name="artist_collaborations">Collaborations</string>
     <string name="artist_appears_on">Appears On</string>
+    <string name="popular_title">Popular</string>
+    <string name="popular_played">Your Most Played</string>
+    <string name="popular_deezer">Popular on Deezer</string>
+    <plurals name="popular_plays">
+        <item quantity="one">%1$d play</item>
+        <item quantity="other">%1$d plays</item>
+    </plurals>
+    <string name="popular_not_playable">Not in your library; connect Spotify to play it</string>
+    <string name="popular_not_found">“%1$s” wasn\'t found on Spotify</string>
+    <string name="popular_find_failed">Spotify couldn\'t be asked: %1$s</string>
     <string name="album_disc">Disc %1$d</string>
     <string name="release_album">Album</string>
     <string name="release_ep">EP</string>

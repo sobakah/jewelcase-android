@@ -10,6 +10,7 @@ import io.github.sobakah.jewelcase.mobile.library.db.ArtistAlbumEntity
 import io.github.sobakah.jewelcase.mobile.library.db.ArtistEntity
 import io.github.sobakah.jewelcase.mobile.library.db.ArtistTrackEntity
 import io.github.sobakah.jewelcase.mobile.library.db.LibraryDatabase
+import io.github.sobakah.jewelcase.mobile.library.db.PlayLogEntity
 import io.github.sobakah.jewelcase.mobile.library.db.TrackEntity
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -95,5 +96,52 @@ class LibraryDaoTest {
         assertEquals(null, dao.creditedArtistKey("mix"))
         assertEquals("name:txt", dao.artistKeyNamed("txt"))
         assertEquals(null, dao.artistKeyNamed("TOMORROW X TOGETHER"))
+    }
+
+    /** Artist pages' *Your Most Played*: their library songs and Spotify songs by name, most played first. */
+    @Test
+    fun anArtistsSongsPlayedMost() = runBlocking {
+        val stats = db.statsDao()
+        dao.upsertTracks(listOf(track(1, "own"), track(2, "joint"), track(3, "guest"), track(4, "other")))
+        dao.replaceLibrary(
+            listOf(album("one", artist = "TXT"), album("two", artist = "Other")),
+            listOf(
+                AlbumTrackEntity("one", 0, 1, 1),
+                AlbumTrackEntity("one", 1, 2, 1),
+                AlbumTrackEntity("two", 0, 3, 1),
+                AlbumTrackEntity("two", 1, 4, 1)
+            ),
+            listOf(AlbumArtistEntity("one", 0, "TXT"), AlbumArtistEntity("two", 0, "Other")),
+            listOf(ArtistEntity("name:txt", "TXT", "txt"), ArtistEntity("name:other", "Other", "other")),
+            listOf(
+                ArtistAlbumEntity("name:txt", "one", "credit", 0),
+                ArtistAlbumEntity("name:other", "two", "credit", 0)
+            ),
+            listOf(ArtistTrackEntity("name:txt", 3))
+        )
+        fun play(at: Long, trackId: Long?, uri: String? = null, artist: String? = "TXT", title: String = "s") =
+            PlayLogEntity(
+                played = at, msPlayed = 30_000, durationMs = 2000, trackId = trackId, spotifyUri = uri,
+                title = title, artist = artist, album = null, albumArtist = artist?.substringBefore(", "),
+                genre = null, imageUrl = null
+            )
+        stats.log(play(1, 1))
+        stats.log(play(2, 3))
+        stats.log(play(3, 3))
+        stats.log(play(4, 4, artist = "Other"))
+        // Spotify songs by the name, also as the first of several artists; a gone file isn't shown.
+        stats.log(play(5, null, "spotify:track:a", artist = "txt, Someone", title = "streamed"))
+        stats.log(play(6, null, "spotify:track:a", artist = "txt, Someone", title = "streamed"))
+        stats.log(play(7, null, "spotify:track:a", artist = "txt, Someone", title = "streamed"))
+        stats.log(play(8, null, "spotify:track:b", artist = "Someone Else"))
+        stats.log(play(9, 99))
+
+        val played = stats.artistMostPlayed("name:txt", "TXT", 5).first()
+        assertEquals(listOf("streamed", "guest", "own"), played.map { it.title })
+        assertEquals(listOf(3, 2, 1), played.map { it.plays })
+        assertEquals(listOf(null, 3L, 1L), played.map { it.trackId })
+        // A Spotify artist's page: their Spotify songs only.
+        assertEquals(listOf("spotify:track:a"), stats.artistMostPlayed(null, "TXT", 5).first().map { it.spotifyUri })
+        assertEquals(1, stats.artistMostPlayed("name:txt", "TXT", 1).first().size)
     }
 }

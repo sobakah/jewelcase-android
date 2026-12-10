@@ -60,9 +60,24 @@ interface KeptDao {
     @Query("UPDATE spotify_artist SET releasesReadAt = NULL, releasesTotal = NULL WHERE releasesReadAt < :before")
     suspend fun forgetReleasesRead(before: Long)
 
-    /** Albums' songs, songs' links and artists' releases; saved albums and followed artists stay. */
+    /** Deezer's popular songs found on Spotify (artist pages' Popular sections). */
+    @Query(
+        """
+        SELECT COUNT(*) AS count, IFNULL(SUM(8 + LENGTH(uri) + LENGTH(CAST(title AS BLOB))
+               + LENGTH(CAST(artists AS BLOB)) + IFNULL(LENGTH(CAST(album AS BLOB)), 0)
+               + IFNULL(LENGTH(imageUrl), 0)), 0) AS bytes
+        FROM deezer_spotify_match WHERE keptAt < :before
+        """
+    )
+    suspend fun popularMatches(before: Long): KeptRows
+
+    @Query("DELETE FROM deezer_spotify_match WHERE keptAt < :before")
+    suspend fun deletePopularMatches(before: Long)
+
+    /** Albums' songs, songs' links, artists' releases and songs found for Deezer's; saved albums and followed artists stay. */
     @Transaction
     suspend fun clearSpotify(before: Long) {
+        deletePopularMatches(before)
         deleteAlbumSongs(before)
         deleteTrackLinks(before)
         deleteReleases(before)
@@ -117,6 +132,29 @@ interface KeptDao {
 
     @Query("DELETE FROM artist_picture WHERE pinned = 0 AND checkedAt < :before")
     suspend fun clearPictures(before: Long)
+
+    /** Deezer's popular songs, by artist (counted once each), and which Deezer artist a page is. */
+    @Query(
+        """
+        SELECT (SELECT COUNT(*) FROM deezer_popular WHERE readAt < :before) AS count,
+               IFNULL((SELECT SUM(8 + LENGTH(CAST(songs AS BLOB))) FROM deezer_popular WHERE readAt < :before), 0)
+               + IFNULL((SELECT SUM(8 + LENGTH(CAST(`key` AS BLOB))) FROM deezer_artist WHERE checkedAt < :before), 0)
+               AS bytes
+        """
+    )
+    suspend fun popular(before: Long): KeptRows
+
+    @Query("DELETE FROM deezer_popular WHERE readAt < :before")
+    suspend fun deletePopular(before: Long)
+
+    @Query("DELETE FROM deezer_artist WHERE checkedAt < :before")
+    suspend fun deleteDeezerArtists(before: Long)
+
+    @Transaction
+    suspend fun clearPopular(before: Long) {
+        deletePopular(before)
+        deleteDeezerArtists(before)
+    }
 
     @Query("SELECT * FROM auto_romanized WHERE `key` = :key")
     suspend fun romanized(key: String): AutoRomanizedEntity?

@@ -74,6 +74,12 @@ class ArtistPicturesTest {
             requests += "albums $id"
             return JSONObject(albums[id] ?: """{"data": []}""")
         }
+
+        override fun artistTop(id: Long, limit: Int) = throw UnsupportedOperationException()
+
+        override fun track(id: Long) = throw UnsupportedOperationException()
+
+        override fun albumByUpc(upc: String) = throw UnsupportedOperationException()
     }
 
     private class FakeStore(val artists: List<ArtistEntity>) : ArtistPictureStore {

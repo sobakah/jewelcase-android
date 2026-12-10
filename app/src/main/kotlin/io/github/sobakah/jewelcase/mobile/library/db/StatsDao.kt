@@ -62,7 +62,47 @@ interface StatsDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun logRemote(plays: List<PlayLogEntity>)
 
+    /**
+     * An artist's songs played most, most first, then the latest played (Jewelcase's
+     * `artist_most_played`): library songs on albums of [key] (a library artist; null: none) or
+     * with them as a track artist, and Spotify songs whose artist or first artist is [name]. A
+     * library song whose file is gone is left out. Other devices' plays count too.
+     */
+    @Query(
+        """
+        SELECT p.trackId, p.spotifyUri, COALESCE(t.title, p.title) AS title, p.artist, p.album,
+               COALESCE(t.durationMs, p.durationMs) AS durationMs, p.imageUrl, t.coverKey,
+               COUNT(*) AS plays, MAX(p.played) AS lastPlayed
+        FROM play_log p LEFT JOIN track t ON t.id = p.trackId
+        WHERE (t.id IS NOT NULL AND p.trackId IN (
+                  SELECT trackId FROM artist_track WHERE artistKey = :key
+                  UNION
+                  SELECT at.trackId FROM album_track at
+                    JOIN artist_album aa ON aa.albumKey = at.albumKey WHERE aa.artistKey = :key))
+           OR (p.trackId IS NULL AND p.spotifyUri IS NOT NULL
+               AND (p.artist = :name COLLATE NOCASE OR p.albumArtist = :name COLLATE NOCASE))
+        GROUP BY p.trackId, CASE WHEN p.trackId IS NULL THEN p.spotifyUri END
+        ORDER BY plays DESC, lastPlayed DESC
+        LIMIT :limit
+        """
+    )
+    fun artistMostPlayed(key: String?, name: String, limit: Int): Flow<List<MostPlayedRow>>
+
     /** The library's artist names: they stay whole when credits are split ("Earth, Wind & Fire"). */
     @Query("SELECT DISTINCT name FROM artist")
     suspend fun artistNames(): List<String>
 }
+
+/** One of an artist's songs played most ([StatsDao.artistMostPlayed]). */
+data class MostPlayedRow(
+    val trackId: Long?,
+    val spotifyUri: String?,
+    val title: String,
+    val artist: String?,
+    val album: String?,
+    val durationMs: Long,
+    val imageUrl: String?,
+    val coverKey: String?,
+    val plays: Int,
+    val lastPlayed: Long
+)

@@ -284,3 +284,34 @@ data class SongLanguageEntity(@PrimaryKey val song: String, val language: String
  */
 @Entity(tableName = "auto_romanized")
 data class AutoRomanizedEntity(@PrimaryKey val key: String, val lines: String?, val checkedAt: Long)
+
+/**
+ * The Deezer artist an artist page's Popular section reads (version 23; Jewelcase's
+ * `deezer_artist`): [key] is a Spotify artist's ID, else "name:" and the name in lower case.
+ * [deezerId] null: none clearly theirs (looked for again after a week).
+ */
+@Entity(tableName = "deezer_artist")
+data class DeezerArtistEntity(@PrimaryKey val key: String, val deezerId: Long?, val checkedAt: Long)
+
+/**
+ * A Deezer artist's most popular songs (version 23; Jewelcase's `deezer_popular`): [songs] is
+ * JSON (`DeezerTop`), read at [readAt]; read again after a day, kept on while Deezer can't be asked.
+ */
+@Entity(tableName = "deezer_popular")
+data class DeezerPopularEntity(@PrimaryKey val deezerArtistId: Long, val songs: String, val readAt: Long)
+
+/**
+ * A Deezer song found on Spotify, to stream (version 23; Jewelcase's `deezer_spotify_match`):
+ * Spotify's data, so it goes after *Keep Spotify's Data* ([keptAt]). A miss isn't kept.
+ */
+@Entity(tableName = "deezer_spotify_match")
+data class DeezerSpotifyMatchEntity(
+    @PrimaryKey val deezerSongId: Long,
+    val uri: String,
+    val title: String,
+    val artists: List<String>,
+    val album: String?,
+    val durationMs: Long,
+    val imageUrl: String?,
+    val keptAt: Long
+)
