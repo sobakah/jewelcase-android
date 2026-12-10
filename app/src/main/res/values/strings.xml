@@ -254,6 +254,12 @@
     <string name="settings_online_lookups">Look Up ISRCs, Lyrics and Pictures Online</string>
     <string name="settings_online_body">Asks MusicBrainz for the ISRCs of your albums, so more Spotify songs play from your files, LRCLIB for the lyrics of Spotify songs, and Deezer for artists\' pictures</string>
     <string name="settings_kept">Kept on This Phone</string>
+    <string name="settings_spotify_keep">Keep Spotify’s Data</string>
+    <string name="settings_spotify_keep_body">%1$s. Its answers and pictures; Spotify’s developer terms allow keeping them only for a while. What’s older is asked for again when it’s needed.</string>
+    <string name="spotify_keep_week">A Week</string>
+    <string name="spotify_keep_month">A Month</string>
+    <string name="spotify_keep_three_months">Three Months</string>
+    <string name="spotify_keep_for_good">For Good</string>
     <string name="kept_pictures">Pictures From Spotify and Deezer</string>
     <string name="kept_pictures_body">Covers and artists\' pictures, as they were downloaded</string>
     <string name="kept_pictures_question">They\'re downloaded again when they\'re shown. Your album covers and the pictures you chose stay.</string>

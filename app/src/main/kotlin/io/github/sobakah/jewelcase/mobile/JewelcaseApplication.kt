@@ -28,6 +28,7 @@ import io.github.sobakah.jewelcase.mobile.library.LocalPlaylists
 import io.github.sobakah.jewelcase.mobile.library.OwnArtistPictures
 import io.github.sobakah.jewelcase.mobile.library.PlaylistCovers
 import io.github.sobakah.jewelcase.mobile.library.RoomArtistPictureStore
+import io.github.sobakah.jewelcase.mobile.library.SpotifyKeep
 import io.github.sobakah.jewelcase.mobile.library.Wikimedia
 import io.github.sobakah.jewelcase.mobile.library.db.ArtistAboutEntity
 import io.github.sobakah.jewelcase.mobile.library.db.AutoRomanizedEntity
@@ -86,6 +87,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -120,6 +122,7 @@ class JewelcaseApplication :
                     container.desktopSync.syncIfDue()
                     // Changes to Spotify playlists left from before (offline, the app left).
                     container.spotifyEdits.schedule()
+                    container.expireSpotify()
                 }
 
                 // What changed while open goes to the desktop's side when the app is left.
@@ -269,6 +272,25 @@ class AppContainer(private val application: Application) {
             }
         }
     )
+
+    /** Spotify's older answers and pictures go, as long as Settings → Online keeps them. */
+    fun expireSpotify() {
+        scope.launch { expireSpotify(settings.spotifyKeep.first()) }
+    }
+
+    private suspend fun expireSpotify(keep: SpotifyKeep) {
+        val gone = kept.expireSpotify(keep)
+        if (gone >
+            0
+        ) {
+            Log.i("JcKept", "Removed $gone of Spotify's answers and pictures kept longer than ${keep.days} days")
+        }
+    }
+
+    init {
+        // A shorter time chosen: at once (the start and coming back are the observer's).
+        scope.launch { settings.spotifyKeep.drop(1).collect { expireSpotify(it) } }
+    }
 
     val matcher = Matcher(RoomMatchStore(spotifyDao)) { settings.artistAliases.first() }
 

@@ -267,7 +267,9 @@ tools/make-test-media.py --copies 700 <scratchpad>/lib   # a library for timing 
   desktop): anything that saves requests to Spotify's API (its artist allowance is the account's,
   shared with the desktop) or to free services (MusicBrainz, Wikidata, LRCLIB, Deezer), and any
   local cache that makes the app quicker, is worth doing unasked; suggest the larger ones.
-  Answers that don't change are kept for good, misses and changing ones for a while; each kept
+  Answers that don't change are kept for good, misses and changing ones for a while; Spotify's
+  only up to *Keep Spotify's Data* (default a month, as Jewelcase's `spotify-keep-days`: its
+  Developer Terms forbid keeping them indefinitely; the owner, 2026-12-10); each kept
   kind gets a row in Settings → *Kept on This Phone* (`library/KeptData`, `KeptKind`). Raise
   `ROMANIZER_VERSION` when the romanization's output changes.
 - Jewelcase's names for shared ideas: *Only Songs in My Library*, *Use Library File…*, *Always

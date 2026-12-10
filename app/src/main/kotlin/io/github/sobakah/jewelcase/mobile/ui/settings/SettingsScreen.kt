@@ -73,6 +73,7 @@ import io.github.sobakah.jewelcase.mobile.JewelcaseApplication
 import io.github.sobakah.jewelcase.mobile.R
 import io.github.sobakah.jewelcase.mobile.library.Library
 import io.github.sobakah.jewelcase.mobile.library.PlaylistSongSort
+import io.github.sobakah.jewelcase.mobile.library.SpotifyKeep
 import io.github.sobakah.jewelcase.mobile.playback.Crossfade
 import io.github.sobakah.jewelcase.mobile.playback.ReplayGainMode
 import io.github.sobakah.jewelcase.mobile.settings.AppIcon
@@ -99,7 +100,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     val restoreQueue: StateFlow<Boolean> = settings.restoreQueue.stateIn(viewModelScope, SharingStarted.Eagerly, true)
     val lyricsLayout: StateFlow<LyricsLayout> =
         settings.lyricsLayout.stateIn(viewModelScope, SharingStarted.Eagerly, LyricsLayout.OriginalTop)
-    val lyricsLrclib: StateFlow<Boolean> = settings.lyricsLrclib.stateIn(viewModelScope, SharingStarted.Eagerly, true)
+    val lyricsLrclib: StateFlow<Boolean> = settings.lyricsLrclib.stateIn(viewModelScope, SharingStarted.Eagerly, false)
     val lyricsRomanize: StateFlow<Boolean> =
         settings.lyricsRomanize.stateIn(viewModelScope, SharingStarted.Eagerly, true)
     val songs: StateFlow<Int> = library.dao.trackCount().stateIn(viewModelScope, SharingStarted.Eagerly, 0)
@@ -155,6 +156,8 @@ fun SettingsScreen(onClose: () -> Unit, viewModel: SettingsViewModel = viewModel
     val scope = rememberCoroutineScope()
     var choosingGain by rememberSaveable { mutableStateOf(false) }
     var choosingLayout by rememberSaveable { mutableStateOf(false) }
+    var choosingSpotifyKeep by rememberSaveable { mutableStateOf(false) }
+    val spotifyKeep by viewModel.settings.spotifyKeep.collectAsStateWithLifecycle(SpotifyKeep.Month)
     var choosingPlaylistSort by rememberSaveable { mutableStateOf(false) }
     val playlistSort by viewModel.settings.playlistSongSortDefault.collectAsStateWithLifecycle(PlaylistSongSort.Custom)
     var choosingLocalSort by rememberSaveable { mutableStateOf(false) }
@@ -360,6 +363,13 @@ fun SettingsScreen(onClose: () -> Unit, viewModel: SettingsViewModel = viewModel
                 online == true,
                 viewModel::setOnline
             )
+            // Jewelcase's *Keep Spotify's Data*: Spotify's terms allow keeping it only for a while.
+            ListItem(
+                supportingContent = {
+                    Text(stringResource(R.string.settings_spotify_keep_body, stringResource(spotifyKeep.label())))
+                },
+                modifier = Modifier.clickable { choosingSpotifyKeep = true }
+            ) { Text(stringResource(R.string.settings_spotify_keep)) }
             KeptSection((LocalContext.current.applicationContext as JewelcaseApplication).container.kept)
 
             Section(R.string.settings_sync)
@@ -562,6 +572,19 @@ fun SettingsScreen(onClose: () -> Unit, viewModel: SettingsViewModel = viewModel
             onDismiss = { choosingPlaylistSort = false }
         )
     }
+    if (choosingSpotifyKeep) {
+        ChoiceDialog(
+            R.string.settings_spotify_keep,
+            SpotifyKeep.entries,
+            spotifyKeep,
+            label = { it.label() },
+            onChoose = { keep ->
+                scope.launch { viewModel.settings.setSpotifyKeep(keep) }
+                choosingSpotifyKeep = false
+            },
+            onDismiss = { choosingSpotifyKeep = false }
+        )
+    }
     if (choosingLayout) {
         ChoiceDialog(
             R.string.settings_lyrics_layout,
@@ -612,6 +635,13 @@ private fun <T> ChoiceDialog(
             TextButton(onClick = onDismiss) { Text(stringResource(R.string.settings_close)) }
         }
     )
+}
+
+private fun SpotifyKeep.label() = when (this) {
+    SpotifyKeep.Week -> R.string.spotify_keep_week
+    SpotifyKeep.Month -> R.string.spotify_keep_month
+    SpotifyKeep.ThreeMonths -> R.string.spotify_keep_three_months
+    SpotifyKeep.ForGood -> R.string.spotify_keep_for_good
 }
 
 private fun LyricsLayout.label() = when (this) {

@@ -1295,10 +1295,20 @@ header shows open and doesn't fold.
   step, like Jewelcase's streaming guide).
 - *Playback*: ReplayGain (Off / Automatic / Track / Album), restore the queue at start.
 - *Lyrics*: **Layout** (Original on Top / Romanization on Top / Original Only; Jewelcase's
-  `lyrics-layout`), **Lyrics from LRCLIB for Spotify songs** (Jewelcase's `lyrics-lrclib`,
-  on).
+  `lyrics-layout`), **Lyrics from LRCLIB for Spotify songs** (Jewelcase's `lyrics-lrclib`;
+  off since 2026-12-10, as on the desktop: Spotify's Developer Policy, binding from 2027-01-07,
+  III.5 forbids another service's lyrics with its songs).
 - *Online*: Look up lyrics and ISRCs online (the master switch for LRCLIB and MusicBrainz,
   off until asked once, like Jewelcase's `online-metadata`).
+- *Keep Spotify's Data* (in *Online*, above *Kept on This Phone*; Jewelcase's `spotify-keep-days`,
+  the owner, 2026-12-10): a week, a month (default), three months or for good. Spotify's
+  Developer Terms (8 Dec 2026, binding from 2027-01-07; IV.3.1, IV.3.2) allow only temporary
+  caching of metadata and cover art. Older Spotify answers (the *Spotify* kind) and older
+  pictures in Coil's cache (Spotify's covers, Deezer's pictures with them) go when the app
+  comes to the foreground and when the setting changes (`KeptData.expireSpotify`,
+  `AppContainer.expireSpotify`). Not in it: the user's own (playlists, saved albums, followed
+  artists, choices) and `spotify_version` (a library song's Spotify version, confirmed by the
+  user when likely).
 - *Kept on This Phone* (in *Online*; as Jewelcase's *Kept on This Computer*, 2026-12-06; the
   owner the same day: folded, with only the total, and one general cleanup): a row with the
   total and a chevron; opened, each kind with how much is kept and *Clear* (with a question):
@@ -1427,7 +1437,7 @@ and `ROMANIZER_VERSION`, what needs none too; `KeptRomanizations`).
 every answer kept in Room (`online_lyrics`, version 7), misses for 30 days, an hour's pause
 after a 429 or 5xx (`Retry-After` if longer), 10 minutes after a network error, one request at
 a time, once more without the album; *Online* (now the switch for MusicBrainz and LRCLIB, as
-Jewelcase's `online-metadata`) and *Lyrics From LRCLIB* (on) must both be on. The player's
+Jewelcase's `online-metadata`) and *Lyrics From LRCLIB* (off by default since 2026-12-10) must both be on. The player's
 *Lyrics* button (a `ToggleButton` next to *Queue*, remembered while the app runs) shrinks the
 cover to a header; `ui/player/LyricsView`: the current line a third of the way down, large and
 emphasized, moved there with `animateScrollToItem`; past lines faded, coming ones dimmed, an

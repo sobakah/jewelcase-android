@@ -122,4 +122,39 @@ class KeptDataTest {
         kept.clear(KeptKind.Lyrics)
         assertEquals(listOf("lyrics" to Long.MAX_VALUE), dao.cleared)
     }
+
+    @Test
+    fun spotifysOlderDataExpiresAndTheRestStays() = runBlocking {
+        file(images, "old.0", 40)
+        file(images, "new.0", 2)
+        file(thumbnails, "old", 40)
+        // Spotify's three tables (one entry each in the fake) and the old picture.
+        assertEquals(4, kept.expireSpotify(SpotifyKeep.Month))
+
+        val monthAgo = now - 30L * 24 * 3600 * 1000
+        assertEquals(
+            listOf("album songs" to monthAgo, "track links" to monthAgo, "releases" to monthAgo),
+            dao.cleared
+        )
+        assertEquals(listOf("new.0"), images.list()!!.toList())
+        // The library's cover copies aren't Spotify's.
+        assertEquals(listOf("old"), thumbnails.list()!!.toList())
+        assertEquals(listOf(KeptKind.Spotify, KeptKind.Pictures), forgotten)
+    }
+
+    @Test
+    fun keptForGoodNothingExpires() = runBlocking {
+        file(images, "old.0", 400)
+        assertEquals(0, kept.expireSpotify(SpotifyKeep.ForGood))
+        assertEquals(emptyList<Pair<String, Long>>(), dao.cleared)
+        assertEquals(listOf("old.0"), images.list()!!.toList())
+    }
+
+    @Test
+    fun storedDaysShowAsAChoice() {
+        SpotifyKeep.entries.forEach { assertEquals(it, SpotifyKeep.fromDays(it.days)) }
+        assertEquals(SpotifyKeep.Month, SpotifyKeep.fromDays(null))
+        assertEquals(SpotifyKeep.Month, SpotifyKeep.fromDays(14))
+        assertEquals(SpotifyKeep.ForGood, SpotifyKeep.fromDays(200))
+    }
 }

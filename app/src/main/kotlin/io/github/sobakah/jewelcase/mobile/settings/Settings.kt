@@ -16,6 +16,7 @@ import io.github.sobakah.jewelcase.mobile.library.ArtistSort
 import io.github.sobakah.jewelcase.mobile.library.PickerSort
 import io.github.sobakah.jewelcase.mobile.library.PlaylistSongSort
 import io.github.sobakah.jewelcase.mobile.library.PlaylistsSort
+import io.github.sobakah.jewelcase.mobile.library.SpotifyKeep
 import io.github.sobakah.jewelcase.mobile.library.withPlaylistSort
 import io.github.sobakah.jewelcase.mobile.playback.ReplayGainMode
 import io.github.sobakah.jewelcase.mobile.ui.stats.StatsPeriod
@@ -244,11 +245,25 @@ class Settings(private val store: DataStore<Preferences>) {
         store.edit { it[LYRICS_LAYOUT] = layout.key }
     }
 
-    /** Lyrics from LRCLIB for Spotify songs (Jewelcase's `lyrics-lrclib`, on); with *Online* on. */
-    val lyricsLrclib: Flow<Boolean> = setting { it[LYRICS_LRCLIB] ?: true }
+    /**
+     * Lyrics from LRCLIB for Spotify songs (Jewelcase's `lyrics-lrclib`); with *Online* on. Off by
+     * default: Spotify's Developer Policy (from 2027-01-07) forbids another service's lyrics with
+     * its songs (the owner, 2026-12-10).
+     */
+    val lyricsLrclib: Flow<Boolean> = setting { it[LYRICS_LRCLIB] ?: false }
 
     suspend fun setLyricsLrclib(on: Boolean) {
         store.edit { it[LYRICS_LRCLIB] = on }
+    }
+
+    /**
+     * How long Spotify's answers and pictures are kept (Jewelcase's `spotify-keep-days`, a month;
+     * Spotify's Developer Terms forbid keeping them indefinitely). Settings → Online.
+     */
+    val spotifyKeep: Flow<SpotifyKeep> = setting { SpotifyKeep.fromDays(it[SPOTIFY_KEEP_DAYS]) }
+
+    suspend fun setSpotifyKeep(keep: SpotifyKeep) {
+        store.edit { it[SPOTIFY_KEEP_DAYS] = keep.days }
     }
 
     /**
@@ -476,6 +491,7 @@ class Settings(private val store: DataStore<Preferences>) {
         val LISTENING_STATS = booleanPreferencesKey("listening_stats")
         val STATISTICS_PERIOD = stringPreferencesKey("statistics_period")
         val CROSSFADE = intPreferencesKey("crossfade")
+        val SPOTIFY_KEEP_DAYS = intPreferencesKey("spotify_keep_days")
         val ARTIST_ALIASES = stringPreferencesKey("artist_aliases")
         val SYNC_FOLDER = stringPreferencesKey("sync_folder")
         val SYNC_DEVICE = stringPreferencesKey("sync_device")

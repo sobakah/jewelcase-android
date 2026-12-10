@@ -39,6 +39,23 @@ enum class KeptAge(val ms: Long) {
 
 private const val DAY_MS = 24L * 3600 * 1000
 
+/** How long Spotify's answers and pictures are kept ([days] 0: for good); Settings → Online. */
+enum class SpotifyKeep(val days: Int) {
+    Week(7),
+    Month(30),
+    ThreeMonths(90),
+    ForGood(0);
+
+    companion object {
+        /** A stored number of days: its own choice, else the next longer one; none: a month. */
+        fun fromDays(days: Int?): SpotifyKeep = when {
+            days == null -> Month
+            days <= 0 -> ForGood
+            else -> entries.firstOrNull { it != ForGood && it.days >= days } ?: ForGood
+        }
+    }
+}
+
 /** How much is kept: entries, and bytes (for the database, about as much as their text). */
 data class KeptAmount(val count: Int, val bytes: Long) {
     val empty get() = count == 0
@@ -102,6 +119,26 @@ class KeptData(
             KeptKind.ArtistPictures -> dao.clearPictures(before)
         }
         forget(kind)
+    }
+
+    /**
+     * What Spotify told longer ago than [keep] allows goes (its answers, and the pictures in
+     * Coil's cache, which holds Spotify's covers): Spotify's Developer Terms allow keeping them
+     * only for a while. Returns how many entries went.
+     */
+    suspend fun expireSpotify(keep: SpotifyKeep): Int {
+        if (keep == SpotifyKeep.ForGood) return 0
+        val before = clock() - keep.days * DAY_MS
+        var gone = 0
+        amount(KeptKind.Spotify, before).count.takeIf { it > 0 }?.let {
+            clear(KeptKind.Spotify, before)
+            gone += it
+        }
+        amount(KeptKind.Pictures, before).count.takeIf { it > 0 }?.let {
+            clear(KeptKind.Pictures, before)
+            gone += it
+        }
+        return gone
     }
 
     /** *Clear Older Data*: what was kept more than [age] ago, of every kind. */
