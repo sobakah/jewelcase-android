@@ -21,8 +21,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import io.github.sobakah.jewelcase.mobile.ui.components.steadyFrameRate
 import io.github.sobakah.jewelcase.mobile.ui.components.steadyFrames
 import kotlin.math.PI
 import kotlin.math.sin
@@ -66,7 +68,7 @@ fun WavySeekBar(
         onValueChangeFinished = onValueChangeFinished,
         modifier = modifier,
         track = { sliderState ->
-            Canvas(Modifier.fillMaxWidth().height(16.dp)) {
+            Canvas(Modifier.fillMaxWidth().height(16.dp).steadyFrameRate().graphicsLayer()) {
                 val stroke = 4.dp.toPx()
                 val y = size.height / 2
                 val end = size.width * sliderState.coercedValueAsFraction

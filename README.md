@@ -65,6 +65,7 @@ With your music on a NAS, Jewelcase Mobile copies it to the phone over your home
 
 - Only available as an APK, not in the Play Store. English only.
 - No crossfade or gapless playback between your files and Spotify songs.
+- With *Crossfade* on, your files are played by the processor, not the phone's audio hardware, which uses a little more battery with the screen off.
 - The songs of Spotify playlists you follow but don't own aren't shown.
 - Spotify search gives ten results per kind at a time.
 - Korean is romanized letter by letter.

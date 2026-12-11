@@ -1747,12 +1747,16 @@ above (every thread of the process, in 1/100 s per 20 s, with frame counts):
   while a fade was pending now sleeps until the fade is due (at most 5 s, again after a seek;
   tried on the emulator: the fades start 4 to 5 s before each end as before), and the queue's
   save every 5 s runs only while playing.
-Not done, for a try on the phone (the emulator can't show either): ExoPlayer's **audio
-offload** (`AudioOffloadPreferences`), which hands the decoding of a song to the phone's audio
-hardware and lets the CPU sleep with the screen off: the largest saving left, but gapless
-playback, ReplayGain's volume and the crossfade's two players need trying with it; and
-`Modifier.preferredFrameRate`, which would let the phone's display drop to 30 Hz while only
-the steady motions move.
+Then, untried on the phone (the emulator has neither): ExoPlayer's **audio offload**
+(`AudioOffloadPreferences` in `PlaybackService.offload`), which hands the decoding to the
+phone's audio hardware and lets the CPU sleep with the screen off, the largest saving left.
+Only where the hardware plays gapless, and off while *Crossfade* is on (two songs at once, and
+volume in small steps); ReplayGain is the player's volume, which offload keeps. `JcPlayback`
+logs "audio offload on" when it's used. And `steadyFrameRate` (`Modifier.preferredFrameRate`
+with 30) on the cookie, the wave and the mini player's line, so the phone's display may drop
+to 30 Hz while only they move. To try on the phone: gapless albums, ReplayGain, a pause and
+seek with the screen off, the lyrics staying in time; the battery's use over an hour played
+with the screen off (Settings → Battery), before and after.
 
 ## 10. Testing and releases
 

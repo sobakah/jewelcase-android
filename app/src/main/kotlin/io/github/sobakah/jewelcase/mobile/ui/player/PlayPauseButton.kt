@@ -39,6 +39,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
 import androidx.graphics.shapes.Morph
 import io.github.sobakah.jewelcase.mobile.R
+import io.github.sobakah.jewelcase.mobile.ui.components.steadyFrameRate
 import io.github.sobakah.jewelcase.mobile.ui.components.steadyFrames
 
 /**
@@ -103,7 +104,7 @@ fun PlayPauseButton(
     ) {
         // Turned as the layer's property: a frame of the turn redraws nothing (the shape is
         // made again only while it morphs, not 60 to 120 times a second while playing).
-        Canvas(Modifier.matchParentSize().graphicsLayer { rotationZ = turn * progress }) {
+        Canvas(Modifier.matchParentSize().steadyFrameRate().graphicsLayer { rotationZ = turn * progress }) {
             path.rewind()
             morph.toPath(progress, path)
             scale(this.size.width, this.size.height, pivot = Offset.Zero) { drawPath(path, container) }

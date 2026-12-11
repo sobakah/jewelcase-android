@@ -319,6 +319,11 @@ The version lives in `app/build.gradle.kts` (`appVersion`; `versionCode` derived
 2026-12-06, the first; 1.2.0, 2026-12-10, the latest). The steps, after the family's
 (Versions and releases above):
 
+**Offer a code review at every release** (the owner, 2026-12-11): when a release is coming
+(asked for, or suggested because changes have gathered), offer the owner a review of what
+changed since the last release's tag; it runs when the owner says so, and its fixes go in
+before the release commit.
+
 1. `appVersion` raised; `## [Unreleased]` in CHANGELOG.md becomes `## [X.Y.Z] — YYYY-MM-DD`
    (a fresh empty `## [Unreleased]` above it).
 2. The checks under Commands (*Before committing*), `connectedDebugAndroidTest` included; one

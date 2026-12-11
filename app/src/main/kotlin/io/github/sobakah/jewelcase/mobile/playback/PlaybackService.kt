@@ -9,6 +9,9 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.Timeline
+import androidx.media3.common.TrackSelectionParameters.AudioOffloadPreferences
+import androidx.media3.common.TrackSelectionParameters.AudioOffloadPreferences.AUDIO_OFFLOAD_MODE_DISABLED
+import androidx.media3.common.TrackSelectionParameters.AudioOffloadPreferences.AUDIO_OFFLOAD_MODE_ENABLED
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaSession
@@ -63,6 +66,8 @@ class PlaybackService : MediaSessionService() {
             .setAudioAttributes(ExoLocal.MUSIC, false)
             .setHandleAudioBecomingNoisy(true)
             .build()
+        offload(true)
+        for (each in listOf(exo, fader)) each.addAudioOffloadListener(offloadLog)
         player = MixedPlayer(exo, container.spotifyRemote, fader) { Log.i(TAG, it) }
         player.local.crossfadeFor = ::crossfade
         container.spotifyRemote.onState = player.queue::spotifyState
@@ -98,12 +103,41 @@ class PlaybackService : MediaSessionService() {
             }
         }
         scope.launch {
-            container.settings.crossfadeSeconds.collect { crossfadeSeconds = it }
+            container.settings.crossfadeSeconds.collect {
+                crossfadeSeconds = it
+                offload(it == 0)
+            }
         }
         scope.launch {
             container.settings.crossfadeAlbums.collect { crossfadeAlbums = it }
         }
         scope.launch { restoreQueue() }
+    }
+
+    /**
+     * Audio offload: the phone's audio hardware decodes the song, and the CPU sleeps while the
+     * screen is off (DESIGN.md §9, the power review). Only where the hardware plays gapless, and
+     * not with crossfades: two songs play at once then, and their volumes change step by step.
+     * Formats the hardware can't take play as before.
+     */
+    private fun offload(on: Boolean) {
+        val mode = if (on) AUDIO_OFFLOAD_MODE_ENABLED else AUDIO_OFFLOAD_MODE_DISABLED
+        val preferences = AudioOffloadPreferences.Builder()
+            .setAudioOffloadMode(mode)
+            .setIsGaplessSupportRequired(true)
+            .build()
+        for (each in listOf(exo, fader)) {
+            each.trackSelectionParameters = each.trackSelectionParameters.buildUpon()
+                .setAudioOffloadPreferences(preferences)
+                .build()
+        }
+    }
+
+    /** Whether offload is in use, in the log: the emulator has none, so it's seen on the phone. */
+    private val offloadLog = object : ExoPlayer.AudioOffloadListener {
+        override fun onOffloadedPlayback(offloadedPlayback: Boolean) {
+            Log.i(TAG, "audio offload ${if (offloadedPlayback) "on" else "off"}")
+        }
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session

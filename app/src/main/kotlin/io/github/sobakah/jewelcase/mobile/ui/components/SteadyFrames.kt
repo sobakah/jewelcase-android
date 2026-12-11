@@ -2,6 +2,8 @@ package io.github.sobakah.jewelcase.mobile.ui.components
 
 import android.os.SystemClock
 import androidx.compose.runtime.withFrameMillis
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.preferredFrameRate
 import kotlinx.coroutines.delay
 
 /**
@@ -18,6 +20,13 @@ suspend fun steadyFrames(onFrame: (Long) -> Unit) {
         delay(FrameGrid.untilNext(SystemClock.uptimeMillis()))
     }
 }
+
+/**
+ * Asks the display for the steady motions' rate while what's below moves (its graphics layers:
+ * put it before one): the phone's display can then refresh at 30 Hz instead of 120 while only
+ * they move. A wish; anything faster on screen wins.
+ */
+fun Modifier.steadyFrameRate(): Modifier = preferredFrameRate(1000f / FrameGrid.STEP_MS)
 
 /**
  * A grid of steps of 33 ms on `SystemClock.uptimeMillis`, shared by everything that changes
