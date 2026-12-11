@@ -1114,9 +1114,16 @@ sureness, then length. A found one is kept (`deezer_spotify_match`, Spotify's da
 with *Keep Spotify's Data*), a miss isn't (it says "wasn't found on Spotify"). Without Spotify
 connected, such a song says "Not in your library; connect Spotify to play it". Room version
 23: `deezer_artist`, `deezer_popular` (JSON), `deezer_spotify_match`. *Kept on This Phone* has
-*Popular Songs From Deezer*. Phone differences from the desktop: the two parts one above the
-other (no side by side), a tap on a Deezer song replaces the queue with it (as Search's Spotify
-songs do). `PopularSongsTest`, `DeezerTest`, `LibraryDaoTest.anArtistsSongsPlayedMost`, the
+*Popular Songs From Deezer*. Phone differences from the desktop: a tap on a Deezer song replaces the
+queue with it (as Search's Spotify songs do). *(The owner, 2026-12-11: more compact, side by
+side.)* With both parts they are two pages (`PopularPages`, a `HorizontalPager` under a
+connected button group, `ui/components/ConnectedChoice`, which the Library's Albums / Artists
+and the statistics' periods now use too): *Your Most Played* each time the page opens, a flick
+or the buttons for *Popular on Deezer* and back. Rows of 56 dp with a 40 dp cover instead of
+list items; the pages as high as the current one's list, following the flick (measured as high
+as the longer, shown clipped), so a short list leaves no gap. In the pages a sideways swipe
+turns the page, so their rows don't swipe to the queue (⋮ has *Add to Queue*); one part alone
+shows as before, its rows swiping to the queue. `PopularSectionTest` (instrumented). `PopularSongsTest`, `DeezerTest`, `LibraryDaoTest.anArtistsSongsPlayedMost`, the
 migration; tried on the emulator against a stand-in Deezer (the matched song with its cover,
 the unmatched one, *Your Most Played* after a play, the list not asked again on reopening).
 Not tried: finding a song on Spotify (no Spotify app or login on the emulator; JVM tests only).

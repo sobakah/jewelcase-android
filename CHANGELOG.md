@@ -10,8 +10,9 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
 
 - **Popular songs on artist pages**, as on the desktop: *Your Most Played*, the artist's songs
   you played most, and with *Online* on, their most popular songs on Deezer, which play from
-  your files when you have them and from Spotify otherwise. Off by default: turn it on in
-  Settings → Library → *Popular Songs*.
+  your files when you have them and from Spotify otherwise. With both, the two lists sit side
+  by side in compact rows: *Your Most Played* first, a flick or a tap on *Popular on Deezer*
+  for the other. Off by default: turn it on in Settings → Library → *Popular Songs*.
 
 ### Changed
 

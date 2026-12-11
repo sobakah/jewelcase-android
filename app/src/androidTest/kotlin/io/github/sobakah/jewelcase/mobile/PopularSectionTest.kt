@@ -1,0 +1,100 @@
+package io.github.sobakah.jewelcase.mobile
+
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.test.isDisplayed
+import androidx.compose.ui.test.isNotDisplayed
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeRight
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.sobakah.jewelcase.mobile.library.DeezerSong
+import io.github.sobakah.jewelcase.mobile.library.db.MostPlayedRow
+import io.github.sobakah.jewelcase.mobile.ui.library.PopularState
+import io.github.sobakah.jewelcase.mobile.ui.library.popularSection
+import io.github.sobakah.jewelcase.mobile.ui.player.LocalPlayer
+import io.github.sobakah.jewelcase.mobile.ui.theme.JewelcaseTheme
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/**
+ * An artist page's Popular section (the owner, 2026-12-11): with both lists, *Your Most Played*
+ * first and a flick to *Popular on Deezer* and back, as high as the list shown; one list alone
+ * without the buttons.
+ */
+@RunWith(AndroidJUnit4::class)
+class PopularSectionTest {
+    @get:Rule
+    val compose = createComposeRule()
+
+    private val app = ApplicationProvider.getApplicationContext<JewelcaseApplication>()
+
+    private fun played(n: Int) = (1..n).map {
+        MostPlayedRow(it.toLong(), null, "Played $it", "Artist", "Album", 60_000, null, null, 10 - it, 0)
+    }
+
+    private fun deezer(n: Int) = (1..n).map {
+        PopularState.DeezerEntry(
+            DeezerSong(it.toLong(), "Deezer $it", "Artist", "Album", 60_000, null),
+            it.toLong(),
+            null
+        )
+    }
+
+    private fun show(played: List<MostPlayedRow>, deezer: List<PopularState.DeezerEntry>) {
+        compose.setContent {
+            JewelcaseTheme {
+                CompositionLocalProvider(LocalPlayer provides app.container.player) {
+                    LazyVerticalGrid(GridCells.Fixed(1)) {
+                        popularSection(played, deezer, connected = false, origin = "test", onFind = { _, _ -> })
+                    }
+                }
+            }
+        }
+    }
+
+    private fun shown(text: String) = compose.onNodeWithText(text).isDisplayed()
+
+    @Test
+    fun bothListsAreTwoPagesStartingWithYourMostPlayed() {
+        show(played(2), deezer(5))
+        assertTrue(shown("Played 1"))
+        assertFalse(shown("Deezer 1"))
+        val pages = compose.onNodeWithTag("popular-pages")
+        val short = pages.fetchSemanticsNode().size.height
+
+        pages.performTouchInput { swipeLeft() }
+        compose.waitForIdle()
+        assertTrue(shown("Deezer 5"))
+        assertFalse(shown("Played 1"))
+        // As high as the longer list now, so the songs below the page don't hide behind it.
+        assertTrue(pages.fetchSemanticsNode().size.height > short)
+
+        pages.performTouchInput { swipeRight() }
+        compose.waitForIdle()
+        assertTrue(shown("Played 2"))
+        assertFalse(shown("Deezer 1"))
+        assertTrue(pages.fetchSemanticsNode().size.height == short)
+
+        compose.onNodeWithText("Popular on Deezer").performClick()
+        compose.waitForIdle()
+        assertTrue(shown("Deezer 1"))
+    }
+
+    @Test
+    fun oneListAloneHasNoButtons() {
+        show(played(3), emptyList())
+        assertTrue(shown("Played 3"))
+        assertFalse(shown("Popular on Deezer"))
+        assertTrue(compose.onNodeWithTag("popular-pages").isNotDisplayed())
+    }
+}

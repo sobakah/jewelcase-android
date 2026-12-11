@@ -89,6 +89,7 @@ import io.github.sobakah.jewelcase.mobile.library.db.TrackRow
 import io.github.sobakah.jewelcase.mobile.library.matchesWords
 import io.github.sobakah.jewelcase.mobile.sync.SyncController
 import io.github.sobakah.jewelcase.mobile.ui.PageKey
+import io.github.sobakah.jewelcase.mobile.ui.components.ConnectedChoice
 import io.github.sobakah.jewelcase.mobile.ui.components.EmptyState
 import io.github.sobakah.jewelcase.mobile.ui.components.SortMenu
 import io.github.sobakah.jewelcase.mobile.ui.components.TabMenuItem
@@ -241,7 +242,12 @@ fun LibraryScreen(open: (PageKey) -> Unit, openSettings: () -> Unit, viewModel: 
             }
         }
         // At the bottom, above the player, where the thumb is (the owner's choice).
-        ViewSwitcher(view, onSelect = { scope.launch { pager.animateScrollToPage(it) } })
+        ConnectedChoice(
+            listOf(R.string.library_albums, R.string.library_artists),
+            view,
+            onSelect = { scope.launch { pager.animateScrollToPage(it) } },
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+        )
     }
 }
 
@@ -253,31 +259,6 @@ private fun GridOrListButton(asList: Boolean, onClick: () -> Unit) {
             painterResource(if (asList) R.drawable.ic_grid_view else R.drawable.ic_view_list),
             stringResource(if (asList) R.string.library_show_grid else R.string.library_show_list)
         )
-    }
-}
-
-/** Albums / Artists as a connected button group. */
-@Composable
-private fun ViewSwitcher(selected: Int, onSelect: (Int) -> Unit) {
-    val labels = listOf(R.string.library_albums, R.string.library_artists)
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
-    ) {
-        labels.forEachIndexed { index, label ->
-            ToggleButton(
-                checked = selected == index,
-                onCheckedChange = { onSelect(index) },
-                shapes = when (index) {
-                    0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                    labels.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
-                    else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
-                },
-                modifier = Modifier.weight(1f).semantics { role = Role.RadioButton }
-            ) {
-                Text(stringResource(label), maxLines = 1)
-            }
-        }
     }
 }
 

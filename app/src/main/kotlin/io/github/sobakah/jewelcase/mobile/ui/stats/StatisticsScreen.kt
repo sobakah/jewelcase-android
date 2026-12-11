@@ -67,6 +67,7 @@ import io.github.sobakah.jewelcase.mobile.core.listeningSummary
 import io.github.sobakah.jewelcase.mobile.library.db.PlayLogEntity
 import io.github.sobakah.jewelcase.mobile.playback.QueueSong
 import io.github.sobakah.jewelcase.mobile.ui.PageKey
+import io.github.sobakah.jewelcase.mobile.ui.components.ConnectedChoice
 import io.github.sobakah.jewelcase.mobile.ui.covers.Cover
 import io.github.sobakah.jewelcase.mobile.ui.player.LocalPlayer
 import java.time.ZonedDateTime
@@ -173,7 +174,12 @@ fun StatisticsScreen(open: (PageKey) -> Unit, back: () -> Unit) {
             }
         )
         val shown = page ?: return@Column
-        PeriodSwitcher(shown.period, viewModel::setPeriod)
+        ConnectedChoice(
+            periods.map { it.second },
+            periods.indexOfFirst { it.first == shown.period },
+            onSelect = { viewModel.setPeriod(periods[it].first) },
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+        )
         val summary = shown.summary
         if (summary.plays == 0u) {
             Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
@@ -282,33 +288,12 @@ private fun PlayLogEntity.queueSong(): QueueSong? = when {
     else -> null
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-private fun PeriodSwitcher(selected: StatsPeriod, onSelect: (StatsPeriod) -> Unit) {
-    val labels = listOf(
-        StatsPeriod.Week to R.string.stats_week,
-        StatsPeriod.Month to R.string.stats_month,
-        StatsPeriod.Year to R.string.stats_year,
-        StatsPeriod.All to R.string.stats_all
-    )
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
-    ) {
-        labels.forEachIndexed { index, (period, label) ->
-            ToggleButton(
-                checked = selected == period,
-                onCheckedChange = { onSelect(period) },
-                shapes = when (index) {
-                    0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                    labels.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
-                    else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
-                },
-                modifier = Modifier.weight(1f).semantics { role = Role.RadioButton }
-            ) { Text(stringResource(label), maxLines = 1) }
-        }
-    }
-}
+private val periods = listOf(
+    StatsPeriod.Week to R.string.stats_week,
+    StatsPeriod.Month to R.string.stats_month,
+    StatsPeriod.Year to R.string.stats_year,
+    StatsPeriod.All to R.string.stats_all
+)
 
 @Composable
 private fun Heading(text: Int) {
