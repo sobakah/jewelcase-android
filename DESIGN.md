@@ -1,8 +1,7 @@
 # Jewelcase Mobile: Design
 
-Status: **phase 2 built** (2026-11-22): the toolchain and spikes (phase 0), the local library
-and the player (phase 1, tried on the phone), Spotify playlists with matching (phase 2, tried
-on the emulator against a stand-in; the phone is next). Phase 3 (the mixed queue) follows. This
+Status: **1.2.0 released** (2026-12-10): phases 0 to 5 built and tried on the phone, and the
+owner's features after them (§9, §11). This
 document is the plan a session starts from; decisions marked *(decided)* were made with the
 owner, the others are proposals and can still change. When something is built, the matching section gets an *As built* note,
 the way Jewelcase's CONCEPT.md does.
@@ -309,8 +308,8 @@ broken download from its offset; a part of an older version started again; no ro
 written; only own copies deleted), on the emulator against `rclone serve webdav` over HTTPS
 with a scratch authority (check, pull of 5 files with names with umlauts, `&` and `%`, all
 identical to the NAS's; a tag change pulled again; a deleted file's copy deleted after the
-dialog; sync files through the NAS both ways). Not tried: the phone, a real NAS, a pull Android
-stops midway (the resume is tested on the JVM). Two things found there: Android's XML parser
+dialog; sync files through the NAS both ways). Tried on the phone against the owner's NAS (the
+owner, 2026-12-11). Not tried: a pull Android stops midway (the resume is tested on the JVM). Two things found there: Android's XML parser
 lacks the JDK's DOCTYPE feature (`WebDavParserTest`, instrumented), and rclone keeps directory
 listings for 5 minutes unless `--dir-cache-time` is short (the NAS's compose file sets it).
 Open: the pull runs only when started (no automatic pull on home Wi-Fi yet).
@@ -465,7 +464,7 @@ only a followed one or the only one known, `ShelfDao.knownNamed`; the page keeps
 it showed, so an unfollow can be undone: `keepShown`); an answer that isn't JSON crashing the
 app (`SpotifyApi.readable`: an `IOException`, for every request); a tap on a cover label
 while it fades out showing the labels again (`CoverLabelsTest`). Each with a test that fails
-without its fix.
+without its fix. Tried on the phone by the owner after these fixes (2026-12-11).
 
 *As built (2026-11-22), sorting:* Jewelcase's `album-sort` (artist, then year, then title;
 title; year, newest first; date added) and `artist-sort` (name; date added, an artist's being
@@ -623,6 +622,7 @@ snapshot (`readSnapshotId`) decides whether the playlist changed elsewhere, an a
 as ops of at most 100 songs, an edit and its ops are stored together, one playlist that can't be
 read no longer holds back the others, and a cover never answers busy. Left as on the desktop:
 a lost answer to an addition of a song the playlist already had drops it when found there.
+Tried on the phone by the owner after these fixes (2026-12-11).
 
 *As built (stage 3, 2026-11-23):* *Change Cover…* on one's own Spotify playlist (the owner's,
 `ownerId`) and on a linked one (with the phone's own cover): `PlaylistCovers.forSpotify`, at most
@@ -766,7 +766,7 @@ to play, holds commands until then, passes every state to `EndDetector` through 
   " (feat"; `leadArtist`), the album as for *Shuffle Whole Albums*. Same-artist neighbours:
   about 2.4 a shuffle at random against 0.3 spread in `MixedQueueTest`'s playlist; two groups
   starting close together can still swap a pair. Jewelcase has the same (7b12023,
-  `core/src/spread.rs`).
+  `core/src/spread.rs`). Tried on the phone by the owner (2026-12-11).
   *Shuffle Whole Albums*
   (Settings → Playback, off; Jewelcase's `shuffle-albums`): the albums in random order, each in
   its order, the rest of the playing album first, songs before the current one of its album as
@@ -866,6 +866,8 @@ queue is the player toolbar's floating action button, the largest button there.
   following the back gesture). A themed (monochrome) app icon layer. The app icon: Jewelcase's
   discs, chosen in Settings as on the desktop (since 2026-11-25 sliding out of the case, §7.3).
 - Haptics: a tick on play/pause, on the seek bar crossing lyric lines, and on reordering.
+
+The light theme was tried on the phone by the owner (2026-12-11).
 
 *As built (phase 0):* in Material3 1.5.0, `MaterialExpressiveTheme`, `MotionScheme.expressive()`,
 `ShortNavigationBar`, the emphasized type styles and `LinearWavyProgressIndicator` compile
@@ -1200,7 +1202,8 @@ moved the list with the list); the player keeps clear of side insets again (land
 file gone since a search or match shows the Spotify song's details; Details stays open when
 the activity restarts (`SongRefSaver`); Search keeps only Spotify's answer and finds the
 library's copies anew each time; while searching, the Playlists tab's *Others' Playlists*
-header shows open and doesn't fold.
+header shows open and doesn't fold. Tried on the phone by the owner (2026-12-11): the landscape
+player and a Spotify song's details in the player.
 
 *As built (2026-11-25, the owner's notes from using the app):*
 - **Pages in their cover's colours** (`ui/components/DiscSheen`: `CoverPage`, `SheenHeader`):
@@ -1435,7 +1438,7 @@ English only at first (the owner's choice); `strings.xml` keeps a translation po
 It is designed for the Pixel 11 Pro in portrait. Landscape must not break: the player puts
 the cover and the controls side by side. With `targetSdk` 37, large screens can't lock the
 orientation, so lay out with window size classes and keep the layouts flexible rather than
-designing a tablet layout.
+designing a tablet layout. The landscape player tried on the phone by the owner (2026-12-11).
 
 ## 8. Lyrics
 
@@ -1478,7 +1481,8 @@ source label (*In the File*, *LRC File*, *Text File*, *LRCLIB*). Settings → Ly
 Layout* (*Original on Top*, *Romanization on Top*, *Original Only*) and *Lyrics From LRCLIB*.
 The player's position updates every 100 ms. Tried on the emulator with generated songs (lyrics
 in the tags with romanization lines, a `.lrc` with a `.ja-Latn.lrc`) and a stand-in LRCLIB;
-not yet on the phone. No romanization of its own (above). Not built: word-level highlighting
+on the phone since (phase 4), the romanization of the owner's Japanese and Chinese songs too
+(the owner, 2026-12-11). No romanization of its own (above). Not built: word-level highlighting
 (enhanced LRC; the word stamps are removed), a loading indicator.
 
 *As built (2026-11-22), romanizations from LRCLIB* *(the owner's wish: there's no lyrembed on
@@ -1802,7 +1806,8 @@ for the owner.
 is the format. Settings → *Sync With the Desktop*: a folder (the system's folder picker, kept
 with its permission); this phone writes `jewelcase-sync-<device>.json` there and reads the
 other devices' ones switched on in Settings (*opt-in since 2026-11-26, the owner: a device
-found starts off; those synced before stayed on, `Settings.startSyncOptIn`, once*), when it
+found starts off; those synced before stayed on, `Settings.startSyncOptIn`, once; both ways
+after updating the phone and the desktop tried by the owner, 2026-12-11*), when it
 comes to the foreground (at most every five minutes), when it's left, and
 on *Sync Now* (`SyncController`, `DesktopSync`, `SafSyncFolder`: a temporary file renamed into
 place). *Later (the owner, 2026-11-23: going into Settings to sync was too much):* the
@@ -1828,7 +1833,8 @@ playlists, crossfade, the desktop sync and a TalkBack pass are built (§7.5, §1
 the statistics tried on the phone (the owner, 2026-11-23). What's left:
 
 - New releases of followed artists *(low priority, the owner)*.
-- Editing Spotify playlists: §5.5 (built, 2026-11-23; not yet tried on the owner's account).
+- Editing Spotify playlists: §5.5 (built, 2026-11-23; tried on the phone against the owner's
+  account, the code review's fixes too, 2026-12-11).
 - Local playlists: all the owner's additions are built (2026-11-23: dragging, copying a Spotify
   playlist, a cover of one's own, importing and exporting, publishing to Spotify).
 - **Android Auto** (Media3 makes the library browsable there): later, before the widget (the

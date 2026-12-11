@@ -420,50 +420,29 @@ first; the sync brings back choices, ISRCs, lyrics, plays and playlists). Its la
 
 ## Open items
 
-- The pull from the NAS (DESIGN.md §4.4) was built 2026-12-01 (in a clone in the nas-services
-  repository, pulled here the same day), tested on the JVM and the emulator; not tried on the
-  phone or against the real NAS. Unreleased. The family block's table still says Jewelcase
-  Mobile "never writes music files": it's the same in all seven repositories, so it changes
-  there all at once, when the owner says so.
-- 2026-11-26: tried on the phone by the owner (debug builds up to c5d3771): the queue
-  no longer reshuffles on leaving the app (settings' flows emitted on every DataStore write),
-  playback "more reliable" with App Remote connecting again when its connection drops, the app
-  icon switching without closing the app. Not confirmed by the owner: the spread shuffle,
-  opt-in sync (check the phone and desktop still sync after updating both; Jewelcase has it
-  too, 45fcc92). The reconnect is a guess at the cause: when a stop happens again,
-  read `JcAppRemote` in logcat at once (with the owner's go-ahead). The spread shuffle is in
-  Jewelcase too (7b12023, `core/src/spread.rs`): change both together. A code review fixed
-  eight findings (30f4cd6), after the owner's try.
-- 2026-11-26: *Save* / *Follow* (`/me/library`, scope `user-follow-modify`, so older
-  logins *Connect Again*), the cover labels, the bar with its fade (the owner chose it over a
-  blur) and the playlist dot were tried on the phone by the owner (debug builds 1d305bb and
-  30ee1b8, "looks good"). The *Connect Again* toast wasn't seen (the owner had connected
-  again already; the emulator has no Spotify login). The code review's seven fixes
-  (f124761) came after the owner's try: tested, not tried on the phone.
-- The owner's notes of 2026-11-25 were tried on the phone by the owner (debug build 540395c; More From Spotify works
-  against Spotify). Not tried: the romanization on the owner's Japanese and Chinese songs, the
-  light theme. Ported to the desktop at the owner's request (Jewelcase 340a7c6, 2026-11-25): choosing several songs, a playlist cover from its albums, More From
-  Spotify, the disc sheen.
-- The player, Search and Playlists changes of 2026-11-24 were tried on the phone by the owner
-  (2026-11-24, debug builds up to 501476d). Not tried: the landscape player (side insets added
-  after a code review), a Spotify song's details in the player.
-- The owner's plan of 2026-11-23 is built. Tried on the phone (the owner, 2026-11-23): the
-  twelve notes on 2d2f103, the desktop sync (over USB with the phone's Music folder) and the
-  statistics (the desktop's plays arrived, the phone's own are logged); then local playlists
-  and their sync, and crossfade between local songs (all fine). TalkBack isn't a priority (the
-  owner, 2026-11-23: no accessibility needs, no public release planned); not tried speaking.
-- Built 2026-11-23: the playlist additions (dragging, *Duplicate as Local Playlist*, own
-  covers, import/export) and editing Spotify playlists in all three stages (DESIGN.md §5.5),
-  the sync from the Library's menu, on coming back and on unplugging. Tried on the phone by the
-  owner: *Create on Spotify* with a test playlist, its title, cover and order reaching Spotify.
-  A code review the same day fixed 20 bugs in them (ee3c2f7; DESIGN.md §5.5); not yet tried
-  on the phone since.
+- **Tried on the phone by the owner (2026-12-11)**, so no longer open: the code review's fixes
+  to editing Spotify playlists (ee3c2f7) and to *Save* / *Follow* (f124761), the spread
+  shuffle, the opt-in sync both ways after updating the phone and the desktop, the landscape
+  player, a Spotify song's details in the player, the light theme, the romanization of the
+  owner's Japanese and Chinese songs, and the pull from the NAS against the owner's NAS.
+- The pull from the NAS (DESIGN.md §4.4) came with 1.0.0. Open: it runs only when started (no
+  automatic pull on home Wi-Fi); a pull Android stops midway is tested on the JVM only. The
+  family block's table still says Jewelcase Mobile "never writes music files": it's the same
+  in all seven repositories, so it changes there all at once, when the owner says so.
+- App Remote connecting again when its connection drops (2026-11-26) is a guess at why
+  playback stopped: when a stop happens again, read `JcAppRemote` in logcat at once (with the
+  owner's go-ahead). The *Connect Again* toast for older logins hasn't been seen.
+- The spread shuffle is in Jewelcase too (7b12023, `core/src/spread.rs`): change both together.
+- The Popular section (unreleased): finding a Deezer song on Spotify is tested on the JVM only
+  (no Spotify app or login on the emulator).
 - **The copied Rust code stays copied for now** (the owner, 2026-11-23): no shared crate
   (DESIGN.md §3.2, §11). A fix to copied code is made in both repositories and noted in
   `rust/UPSTREAM.md`, as CLAUDE.md's rules say.
+- TalkBack isn't a priority (the owner, 2026-11-23: no accessibility needs, no public release
+  planned); not tried speaking.
 - Later (DESIGN.md §11): Android Auto (before the widget, which isn't needed for now; the
-  owner, 2026-11-23), new releases of followed artists (low priority), editing Spotify
-  playlists, more for local playlists.
+  owner, 2026-11-23), new releases of followed artists (low priority), more for local
+  playlists.
 - Not measured: the gaps at the Spotify hand-overs in milliseconds (they sound clean).
 - DESIGN.md §12: all questions answered; risks that stay are App Remote (an unmaintained SDK
   a Spotify update could break) and the request allowance shared with the desktop.
