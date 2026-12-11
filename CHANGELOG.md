@@ -35,6 +35,10 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
 
 - Liked Songs are read again also while Spotify asks to wait before more playlist requests.
 - An unreadable answer from Deezer no longer closes the app on an artist's page.
+- Your songs added to a Spotify playlist and Deezer's popular songs find their Spotify version
+  more often: the search leaves out a song's version and who is featured, as on the desktop.
+- *Popular on Deezer* on a Spotify artist's page no longer shows the songs of another artist of
+  the same name when the page is opened for the first time.
 
 ## [1.2.0] — 2026-12-10
 

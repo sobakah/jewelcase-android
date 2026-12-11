@@ -441,6 +441,56 @@ pub fn search_title(title: String) -> String {
     matching::search_title(&title)
 }
 
+/// Spotify searches for a song, most exact first (Jewelcase's `search_queries` in
+/// `app/src/spotify/sync.rs`): title and artist as fields, then as plain words (forgiving with
+/// punctuation and spellings), the album artist's when it's another, then the title alone. The
+/// title without its version or featured artists, each artist credit's first name. A query by
+/// ISRC, when there is one, goes first: the caller's.
+#[uniffi::export]
+pub fn spotify_search_queries(
+    title: String,
+    artist: Option<String>,
+    album_artist: Option<String>,
+) -> Vec<String> {
+    let title = matching::search_title(&title);
+    let names: Vec<String> = [artist.as_deref(), album_artist.as_deref()]
+        .into_iter()
+        .flatten()
+        .filter_map(|a| artists::track_artist_names(a).into_iter().next())
+        .fold(Vec::new(), |mut list, name| {
+            if !list.iter().any(|n: &String| n.eq_ignore_ascii_case(&name)) {
+                list.push(name);
+            }
+            list
+        });
+    let artist = names.first().cloned().unwrap_or_default();
+    let mut queries = vec![
+        format!(
+            "track:{} artist:{}",
+            search_quote(&title),
+            search_quote(&artist)
+        ),
+        format!("{title} {artist}"),
+    ];
+    // "TOMORROW X TOGETHER" on the album, "Yeonjun" on the track.
+    if let Some(other) = names.get(1) {
+        queries.push(format!("{title} {other}"));
+    }
+    queries.push(title);
+    queries.dedup();
+    queries
+}
+
+/// A field value for Spotify's search: quoted when it has spaces (Jewelcase's `quote`).
+fn search_quote(value: &str) -> String {
+    let value = value.replace('"', "");
+    if value.contains(' ') {
+        format!("\"{value}\"")
+    } else {
+        value
+    }
+}
+
 /// One line of lyrics: its time (synced lyrics), the original, and the romanization if any.
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
 pub struct LyricLine {
@@ -756,6 +806,33 @@ pub fn listening_summary(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn spotify_search_queries_go_from_exact_to_forgiving() {
+        let queries = super::spotify_search_queries(
+            "Wildflower (with youjeen)".into(),
+            Some("RM (feat. eAeon)".into()),
+            Some("RM".into()),
+        );
+        assert_eq!(
+            queries,
+            ["track:Wildflower artist:RM", "Wildflower RM", "Wildflower"]
+        );
+        let queries = super::spotify_search_queries(
+            "Say \"Hi\" - Live".into(),
+            Some("Yeonjun".into()),
+            Some("TOMORROW X TOGETHER".into()),
+        );
+        assert_eq!(
+            queries,
+            [
+                "track:\"Say Hi\" artist:Yeonjun",
+                "Say Hi Yeonjun",
+                "Say Hi TOMORROW X TOGETHER",
+                "Say Hi"
+            ]
+        );
+    }
+
     use super::*;
 
     #[test]

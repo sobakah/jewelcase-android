@@ -3,15 +3,19 @@ package io.github.sobakah.jewelcase.mobile.library
 import io.github.sobakah.jewelcase.mobile.core.LocalSong
 import io.github.sobakah.jewelcase.mobile.core.MatchConfidence
 import io.github.sobakah.jewelcase.mobile.core.RemoteSong
+import io.github.sobakah.jewelcase.mobile.core.spotifySearchQueries
 import io.github.sobakah.jewelcase.mobile.library.db.DeezerArtistEntity
 import io.github.sobakah.jewelcase.mobile.library.db.DeezerPopularEntity
 import io.github.sobakah.jewelcase.mobile.library.db.DeezerSpotifyMatchEntity
 import io.github.sobakah.jewelcase.mobile.library.db.PopularDao
+import io.github.sobakah.jewelcase.mobile.library.db.SpotifyAlbumEntity
 import io.github.sobakah.jewelcase.mobile.playback.QueueSong
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifySong
 import java.io.IOException
 import kotlin.math.abs
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -122,14 +126,8 @@ class PopularSongs(
             isrcs = listOfNotNull(isrc),
             format = ""
         )
-        val queries = buildList {
-            isrc?.let { add("isrc:$it") }
-            if (song.artist.isNotEmpty()) {
-                add("track:\"${song.title}\" artist:\"${song.artist}\"")
-                add("${song.title} ${song.artist}")
-            }
-            add(song.title)
-        }
+        val queries = listOfNotNull(isrc?.let { "isrc:$it" }) +
+            spotifySearchQueries(song.title, song.artist.takeIf { it.isNotEmpty() }, null)
         val results = mutableListOf<Pair<SpotifySong, MatchConfidence>>()
         for ((i, query) in queries.withIndex()) {
             if (i > 0) sleep(SEARCH_PAUSE_MS)
@@ -213,6 +211,22 @@ class PopularSongs(
 
         /** Barcodes tried to find an artist (Jewelcase's `UPC_TRIES`). */
         const val UPC_TRIES = 3
+
+        /**
+         * A Spotify artist page's artist, once the page has asked Spotify for their releases
+         * ([asked] true, whether that worked or not): their barcodes find the Deezer artist,
+         * which is kept for good, so it isn't chosen by name alone while they're on their way.
+         */
+        suspend fun spotifyArtist(
+            id: String,
+            name: String,
+            asked: Flow<Boolean>,
+            releases: suspend () -> List<SpotifyAlbumEntity>
+        ): Artist {
+            asked.first { it }
+            val known = releases()
+            return Artist(id, name, known.map { it.name }, known.mapNotNull { it.upc })
+        }
 
         /** Where an artist's Deezer artist is kept: their Spotify ID, else "name:" and the name. */
         fun keyFor(spotifyId: String?, name: String) = spotifyId ?: "name:${name.trim().lowercase()}"

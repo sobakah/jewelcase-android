@@ -32,7 +32,7 @@ KOTLIN = ROOT / "app/src/main/kotlin"
 ROW = re.compile(
     r"^\|\s*`(src/[^`]+)`(\s*\(part\))?\s*\|\s*`([^`]+)`\s*\|\s*`([0-9a-f]+)`\s*\|\s*(?:`([0-9a-f]+)`)?\s*\|"
 )
-PORT_ROW = re.compile(r"^\|\s*`(\w+\.kt)`\s*\|\s*`([^`]+)`\s*\|\s*`([0-9a-f]+)`\s*\|")
+PORT_ROW = re.compile(r"^\|\s*`(\w+\.(?:kt|rs))`\s*\|\s*`([^`]+)`\s*\|\s*`([0-9a-f]+)`\s*\|")
 PORT = re.compile(r"`((?:app|core|lyrics|metadata|spotify|nas|stream|soloist)/src/[\w/]+\.rs)`")
 
 
@@ -52,7 +52,7 @@ def copies():
 
 
 def ports_checked():
-    """(Kotlin file name, upstream file) → the commit its changes were read through (UPSTREAM.md, Ports)."""
+    """(file name, upstream file) → the commit its changes were read through (UPSTREAM.md, Ports)."""
     found = {}
     for line in (ROOT / "rust/UPSTREAM.md").read_text().splitlines():
         m = PORT_ROW.match(line)
@@ -101,11 +101,11 @@ def check_copies(jewelcase, show_diff):
 
 def check_ports(jewelcase, show_diff):
     """Ports with a Checked commit: Jewelcase's commits since; others: a later change by date."""
-    print("\nKotlin ports (Jewelcase files named in the code):")
+    print("\nPorts (Jewelcase files named in the Kotlin code and the Rust front):")
     checked = ports_checked()
     flagged = False
     named = {}
-    for path in sorted(KOTLIN.rglob("*.kt")):
+    for path in [*sorted(KOTLIN.rglob("*.kt")), ROOT / "rust/src/lib.rs"]:
         for there in PORT.findall(path.read_text()):
             named.setdefault(there, set()).add(path)
     for there, paths in sorted(named.items()):

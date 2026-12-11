@@ -493,8 +493,9 @@ class SpotifyArtistViewModel(application: Application, private val artistId: Str
     /** The Popular section (Jewelcase's): their Spotify songs played most, and Deezer's. */
     val popular = PopularState(viewModelScope, application as JewelcaseApplication, null) {
         val name = artist.filterNotNull().first().name
-        val releases = container.shelfDao.releases(artistId).first()
-        PopularSongs.Artist(artistId, name, releases.map { it.name }, releases.mapNotNull { it.upc })
+        PopularSongs.spotifyArtist(artistId, name, asked.map { it !is Asked.Asking }) {
+            container.shelfDao.releases(artistId).first()
+        }
     }
 
     fun setFollowed(followed: Boolean, name: String) =

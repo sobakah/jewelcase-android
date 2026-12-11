@@ -28,23 +28,24 @@ own in `cjk.rs`); `core/src/db/stats.rs` 621b5dd and ac5143f (the database half,
 
 ## Ports
 
-Kotlin code that follows Jewelcase's Rust (it names the file in backticks; the script finds
-them). Only those whose Jewelcase file changed after the Kotlin file was written are listed;
+Kotlin code and parts of the UniFFI front (`src/lib.rs`) that follow Jewelcase's Rust (they
+name the file in backticks; the script finds them). Only those whose Jewelcase file changed after the Kotlin file was written are listed;
 the script reads the others by date.
 
 | Kotlin file | Jewelcase file | Checked | Changes left, and why |
 |---|---|---|---|
 | `Crossfade.kt` | `app/src/player.rs` | `8a891fb` | 7b12023, 8a891fb: the shuffle and the queue view, nothing of the fade |
 | `ReplayGain.kt` | `app/src/player.rs` | `8a891fb` | the same; the gain rule unchanged |
-| `SpotifyEdits.kt` | `app/src/spotify/sync.rs` | `d358022` | e40ab7d: Liked Songs on the desktop (the phone had them); b611cd5: Liked Songs as a Spotify context (the phone queues songs, no contexts); d358022 taken, in `SpotifySync` (2026-12-11) |
+| `SpotifyEdits.kt` | `app/src/spotify/sync.rs` | `08a2217` | e40ab7d: Liked Songs on the desktop (the phone had them); b611cd5: Liked Songs as a Spotify context (the phone queues songs, no contexts); d358022 taken, in `SpotifySync` (2026-12-11); 08a2217: expired playlist pictures downloaded again (the phone's come through Coil by URL, fetched again by themselves) |
 | `SpotifyApi.kt` | `spotify/src/lib.rs` | `e40ab7d` | e40ab7d: Liked Songs' pages, as the phone's `likedFirstPage`/`likedRest` |
 | `ArtistAbout.kt` | `metadata/src/lib.rs` | `e8a3279` | 2e33e84: Spotify artists' bios (the phone has them); e8a3279: Wikidata says whether a Spotify song's artist sings Cantonese, not on the phone (its Spotify songs' Chinese reads by itself or by the user's choice) |
 | `SpreadShuffle.kt` | `core/src/spread.rs` | `7b12023` | the same shuffle, made the same day |
+| `lib.rs` | `app/src/spotify/sync.rs` | `08a2217` | `spotify_search_queries`: `search_queries` and `quote`, ported 2026-12-11 for *Use Spotify Version* and the Popular section; the ISRC query stays the Kotlin callers'; 08a2217 as for `SpotifyEdits.kt` |
 
 Not copied: `src/cjk.rs` (Japanese and Chinese romanization, the phone's own, modelled on
 lyrembed's `text.py`, not Jewelcase code: kakasi and pinyin crates), `src/jyutping.rs` and
 `build.rs` (Cantonese: rime-cantonese's data and rust-canto's segmentation, `data/jyutping/`), `src/lib.rs` (the UniFFI
-front, including the gain rule below), `src/library/mod.rs`
+front, including the gain rule below and the Spotify search's queries, Ports above), `src/library/mod.rs`
 (only `TrackRecord`, as in Jewelcase's `library/mod.rs`), `tests/` (new tests on generated
 media). `matching.rs` sits at the crate root as in Jewelcase's `core`, so its
 `crate::library::artists` path holds.

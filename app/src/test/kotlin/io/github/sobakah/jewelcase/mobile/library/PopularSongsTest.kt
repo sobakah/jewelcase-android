@@ -6,14 +6,19 @@ import io.github.sobakah.jewelcase.mobile.library.db.DeezerSpotifyMatchEntity
 import io.github.sobakah.jewelcase.mobile.library.db.MatchSongRow
 import io.github.sobakah.jewelcase.mobile.library.db.PopularDao
 import io.github.sobakah.jewelcase.mobile.library.db.RemoteSongRow
+import io.github.sobakah.jewelcase.mobile.library.db.SpotifyAlbumEntity
 import io.github.sobakah.jewelcase.mobile.library.db.SpotifyMatchEntity
 import io.github.sobakah.jewelcase.mobile.matching.MatchStore
 import io.github.sobakah.jewelcase.mobile.matching.Matcher
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifySong
 import java.io.IOException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.yield
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Test
@@ -99,6 +104,29 @@ class PopularSongsTest {
         assertNull(store.artists[adele.key])
     }
 
+    /** On a Spotify artist's first visit their releases are still being read: their barcodes count. */
+    @Test
+    fun aSpotifyArtistWaitsForTheirReleases() = runBlocking {
+        val asked = MutableStateFlow(false)
+        var releases = emptyList<SpotifyAlbumEntity>()
+        val artist = async { PopularSongs.spotifyArtist("spotifyId", "Adele", asked) { releases } }
+        yield()
+        assertFalse(artist.isCompleted)
+        releases = listOf(
+            SpotifyAlbumEntity(
+                "a", "25",
+                listOf(
+                    "Adele"
+                ),
+                listOf("spotifyId"), 2015, "album", 11, null, null, "0886445", null
+            )
+        )
+        asked.value = true
+        val found = artist.await()
+        assertEquals(listOf("0886445"), found.upcs)
+        assertEquals(listOf("25"), found.titles)
+    }
+
     @Test
     fun theArtistIsFoundByABarcodeFirst() = runBlocking {
         // The first barcode isn't on Deezer; the second's album names them among its artists.
@@ -151,6 +179,17 @@ class PopularSongsTest {
         assertEquals(listOf("track 100"), deezer.requests)
     }
 
+    /** Jewelcase's queries: the title without featured artists, the credit's first name. */
+    @Test
+    fun theSearchLeavesOutWhoIsFeatured() = runBlocking {
+        val song = DeezerSong(102, "Wildflower (with youjeen)", "RM, youjeen", "Indigo", 273_000, null)
+        deezer.refuse = true
+        spotify["track:Wildflower artist:RM"] =
+            listOf(song("spotify:track:w", "Wildflower (with youjeen)", artist = "RM", ms = 273_000, album = "Indigo"))
+        assertEquals("spotify:track:w", popular.findOnSpotify(song)?.uri)
+        assertEquals(listOf("track:Wildflower artist:RM"), searches)
+    }
+
     @Test
     fun withoutItsIsrcTheSearchGoesByTitleAndArtistAndAMissIsntKept() = runBlocking {
         val skyfall = DeezerSong(101, "Skyfall", "Adele", "Skyfall", 286_000, null)
@@ -159,7 +198,7 @@ class PopularSongsTest {
         spotify["Skyfall"] =
             listOf(song("spotify:track:other", "Skyfall", artist = "Someone", ms = 180_000, album = "X"))
         assertNull(popular.findOnSpotify(skyfall))
-        assertEquals(listOf("track:\"Skyfall\" artist:\"Adele\"", "Skyfall Adele", "Skyfall"), searches)
+        assertEquals(listOf("track:Skyfall artist:Adele", "Skyfall Adele", "Skyfall"), searches)
         assertEquals(emptyMap<Long, Any>(), popular.foundBefore(listOf(skyfall)))
 
         // Asked again; now the closer in length of two that match.

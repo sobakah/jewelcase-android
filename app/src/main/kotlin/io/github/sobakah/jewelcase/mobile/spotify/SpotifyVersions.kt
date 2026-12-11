@@ -2,6 +2,7 @@ package io.github.sobakah.jewelcase.mobile.spotify
 
 import io.github.sobakah.jewelcase.mobile.core.MatchConfidence
 import io.github.sobakah.jewelcase.mobile.core.RemoteSong
+import io.github.sobakah.jewelcase.mobile.core.spotifySearchQueries
 import io.github.sobakah.jewelcase.mobile.library.db.MatchSongRow
 import io.github.sobakah.jewelcase.mobile.library.db.PlaylistItemEntity
 import io.github.sobakah.jewelcase.mobile.library.db.SpotifyDao
@@ -77,13 +78,9 @@ class SpotifyVersions(
 
     private suspend fun search(song: MatchSongRow): Pair<SpotifySong, Boolean>? {
         val title = song.title ?: return null
-        val queries = buildList {
-            song.isrcs.firstOrNull()?.let { add("isrc:$it") }
-            song.artist?.let { add("track:\"$title\" artist:\"$it\"") }
-            song.artist?.let { add("$title $it") }
-            song.albumArtist?.takeIf { it != song.artist }?.let { add("$title $it") }
-            add(title)
-        }
+        // Jewelcase's queries (`search_queries`), the ISRC's first.
+        val queries = listOfNotNull(song.isrcs.firstOrNull()?.let { "isrc:$it" }) +
+            spotifySearchQueries(title, song.artist, song.albumArtist)
         var best: Pair<SpotifySong, Boolean>? = null
         for ((i, query) in queries.withIndex()) {
             if (i > 0) sleep(PAUSE_MS)
