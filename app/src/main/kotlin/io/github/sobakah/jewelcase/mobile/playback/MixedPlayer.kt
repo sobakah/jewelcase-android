@@ -137,6 +137,7 @@ class ExoLocal(
     override fun seekTo(positionMs: Long) {
         endFade()
         active.seekTo(positionMs)
+        watch()
     }
 
     override fun stop() {
@@ -154,14 +155,21 @@ class ExoLocal(
         val duration = active.duration
         val left = duration - active.currentPosition
         when {
-            !active.isPlaying || duration == C.TIME_UNSET || left > pendingFadeMs -> watch()
+            !active.isPlaying || duration == C.TIME_UNSET -> watch()
+            left > pendingFadeMs -> watch(left - pendingFadeMs)
             else -> startFade(next, left.coerceIn(MIN_FADE_MS, pendingFadeMs))
         }
     }
 
-    private fun watch() {
+    /**
+     * Checks again when the fade is due ([dueInMs] from now, when known), not all through the
+     * song; within [WATCH_MS] all the same, should the song's end move.
+     */
+    private fun watch(dueInMs: Long = SOON_MS) {
         handler.removeCallbacks(check)
-        if (pending != null && active.isPlaying) handler.postDelayed(check, WATCH_MS)
+        if (pending != null && active.isPlaying) {
+            handler.postDelayed(check, dueInMs.coerceIn(SOON_MS, WATCH_MS))
+        }
     }
 
     private fun startFade(next: MediaItem, lengthMs: Long) {
@@ -215,7 +223,8 @@ class ExoLocal(
     companion object {
         val MUSIC: AudioAttributes =
             AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build()
-        private const val WATCH_MS = 200L
+        private const val SOON_MS = 200L
+        private const val WATCH_MS = 5_000L
         private const val STEP_MS = 40L
         private const val MIN_FADE_MS = 500L
     }

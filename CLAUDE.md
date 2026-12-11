@@ -139,7 +139,8 @@ Terms used in all seven:
 ```
 app/        the Android app (Kotlin, src/main/kotlin/io/github/sobakah/jewelcase/mobile/):
             ui/ (theme/, components/ (ItemMenu, SourceBadge, TabTopBar: the Library's and Playlists'
-            bar, ConnectedChoice: the connected button groups, SheetScroll, PressScale, DiscSheen: the pages' cover colours and sheen), covers/ (Coil fetcher,
+            bar, ConnectedChoice: the connected button groups, SheetScroll, PressScale,
+            SteadyFrames: the endless motions' frames, DiscSheen: the pages' cover colours and sheen), covers/ (Coil fetcher,
             CoverThumbnails: small copies of embedded covers),
             PageNav (Navigation 3, all tabs), SongActions + SongLinks (every song's ⋮:
             Go to Album / Artist, Details, Copy Title), library/ (home, album, artist), playlists/
@@ -397,6 +398,11 @@ first; the sync brings back choices, ISRCs, lyrics, plays and playlists). Its la
   read it inside lambdas or small composables (the mini player's line, `SeekBar`, the lyrics'
   `derivedStateOf`). In `State` its 100 ms ticks composed the whole app again (DESIGN.md §9,
   the performance review).
+- **Endless motions use `steadyFrames`** (`ui/components/SteadyFrames.kt`): about 30 frames a
+  second on `FrameGrid`, the grid the position's ticks wake on too. A motion at every refresh
+  draws the whole window 60 to 120 times a second and was most of the battery the app used
+  with the screen on (DESIGN.md §9, the power review). Both wake by `SystemClock.uptimeMillis`,
+  not the frame's time, or they drift apart into separate frames.
 - **Shuffle reorders the queue** (`MixedQueue`): Media3's `SimpleBasePlayer` has no shuffle
   order, its timeline is the list. The list is always the play order; turning shuffle off
   restores the order (not across a restart). `MixedPlayer` and the service are `@UnstableApi`.

@@ -27,7 +27,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.guava.future
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 /**
@@ -51,6 +50,7 @@ class PlaybackService : MediaSessionService() {
     private val dao by lazy { container.library.dao }
     private var replayGainMode = ReplayGainMode.Auto
     private var saveQueueJob: Job? = null
+    private var savePlaying: Job? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -104,13 +104,6 @@ class PlaybackService : MediaSessionService() {
             container.settings.crossfadeAlbums.collect { crossfadeAlbums = it }
         }
         scope.launch { restoreQueue() }
-        scope.launch {
-            // Where it is, every few seconds while playing, so a restart comes back close.
-            while (isActive) {
-                delay(5_000)
-                if (player.isPlaying) saveState()
-            }
-        }
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
@@ -199,7 +192,19 @@ class PlaybackService : MediaSessionService() {
         }
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
-            if (!isPlaying) scope.launch { saveState() }
+            savePlaying?.cancel()
+            savePlaying = if (isPlaying) {
+                // Where it is, every few seconds while playing, so a restart comes back close.
+                scope.launch {
+                    while (true) {
+                        delay(5_000)
+                        saveState()
+                    }
+                }
+            } else {
+                scope.launch { saveState() }
+                null
+            }
         }
 
         override fun onEvents(player: Player, events: Player.Events) {

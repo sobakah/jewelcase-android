@@ -2,12 +2,14 @@ package io.github.sobakah.jewelcase.mobile.playback
 
 import android.content.ComponentName
 import android.content.Context
+import android.os.SystemClock
 import androidx.core.content.ContextCompat
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
+import io.github.sobakah.jewelcase.mobile.ui.components.FrameGrid
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -272,8 +274,9 @@ class PlayerConnection(
         if (c.isPlaying) {
             ticker = scope.launch {
                 while (isActive) {
-                    // Often enough for the lyrics to follow the song.
-                    delay(100)
+                    // About ten times a second, often enough for the lyrics to follow the song; on
+                    // the steady motions' grid, so the line and the seek bar move in their frames.
+                    delay(FrameGrid.untilNext(SystemClock.uptimeMillis(), POSITION_STEPS))
                     _position.value = c.currentPosition.coerceAtLeast(0)
                 }
             }
@@ -303,3 +306,6 @@ internal fun Player.startQueue(items: List<MediaItem>, first: Int, shuffle: Bool
     shuffleModeEnabled = shuffle
     setMediaItems(items, first, 0)
 }
+
+/** The play position's ticks, in steps of the frame grid: three, about 100 ms. */
+private const val POSITION_STEPS = 3

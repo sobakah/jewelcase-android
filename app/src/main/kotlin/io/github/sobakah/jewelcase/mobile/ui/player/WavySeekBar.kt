@@ -23,6 +23,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import io.github.sobakah.jewelcase.mobile.ui.components.steadyFrames
 import kotlin.math.PI
 import kotlin.math.sin
 
@@ -54,7 +55,8 @@ fun WavySeekBar(
     LaunchedEffect(playing, animationsOff) {
         if (!playing || animationsOff) return@LaunchedEffect
         val start = withFrameMillis { it } - (phase / TWO_PI * WAVE_PERIOD_MS).toLong()
-        while (true) withFrameMillis { phase = ((it - start) % WAVE_PERIOD_MS) / WAVE_PERIOD_MS.toFloat() * TWO_PI }
+        // About 30 frames a second (steadyFrames), not the display's 60 to 120.
+        steadyFrames { phase = ((it - start) % WAVE_PERIOD_MS) / WAVE_PERIOD_MS.toFloat() * TWO_PI }
     }
     val active = MaterialTheme.colorScheme.primary
     val inactive = MaterialTheme.colorScheme.secondaryContainer

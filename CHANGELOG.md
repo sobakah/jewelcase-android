@@ -19,6 +19,8 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
 - **Lighter while music plays**: the app no longer rebuilds the whole screen ten times a second
   to move the progress, and the turning play button costs less; album covers scroll more
   smoothly.
+- **Uses less battery while music plays with the screen on**: the turning play button and the
+  seek bar's wave move at a steady 30 frames a second instead of the screen's full rate.
 - Looking for new and changed songs lists the music folder about twice as fast.
 - **What Spotify told is kept for a month**, then asked for again when it's needed: Spotify's
   developer terms allow keeping its data only for a while. Settings → Online → *Keep Spotify's

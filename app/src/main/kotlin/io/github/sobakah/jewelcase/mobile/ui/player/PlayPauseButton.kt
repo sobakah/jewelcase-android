@@ -1,10 +1,7 @@
 package io.github.sobakah.jewelcase.mobile.ui.player
 
 import android.provider.Settings
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -21,7 +18,10 @@ import androidx.compose.material3.toPath
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -39,6 +39,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
 import androidx.graphics.shapes.Morph
 import io.github.sobakah.jewelcase.mobile.R
+import io.github.sobakah.jewelcase.mobile.ui.components.steadyFrames
 
 /**
  * Play/pause with a shape that morphs (DESIGN.md §7.1): a circle while paused, Material's
@@ -75,13 +76,12 @@ fun PlayPauseButton(
         label = "play press"
     )
     // The cookie turns while playing and stops where it is when paused.
-    val turn = remember { Animatable(0f) }
+    var turn by remember { mutableFloatStateOf(0f) }
     LaunchedEffect(showsPause, animationsOff) {
         if (!showsPause || animationsOff) return@LaunchedEffect
-        while (true) {
-            turn.animateTo(turn.value + 360f, tween(TURN_MS, easing = LinearEasing))
-            turn.snapTo(turn.value % 360f)
-        }
+        // On from where it stopped; at about 30 frames a second (steadyFrames).
+        val start = withFrameMillis { it } - (turn / 360f * TURN_MS).toLong()
+        steadyFrames { turn = ((it - start) % TURN_MS) / TURN_MS.toFloat() * 360f }
     }
     val haptics = LocalHapticFeedback.current
     val path = remember { Path() }
@@ -103,7 +103,7 @@ fun PlayPauseButton(
     ) {
         // Turned as the layer's property: a frame of the turn redraws nothing (the shape is
         // made again only while it morphs, not 60 to 120 times a second while playing).
-        Canvas(Modifier.matchParentSize().graphicsLayer { rotationZ = turn.value * progress }) {
+        Canvas(Modifier.matchParentSize().graphicsLayer { rotationZ = turn * progress }) {
             path.rewind()
             morph.toPath(progress, path)
             scale(this.size.width, this.size.height, pivot = Offset.Zero) { drawPath(path, container) }
@@ -127,4 +127,4 @@ fun PlayPauseButton(
 }
 
 private const val PRESSED_SCALE = 0.9f
-private const val TURN_MS = 12_000
+private const val TURN_MS = 12_000L

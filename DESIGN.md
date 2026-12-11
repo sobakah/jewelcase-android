@@ -1728,6 +1728,32 @@ pages' sheen (drawn without composing). Not measured: `PlayerConnection.update` 
 queue song again at each player event (linear in the queue; a long queue on the phone would
 show it), folder covers (`f:`) aren't kept small as embedded ones are.
 
+*Power review (2026-12-11; the owner asked):* where the app spends the battery, measured as
+above (every thread of the process, in 1/100 s per 20 s, with frame counts):
+- **In the background it's quiet**: playing with the screen off 22 (nearly all ExoPlayer's
+  decoding), with another app in front 32; paused 2 a minute. No wake locks of its own (Media3
+  holds what playback needs), no alarms, no polling of the Web API; the NAS pull is a job the
+  user starts; `PlayerConnection`'s position ticks stop with the activity.
+- **With the screen on, the endless motions were nearly everything**: the play button's turn
+  and the seek bar's wave asked for a frame at every refresh, and each frame draws the whole
+  window: the full player on the lyrics 1,101, the Library with the mini player 1,044; with
+  the animations off 157 and 79. They step at about 30 frames a second now (`steadyFrames`,
+  `ui/components/SteadyFrames.kt`), and the position's ticks wake on the same 33 ms grid
+  (`FrameGrid`, from `SystemClock.uptimeMillis` for both: from the frame's time the two drifted
+  apart by the frame's work and made 41 frames a second instead of 30): the full player 293–308
+  (32 frames a second), the Library 188–215 (31). A new endless motion uses `steadyFrames`.
+  Short ones (a page turning, a sheet) keep the display's rate.
+- **Two timers that ran all the time**: the crossfade's check every 200 ms through every song
+  while a fade was pending now sleeps until the fade is due (at most 5 s, again after a seek;
+  tried on the emulator: the fades start 4 to 5 s before each end as before), and the queue's
+  save every 5 s runs only while playing.
+Not done, for a try on the phone (the emulator can't show either): ExoPlayer's **audio
+offload** (`AudioOffloadPreferences`), which hands the decoding of a song to the phone's audio
+hardware and lets the CPU sleep with the screen off: the largest saving left, but gapless
+playback, ReplayGain's volume and the crossfade's two players need trying with it; and
+`Modifier.preferredFrameRate`, which would let the phone's display drop to 30 Hz while only
+the steady motions move.
+
 ## 10. Testing and releases
 
 - **JVM unit tests** for everything not tied to Android: the Web API client against a stand-in
