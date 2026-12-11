@@ -6,6 +6,8 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.3.0] — 2026-12-11
+
 ### Added
 
 - **Nine more app icons**, as on the desktop: Prism, Red Tape, Lime, Colour Code, Pool,

@@ -8,12 +8,13 @@ decision). Kotlin, Jetpack Compose with Material 3 Expressive, Media3, Room; a R
 (UniFFI) with code copied from Jewelcase for tags, matching and lyrics. User docs:
 [README.md](README.md); the design and its reasons: [DESIGN.md](DESIGN.md).
 
-**State (2026-12-10): 1.2.0, a GitHub release with the signed APK attached. 1.0.0
+**State (2026-12-11): 1.3.0, a GitHub release with the signed APK attached. 1.0.0
 (2026-12-06, with Jewelcase 1.0.0) was the first release; the pre-releases before it stay on
 GitHub as an archive and aren't mentioned in the repository. 1.1.0 (2026-12-07) brought
 Cantonese lyrics in Jyutping and removing a song from a playlist through *Add to Playlist…*;
 1.2.0 the Mandarin/Cantonese choice over a song's lyrics (Room version 22) and a scan that
-reads each file once.
+reads each file once; 1.3.0 artist pages' Popular section (Room version 23), Spotify's data
+kept a month, the power review (30 fps motions, audio offload) and eighteen app icons.
 Phases 0 to 5 done and tried on the phone; after them the owner's four features (statistics,
 local playlists, crossfade, the desktop sync over USB) and editing Spotify playlists. No Play
 Store: the app stays an APK (the owner, 2026-11-22).** Phase 0: the toolchain and three
@@ -316,7 +317,7 @@ tools/make-test-media.py --copies 700 <scratchpad>/lib   # a library for timing 
 
 The version lives in `app/build.gradle.kts` (`appVersion`; `versionCode` derived from it:
 1.2.3 → 10203). Releases are GitHub releases with the signed APK attached (1.0.0,
-2026-12-06, the first; 1.2.0, 2026-12-10, the latest). The steps, after the family's
+2026-12-06, the first; 1.3.0, 2026-12-11, the latest). The steps, after the family's
 (Versions and releases above):
 
 **Offer a code review at every release** (the owner, 2026-12-11): when a release is coming
@@ -453,8 +454,11 @@ first; the sync brings back choices, ISRCs, lyrics, plays and playlists). Its la
   playback stopped: when a stop happens again, read `JcAppRemote` in logcat at once (with the
   owner's go-ahead). The *Connect Again* toast for older logins hasn't been seen.
 - The spread shuffle is in Jewelcase too (7b12023, `core/src/spread.rs`): change both together.
-- The Popular section (unreleased): finding a Deezer song on Spotify is tested on the JVM only
-  (no Spotify app or login on the emulator).
+- The Popular section and the power changes (1.3.0) were tried on the phone by the owner
+  (2026-12-11, the debug build at f64df29: "everything seems to work fine"). Open: the long
+  battery test, an hour played with the screen off before and after audio offload
+  (DESIGN.md §9, the power review); whether offload is used shows as "audio offload on" under
+  `JcPlayback`.
 - **The copied Rust code stays copied for now** (the owner, 2026-11-23): no shared crate
   (DESIGN.md §3.2, §11). A fix to copied code is made in both repositories and noted in
   `rust/UPSTREAM.md`, as CLAUDE.md's rules say.
