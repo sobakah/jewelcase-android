@@ -71,7 +71,6 @@ class PlayerConnection(
         val playWhenReady: Boolean = false,
         /** What the play/pause button shows ([PlayButton]). */
         val showsPause: Boolean = false,
-        val positionMs: Long = 0,
         val durationMs: Long = 0,
         val shuffle: Boolean = false,
         val repeatMode: Int = Player.REPEAT_MODE_OFF,
@@ -82,6 +81,15 @@ class PlayerConnection(
 
     private val _state = MutableStateFlow(State())
     val state: StateFlow<State> = _state.asStateFlow()
+
+    private val _position = MutableStateFlow(0L)
+
+    /**
+     * Where the song is, every 100 ms while playing. Apart from [state], so that only what
+     * shows it (the progress line, the seek bar, the lyrics) follows the ticks, not everything
+     * that reads the queue (the whole app recomposed ten times a second).
+     */
+    val position: StateFlow<Long> = _position.asStateFlow()
 
     private var controller: MediaController? = null
     private var connecting = false
@@ -170,7 +178,7 @@ class PlayerConnection(
 
     fun seekTo(positionMs: Long) {
         controller?.seekTo(positionMs)
-        _state.value = _state.value.copy(positionMs = positionMs)
+        _position.value = positionMs
     }
 
     fun skipTo(index: Int) {
@@ -253,20 +261,20 @@ class PlayerConnection(
             isPlaying = c.isPlaying,
             playWhenReady = c.playWhenReady,
             showsPause = PlayButton.showsPause(c.playWhenReady, c.playbackState),
-            positionMs = c.currentPosition.coerceAtLeast(0),
             durationMs = c.duration.takeIf { it != C.TIME_UNSET } ?: songs.getOrNull(currentIndex)?.durationMs ?: 0,
             shuffle = c.shuffleModeEnabled,
             repeatMode = c.repeatMode,
             error = c.playerError?.message,
             status = status.value
         )
+        _position.value = c.currentPosition.coerceAtLeast(0)
         ticker?.cancel()
         if (c.isPlaying) {
             ticker = scope.launch {
                 while (isActive) {
                     // Often enough for the lyrics to follow the song.
                     delay(100)
-                    _state.value = _state.value.copy(positionMs = c.currentPosition.coerceAtLeast(0))
+                    _position.value = c.currentPosition.coerceAtLeast(0)
                 }
             }
         }

@@ -388,6 +388,10 @@ first; the sync brings back choices, ISRCs, lyrics, plays and playlists). Its la
   app's process ends (an install restarts it); without it Connect opens Spotify's real login
   page. `JcSpotify` logs "using the stand-in server". A fresh emulator's Chrome shows its
   first-run screen before the Custom Tab.
+- **The play position is its own flow** (`PlayerConnection.position`), not part of `State`:
+  read it inside lambdas or small composables (the mini player's line, `SeekBar`, the lyrics'
+  `derivedStateOf`). In `State` its 100 ms ticks composed the whole app again (DESIGN.md §9,
+  the performance review).
 - **Shuffle reorders the queue** (`MixedQueue`): Media3's `SimpleBasePlayer` has no shuffle
   order, its timeline is the list. The list is always the play order; turning shuffle off
   restores the order (not across a restart). `MixedPlayer` and the service are `@UnstableApi`.

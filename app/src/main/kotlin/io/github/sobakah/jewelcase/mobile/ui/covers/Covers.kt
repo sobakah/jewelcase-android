@@ -8,6 +8,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -16,7 +20,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.core.net.toUri
 import coil3.ImageLoader
-import coil3.compose.SubcomposeAsyncImage
+import coil3.compose.AsyncImage
 import coil3.decode.DataSource
 import coil3.decode.ImageSource
 import coil3.fetch.FetchResult
@@ -80,7 +84,9 @@ class CoverFetcher(
 /**
  * A cover: the library's ([coverKey]), else Spotify's image ([imageUrl]; with [large], its 640 px
  * copy first, for the full player), else [placeholder]'s symbol (the album's by default) on a
- * tinted square.
+ * tinted square, which also shows until the picture is there. Coil's plain [AsyncImage]: its
+ * subcomposing version, used before, is slow in lazy lists (Coil's documentation), and every
+ * grid tile and song row has a cover.
  */
 @Composable
 fun Cover(
@@ -91,42 +97,29 @@ fun Cover(
     @DrawableRes placeholder: Int = R.drawable.ic_album,
     large: Boolean = false
 ) {
-    val symbol = @Composable {
-        Box(
-            Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainerHighest),
-            contentAlignment = Alignment.Center
-        ) {
+    val larger = if (large && coverKey == null) SpotifyImages.large(imageUrl) else null
+    val first: Any? = coverKey?.let(::CoverKey) ?: larger ?: imageUrl
+    Box(
+        modifier.clip(shape).background(MaterialTheme.colorScheme.surfaceContainerHighest),
+        contentAlignment = Alignment.Center
+    ) {
+        // The larger copy failed: Spotify's usual one instead.
+        var model by remember(first, imageUrl) { mutableStateOf(first) }
+        var loaded by remember(model) { mutableStateOf(false) }
+        if (!loaded) {
             Icon(
                 painterResource(placeholder),
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
-    }
-    val larger = if (large && coverKey == null) SpotifyImages.large(imageUrl) else null
-    val model: Any? = coverKey?.let(::CoverKey) ?: larger ?: imageUrl
-    Box(modifier.clip(shape)) {
-        if (model == null) {
-            symbol()
-        } else {
-            SubcomposeAsyncImage(
+        if (model != null) {
+            AsyncImage(
                 model = model,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
-                loading = { symbol() },
-                error = {
-                    if (larger != null) {
-                        SubcomposeAsyncImage(
-                            model = imageUrl,
-                            contentDescription = null,
-                            contentScale = ContentScale.Crop,
-                            error = { symbol() },
-                            modifier = Modifier.fillMaxSize()
-                        )
-                    } else {
-                        symbol()
-                    }
-                },
+                onSuccess = { loaded = true },
+                onError = { if (larger != null && model == larger) model = imageUrl },
                 modifier = Modifier.fillMaxSize()
             )
         }

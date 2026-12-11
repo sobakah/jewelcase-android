@@ -9,6 +9,9 @@ import io.github.sobakah.jewelcase.mobile.core.TagException
 import io.github.sobakah.jewelcase.mobile.core.Tags
 import io.github.sobakah.jewelcase.mobile.core.readCover
 import io.github.sobakah.jewelcase.mobile.core.readTags
+import java.util.concurrent.Callable
+import java.util.concurrent.ExecutionException
+import java.util.concurrent.Executors
 
 /**
  * The music folder the user chose (a document tree, DESIGN.md §4.1), read through the
@@ -16,36 +19,33 @@ import io.github.sobakah.jewelcase.mobile.core.readTags
  */
 class MusicFolder(private val resolver: ContentResolver, private val treeUri: Uri) : DocumentSource {
 
-    /** Every audio file and picture below the folder, walked breadth first. */
-    override fun walk(): Listing {
+    /** Every audio file and picture below the folder ([walkLevels]). */
+    override fun walk(): Listing = walkLevels(DocumentsContract.getTreeDocumentId(treeUri), LISTING_THREADS, ::list)
+
+    private fun list(folderId: String, folderPath: String): FolderListing {
         val audio = mutableListOf<AudioDocument>()
         val images = mutableListOf<ImageDocument>()
-        val pending = ArrayDeque<Pair<String, String>>() // document ID, relative path of the folder
-        pending.add(DocumentsContract.getTreeDocumentId(treeUri) to "")
-        while (pending.isNotEmpty()) {
-            val (folderId, folderPath) = pending.removeFirst()
-            val children = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, folderId)
-            resolver.query(children, COLUMNS, null, null, null)?.use { cursor ->
-                while (cursor.moveToNext()) {
-                    val id = cursor.getString(0)
-                    val name = cursor.getString(1) ?: continue
-                    if (name.startsWith(".")) continue
-                    val mime = cursor.getString(2)
-                    val path = if (folderPath.isEmpty()) name else "$folderPath/$name"
-                    val uri by lazy { DocumentsContract.buildDocumentUriUsingTree(treeUri, id).toString() }
-                    when {
-                        mime == Document.MIME_TYPE_DIR -> pending.add(id to path)
+        val folders = mutableListOf<Pair<String, String>>()
+        val children = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, folderId)
+        resolver.query(children, COLUMNS, null, null, null)?.use { cursor ->
+            while (cursor.moveToNext()) {
+                val id = cursor.getString(0)
+                val name = cursor.getString(1) ?: continue
+                if (name.startsWith(".")) continue
+                val mime = cursor.getString(2)
+                val path = if (folderPath.isEmpty()) name else "$folderPath/$name"
+                val uri by lazy { DocumentsContract.buildDocumentUriUsingTree(treeUri, id).toString() }
+                when {
+                    mime == Document.MIME_TYPE_DIR -> folders += id to path
 
-                        FileKinds.isAudio(name, mime) ->
-                            audio +=
-                                AudioDocument(uri, path, size = cursor.getLong(3), lastModified = cursor.getLong(4))
+                    FileKinds.isAudio(name, mime) ->
+                        audio += AudioDocument(uri, path, size = cursor.getLong(3), lastModified = cursor.getLong(4))
 
-                        FileKinds.isImage(name) -> images += ImageDocument(uri, path)
-                    }
+                    FileKinds.isImage(name) -> images += ImageDocument(uri, path)
                 }
             }
         }
-        return Listing(audio, images)
+        return FolderListing(audio, images, folders)
     }
 
     /** The file's tags, read in Rust from the document's file descriptor. */
@@ -56,6 +56,7 @@ class MusicFolder(private val resolver: ContentResolver, private val treeUri: Ur
     }
 
     private companion object {
+        const val LISTING_THREADS = 4
         val COLUMNS = arrayOf(
             Document.COLUMN_DOCUMENT_ID,
             Document.COLUMN_DISPLAY_NAME,
@@ -64,6 +65,45 @@ class MusicFolder(private val resolver: ContentResolver, private val treeUri: Ur
             Document.COLUMN_LAST_MODIFIED
         )
     }
+}
+
+/** One folder's files, and its folders (document ID and relative path). */
+class FolderListing(
+    val audio: List<AudioDocument>,
+    val images: List<ImageDocument>,
+    val folders: List<Pair<String, String>>
+)
+
+/**
+ * Everything below the folder [rootId], walked breadth first. The folders of a level are listed
+ * [threads] at a time: each listing is a round trip to the provider, and one after another they
+ * were most of a scan that found nothing new (DESIGN.md §9, the performance review). The result is in the level's order, the same as one after another.
+ */
+fun walkLevels(rootId: String, threads: Int, list: (id: String, path: String) -> FolderListing): Listing {
+    val audio = mutableListOf<AudioDocument>()
+    val images = mutableListOf<ImageDocument>()
+    var level = listOf(rootId to "")
+    val pool = Executors.newFixedThreadPool(threads)
+    try {
+        while (level.isNotEmpty()) {
+            val listed = if (level.size == 1) {
+                listOf(list(level[0].first, level[0].second))
+            } else {
+                pool.invokeAll(level.map { (id, path) -> Callable { list(id, path) } }).map { it.get() }
+            }
+            listed.forEach {
+                audio += it.audio
+                images += it.images
+            }
+            level = listed.flatMap { it.folders }
+        }
+    } catch (e: ExecutionException) {
+        // A folder that couldn't be listed fails the scan, as it did one at a time.
+        throw e.cause ?: e
+    } finally {
+        pool.shutdown()
+    }
+    return Listing(audio, images)
 }
 
 /** The embedded cover of a document, for the cover loader ("e:" keys). */

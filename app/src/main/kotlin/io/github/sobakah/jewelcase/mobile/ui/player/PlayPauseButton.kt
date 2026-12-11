@@ -28,7 +28,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -102,12 +101,12 @@ fun PlayPauseButton(
                 onClick()
             }
     ) {
-        Canvas(Modifier.matchParentSize()) {
+        // Turned as the layer's property: a frame of the turn redraws nothing (the shape is
+        // made again only while it morphs, not 60 to 120 times a second while playing).
+        Canvas(Modifier.matchParentSize().graphicsLayer { rotationZ = turn.value * progress }) {
             path.rewind()
             morph.toPath(progress, path)
-            rotate(turn.value * progress) {
-                scale(this.size.width, this.size.height, pivot = Offset.Zero) { drawPath(path, container) }
-            }
+            scale(this.size.width, this.size.height, pivot = Offset.Zero) { drawPath(path, container) }
         }
         if (showsPause) {
             Icon(

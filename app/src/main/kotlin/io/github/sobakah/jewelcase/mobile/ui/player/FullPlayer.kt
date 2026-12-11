@@ -134,6 +134,8 @@ internal const val LYRICS = 2
 @Composable
 fun FullPlayer(
     state: PlayerConnection.State,
+    /** Where the song is: read by the seek bar and the lyrics only. */
+    position: () -> Long,
     player: PlayerConnection,
     onClose: () -> Unit,
     /** The setting: the player opens on the lyrics when they were shown last. */
@@ -144,11 +146,8 @@ fun FullPlayer(
     val settings = (LocalContext.current.applicationContext as JewelcaseApplication).container.settings
     val shuffleAlbums by settings.shuffleAlbums.collectAsStateWithLifecycle(false)
     val remaining by settings.showRemainingTime.collectAsStateWithLifecycle(true)
-    // While the thumb is dragged, the bar shows where it is, not where the song is.
-    var dragging by remember { mutableStateOf<Float?>(null) }
     // The shown lyrics' line starts: dragging the seek bar past one ticks (DESIGN.md §7.1).
     var lineTimes by remember(song.mediaId) { mutableStateOf(emptyList<Long>()) }
-    val haptics = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
     val pager = rememberPagerState(initialPage = if (lyricsOpen) LYRICS else COVER) { 3 }
     // The page shown is the player's own state, kept in the setting after it settles: waiting
@@ -220,6 +219,7 @@ fun FullPlayer(
                         pager,
                         song,
                         state,
+                        position,
                         player,
                         onLineTimes = { lineTimes = it },
                         goTo = goTo,
@@ -227,52 +227,82 @@ fun FullPlayer(
                     )
                     Column(Modifier.padding(horizontal = 24.dp)) {
                         PlayerNotes(state, song, onPlayOnThisPhone = player::playOnThisPhone)
-                        val duration = state.durationMs.coerceAtLeast(1)
-                        val fraction = dragging ?: (state.positionMs.toFloat() / duration).coerceIn(0f, 1f)
-                        val slider = rememberSliderState()
-                        val position = stringResource(
-                            R.string.player_position,
-                            formatDuration((fraction * duration).toLong()),
-                            formatDuration(state.durationMs)
-                        )
-                        if (dragging == null) slider.value = fraction
-                        WavySeekBar(
-                            state = slider,
+                        SeekBar(
+                            durationMs = state.durationMs,
                             playing = state.isPlaying,
-                            onValueChange = {
-                                val from = ((dragging ?: fraction) * duration).toLong()
-                                if (pager.currentPage == LYRICS &&
-                                    crossesLine(lineTimes, from, (it * duration).toLong())
-                                ) {
-                                    haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                                }
-                                dragging = it
-                                slider.value = it
-                            },
-                            onValueChangeFinished = {
-                                dragging?.let { player.seekTo((it * duration).toLong()) }
-                                dragging = null
-                            },
-                            // TalkBack says where the song is ("0:23 of 3:41"), not a percentage.
-                            modifier = Modifier.fillMaxWidth().padding(top = 16.dp).semantics {
-                                stateDescription = position
-                            }
+                            position = position,
+                            lineTimes = lineTimes,
+                            onLyrics = { pager.currentPage == LYRICS },
+                            onSeek = player::seekTo,
+                            remaining = remaining,
+                            onToggleRemaining = { scope.launch { settings.setShowRemainingTime(!remaining) } }
                         )
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            val shownMs = (fraction * duration).toLong()
-                            Text(formatDuration(shownMs), style = MaterialTheme.typography.labelMedium)
-                            Spacer(Modifier.weight(1f))
-                            EndTime(
-                                endTime(shownMs, state.durationMs, remaining),
-                                remaining,
-                                onToggle = { scope.launch { settings.setShowRemainingTime(!remaining) } }
-                            )
-                        }
                         Controls(state, player, shuffleAlbums)
                     }
                 }
             }
         }
+    }
+}
+
+/**
+ * The seek bar and the times under it. The only part of the player composed at every tick of
+ * the position; while the thumb is dragged, it shows where the thumb is, not the song.
+ */
+@Composable
+private fun SeekBar(
+    durationMs: Long,
+    playing: Boolean,
+    position: () -> Long,
+    /** The shown lyrics' line starts: dragging past one ticks (DESIGN.md §7.1). */
+    lineTimes: List<Long>,
+    onLyrics: () -> Boolean,
+    onSeek: (Long) -> Unit,
+    remaining: Boolean,
+    onToggleRemaining: () -> Unit
+) {
+    var dragging by remember { mutableStateOf<Float?>(null) }
+    val haptics = LocalHapticFeedback.current
+    val duration = durationMs.coerceAtLeast(1)
+    val fraction = dragging ?: (position().toFloat() / duration).coerceIn(0f, 1f)
+    val slider = rememberSliderState()
+    val spoken = stringResource(
+        R.string.player_position,
+        formatDuration((fraction * duration).toLong()),
+        formatDuration(durationMs)
+    )
+    if (dragging == null) slider.value = fraction
+    WavySeekBar(
+        state = slider,
+        playing = playing,
+        onValueChange = {
+            val from = ((dragging ?: fraction) * duration).toLong()
+            if (onLyrics() &&
+                crossesLine(lineTimes, from, (it * duration).toLong())
+            ) {
+                haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+            }
+            dragging = it
+            slider.value = it
+        },
+        onValueChangeFinished = {
+            dragging?.let { onSeek((it * duration).toLong()) }
+            dragging = null
+        },
+        // TalkBack says where the song is ("0:23 of 3:41"), not a percentage.
+        modifier = Modifier.fillMaxWidth().padding(top = 16.dp).semantics {
+            stateDescription = spoken
+        }
+    )
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        val shownMs = (fraction * duration).toLong()
+        Text(formatDuration(shownMs), style = MaterialTheme.typography.labelMedium)
+        Spacer(Modifier.weight(1f))
+        EndTime(
+            endTime(shownMs, durationMs, remaining),
+            remaining,
+            onToggle = onToggleRemaining
+        )
     }
 }
 
@@ -317,6 +347,7 @@ private fun PlayerPages(
     pager: PagerState,
     song: PlayerConnection.Song,
     state: PlayerConnection.State,
+    position: () -> Long,
     player: PlayerConnection,
     onLineTimes: (List<Long>) -> Unit,
     goTo: (Int) -> Unit,
@@ -336,7 +367,7 @@ private fun PlayerPages(
                     PageHeader(song, onBack = { goTo(COVER) })
                     LyricsView(
                         song,
-                        state.positionMs,
+                        position,
                         onSeek = player::seekTo,
                         modifier = Modifier.weight(1f),
                         onLineTimes = onLineTimes

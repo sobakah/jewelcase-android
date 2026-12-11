@@ -24,6 +24,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -91,7 +92,8 @@ internal fun Choice?.forSong(mediaId: String): Choice? = this?.takeIf { it.media
 @Composable
 fun LyricsView(
     song: PlayerConnection.Song,
-    positionMs: Long,
+    /** Where the song is: read for the current line only, which changes far less often. */
+    position: () -> Long,
     onSeek: (Long) -> Unit,
     modifier: Modifier = Modifier,
     /** The synced lines' start times once known (none for unsynced or no lyrics): the seek bar ticks there. */
@@ -144,7 +146,7 @@ fun LyricsView(
                 is LyricsResult.Lyrics -> Lines(
                     result.lyrics,
                     state.found.autoRomanized,
-                    positionMs,
+                    position,
                     layout,
                     onSeek,
                     reading = state.found.reading?.takeIf { layout != LyricsLayout.OriginalOnly },
@@ -182,7 +184,7 @@ private fun Note(text: String) {
 private fun Lines(
     lyrics: SongLyrics,
     autoRomanized: Boolean,
-    positionMs: Long,
+    position: () -> Long,
     layout: LyricsLayout,
     onSeek: (Long) -> Unit,
     reading: HanReading? = null,
@@ -190,7 +192,10 @@ private fun Lines(
     onChoose: ((String?) -> Unit)? = null
 ) {
     val listState = rememberLazyListState()
-    val active = if (lyrics.synced) activeLine(lyrics.lines, positionMs) else -1
+    // Composed again when the line changes, not at every tick of the position.
+    val active by remember(lyrics, position) {
+        derivedStateOf { if (lyrics.synced) activeLine(lyrics.lines, position()) else -1 }
+    }
     // When the user last scrolled by hand (their drags and flings, not the view's own scrolling);
     // following pauses for 3 s after it.
     var touchedAt by remember { mutableLongStateOf(0L) }

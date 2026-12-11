@@ -33,6 +33,8 @@ import io.github.sobakah.jewelcase.mobile.ui.covers.Cover
 @Composable
 fun MiniPlayer(
     state: PlayerConnection.State,
+    /** Where the song is, read only while drawing the progress line. */
+    position: () -> Long,
     onOpen: () -> Unit,
     onPlayPause: () -> Unit,
     onNext: () -> Unit,
@@ -48,7 +50,7 @@ fun MiniPlayer(
     ) {
         Column {
             LinearProgressIndicator(
-                progress = { if (state.durationMs > 0) state.positionMs.toFloat() / state.durationMs else 0f },
+                progress = { if (state.durationMs > 0) position().toFloat() / state.durationMs else 0f },
                 drawStopIndicator = {},
                 gapSize = 0.dp,
                 modifier = Modifier.fillMaxWidth().height(2.dp)

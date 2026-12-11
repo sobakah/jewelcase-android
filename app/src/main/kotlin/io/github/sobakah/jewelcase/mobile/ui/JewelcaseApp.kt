@@ -138,6 +138,9 @@ fun JewelcaseApp() {
     val container = (context.applicationContext as JewelcaseApplication).container
     val player = container.player
     val playerState by player.state.collectAsStateWithLifecycle()
+    // Read only inside what shows it (a lambda), so its ticks don't compose the app again.
+    val positionState = player.position.collectAsStateWithLifecycle()
+    val position = remember(positionState) { { positionState.value } }
     // The app opens on the Library, in the middle of the bar (the owner's choice, 2026-11-23).
     var current by rememberSaveable { mutableStateOf(Destination.Library) }
     var playerOpen by rememberSaveable { mutableStateOf(false) }
@@ -224,6 +227,7 @@ fun JewelcaseApp() {
                     Column {
                         MiniPlayer(
                             playerState,
+                            position,
                             onOpen = { setOpen(true) },
                             onPlayPause = player::playPause,
                             onNext = { player.next() },
@@ -372,6 +376,7 @@ fun JewelcaseApp() {
                         full = {
                             FullPlayer(
                                 playerState,
+                                position,
                                 player,
                                 onClose = { setOpen(false) },
                                 lyricsOpen = lyricsOpen,
@@ -381,6 +386,7 @@ fun JewelcaseApp() {
                         mini = { modifier ->
                             MiniPlayer(
                                 playerState,
+                                position,
                                 onOpen = { setOpen(true) },
                                 onPlayPause = player::playPause,
                                 onNext = { player.next() },

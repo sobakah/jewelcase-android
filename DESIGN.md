@@ -1700,6 +1700,34 @@ lyrics, LRCLIB, and Android's romanization (Growl by EXO, which LRCLIB has only 
 **Phase 5: polish and release**: motion and shape details, the cover colour scheme, empty and
 error states, accessibility pass, release signing, the first release (§10).
 
+*Performance review of the app's own code (2026-12-11; the owner, after one of the desktop):*
+1.2.0 already had the desktop's fixes that apply to shared code (one read per file, matches
+written only when changed). Measured on the emulator with the 724 generated songs (main-thread
+CPU from `/proc`, in 1/100 s; frame stats from `dumpsys gfxinfo`), the rest was:
+- **The play position ticked through the whole app**: `PlayerConnection.State` carried
+  `positionMs`, updated every 100 ms, and `JewelcaseApp` read the state at its top, so the app
+  shell, the mini player and the whole full player (pager, lyrics) were composed again ten
+  times a second while playing. The position is its own flow now (`PlayerConnection.position`),
+  read inside lambdas: the mini player's line draws it, the seek bar is its own composable
+  (`SeekBar`), the lyrics take the current line through `derivedStateOf`. Playing with the
+  Library in front (animations off, so only the tick counts): 46–63 → 24–31 per 20 s; the full
+  player on the lyrics: 120–134 → 95–121 (the seek bar and its wave still move).
+- **The turning play button** (the cookie, while playing) made its shape again and redrew it at
+  every frame; it turns as the layer's rotation now, drawn again only while it morphs: 341–448
+  → 241–257 per 60 s with the Library in front. Still a frame each refresh while it turns
+  (120 Hz on the phone); `Modifier.preferredFrameRate` (stable in Compose 1.13) could ask for
+  less, not tried: the emulator can't show its effect.
+- **Covers** were Coil's `SubcomposeAsyncImage`, which Coil calls slow in lazy lists, in every
+  tile and row; now `AsyncImage` over the placeholder: flinging the album grid, frames slow on
+  the UI thread 115–117 → 82–102, janky 46–51 % → 42–49 % (the emulator's GPU dominates).
+- **The scan's walk** listed one folder after another; now a level's folders four at a time
+  (`walkLevels`, `WalkLevelsTest`): listing a scan that finds nothing new 427–455 → 170–290 ms.
+Looked at and left: the queue's save (debounced, one small row every 5 s), the matcher (one
+index, matches written only when changed), the statistics' queries (a few thousand plays), the
+pages' sheen (drawn without composing). Not measured: `PlayerConnection.update` builds every
+queue song again at each player event (linear in the queue; a long queue on the phone would
+show it), folder covers (`f:`) aren't kept small as embedded ones are.
+
 ## 10. Testing and releases
 
 - **JVM unit tests** for everything not tied to Android: the Web API client against a stand-in
@@ -1860,6 +1888,21 @@ the statistics tried on the phone (the owner, 2026-11-23). What's left:
   the phone's differences (tags from an open file) in it, and both apps would build from it
   (the phone pinned to a commit). The copies in `rust/` haven't
   drifted (none of the copied files changed in Jewelcase since, checked 2026-11-23).
+  *Looked into again (2026-12-11, the owner asked):* still no drift. Of the ten copied files,
+  `titles.rs`, `grouping.rs`, `artists.rs`, `matching.rs` and `lrc.rs` (about 2,660 lines) are
+  identical to Jewelcase's HEAD and none changed there since copying; `tags.rs`, `flac.rs` and
+  the lyrics' `mod.rs`/`sources.rs` differ only by the phone's changes (open files instead of
+  paths, sidecars as text); `stats.rs`'s copied part is unchanged (Jewelcase changed only its
+  database half). The one change upstream, the Cantonese reading in the lyrics crate (59a9492),
+  the phone has in its own `cjk.rs`. A shared crate would mean, in Jewelcase: a crate without
+  GTK, GStreamer, glycin, bliss and rusqlite split out of `core` (library, matching, the
+  statistics' ranking, `spread.rs`), and tags, FLAC length and lyrics reading from open files
+  (`Read + Seek`) instead of paths; here: a git dependency on a private repository (the build,
+  cargo-ndk inside Gradle, then needs GitHub access) or a path to a checkout beside this one.
+  It wouldn't cover the Kotlin ports of Jewelcase's logic (`SpreadShuffle`, `Deezer`'s
+  reading, `PlaylistFiles`, `Sorting`, the ReplayGain rule, `Lrclib`, the Spotify edits),
+  where drift is likelier. With the copies this still, staying copied costs little; a script
+  comparing them with Jewelcase at their `UPSTREAM.md` commits would catch drift cheaply.
 
 ## 12. Risks and open questions
 
