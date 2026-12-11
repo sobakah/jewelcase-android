@@ -709,8 +709,9 @@ private fun ReplayGainMode.description() = when (this) {
 }
 
 /**
- * Settings → App Icon: the nine discs as the launcher shows them (masked to its shape), the
- * chosen one marked. Choosing changes the launcher's entry at once.
+ * Settings → App Icon: Jewelcase's discs as the launcher shows them (masked to its shape), the
+ * chosen one marked, scrolling when they don't fit. Choosing changes the launcher's entry once
+ * the app is left.
  */
 @Composable
 private fun AppIconDialog(current: AppIcon, onChoose: (AppIcon) -> Unit, onDismiss: () -> Unit) {
@@ -719,7 +720,7 @@ private fun AppIconDialog(current: AppIcon, onChoose: (AppIcon) -> Unit, onDismi
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.settings_app_icon)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(stringResource(R.string.settings_app_icon_body), style = MaterialTheme.typography.bodyMedium)
                 Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     AppIcon.entries.chunked(3).forEach { row ->

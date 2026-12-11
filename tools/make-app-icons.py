@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Makes the app icons (Settings → App Icon) from Jewelcase's nine discs.
+"""Makes the app icons (Settings → App Icon) from Jewelcase's eighteen discs.
 
     tools/make-app-icons.py ../jewelcase
 
@@ -30,7 +30,10 @@ import sys
 import tempfile
 
 # The setting's values in the picker's order (Jewelcase's `ICONS`); the first is the default.
-DISCS = ["water-slide", "two-slides", "waves", "ridges", "flow", "vaporwave", "pearl", "cross", "camouflage"]
+DISCS = [
+    "water-slide", "two-slides", "waves", "ridges", "flow", "vaporwave", "pearl", "cross", "camouflage",
+    "prism", "clear", "brat", "colour-code", "pool", "bolt", "crossing", "constructivist", "white",
+]
 FRAME = '<g transform="translate(11 12) scale(1.128) translate(-10 -28)">'
 # The disc's centre and radius on the 108 × 108 canvas: the disc fills the launcher's circle
 # (a radius of 36; the owner: no circle inside a circle), a little beyond it, so no tray shows
@@ -115,6 +118,11 @@ def adaptive(svg: str, disc: str) -> str:
         print_ = inner[inner.index("<!-- the disc"):inner.index("<!-- glare")]
     except ValueError:
         sys.exit(f"{disc}: the SVG's parts (case, disc, glare) aren't marked as before")
+    # What lies on the lid after the glare (Red Tape's tape) goes over the disc, moved with it.
+    after = inner.index("<!-- glare")
+    while after >= 0 and inner.startswith("<!-- glare", after):
+        after = inner.find("<!--", after + 1)
+    lid = inner[after:] if after >= 0 else ""
     head = svg[:svg.index("<svg")]
     cx, cy = DISC
     r = RADIUS
@@ -142,6 +150,7 @@ def adaptive(svg: str, disc: str) -> str:
   </g>
   <circle cx="{cx}" cy="{cy}" r="{RIM}" fill="none" stroke="#ffffff" stroke-opacity="0.35" stroke-width="1.2"/>
   <circle cx="{cx}" cy="{cy}" r="{r * 11 / 36:.2f}" fill="none" stroke="#000000" stroke-opacity="0.12" stroke-width="0.8"/>
+  <g transform="translate({cx} {cy}) scale({r / 36:.6f}) translate(-63 -71)">{lid}</g>
 </svg>
 '''
 

@@ -8,6 +8,8 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
 
 ### Added
 
+- **Nine more app icons**, as on the desktop: Prism, Red Tape, Lime, Colour Code, Pool,
+  Lightning Bolt, Zebra Crossing, Diagonals and White, in Settings → Appearance → *App Icon*.
 - **Popular songs on artist pages**, as on the desktop: *Your Most Played*, the artist's songs
   you played most, and with *Online* on, their most popular songs on Deezer, which play from
   your files when you have them and from Spotify otherwise. With both, the two lists sit side

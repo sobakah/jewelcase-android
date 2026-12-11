@@ -17,7 +17,16 @@ enum class AppIcon(val key: String, @StringRes val title: Int, val mipmap: Int) 
     Vaporwave("vaporwave", R.string.app_icon_vaporwave, R.mipmap.ic_launcher_vaporwave),
     Pearl("pearl", R.string.app_icon_pearl, R.mipmap.ic_launcher_pearl),
     Cross("cross", R.string.app_icon_cross, R.mipmap.ic_launcher_cross),
-    Camouflage("camouflage", R.string.app_icon_camouflage, R.mipmap.ic_launcher_camouflage);
+    Camouflage("camouflage", R.string.app_icon_camouflage, R.mipmap.ic_launcher_camouflage),
+    Prism("prism", R.string.app_icon_prism, R.mipmap.ic_launcher_prism),
+    RedTape("clear", R.string.app_icon_clear, R.mipmap.ic_launcher_clear),
+    Lime("brat", R.string.app_icon_brat, R.mipmap.ic_launcher_brat),
+    ColourCode("colour-code", R.string.app_icon_colour_code, R.mipmap.ic_launcher_colour_code),
+    Pool("pool", R.string.app_icon_pool, R.mipmap.ic_launcher_pool),
+    LightningBolt("bolt", R.string.app_icon_bolt, R.mipmap.ic_launcher_bolt),
+    ZebraCrossing("crossing", R.string.app_icon_crossing, R.mipmap.ic_launcher_crossing),
+    Diagonals("constructivist", R.string.app_icon_constructivist, R.mipmap.ic_launcher_constructivist),
+    White("white", R.string.app_icon_white, R.mipmap.ic_launcher_white);
 
     /** Its launcher entry in the manifest: `.IconWaterSlide`, an alias of [MainActivity]. */
     val aliasName: String

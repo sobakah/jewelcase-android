@@ -124,6 +124,15 @@
     <string name="app_icon_pearl">Pearl</string>
     <string name="app_icon_cross">Pink Cross</string>
     <string name="app_icon_camouflage">Camouflage</string>
+    <string name="app_icon_prism">Prism</string>
+    <string name="app_icon_clear">Red Tape</string>
+    <string name="app_icon_brat">Lime</string>
+    <string name="app_icon_colour_code">Colour Code</string>
+    <string name="app_icon_pool">Pool</string>
+    <string name="app_icon_bolt">Lightning Bolt</string>
+    <string name="app_icon_crossing">Zebra Crossing</string>
+    <string name="app_icon_constructivist">Diagonals</string>
+    <string name="app_icon_white">White</string>
     <string name="settings_about">About</string>
     <string name="settings_version">Version</string>
     <string name="settings_licences">Licences</string>

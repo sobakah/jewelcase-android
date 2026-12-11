@@ -910,13 +910,15 @@ player's ⋮ came with the song menus.
 pages (links in the line: *Go to Artist*, *Go to Album*), and a Spotify song's symbol opens it
 in the Spotify app after a dialog saying the app takes over.
 
-*As built (the app icon, the owner's choice: all nine of the desktop's, as a setting):*
+*As built (the app icon, the owner's choice: all of the desktop's discs, as a setting; nine, eighteen
+since 2026-12-11 with the desktop's album-cover discs):*
 Jewelcase's icon is a jewel case with a disc, and its setting picks the disc. An adaptive icon
 is masked to the launcher's shape, so the phone's icon is the disc alone, at the safe zone's
 size (a radius of 32 of 108 dp), on the case's dark tray (`#3D3846`), each desktop SVG drawn
 unchanged, moved and clipped to its disc (`tools/make-app-icons.py ../jewelcase`, 432 px
 lossless WebP foregrounds; a hand-drawn monochrome disc for themed icons). Settings →
-Appearance → **App Icon** shows the nine as the launcher draws them. Android has no setting for
+Appearance → **App Icon** shows them as the launcher draws them (scrolling). What a desktop SVG
+draws on the lid after its glare goes over the phone's disc, moved with it: Red Tape's tape. Android has no setting for
 an app's icon: the manifest has one launcher `activity-alias` per disc, one enabled
 (`AppIcons`, `setComponentEnabledSettings` with `DONT_KILL_APP`; the package manager keeps the
 choice). A home screen shortcut of the old entry is removed by Android: the dialog says so.
