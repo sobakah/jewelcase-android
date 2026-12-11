@@ -281,11 +281,8 @@ class AppContainer(private val application: Application) {
 
     private suspend fun expireSpotify(keep: SpotifyKeep) {
         val gone = kept.expireSpotify(keep)
-        if (gone >
-            0
-        ) {
-            Log.i("JcKept", "Removed $gone of Spotify's answers and pictures kept longer than ${keep.days} days")
-        }
+        if (gone == 0) return
+        Log.i("JcKept", "Removed $gone of Spotify's answers and pictures kept longer than ${keep.days} days")
     }
 
     init {

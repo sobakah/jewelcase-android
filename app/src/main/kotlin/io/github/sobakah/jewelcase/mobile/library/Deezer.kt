@@ -5,6 +5,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 import java.util.Locale
+import org.json.JSONException
 import org.json.JSONObject
 
 /** Deezer's public API, for artists' pictures and popular songs (no login). Blocking. */
@@ -54,7 +55,13 @@ class Deezer(private val userAgent: String, @Volatile var base: String = BASE) :
                 429, in 500..599 -> throw Refused("answered $status")
                 else -> throw IOException("Deezer answered $status")
             }
-            val json = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
+            val text = connection.inputStream.bufferedReader().use { it.readText() }
+            // A page instead of JSON is trouble the callers handle (IOException), as SpotifyApi's.
+            val json = try {
+                JSONObject(text)
+            } catch (e: JSONException) {
+                throw IOException("Deezer's answer couldn't be read", e)
+            }
             // Deezer answers errors with HTTP 200 and an `error` object (Jewelcase's `deezer_error`).
             json.optJSONObject("error")?.let {
                 val what = it.optString("message", it.toString())
