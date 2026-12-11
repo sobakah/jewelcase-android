@@ -181,6 +181,7 @@ rust/       jewelcase-mobile-core: src/library/ mirrors Jewelcase's core/src/lib
             each copied file came from and the differences. tests/data: generated media
 docs/       research notes; SYNC.md: the sync files' format (both apps)
 tools/      env.sh and env.fish: the build environment (rustup's toolchain, SDK, Java 25);
+            check-upstream.py: drift of the copied code and the Kotlin ports from Jewelcase;
             sign-release.sh: the release APK signed with the release key;
             make-test-media.py: generated test media (ffmpeg, mutagen);
             make-app-icons.py: the app icons from Jewelcase's discs (ImageMagick + librsvg)
@@ -216,6 +217,8 @@ adb -s emulator-5554 install -r app/build/outputs/apk/debug/app-debug.apk
 adb -s emulator-5554 shell pm grant io.github.sobakah.jewelcase.mobile.debug android.permission.ACCESS_LOCAL_NETWORK
 adb -s emulator-5554 shell am start -n io.github.sobakah.jewelcase.mobile.debug/io.github.sobakah.jewelcase.mobile.MainActivity --es stand_in http://10.0.2.2:8975
 
+tools/check-upstream.py          # Jewelcase's changes to the copied code and the Kotlin ports
+tools/check-upstream.py --diff   # … with the diffs; --ours FILE: a copy's own differences
 tools/make-test-media.py rust/tests/data          # regenerate the test files
 tools/make-test-media.py --copies 700 <scratchpad>/lib   # a library for timing scans
 ```
@@ -247,7 +250,9 @@ tools/make-test-media.py --copies 700 <scratchpad>/lib   # a library for timing 
   new one.
 - **Copied Jewelcase code stays close to Jewelcase**: change it here only for the mobile
   setting, note the difference in `rust/UPSTREAM.md`, and suggest the fix to Jewelcase (for the
-  owner to decide) when it's a bug there too.
+  owner to decide) when it's a bug there too. `tools/check-upstream.py` shows what changed in
+  Jewelcase since each copy and port was checked (read only there); after reading a change,
+  take it or say why not, and raise *Checked* in `rust/UPSTREAM.md`.
 
 ## Conventions
 

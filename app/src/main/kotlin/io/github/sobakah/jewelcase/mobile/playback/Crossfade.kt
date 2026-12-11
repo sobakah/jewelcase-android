@@ -10,7 +10,7 @@ import kotlin.math.sin
  * Not for Spotify songs (the Spotify app plays them), the same song again (Repeat One), songs
  * too short for it, and, unless chosen (*Crossfade Within Albums*), not within an album playing
  * in order: that stays gapless. Jewelcase's "smart" fade needs its song analysis, which the phone
- * doesn't have: the last seconds fade.
+ * doesn't have: the last seconds fade. Jewelcase's rules are in `app/src/player.rs`.
  */
 object Crossfade {
     const val MAX_SECONDS = 12

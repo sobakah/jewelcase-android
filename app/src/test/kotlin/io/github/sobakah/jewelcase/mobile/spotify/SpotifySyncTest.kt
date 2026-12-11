@@ -220,4 +220,40 @@ class SpotifySyncTest {
         assertEquals("b1", store.playlists.getValue("b").readSnapshotId)
         assertEquals(1, store.items["b"]?.size)
     }
+
+    /**
+     * Spotify blocks a kind of request: a long wait on the playlists (the list or one playlist's
+     * songs) still reads Liked Songs, another kind, then passes the wait on (Jewelcase's d358022).
+     */
+    @Test
+    fun aWaitOnThePlaylistsStillReadsLikedSongs() = runBlocking {
+        repeat(3) { spotify.liked += FakeSpotify.song("l$it") }
+        spotify.interruptsFor["/v1/me/playlists"] = 429 to 3600L
+        assertThrows(SpotifyException.RateLimited::class.java) { runBlocking { sync.sync("me") } }
+        assertEquals(3, store.items[LIKED_SONGS]?.size)
+
+        spotify.interruptsFor.clear()
+        spotify.playlists += FakeSpotify.playlist("a", "a1")
+        spotify.items["a"] = listOf(FakeSpotify.song("1"))
+        spotify.liked.add(0, FakeSpotify.song("new", addedAt = "2026-11-22T10:00:00Z"))
+        // A fresh client: the kept wait on "me/playlists" is the other one's.
+        val other = SpotifySync(
+            SpotifyApi(
+                object : TokenStore {
+                    override fun load() = StoredTokens("AT", "RT", Long.MAX_VALUE)
+
+                    override fun save(tokens: StoredTokens) = Unit
+
+                    override fun clear() = Unit
+                },
+                SpotifyAuth(accountsBase = spotify.base, apiBase = spotify.base),
+                apiBase = spotify.base,
+                sleep = {}
+            ),
+            store
+        )
+        spotify.interruptsFor["/v1/playlists/a/items"] = 429 to 3600L
+        assertThrows(SpotifyException.RateLimited::class.java) { runBlocking { other.sync("me") } }
+        assertEquals("spotify:track:new", store.items[LIKED_SONGS]?.first()?.uri)
+    }
 }

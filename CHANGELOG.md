@@ -27,6 +27,10 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
   don't allow lyrics from another service next to its songs. Settings → Lyrics → *Lyrics From
   LRCLIB* turns them back on.
 
+### Fixed
+
+- Liked Songs are read again also while Spotify asks to wait before more playlist requests.
+
 ## [1.2.0] — 2026-12-10
 
 ### Added

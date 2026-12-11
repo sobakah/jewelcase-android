@@ -5,18 +5,41 @@ from, and how they differ. `src/library/` mirrors Jewelcase's `core/src/library/
 copies keep their `super::` paths. Keep the differences small; when a bug fixed here is a bug in
 Jewelcase too, suggest the fix there (DESIGN.md §3.2).
 
-| File here | Jewelcase file | Commit |
-|---|---|---|
-| `src/library/tags.rs` | `core/src/library/tags.rs` | `5d5b2e18a013` |
-| `src/library/flac.rs` | `core/src/library/flac.rs` | `bccc5abd59b6` |
-| `src/library/titles.rs` | `core/src/library/titles.rs` | `bccc5abd59b6` |
-| `src/library/grouping.rs` | `core/src/library/grouping.rs` | `bccc5abd59b6` |
-| `src/library/artists.rs` | `core/src/library/artists.rs` | `bccc5abd59b6` |
-| `src/matching.rs` | `core/src/matching.rs` | `99252feb5d68` |
-| `src/lyrics/mod.rs` | `lyrics/src/lib.rs` | `e8a3279` |
-| `src/lyrics/lrc.rs` | `lyrics/src/lrc.rs` | `99252feb5d68` |
-| `src/lyrics/sources.rs` | `lyrics/src/sources.rs` | `99252feb5d68` |
-| `src/stats.rs` (part) | `core/src/db/stats.rs` | `8544d30` |
+`tools/check-upstream.py` lists Jewelcase's changes to these files since then (`--diff` shows
+them, `--ours FILE` this copy's own differences) and the Kotlin ports below. *Checked* is the
+Jewelcase commit up to which its changes were read and taken or left (the reason in *Ports* or
+under *Differences*); empty: the commit copied from. Raise it after reading a change.
+
+| File here | Jewelcase file | Commit | Checked |
+|---|---|---|---|
+| `src/library/tags.rs` | `core/src/library/tags.rs` | `5d5b2e18a013` |  |
+| `src/library/flac.rs` | `core/src/library/flac.rs` | `bccc5abd59b6` |  |
+| `src/library/titles.rs` | `core/src/library/titles.rs` | `bccc5abd59b6` |  |
+| `src/library/grouping.rs` | `core/src/library/grouping.rs` | `bccc5abd59b6` |  |
+| `src/library/artists.rs` | `core/src/library/artists.rs` | `bccc5abd59b6` |  |
+| `src/matching.rs` | `core/src/matching.rs` | `99252feb5d68` |  |
+| `src/lyrics/mod.rs` | `lyrics/src/lib.rs` | `e8a3279` | `59a9492` |
+| `src/lyrics/lrc.rs` | `lyrics/src/lrc.rs` | `99252feb5d68` |  |
+| `src/lyrics/sources.rs` | `lyrics/src/sources.rs` | `99252feb5d68` |  |
+| `src/stats.rs` (part) | `core/src/db/stats.rs` | `8544d30` | `ac5143f` |
+
+Changes read and left: `lyrics/src/lib.rs` 59a9492 (the Cantonese reading: the phone has its
+own in `cjk.rs`); `core/src/db/stats.rs` 621b5dd and ac5143f (the database half, not copied).
+
+## Ports
+
+Kotlin code that follows Jewelcase's Rust (it names the file in backticks; the script finds
+them). Only those whose Jewelcase file changed after the Kotlin file was written are listed;
+the script reads the others by date.
+
+| Kotlin file | Jewelcase file | Checked | Changes left, and why |
+|---|---|---|---|
+| `Crossfade.kt` | `app/src/player.rs` | `8a891fb` | 7b12023, 8a891fb: the shuffle and the queue view, nothing of the fade |
+| `ReplayGain.kt` | `app/src/player.rs` | `8a891fb` | the same; the gain rule unchanged |
+| `SpotifyEdits.kt` | `app/src/spotify/sync.rs` | `d358022` | e40ab7d: Liked Songs on the desktop (the phone had them); b611cd5: Liked Songs as a Spotify context (the phone queues songs, no contexts); d358022 taken, in `SpotifySync` (2026-12-11) |
+| `SpotifyApi.kt` | `spotify/src/lib.rs` | `e40ab7d` | e40ab7d: Liked Songs' pages, as the phone's `likedFirstPage`/`likedRest` |
+| `ArtistAbout.kt` | `metadata/src/lib.rs` | `e8a3279` | 2e33e84: Spotify artists' bios (the phone has them); e8a3279: Wikidata says whether a Spotify song's artist sings Cantonese, not on the phone (its Spotify songs' Chinese reads by itself or by the user's choice) |
+| `SpreadShuffle.kt` | `core/src/spread.rs` | `7b12023` | the same shuffle, made the same day |
 
 Not copied: `src/cjk.rs` (Japanese and Chinese romanization, the phone's own, modelled on
 lyrembed's `text.py`, not Jewelcase code: kakasi and pinyin crates), `src/jyutping.rs` and

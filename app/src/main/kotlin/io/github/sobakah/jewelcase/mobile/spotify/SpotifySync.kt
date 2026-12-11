@@ -59,61 +59,71 @@ class SpotifySync(
     suspend fun sync(userId: String?): Result = withContext(Dispatchers.IO) {
         val known = store.playlists().associateBy { it.id }
         val pending = store.pendingChanges()
-        val listed = api.playlists().distinctBy { it.id }
-            .filter { (removed[it.id] ?: 0) < clock() }
-            .mapIndexed { position, p ->
-                val before = known[p.id]
-                // Changes wait to be sent: the stored playlist (its name, songs and snapshot) stays,
-                // or reading it would undo them (Jewelcase's rule).
-                if (before != null && p.id in pending) return@mapIndexed before.copy(position = position)
-                SpotifyPlaylistEntity(
-                    id = p.id,
-                    name = p.name,
-                    ownerName = p.ownerName,
-                    owned = p.collaborative || (userId != null && p.ownerId == userId),
-                    collaborative = p.collaborative,
-                    snapshotId = p.snapshotId,
-                    readSnapshotId = before?.readSnapshotId,
-                    total = p.total ?: before?.total ?: 0,
-                    imageUrl = p.imageUrl,
-                    itemsHidden = before?.itemsHidden ?: false,
-                    position = position,
-                    ownerId = p.ownerId
-                )
-            }
-        // Not listed: gone (but one with changes waiting, which may be too new for the list).
-        val gone = known.keys - listed.map { it.id }.toSet() - LIKED_SONGS - pending
-        if (gone.isNotEmpty()) store.deletePlaylists(gone.toList())
-        store.savePlaylists(listed)
-
+        var listedCount = 0
         var read = 0
-        for (playlist in listed.filter { it.readSnapshotId != it.snapshotId }) {
-            val entries = try {
-                api.playlistItems(playlist.id)
-            } catch (e: SpotifyException.Status) {
-                when (e.status) {
-                    403 -> {
-                        store.replaceItems(
-                            playlist.copy(readSnapshotId = playlist.snapshotId, itemsHidden = true),
-                            emptyList()
-                        )
-                        continue
-                    }
-
-                    // Gone since it was listed: the next sync drops it.
-                    404 -> continue
-
-                    else -> throw e
+        // Spotify blocks a kind of request: a wait on the playlists (the list or one playlist's
+        // songs) still reads Liked Songs, another kind, and is passed on after it (Jewelcase's
+        // d358022); skipping them left Liked Songs unread as long as the block lasted.
+        val waited = try {
+            val listed = api.playlists().distinctBy { it.id }
+                .filter { (removed[it.id] ?: 0) < clock() }
+                .mapIndexed { position, p ->
+                    val before = known[p.id]
+                    // Changes wait to be sent: the stored playlist (its name, songs and snapshot) stays,
+                    // or reading it would undo them (Jewelcase's rule).
+                    if (before != null && p.id in pending) return@mapIndexed before.copy(position = position)
+                    SpotifyPlaylistEntity(
+                        id = p.id,
+                        name = p.name,
+                        ownerName = p.ownerName,
+                        owned = p.collaborative || (userId != null && p.ownerId == userId),
+                        collaborative = p.collaborative,
+                        snapshotId = p.snapshotId,
+                        readSnapshotId = before?.readSnapshotId,
+                        total = p.total ?: before?.total ?: 0,
+                        imageUrl = p.imageUrl,
+                        itemsHidden = before?.itemsHidden ?: false,
+                        position = position,
+                        ownerId = p.ownerId
+                    )
                 }
+            // Not listed: gone (but one with changes waiting, which may be too new for the list).
+            val gone = known.keys - listed.map { it.id }.toSet() - LIKED_SONGS - pending
+            if (gone.isNotEmpty()) store.deletePlaylists(gone.toList())
+            store.savePlaylists(listed)
+            listedCount = listed.size
+
+            for (playlist in listed.filter { it.readSnapshotId != it.snapshotId }) {
+                val entries = try {
+                    api.playlistItems(playlist.id)
+                } catch (e: SpotifyException.Status) {
+                    when (e.status) {
+                        403 -> {
+                            store.replaceItems(
+                                playlist.copy(readSnapshotId = playlist.snapshotId, itemsHidden = true),
+                                emptyList()
+                            )
+                            continue
+                        }
+
+                        // Gone since it was listed: the next sync drops it.
+                        404 -> continue
+
+                        else -> throw e
+                    }
+                }
+                // Changed here meanwhile: those changes win (read again after they went out).
+                if (playlist.id in store.pendingChanges()) continue
+                val items = entries.toItems(playlist.id)
+                store.replaceItems(
+                    playlist.copy(readSnapshotId = playlist.snapshotId, itemsHidden = false, total = entries.size),
+                    items
+                )
+                read++
             }
-            // Changed here meanwhile: those changes win (read again after they went out).
-            if (playlist.id in store.pendingChanges()) continue
-            val items = entries.toItems(playlist.id)
-            store.replaceItems(
-                playlist.copy(readSnapshotId = playlist.snapshotId, itemsHidden = false, total = entries.size),
-                items
-            )
-            read++
+            null
+        } catch (e: SpotifyException.RateLimited) {
+            e
         }
 
         val first = api.likedFirstPage()
@@ -142,7 +152,8 @@ class SpotifySync(
         } else {
             store.savePlaylists(listOf(liked))
         }
-        Result(listed.size, read, hidden = store.playlists().count { it.itemsHidden }, likedRead = likedRead)
+        waited?.let { throw it }
+        Result(listedCount, read, hidden = store.playlists().count { it.itemsHidden }, likedRead = likedRead)
     }
 
     companion object {

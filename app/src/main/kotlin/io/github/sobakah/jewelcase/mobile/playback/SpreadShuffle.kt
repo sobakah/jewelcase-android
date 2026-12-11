@@ -12,7 +12,8 @@ data class SpreadKey(val artist: String?, val album: String?)
  * `offset + i / n` along the list, `offset` random below `1 / n`, each moved a little at random
  * (a tenth of the gap either way), and the list is sorted by place. A song of unknown artist
  * (or album) is a group of its own, so it lands anywhere. With [after] (the song playing
- * before the list), the first song isn't by its artist when another can lead.
+ * before the list), the first song isn't by its artist when another can lead. Jewelcase has the
+ * same in `core/src/spread.rs`: change both together.
  */
 internal fun <E> spreadShuffle(items: List<E>, keyOf: (E) -> SpreadKey, random: Random, after: E? = null): List<E> {
     if (items.size < 2) return items.toList()
