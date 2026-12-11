@@ -9,6 +9,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
@@ -258,7 +259,10 @@ class ArtistAboutTest {
         val query = AboutQuery("library:x", "Die Band", mbid = MBID)
         val first = async(Dispatchers.IO) { lookup.about(query, "de") }
         assertTrue(summaryAsked.await(10, TimeUnit.SECONDS))
-        val second = async(Dispatchers.IO) { lookup.about(query, "de", force = true) }
+        // Undispatched, so it has joined the running lookup before that one may end.
+        val second = async(Dispatchers.IO, start = CoroutineStart.UNDISPATCHED) {
+            lookup.about(query, "de", force = true)
+        }
         held.countDown()
         val found = listOf(first, second).awaitAll()
         assertEquals(listOf("Eine Band.", "Eine Band."), found.map { it.bio })
