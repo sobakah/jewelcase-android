@@ -6,6 +6,8 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.4.0] — 2026-12-13
+
 ### Added
 
 - **Jewelcase Mobile updates itself**: when there's a new release on GitHub, a banner says so and
