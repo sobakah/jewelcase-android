@@ -40,8 +40,8 @@ interface PullTarget {
     /** The file at [path] as it is now; null: none. */
     fun local(path: String): LocalFile?
 
-    /** How much of [path] is downloaded already (its hidden part file), 0 without one. */
-    fun partSize(path: String): Long
+    /** What is downloaded of [path] already (its hidden part file); null: nothing. */
+    fun part(path: String): LocalFile?
 
     /** The part file of [path], from its end ([append]) or emptied. */
     fun openPart(path: String, append: Boolean): OutputStream
@@ -57,8 +57,9 @@ interface PullTarget {
 
 /**
  * The files the pull wrote and the NAS's size and date for each (a JSON file of the app's), and
- * apart from them the version each part file is of (only a part of the same version is resumed)
- * and the user's answers about files of their own.
+ * apart from them the version each part file is of (only a part of the same version is resumed;
+ * with the part's date once it's whole and about to be renamed into place) and the user's answers
+ * about files of their own.
  */
 class PulledFiles(private val file: File) {
     private val partsFile = File(file.parentFile, file.nameWithoutExtension + "-parts.json")
@@ -117,7 +118,9 @@ class PulledFiles(private val file: File) {
         values.forEach { (path, v) -> json.put(path, array(v)) }
         val temp = File(file.parentFile, file.name + ".new")
         temp.writeText(json.toString())
-        if (!temp.renameTo(file)) throw IOException("${file.name} can't be saved")
+        if (!temp.renameTo(file)) {
+            throw WordedException(R.string.nas_error_record_not_saved, message = "${file.name} can't be saved")
+        }
     }
 }
 
@@ -157,20 +160,19 @@ class Puller(
         val phone = target.files()
         log("plan: phone ${phone.size} files in ${ms(start)} ms")
         val remote = nas.await()
-        PullPlan.of(remote, phone, dated(remote, phone), record.loadAnswers())
+        PullPlan.of(remote, phone, recorded(phone), record.loadAnswers())
     }
 
-    /** The record; copies in an older one get the date they have now. */
-    private fun dated(remote: List<RemoteFile>, phone: Map<String, LocalFile>): Map<String, Pulled> {
+    /** The record, with the files a pull renamed into place but was ended before writing down. */
+    private fun recorded(phone: Map<String, LocalFile>): Map<String, Pulled> {
         val pulled = record.load()
-        var changed = false
-        for (file in remote) {
-            val old = pulled[file.path]?.takeIf { it.here == null && it.isOf(file) } ?: continue
-            val here = phone[file.path]?.takeIf { it.size == old.size } ?: continue
-            pulled[file.path] = old.copy(here = here.modified)
-            changed = true
+        val parts = record.loadParts()
+        val placed = parts.filter { (path, part) -> phone[path]?.let(part::wrote) == true }
+        if (placed.isNotEmpty()) {
+            pulled += placed
+            record.save(pulled)
+            record.saveParts(parts - placed.keys)
         }
-        if (changed) record.save(pulled)
         return pulled
     }
 
@@ -179,7 +181,7 @@ class Puller(
         val local = target.files()
         val needed = plan.download.sumOf { file ->
             // A file replaced frees its old copy; a part file is there already.
-            (file.size - (local[file.path]?.size ?: 0L) - target.partSize(file.path)).coerceAtLeast(0)
+            (file.size - (local[file.path]?.size ?: 0L) - partSize(file.path)).coerceAtLeast(0)
         }
         val free = target.freeBytes()
         if (needed + reserveBytes > free) throw NoRoom(needed, free)
@@ -208,6 +210,8 @@ class Puller(
                     }
                 pulled[file.path] = Pulled(file.size, file.modified, target.local(file.path)?.modified)
                 record.save(pulled)
+                // Only now: until then it's what tells that the file in place is the pull's.
+                record.saveParts(record.loadParts() - file.path)
             } catch (e: IOException) {
                 failed += file.path to words(e)
             }
@@ -225,12 +229,15 @@ class Puller(
     private fun notWhole(path: String, why: String) =
         WordedException(R.string.nas_error_not_whole, path, message = "$path: $why")
 
-    /** Deletes files the pull wrote and the NAS no longer has (after the user agreed). */
+    /**
+     * Deletes files the pull wrote and the NAS no longer has (after the user agreed). One changed
+     * since, also since the user was asked, is the user's: it stays, and its record goes.
+     */
     fun deleteGone(paths: List<String>) {
         val pulled = record.load()
         for (path in paths) {
-            if (path !in pulled) continue // only the pull's own copies
-            target.delete(path)
+            val own = pulled[path] ?: continue // only the pull's own copies
+            if (target.local(path)?.let(own::wrote) == true) target.delete(path)
             pulled.remove(path)
         }
         record.save(pulled)
@@ -246,7 +253,7 @@ class Puller(
         val version = Pulled(file.size, file.modified)
         val parts = record.loadParts()
         // A part of another version (the NAS's file changed since) would mix two files.
-        val have = target.partSize(file.path).takeIf { it in 1 until file.size && parts[file.path] == version } ?: 0L
+        val have = partSize(file.path).takeIf { it in 1 until file.size && parts[file.path] == version } ?: 0L
         if (have == 0L && parts[file.path] != version) {
             parts[file.path] = version
             record.saveParts(parts)
@@ -269,17 +276,22 @@ class Puller(
                 }
             }
         }
-        val size = target.partSize(file.path)
-        if (size != file.size) throw notWhole(file.path, "$size of ${file.size} bytes arrived")
+        val part = target.part(file.path)
+        val size = part?.size ?: 0L
+        if (part == null || size != file.size) throw notWhole(file.path, "$size of ${file.size} bytes arrived")
         // Put there or changed since the plan: the user's, and not asked about.
         if (target.local(file.path) != replaced) {
             throw WordedException(R.string.nas_error_changed_here, file.path, message = "${file.path}: changed here")
         }
-        target.commit(file.path)
-        parts.remove(file.path)
+        // The date stays when it's renamed: should the app end before the record is saved, the
+        // next plan knows the file by it ([recorded]).
+        parts[file.path] = version.copy(here = part.modified)
         record.saveParts(parts)
+        target.commit(file.path)
         return System.nanoTime() - start - reading
     }
+
+    private fun partSize(path: String) = target.part(path)?.size ?: 0L
 
     private fun ms(from: Long, to: Long = System.nanoTime()) = (to - from) / 1_000_000
 

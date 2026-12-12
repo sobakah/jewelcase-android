@@ -66,6 +66,16 @@ class KeptDataTest {
             cleared += "popular matches" to before
         }
 
+        override suspend fun playPictures(before: Long) = one
+
+        override suspend fun deleteSongsFound(before: Long) {
+            cleared += "songs found" to before
+        }
+
+        override suspend fun deleteArtistsFound(before: Long) {
+            cleared += "artists found" to before
+        }
+
         override suspend fun popular(before: Long) = one
 
         override suspend fun deletePopular(before: Long) {
@@ -106,8 +116,8 @@ class KeptDataTest {
         file(thumbnails, "t", 1)
         file(images, "i.0", 1)
         file(images, "i.1", 1)
-        // Spotify's four tables, lyrics, romanized, about, pictures, popular: 9 rows; a copy; an image.
-        assertEquals(KeptAmount(11, 900 + 10 + 20), kept.total())
+        // Spotify's five kinds of rows, lyrics, romanized, about, pictures, popular: 10 rows; a copy; an image.
+        assertEquals(KeptAmount(12, 1000 + 10 + 20), kept.total())
     }
 
     @Test
@@ -121,8 +131,8 @@ class KeptDataTest {
         val monthAgo = now - KeptAge.Month.ms
         assertEquals(
             listOf(
-                "popular matches", "album songs", "track links", "releases", "lyrics", "romanized", "about",
-                "pictures", "popular", "deezer artists"
+                "popular matches", "songs found", "artists found", "album songs", "track links", "releases",
+                "lyrics", "romanized", "about", "pictures", "popular", "deezer artists"
             ),
             dao.cleared.map { it.first }
         )
@@ -147,13 +157,15 @@ class KeptDataTest {
         file(images, "old.0", 40)
         file(images, "new.0", 2)
         file(thumbnails, "old", 40)
-        // Spotify's four tables (one entry each in the fake) and the old picture.
-        assertEquals(5, kept.expireSpotify(SpotifyKeep.Month))
+        // Spotify's five kinds (one entry each in the fake) and the old picture.
+        assertEquals(6, kept.expireSpotify(SpotifyKeep.Month))
 
         val monthAgo = now - 30L * 24 * 3600 * 1000
         assertEquals(
             listOf(
                 "popular matches" to monthAgo,
+                "songs found" to monthAgo,
+                "artists found" to monthAgo,
                 "album songs" to monthAgo,
                 "track links" to monthAgo,
                 "releases" to monthAgo

@@ -118,7 +118,7 @@ The entities in `library/db/` describe the tables, and `app/schemas/` holds ever
 
 The phone mirrors the music folder of a NAS over WebDAV. The transfer is the app's own, so no sync app is needed on the phone.
 
-**The rule: the pull copies whole files from the NAS. It replaces a file that isn't its own unchanged copy only after you agree, and what is gone from the NAS it deletes only from its own copies**, also after you agree. `PulledFiles` records what it wrote, with the date the phone gave each copy, and your answers.
+**The rule: the pull copies whole files from the NAS. It replaces a file that isn't its own unchanged copy only after you agree, and what is gone from the NAS it deletes only from its own copies**, also after you agree. `PulledFiles` records what it wrote, with the date the phone gave each copy, and your answers. Older records have no such date and can't tell a copy from one edited to the same size: that file counts as yours.
 
 How a file is planned (`PullPlan`), before anything is written:
 
@@ -128,14 +128,15 @@ How a file is planned (`PullPlan`), before anything is written:
 | is on the phone without a record, same size, not older than the NAS's | counted as pulled, not downloaded |
 | isn't on the phone, or is there as the pull wrote it | downloaded |
 | is on the phone as another file: copied by hand, or changed since the pull | left alone and asked about |
-| in the record, but gone from the NAS | offered for deletion |
+| is gone from the NAS, and on the phone as the pull wrote it | offered for deletion; checked again just before it's deleted |
+| is gone from the NAS, and changed on the phone | stays, and leaves the record: it's yours |
 
 The answers are saved, because the job plans anew and Android may start it again later. *Replace* holds for exactly the two files asked about, and ends when you stop the pull. *Keep* holds until the NAS's file changes. A file that appears or changes on the phone during the pull stays, and counts as failed.
 
 How the pull runs (`Puller`):
 
 - It starts only if there is room for everything plus 1 GB.
-- Each file is written to a hidden part file beside its place, checked against its size, then renamed over the old copy. A part of the same version is resumed.
+- Each file is written to a hidden part file beside its place, checked against its size, then renamed over the old copy. A part of the same version is resumed. The part's date is saved before the rename, so the next plan knows the file as the pull's when the app ended before the record was saved.
 - It runs as a user-initiated data transfer job, on an unmetered network only. It goes on in the background and resumes when Android stopped it.
 - `SafPullTarget` remembers each folder's listing during a pull. Without that, each step of each file lists all folders above it again.
 
@@ -382,7 +383,7 @@ As Jewelcase's (CONCEPT.md §6.3). A play counts after half the song or 30 secon
 
 **Plays and their songs.** A file that went and came back gets a new track ID. After each scan and sync, `StatsDao.relinkPlays` points plays without a song at the song of the same title and artist, on the same album first.
 
-**Pictures** come from the song, then from the library's album of that name, then from any Spotify image the phone keeps for it. The sync files carry no images, so `PlayPictures` asks Spotify for what is still missing on screen: one request per song or artist, once while the app runs. Artists are searched by name only with *Online* on. The answers are kept in the play log and with the known Spotify artists.
+**Pictures** come from the song, then from the library's album of that name, then from any Spotify image the phone keeps for it. The sync files carry no images, so `PlayPictures` asks Spotify for what is still missing on screen: one request per song or artist. Artists are searched by name only with *Online* on. The answers, also that there is no picture (for 30 days), have tables of their own: they go with Spotify's other data, the plays stay. An artist found this way isn't kept as a known one, because it may be a namesake, whom *Go to Artist* and *Follow* would then offer.
 
 ### 10.2 Playlists on the phone
 

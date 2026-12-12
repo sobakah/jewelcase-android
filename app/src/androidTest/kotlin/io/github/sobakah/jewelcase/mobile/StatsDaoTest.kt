@@ -3,11 +3,14 @@ package io.github.sobakah.jewelcase.mobile
 import androidx.room.Room
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import io.github.sobakah.jewelcase.mobile.library.RoomPlayPictureStore
 import io.github.sobakah.jewelcase.mobile.library.db.AlbumPicture
 import io.github.sobakah.jewelcase.mobile.library.db.LibraryDatabase
 import io.github.sobakah.jewelcase.mobile.library.db.LocalPlaylistEntity
 import io.github.sobakah.jewelcase.mobile.library.db.LocalPlaylistItemEntity
 import io.github.sobakah.jewelcase.mobile.library.db.PlayLogEntity
+import io.github.sobakah.jewelcase.mobile.library.db.PlaySongFoundEntity
+import io.github.sobakah.jewelcase.mobile.library.db.SpotifyArtistEntity
 import io.github.sobakah.jewelcase.mobile.library.db.TrackEntity
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -90,6 +93,31 @@ class StatsDaoTest {
         assertEquals(0, stats.relinkPlays())
     }
 
+    /** Several known artists of a name have no picture to show: they were searched at every start. */
+    @Test
+    fun whatSpotifyWasAskedIsKeptAlsoWithoutAnAnswer() = runBlocking {
+        var now = 100L * RoomPlayPictureStore.MISS_KEPT_MS
+        val store = RoomPlayPictureStore(stats, db.shelfDao()) { now }
+        db.shelfDao().upsertArtists(
+            listOf("1", "2").map { SpotifyArtistEntity(it, "Emp", "u$it", emptyList(), null) } +
+                SpotifyArtistEntity("3", "Arca", "u3", emptyList(), null)
+        )
+        stats.log(play(1, "a").copy(remoteId = "desk:1"))
+        assertEquals("known", false, store.withoutPicture("arca"))
+        assertEquals(true, store.withoutPicture("Emp"))
+        assertEquals(listOf("spotify:track:a"), store.withoutImage(listOf("spotify:track:a")))
+        store.setArtist("Emp", "u")
+        store.setArtist("Nobody", null)
+        store.setSong("spotify:track:a", null, 0)
+        assertEquals("u", stats.artistFound("EMP")?.imageUrl)
+        assertEquals(listOf(false, false), listOf("emp", "Nobody").map { store.withoutPicture(it) })
+        assertEquals(emptyList<String>(), store.withoutImage(listOf("spotify:track:a")))
+
+        now += RoomPlayPictureStore.MISS_KEPT_MS + 1
+        assertEquals("only misses again", listOf(false, true), listOf("Emp", "Nobody").map { store.withoutPicture(it) })
+        assertEquals(listOf("spotify:track:a"), store.withoutImage(listOf("spotify:track:a")))
+    }
+
     /** The sync files have no images: other devices' plays of Spotify songs showed none. */
     @Test
     fun imagesFromWhateverThePhoneKeeps() = runBlocking {
@@ -108,8 +136,12 @@ class StatsDaoTest {
         )
         stats.fillKnownImages()
         assertEquals(listOf("u1", "u1", null), stats.plays(0, 10).map { it.imageUrl })
-        stats.setSong("spotify:track:b", "u2", 200_000)
+        stats.saveFound(PlaySongFoundEntity("spotify:track:b", "u2", 200_000, keptAt = 5))
         assertEquals("u2" to 200_000L, stats.plays(3, 4).single().let { it.imageUrl to it.durationMs })
+        assertEquals(200_000L, stats.spotifyLength("spotify:track:b"))
+        // Spotify's data goes after a while, the plays stay.
+        db.keptDao().clearSpotify(6)
+        assertEquals(null to 0L, stats.plays(3, 4).single().let { it.imageUrl to it.durationMs })
 
         assertEquals(AlbumPicture(null, "u1", null), stats.albumPicture("vulnicura", "Björk"))
         assertNull("another artist's album of that name", stats.albumPicture("Vulnicura", "Bj"))

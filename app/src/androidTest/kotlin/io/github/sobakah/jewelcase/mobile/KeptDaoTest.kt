@@ -8,8 +8,11 @@ import androidx.test.platform.app.InstrumentationRegistry
 import io.github.sobakah.jewelcase.mobile.library.db.ArtistAboutEntity
 import io.github.sobakah.jewelcase.mobile.library.db.ArtistPictureEntity
 import io.github.sobakah.jewelcase.mobile.library.db.AutoRomanizedEntity
+import io.github.sobakah.jewelcase.mobile.library.db.KeptRows
 import io.github.sobakah.jewelcase.mobile.library.db.LibraryDatabase
 import io.github.sobakah.jewelcase.mobile.library.db.OnlineLyricsEntity
+import io.github.sobakah.jewelcase.mobile.library.db.PlayArtistFoundEntity
+import io.github.sobakah.jewelcase.mobile.library.db.PlaySongFoundEntity
 import io.github.sobakah.jewelcase.mobile.library.db.SpotifyAlbumEntity
 import io.github.sobakah.jewelcase.mobile.library.db.SpotifyAlbumSongsEntity
 import io.github.sobakah.jewelcase.mobile.library.db.SpotifyArtistEntity
@@ -56,6 +59,10 @@ class KeptDaoTest {
         shelf.insertReleases(listOf(SpotifyArtistReleaseEntity("x", 0, "r")))
         shelf.saveAlbumSongs(SpotifyAlbumSongsEntity("r", "[]", 5))
         shelf.saveTrackLinks(SpotifyTrackLinksEntity("t", "r", "[]", keptAt = 5))
+        db.statsDao().saveFound(PlaySongFoundEntity("u", "i", 1, keptAt = 5))
+        db.statsDao().saveFound(PlayArtistFoundEntity("A", null, keptAt = 50))
+        assertEquals(KeptRows(2, 3), kept.playPictures(all))
+        assertEquals(KeptRows(1, 2), kept.playPictures(50))
         assertEquals(
             listOf(1, 1, 1),
             listOf(kept.albumSongs(all), kept.trackLinks(all), kept.releases(all)).map {
@@ -77,6 +84,7 @@ class KeptDaoTest {
                 it.count
             }
         )
+        assertEquals(KeptRows(0, 0), kept.playPictures(all))
         assertNull(shelf.albumSongs("r"))
         assertNull(shelf.trackLinks("t"))
         assertEquals(listOf("s"), shelf.savedAlbums().first().map { it.id })

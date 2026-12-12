@@ -13,7 +13,7 @@ enum class KeptKind {
     /** The small copies of covers in songs (`CoverThumbnails`). */
     CoverThumbnails,
 
-    /** Artists' releases, albums' songs, songs' albums and artists. */
+    /** Artists' releases, albums' songs, songs' albums and artists, pictures looked up for plays. */
     Spotify,
 
     /** Spotify songs' lyrics from LRCLIB, and the songs it doesn't have. */
@@ -93,7 +93,7 @@ class KeptData(
 
             KeptKind.Spotify ->
                 dao.albumSongs(before).amount() + dao.trackLinks(before).amount() + dao.releases(before).amount() +
-                    dao.popularMatches(before).amount()
+                    dao.popularMatches(before).amount() + dao.playPictures(before).amount()
 
             KeptKind.Lyrics -> dao.lyrics(before).amount()
 

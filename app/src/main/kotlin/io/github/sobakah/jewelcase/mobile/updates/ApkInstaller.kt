@@ -11,10 +11,6 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.IntentCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ProcessLifecycleOwner
-import io.github.sobakah.jewelcase.mobile.R
-import io.github.sobakah.jewelcase.mobile.WordedException
-import io.github.sobakah.jewelcase.mobile.plainMessage
-import java.io.IOException
 import java.io.OutputStream
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -55,8 +51,6 @@ class ApkInstaller(private val context: Context) : Installer {
                 commit(session, id)
             }
             installed = true
-        } catch (e: SecurityException) {
-            throw refused(plainMessage(e))
         } finally {
             if (!installed) withContext(NonCancellable + Dispatchers.IO) { abandon(id) }
         }
@@ -80,7 +74,7 @@ class ApkInstaller(private val context: Context) : Installer {
 
                     else -> {
                         val why = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: "$status"
-                        answer.completeExceptionally(refused(why))
+                        answer.completeExceptionally(Installer.refused(why))
                     }
                 }
             }
@@ -100,9 +94,6 @@ class ApkInstaller(private val context: Context) : Installer {
             context.unregisterReceiver(receiver)
         }
     }
-
-    private fun refused(why: String): IOException =
-        WordedException(R.string.update_error_refused, why, message = "Android didn't install the update: $why")
 
     private fun abandon(id: Int) {
         // Gone already, or finished meanwhile.

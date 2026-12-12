@@ -21,10 +21,20 @@ class PlayPicturesTest {
 
         override suspend fun fillKnownImages() = images.keys.forEach { uri -> images[uri] = images[uri] ?: known[uri] }
 
-        override suspend fun withoutImage(uris: List<String>) = uris.filter { images[it] == null }
+        val misses = mutableSetOf<String>()
+        val artists = mutableMapOf<String, String?>()
+
+        override suspend fun withoutImage(uris: List<String>) = uris.filter { images[it] == null && it !in misses }
+
+        override suspend fun withoutPicture(artist: String) = artist !in artists
+
+        override suspend fun setArtist(name: String, imageUrl: String?) {
+            artists[name] = imageUrl
+        }
 
         override suspend fun setSong(uri: String, imageUrl: String?, durationMs: Long) {
             images[uri] = imageUrl
+            if (imageUrl == null) misses += uri
         }
     }
 
@@ -50,6 +60,7 @@ class PlayPicturesTest {
         artist = {
             failure?.let { e -> throw e }
             askedArtists += it
+            if (it == "Nobody") null else "picture-$it"
         },
         online = { online }
     )
@@ -64,7 +75,9 @@ class PlayPicturesTest {
         assertEquals("kept", store.images[track("a")])
         assertEquals("image-b", store.images[track("b")])
         pictures.songs(shown)
-        assertEquals("a song Spotify has no image of isn't asked about again", listOf("b", "bare"), askedSongs)
+        assertEquals(listOf("b", "bare"), askedSongs)
+        pictures(store).songs(shown)
+        assertEquals("a miss holds after a restart too", listOf("b", "bare"), askedSongs)
     }
 
     @Test
@@ -79,8 +92,28 @@ class PlayPicturesTest {
         pictures.songs(listOf(track("a"), track("b")))
         assertEquals(listOf("a", "a", "b"), askedSongs)
         failure = null
-        pictures.songs(listOf(track("a"), track("b")))
+        pictures(store).songs(listOf(track("a"), track("b")))
         assertEquals(listOf("a", "a", "b"), askedSongs)
+    }
+
+    @Test
+    fun whatSpotifyRefusesIsNotAskedAgainWhileTheAppRuns() = runBlocking {
+        val store = Store(track("a"))
+        val pictures = pictures(store)
+        failure = SpotifyException.Status(403, null)
+        pictures.songs(listOf(track("a")))
+        pictures.songs(listOf(track("a")))
+        assertEquals(listOf("a"), askedSongs)
+        assertEquals("not kept as a song without an image", emptySet<String>(), store.misses)
+    }
+
+    @Test
+    fun artistsAreSearchedOnceAlsoThoseWithoutAPicture() = runBlocking {
+        val store = Store()
+        pictures(store).artists(listOf("Arca", "Nobody"))
+        assertEquals(mapOf("Arca" to "picture-Arca", "Nobody" to null), store.artists)
+        pictures(store).artists(listOf("Arca", "Nobody"))
+        assertEquals(listOf("Arca", "Nobody"), askedArtists)
     }
 
     @Test

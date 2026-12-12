@@ -74,10 +74,33 @@ interface KeptDao {
     @Query("DELETE FROM deezer_spotify_match WHERE keptAt < :before")
     suspend fun deletePopularMatches(before: Long)
 
-    /** Albums' songs, songs' links, artists' releases and songs found for Deezer's; saved albums and followed artists stay. */
+    /** Songs' and artists' pictures looked up for the listening statistics. */
+    @Query(
+        """
+        SELECT COUNT(*) AS count, IFNULL(SUM(bytes), 0) AS bytes FROM (
+            SELECT LENGTH(uri) + IFNULL(LENGTH(imageUrl), 0) AS bytes FROM play_song_found WHERE keptAt < :before
+            UNION ALL SELECT LENGTH(CAST(name AS BLOB)) + IFNULL(LENGTH(imageUrl), 0)
+                FROM play_artist_found WHERE keptAt < :before
+        )
+        """
+    )
+    suspend fun playPictures(before: Long): KeptRows
+
+    @Query("DELETE FROM play_song_found WHERE keptAt < :before")
+    suspend fun deleteSongsFound(before: Long)
+
+    @Query("DELETE FROM play_artist_found WHERE keptAt < :before")
+    suspend fun deleteArtistsFound(before: Long)
+
+    /**
+     * Albums' songs, songs' links, artists' releases, songs found for Deezer's and pictures found
+     * for plays; saved albums, followed artists and the plays themselves stay.
+     */
     @Transaction
     suspend fun clearSpotify(before: Long) {
         deletePopularMatches(before)
+        deleteSongsFound(before)
+        deleteArtistsFound(before)
         deleteAlbumSongs(before)
         deleteTrackLinks(before)
         deleteReleases(before)

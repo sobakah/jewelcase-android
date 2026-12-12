@@ -9,7 +9,6 @@ import io.github.sobakah.jewelcase.mobile.R
 import io.github.sobakah.jewelcase.mobile.WordedException
 import java.io.File
 import java.io.FilterOutputStream
-import java.io.IOException
 import java.io.OutputStream
 
 /**
@@ -53,7 +52,7 @@ class SafPullTarget(private val resolver: ContentResolver, private val tree: Uri
                         c.getLong(4)
                     )
                 }
-            } ?: throw IOException("The music folder can't be read")
+            } ?: throw WordedException(R.string.nas_error_folder_unread, message = "The music folder can't be read")
         return list
     }
 
@@ -114,7 +113,7 @@ class SafPullTarget(private val resolver: ContentResolver, private val tree: Uri
         return if (folder.isEmpty()) "$PART$name" else "$folder/$PART$name"
     }
 
-    override fun partSize(path: String): Long = find(partPath(path))?.size ?: 0L
+    override fun part(path: String): LocalFile? = find(partPath(path))?.let { LocalFile(path, it.size, it.modified) }
 
     override fun openPart(path: String, append: Boolean): OutputStream {
         val (folder, name) = split(path)

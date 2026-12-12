@@ -853,6 +853,8 @@
     <string name="nas_error_not_written">%1$s can\'t be written in the music folder</string>
     <string name="nas_error_changed_here">%1$s was changed on the phone meanwhile and stays</string>
     <string name="nas_error_not_set_up">No NAS is set up</string>
+    <string name="nas_error_folder_unread">The music folder can\'t be read</string>
+    <string name="nas_error_record_not_saved">The list of files copied from the NAS can\'t be saved on the phone</string>
     <string name="nas_error_no_folder">Choose the music folder first</string>
     <string name="nas_error_not_started">Android didn\'t start the pull</string>
 

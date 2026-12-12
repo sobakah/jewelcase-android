@@ -50,9 +50,11 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         SongLanguageEntity::class,
         DeezerArtistEntity::class,
         DeezerPopularEntity::class,
-        DeezerSpotifyMatchEntity::class
+        DeezerSpotifyMatchEntity::class,
+        PlaySongFoundEntity::class,
+        PlayArtistFoundEntity::class
     ],
-    version = 23,
+    version = 24,
     exportSchema = true,
     autoMigrations = [
         // 2: the play queue (new tables only).
@@ -101,7 +103,9 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         // 22: how a song's Chinese lyrics read, chosen by the user (a new table only).
         AutoMigration(from = 21, to = 22),
         // 23: artist pages' popular songs from Deezer, and those found on Spotify (new tables only).
-        AutoMigration(from = 22, to = 23)
+        AutoMigration(from = 22, to = 23),
+        // 24: what Spotify told about songs and artists met only in plays (new tables only).
+        AutoMigration(from = 23, to = 24)
     ]
 )
 @TypeConverters(Converters::class)

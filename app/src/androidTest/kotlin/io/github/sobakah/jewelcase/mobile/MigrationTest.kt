@@ -391,6 +391,25 @@ class MigrationTest {
         }
     }
 
+    @Test
+    fun version23To24AddsPicturesFoundForPlaysAndKeepsTheLog() {
+        helper.createDatabase(DB24, 23).use { db ->
+            db.execSQL(
+                "INSERT INTO play_log (played, msPlayed, durationMs, trackId, spotifyUri, title, artist, album, " +
+                    "albumArtist, genre, imageUrl, remoteId) VALUES (1, 30000, 60000, NULL, 'spotify:track:x', 'X', " +
+                    "'A', NULL, 'A', NULL, 'u', NULL)"
+            )
+        }
+        helper.runMigrationsAndValidate(DB24, 24, true).use { db ->
+            db.execSQL("INSERT INTO play_song_found (uri, imageUrl, durationMs, keptAt) VALUES ('s', NULL, 0, 1)")
+            db.execSQL("INSERT INTO play_artist_found (name, imageUrl, keptAt) VALUES ('A', 'u', 1)")
+            db.query("SELECT imageUrl FROM play_log").use {
+                it.moveToFirst()
+                assertEquals("u", it.getString(0))
+            }
+        }
+    }
+
     private companion object {
         const val DB = "migration-test"
         const val DB3 = "migration-test-3"
@@ -412,5 +431,6 @@ class MigrationTest {
         const val DB20 = "migration-test-20"
         const val DB21 = "migration-test-21"
         const val DB23 = "migration-test-23"
+        const val DB24 = "migration-test-24"
     }
 }

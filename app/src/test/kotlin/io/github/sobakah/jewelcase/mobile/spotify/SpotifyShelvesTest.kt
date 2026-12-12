@@ -174,15 +174,14 @@ class SpotifyShelvesTest {
     }
 
     @Test
-    fun anArtistMetOnlyInPlaysIsSearchedOnceAndOnlyTheFirstIsKept() = runBlocking {
+    fun anArtistSearchedForTheirPictureIsNotTakenForTheSongsArtist() = runBlocking {
         spotify.foundArtists += FakeSpotify.artist("n", "Emp")
         spotify.foundArtists += FakeSpotify.artist("m", "EMP")
-        shelves.findNamed("EMP")
-        // Both kept, neither could be told from the other afterwards.
-        assertEquals(setOf("n"), dao.artists.keys)
-        spotify.requests.clear()
-        shelves.findNamed("emp")
-        assertEquals(0, spotify.apiRequests().size)
+        shelves.pictureNamed("EMP")
+        assertEquals(1, spotify.apiRequests().size)
+        // Of two with the name it may be the other one: not for Go to Artist, nor for Follow.
+        assertEquals(null, shelves.knownArtistNamed("EMP"))
+        assertEquals(emptySet<String>(), dao.artists.keys)
     }
 
     @Test

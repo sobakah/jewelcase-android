@@ -131,7 +131,7 @@ class StatisticsViewModel(application: Application) : AndroidViewModel(applicati
         combine(
             settings.statisticsPeriod,
             stats.count(),
-            stats.artistPictures(),
+            stats.pictures(),
             settings.listeningStats
         ) { period, _, _, logging ->
             period to logging
@@ -178,6 +178,7 @@ class StatisticsViewModel(application: Application) : AndroidViewModel(applicati
             val key = ranked.name.lowercase(Locale.ROOT)
             val known = library[key]
             val image = known?.imageUrl ?: container.shelfDao.knownNamed(ranked.name).first()?.imageUrl
+                ?: stats.artistFound(ranked.name)?.imageUrl
             key to StatsArtist(ranked.name, known?.key, image)
         }
         val rows = current.associateBy { it.id }

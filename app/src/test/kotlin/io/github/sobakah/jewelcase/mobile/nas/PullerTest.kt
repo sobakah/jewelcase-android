@@ -145,15 +145,57 @@ class PullerTest {
         assertEquals(setOf("A/longer.flac", "A/tagged.flac"), puller.plan().differ.map { it.nas.path }.toSet())
     }
 
+    /** An older record can't tell a copy from one edited since with the same size. */
     @Test
-    fun aRecordWithoutThePhonesDatesGetsThem() = runBlocking {
+    fun aRecordWithoutThePhonesDateIsAskedAboutOnce() = runBlocking {
         onNas("A/a.flac", "12345")
-        onPhone("A/a.flac", "12345")
+        onPhone("A/a.flac", "edits")
         File(records, "pulled.json").writeText("""{"A/a.flac":[5,1700000000000]}""")
         assertEquals(1, puller.plan().upToDate)
-        assertEquals(1_800_000_000_000, record.load()["A/a.flac"]?.here)
         onNas("A/a.flac", "123456", modified = 1_700_000_100_000)
-        assertEquals("the pull's own copy", 1, puller.plan().download.size)
+        val plan = puller.plan()
+        assertEquals(listOf("A/a.flac"), plan.differ.map { it.nas.path })
+        puller.run(plan)
+        assertEquals("edits", phoneText("A/a.flac"))
+
+        record.answer(plan.differ, replace = true)
+        puller.run(puller.plan())
+        onNas("A/a.flac", "1234567", modified = 1_700_000_200_000)
+        assertEquals("the pull's own copy from now on", 1, puller.plan().download.size)
+    }
+
+    @Test
+    fun aKeptFileStaysTheUsersWhenItsEditedToTheSameSize() = runBlocking {
+        onNas("A/a.flac", "12345", modified = 1_700_000_000_000)
+        onPhone("A/a.flac", "mine!", modified = 1_600_000_000_000)
+        record.answer(puller.plan().differ, replace = false)
+        onPhone("A/a.flac", "edits")
+        val plan = puller.plan()
+        assertEquals(1, plan.kept)
+        assertTrue("not taken for a copy of the NAS's", plan.adopt.isEmpty())
+    }
+
+    @Test
+    fun aPullEndedBeforeItWasWrittenDownKnowsItsFile() = runBlocking {
+        onNas("A/a.flac", "first")
+        puller.run(puller.plan())
+        onNas("A/a.flac", "second", modified = 1_700_000_100_000)
+        target.endsAfterCommit = true
+        try {
+            puller.run(puller.plan())
+            fail("not ended")
+        } catch (_: IllegalStateException) {
+            // As if Android had ended the app between the rename and the record.
+        }
+        target.endsAfterCommit = false
+        assertEquals("second", phoneText("A/a.flac"))
+        assertEquals(1, puller.plan().upToDate)
+        assertTrue(record.loadParts().isEmpty())
+
+        onNas("A/a.flac", "third one", modified = 1_700_000_200_000)
+        val plan = puller.plan()
+        assertEquals(1, plan.download.size)
+        assertTrue("its own copy isn't asked about", plan.differ.isEmpty())
     }
 
     @Test
@@ -174,7 +216,7 @@ class PullerTest {
         val first = puller.run(puller.plan())
         assertEquals(1, first.failed.size)
         assertFalse("not renamed into place", File(phone, "A/big.flac").exists())
-        assertEquals(4000L, target.partSize("A/big.flac"))
+        assertEquals(4000L, target.part("A/big.flac")?.size)
 
         server.cutAfter = null
         val second = puller.run(puller.plan())
@@ -225,6 +267,26 @@ class PullerTest {
     }
 
     @Test
+    fun aCopyChangedOnThePhoneIsNeverDeleted() = runBlocking {
+        val paths = listOf("A/edited.flac", "A/kept.flac", "A/later.flac")
+        val gone = paths.map { onNas(it, "12345") }
+        puller.run(puller.plan())
+        onPhone("A/edited.flac", "edits") // the same size
+        onPhone("A/kept.flac", "longer than it was")
+        record.answer(puller.plan().differ, replace = false)
+        gone.forEach { it.delete() }
+        val plan = puller.plan()
+        assertEquals(listOf("A/later.flac"), plan.gone)
+        onPhone("A/later.flac", "after the question")
+        puller.deleteGone(plan.gone)
+        assertEquals("after the question", phoneText("A/later.flac"))
+        puller.run(puller.plan())
+        assertTrue("the user's from now on", record.load().isEmpty())
+        assertEquals("edits", phoneText("A/edited.flac"))
+        assertEquals("longer than it was", phoneText("A/kept.flac"))
+    }
+
+    @Test
     fun aFileGoneFromBothIsForgotten() = runBlocking {
         val gone = onNas("A/gone.flac", "x")
         puller.run(puller.plan())
@@ -254,6 +316,7 @@ class PullerTest {
     /** The phone's music folder as plain files (SafPullTarget's rules: part files beside, hidden). */
     class FolderTarget(private val root: File) : PullTarget {
         var free = Long.MAX_VALUE
+        var endsAfterCommit = false
 
         override fun files(): Map<String, LocalFile> = root.walk()
             .filter {
@@ -267,12 +330,13 @@ class PullerTest {
 
         override fun local(path: String) = files()[path]
 
-        private fun part(path: String) = File(root, path).let { File(it.parentFile, ".jcpull-${it.name}") }
+        private fun partFile(path: String) = File(root, path).let { File(it.parentFile, ".jcpull-${it.name}") }
 
-        override fun partSize(path: String) = part(path).takeIf { it.exists() }?.length() ?: 0L
+        override fun part(path: String) =
+            partFile(path).takeIf { it.exists() }?.let { LocalFile(path, it.length(), it.lastModified()) }
 
         override fun openPart(path: String, append: Boolean): OutputStream {
-            val part = part(path)
+            val part = partFile(path)
             part.parentFile.mkdirs()
             return FileOutputStream(part, append)
         }
@@ -280,7 +344,8 @@ class PullerTest {
         override fun commit(path: String) {
             val file = File(root, path)
             file.delete()
-            if (!part(path).renameTo(file)) throw IOException("rename failed")
+            if (!partFile(path).renameTo(file)) throw IOException("rename failed")
+            if (endsAfterCommit) error("the app was ended")
         }
 
         override fun delete(path: String) {

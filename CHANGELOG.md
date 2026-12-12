@@ -19,12 +19,17 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
 
 - **The pull from the NAS asks before it replaces your own files**: those you copied to the phone
   yourself or changed there, when the NAS has another version. Until now it replaced them without
-  asking. What you keep is asked about again only when it changes on the NAS.
+  asking. What you keep is asked about again only when it changes on the NAS. For files pulled
+  with an earlier version, the app can't tell whether you changed them, so it asks about each
+  once, when it changes on the NAS.
 - What went wrong is said in the app's language, and more plainly: no connection, no answer in
   time, or a service that answers with an error.
 
 ### Fixed
 
+- **Files you changed on the phone are no longer deleted** with those gone from the NAS: only
+  copies still as the pull wrote them are offered for deletion. Copies pulled with an earlier
+  version stay too, as the app can't tell whether you changed them.
 - **Pictures missing in the listening statistics** and in *Your Most Played*: Spotify songs played
   on your computer get their covers, and artists outside your library their pictures. Albums show
   their cover also when the song played last has none.

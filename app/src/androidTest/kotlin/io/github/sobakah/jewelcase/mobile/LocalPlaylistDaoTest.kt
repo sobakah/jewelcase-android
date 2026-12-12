@@ -125,6 +125,18 @@ class LocalPlaylistDaoTest {
         assertEquals(listOf("Other"), dao.playlists().first().map { it.name })
     }
 
+    /** Another device's song with a file there and a Spotify version: its file comes here later. */
+    @Test
+    fun aSyncedSongWithASpotifyVersionFindsItsFileToo() = runBlocking {
+        val id = playlists.create("Synced", listOf(stream("a")))
+        val item = dao.itemsNow(id).single()
+        dao.replaceSongs(id, listOf(item.copy(path = "A/a.flac"), item))
+        assertEquals("not here yet", 0, dao.relink(db.dao()))
+        db.dao().upsertTracks(listOf(file(7, "A/a.flac", "Other Tags", "B", 100_000)))
+        assertEquals(1, dao.relink(db.dao()))
+        assertEquals(listOf(7L, null), dao.itemsNow(id).map { it.trackId })
+    }
+
     /** A song whose file went and came back got a new ID: it had no cover and didn't play. */
     @Test
     fun songsFindTheirFileAgain() = runBlocking {

@@ -1,11 +1,14 @@
 package io.github.sobakah.jewelcase.mobile.library
 
+import io.github.sobakah.jewelcase.mobile.library.db.PlayArtistFoundEntity
+import io.github.sobakah.jewelcase.mobile.library.db.PlaySongFoundEntity
+import io.github.sobakah.jewelcase.mobile.library.db.ShelfDao
 import io.github.sobakah.jewelcase.mobile.library.db.StatsDao
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifyException
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifySong
 import java.io.IOException
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -14,28 +17,54 @@ import kotlinx.coroutines.withContext
 interface PlayPictureStore {
     suspend fun fillKnownImages()
 
-    /** Those of these Spotify songs still without an image. */
+    /** Those of these Spotify songs still without an image, unless Spotify had none lately. */
     suspend fun withoutImage(uris: List<String>): List<String>
 
+    /** What Spotify told; [imageUrl] null: it has none. */
     suspend fun setSong(uri: String, imageUrl: String?, durationMs: Long)
+
+    /** Whether nothing is known of this artist's picture, nor that there's none. */
+    suspend fun withoutPicture(artist: String): Boolean
+
+    suspend fun setArtist(name: String, imageUrl: String?)
 }
 
-class RoomPlayPictureStore(private val stats: StatsDao) : PlayPictureStore {
+class RoomPlayPictureStore(
+    private val stats: StatsDao,
+    private val shelf: ShelfDao,
+    private val clock: () -> Long = System::currentTimeMillis
+) : PlayPictureStore {
     override suspend fun fillKnownImages() = stats.fillKnownImages()
 
     override suspend fun withoutImage(uris: List<String>): List<String> {
         val without = stats.playsWithoutImage().mapTo(HashSet()) { it.uri }
-        return uris.filter { it in without }
+        val found = stats.songsFound(clock() - MISS_KEPT_MS).toHashSet()
+        return uris.filter { it in without && it !in found }
     }
 
     override suspend fun setSong(uri: String, imageUrl: String?, durationMs: Long) =
-        stats.setSong(uri, imageUrl, durationMs)
+        stats.saveFound(PlaySongFoundEntity(uri, imageUrl, durationMs, clock()))
+
+    override suspend fun withoutPicture(artist: String): Boolean {
+        if (shelf.knownNamed(artist).first() != null) return false
+        val found = stats.artistFound(artist) ?: return true
+        return found.imageUrl == null && found.keptAt < clock() - MISS_KEPT_MS
+    }
+
+    override suspend fun setArtist(name: String, imageUrl: String?) =
+        stats.saveFound(PlayArtistFoundEntity(name, imageUrl, clock()))
+
+    companion object {
+        /** A song or artist without a picture is asked about again after this. */
+        const val MISS_KEPT_MS = 30L * 24 * 3600 * 1000
+    }
 }
 
 /**
  * Finds the pictures missing where plays are shown (the statistics, *Your Most Played*;
  * DESIGN.md §10.1): first in what the phone keeps, then one request to Spotify per song or
- * artist, each asked once while the app runs. The answers are kept.
+ * artist. The answers are kept, also that there is no picture, until Spotify's data goes
+ * (`KeptKind.Spotify`).
  */
 class PlayPictures(
     private val store: PlayPictureStore,
@@ -43,13 +72,15 @@ class PlayPictures(
     private val connected: () -> Boolean,
     /** A Spotify song by its ID; throws [IOException]. */
     private val song: (String) -> SpotifySong?,
-    /** Looks up and keeps a Spotify artist by name; throws [IOException]. */
-    private val artist: suspend (String) -> Unit,
+    /** A Spotify artist's picture by their name, null: none; throws [IOException]. */
+    private val artist: suspend (String) -> String?,
     /** Whether names may be looked up online (Settings → *Online*). */
     private val online: suspend () -> Boolean
 ) {
     private val asking = Mutex()
-    private val asked = HashSet<String>()
+
+    /** Those Spotify refused to tell about: not asked again while the app runs. */
+    private val refused = HashSet<String>()
 
     /** The images of these Spotify songs, while [shown] (the page is still there). */
     suspend fun songs(uris: List<String>, shown: () -> Boolean = { true }) {
@@ -58,10 +89,13 @@ class PlayPictures(
             store.fillKnownImages()
             val missing = store.withoutImage(uris.distinct()).filter { it.startsWith(TRACK) }
             each(missing, shown) { uri ->
-                val found = withContext(Dispatchers.IO) { song(uri.removePrefix(TRACK)) } ?: return@each
-                if (found.imageUrl != null || found.durationMs > 0) {
-                    store.setSong(uri, found.imageUrl, found.durationMs)
+                val found = try {
+                    withContext(Dispatchers.IO) { song(uri.removePrefix(TRACK)) }
+                } catch (e: SpotifyException.Status) {
+                    if (e.status != 404) throw e
+                    null // The song is gone: that's kept too.
                 }
+                store.setSong(uri, found?.imageUrl, found?.durationMs ?: 0)
             }
         }
     }
@@ -69,27 +103,24 @@ class PlayPictures(
     /** The pictures of these artists, who aren't in the library. */
     suspend fun artists(names: List<String>, shown: () -> Boolean = { true }) {
         if (names.isEmpty() || !online()) return
-        asking.withLock { each(names, shown) { artist(it) } }
+        asking.withLock {
+            each(names, shown) { name -> if (store.withoutPicture(name)) store.setArtist(name, artist(name)) }
+        }
     }
 
     private suspend fun each(wanted: List<String>, shown: () -> Boolean, ask: suspend (String) -> Unit) {
         for (one in wanted) {
             if (!shown() || !connected()) return
-            if (!asked.add(one)) continue
+            if (one in refused) continue
             try {
                 ask(one)
             } catch (e: SpotifyException.Status) {
-                // About this one only (a song that's gone): the others are asked.
-                if (e.status in 400..499) continue
-                asked -= one
-                return
+                // About this one only: the others are asked.
+                if (e.status !in 400..499) return
+                refused += one
             } catch (_: IOException) {
                 // No connection, or Spotify asks to wait: again when the page opens next.
-                asked -= one
                 return
-            } catch (e: CancellationException) {
-                asked -= one
-                throw e
             }
         }
     }

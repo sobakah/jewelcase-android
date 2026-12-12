@@ -10,7 +10,6 @@ import io.github.sobakah.jewelcase.mobile.library.db.SpotifyArtistReleaseEntity
 import io.github.sobakah.jewelcase.mobile.library.db.SpotifyTrackLinksEntity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -160,14 +159,12 @@ class SpotifyShelves(
     }
 
     /**
-     * Spotify's first artist of exactly this name (one search), kept as a known artist for their
-     * picture; only that one, as several of a name can't be told apart later. Nothing asked when
-     * one is known. Throws as [SpotifyApi].
+     * The picture of Spotify's first artist of exactly this name (one search); null: none. The
+     * artist isn't kept as a known one: they may be a namesake, whom *Go to Artist* and *Follow*
+     * would then take for the song's. Throws as [SpotifyApi].
      */
-    suspend fun findNamed(name: String) {
-        if (dao.knownNamed(name).first() != null) return
-        withContext(Dispatchers.IO) { api.searchArtists(name) }.firstOrNull()?.let { remember(it) }
-    }
+    suspend fun pictureNamed(name: String): String? =
+        withContext(Dispatchers.IO) { api.searchArtists(name) }.firstOrNull()?.imageUrl
 
     /** A Spotify artist of this name the app knows (followed, or opened before), without asking. */
     suspend fun knownArtistNamed(name: String): String? = dao.spotifyArtistIdNamed(name)

@@ -5,6 +5,7 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
+import androidx.room.Upsert
 import java.util.Locale
 import kotlinx.coroutines.flow.Flow
 
@@ -14,8 +15,20 @@ interface StatsDao {
     @Insert
     suspend fun log(play: PlayLogEntity)
 
-    /** Plays left from [from] until [to] (Unix seconds), oldest first. */
-    @Query("SELECT * FROM play_log WHERE played >= :from AND played < :to ORDER BY played, id")
+    /**
+     * Plays left from [from] until [to] (Unix seconds), oldest first; with the image and length
+     * Spotify told where the log has none.
+     */
+    @Query(
+        """
+        SELECT p.id, p.played, p.msPlayed,
+               CASE WHEN p.durationMs > 0 THEN p.durationMs ELSE COALESCE(f.durationMs, 0) END AS durationMs,
+               p.trackId, p.spotifyUri, p.title, p.artist, p.album, p.albumArtist, p.genre,
+               COALESCE(p.imageUrl, f.imageUrl) AS imageUrl, p.remoteId
+        FROM play_log p LEFT JOIN play_song_found f ON f.uri = p.spotifyUri
+        WHERE p.played >= :from AND p.played < :to ORDER BY p.played, p.id
+        """
+    )
     suspend fun plays(from: Long, to: Long): List<PlayLogEntity>
 
     /** A Spotify song's length from this phone's own plays, Spotify's playlists or its own; null: unknown. */
@@ -24,6 +37,7 @@ interface StatsDao {
         SELECT durationMs FROM play_log WHERE spotifyUri = :uri AND remoteId IS NULL AND durationMs > 0
         UNION ALL SELECT durationMs FROM playlist_item WHERE uri = :uri AND durationMs > 0
         UNION ALL SELECT durationMs FROM local_playlist_item WHERE spotifyUri = :uri AND durationMs > 0
+        UNION ALL SELECT durationMs FROM play_song_found WHERE uri = :uri AND durationMs > 0
         LIMIT 1
         """
     )
@@ -72,9 +86,11 @@ interface StatsDao {
     @Query(
         """
         SELECT p.trackId, p.spotifyUri, COALESCE(t.title, p.title) AS title, p.artist, p.album,
-               COALESCE(t.durationMs, p.durationMs) AS durationMs, p.imageUrl, t.coverKey,
+               COALESCE(t.durationMs, NULLIF(p.durationMs, 0), f.durationMs, 0) AS durationMs,
+               COALESCE(p.imageUrl, f.imageUrl) AS imageUrl, t.coverKey,
                COUNT(*) AS plays, MAX(p.played) AS lastPlayed
         FROM play_log p LEFT JOIN track t ON t.id = p.trackId
+            LEFT JOIN play_song_found f ON f.uri = p.spotifyUri
         WHERE (t.id IS NOT NULL AND p.trackId IN (
                   SELECT trackId FROM artist_track WHERE artistKey = :key
                   UNION
@@ -152,15 +168,20 @@ interface StatsDao {
         }
     }
 
-    /** What Spotify said about a song, where its plays don't know it. */
-    @Query(
-        """
-        UPDATE play_log SET imageUrl = COALESCE(imageUrl, :imageUrl),
-               durationMs = CASE WHEN durationMs > 0 THEN durationMs ELSE :durationMs END
-        WHERE spotifyUri = :uri
-        """
-    )
-    suspend fun setSong(uri: String, imageUrl: String?, durationMs: Long)
+    /** What Spotify told about a song whose plays have no image. */
+    @Upsert
+    suspend fun saveFound(song: PlaySongFoundEntity)
+
+    /** The songs Spotify needn't be asked about: it gave an image, or had none since [since] (Unix ms). */
+    @Query("SELECT uri FROM play_song_found WHERE imageUrl IS NOT NULL OR keptAt >= :since")
+    suspend fun songsFound(since: Long): List<String>
+
+    /** The picture found for an artist met only in plays. */
+    @Upsert
+    suspend fun saveFound(artist: PlayArtistFoundEntity)
+
+    @Query("SELECT * FROM play_artist_found WHERE name = :name")
+    suspend fun artistFound(name: String): PlayArtistFoundEntity?
 
     /** Spotify's images of albums called [album], whoever they're by. */
     @Query(
@@ -172,6 +193,9 @@ interface StatsDao {
             WHERE album = :album COLLATE NOCASE AND imageUrl IS NOT NULL
         UNION SELECT COALESCE(artist, albumArtist, ''), imageUrl FROM play_log
             WHERE album = :album COLLATE NOCASE AND imageUrl IS NOT NULL
+        UNION SELECT COALESCE(p.artist, p.albumArtist, ''), f.imageUrl
+            FROM play_log p JOIN play_song_found f ON f.uri = p.spotifyUri
+            WHERE p.album = :album COLLATE NOCASE AND f.imageUrl IS NOT NULL
         """
     )
     suspend fun albumImages(album: String): List<AlbumImage>
@@ -197,9 +221,14 @@ interface StatsDao {
             ?.let { AlbumPicture(null, it.imageUrl, null) }
     }
 
-    /** Whatever brings an artist's picture, for the page to read again. */
-    @Query("SELECT (SELECT COUNT(*) FROM spotify_artist) + (SELECT COUNT(*) FROM artist_picture)")
-    fun artistPictures(): Flow<Int>
+    /** Whatever brings an artist's or a song's picture, for the page to read again. */
+    @Query(
+        """
+        SELECT (SELECT COUNT(*) FROM spotify_artist) + (SELECT COUNT(*) FROM artist_picture)
+             + (SELECT COUNT(*) FROM play_song_found) + (SELECT COUNT(*) FROM play_artist_found)
+        """
+    )
+    fun pictures(): Flow<Int>
 
     /** The library's artist names: they stay whole when credits are split ("Earth, Wind & Fire"). */
     @Query("SELECT DISTINCT name FROM artist")

@@ -832,6 +832,8 @@
     <string name="nas_error_not_written">%1$s kann nicht in den Musikordner geschrieben werden</string>
     <string name="nas_error_changed_here">%1$s wurde inzwischen auf dem Telefon geändert und bleibt</string>
     <string name="nas_error_not_set_up">Es ist kein NAS eingerichtet</string>
+    <string name="nas_error_folder_unread">Der Musikordner kann nicht gelesen werden</string>
+    <string name="nas_error_record_not_saved">Die Liste der vom NAS kopierten Dateien kann nicht auf dem Telefon gespeichert werden</string>
     <string name="nas_error_no_folder">Wählen Sie zuerst den Musikordner</string>
     <string name="nas_error_not_started">Android hat das Kopieren nicht gestartet</string>
 

@@ -27,13 +27,11 @@ import org.junit.Test
 /** When GitHub is asked, what is offered, and installing it, with a stand-in for GitHub and Android. */
 class UpdatesTest {
     private class Memory : UpdateMemory {
-        var on = true
+        override val checks = MutableStateFlow(true)
 
         @Volatile
         var kept: Pair<Long, String?> = 0L to null
         override val skipped = MutableStateFlow<String?>(null)
-
-        override suspend fun checks() = on
 
         override suspend fun answer() = kept
 
@@ -49,7 +47,9 @@ class UpdatesTest {
     /** Android: takes the APK, then answers as [answer] does. */
     private class Phone : Installer {
         val written = ByteArrayOutputStream()
-        val answer = CompletableDeferred<Unit>()
+
+        @Volatile
+        var answer = CompletableDeferred<Unit>()
 
         override suspend fun install(size: Long, write: (OutputStream) -> Unit, ready: () -> Unit) {
             withContext(Dispatchers.IO) { write(written) }
@@ -145,15 +145,28 @@ class UpdatesTest {
 
     @Test
     fun switchedOffOrInADebugBuildNothingIsAsked() {
-        memory.on = false
+        memory.checks.value = false
         on(updates()::checkIfDue)
-        memory.on = true
+        settle()
+        memory.checks.value = true
         val debug = updates(supported = false)
         on(debug::checkIfDue)
         on(debug::check)
         settle()
         assertEquals(0, questions())
         assertEquals(State.Idle, debug.state.value)
+    }
+
+    @Test
+    fun switchedOffAReleaseKnownIsNotOfferedButStaysInSettings() {
+        val updates = updates()
+        on(updates::check)
+        updates.await<State.Available>()
+        memory.checks.value = false
+        assertNull(updates.offeredNow())
+        assertTrue(updates.state.value is State.Available)
+        memory.checks.value = true
+        assertEquals(Version(1, 4, 0), updates.offeredNow()?.version)
     }
 
     @Test
@@ -234,6 +247,21 @@ class UpdatesTest {
         updates.await<State.Installing>()
         phone.answer.completeExceptionally(IOException("no room"))
         assertEquals("no room", updates.await<State.Available>().problem)
+    }
+
+    /** Android's installer also throws what isn't an IOException: that ended the app. */
+    @Test
+    fun androidRefusingInItsOwnWayIsSaidToo() {
+        for (refusal in listOf(IllegalStateException("too many sessions"), SecurityException("not allowed"))) {
+            phone.answer = CompletableDeferred()
+            val updates = installing()
+            updates.await<State.Installing>()
+            phone.answer.completeExceptionally(refusal)
+            assertEquals(
+                "Android didn't install the update: ${refusal.message}",
+                updates.await<State.Available>().problem
+            )
+        }
     }
 
     @Test

@@ -223,3 +223,30 @@ data class SpotifyTrackLinksEntity(
     /** Unix ms, for *Clear Older Data* (version 21; 0 for those kept before). */
     @ColumnInfo(defaultValue = "0") val keptAt: Long = 0
 )
+
+/**
+ * A Spotify song's image and length, asked for because its plays (another device's) have none;
+ * apart from the play log, so it goes when Spotify's data does. [imageUrl] null: Spotify has
+ * none, or no longer the song (version 24).
+ */
+@Entity(tableName = "play_song_found")
+data class PlaySongFoundEntity(
+    @PrimaryKey val uri: String,
+    val imageUrl: String?,
+    val durationMs: Long,
+    /** Unix ms. */
+    val keptAt: Long
+)
+
+/**
+ * The picture of an artist met only in plays, by name: Spotify's first artist of that name. Not
+ * one of the known artists ([SpotifyArtistEntity]), as it may be a namesake. [imageUrl] null:
+ * none found (version 24).
+ */
+@Entity(tableName = "play_artist_found")
+data class PlayArtistFoundEntity(
+    @PrimaryKey @ColumnInfo(collate = ColumnInfo.NOCASE) val name: String,
+    val imageUrl: String?,
+    /** Unix ms. */
+    val keptAt: Long
+)

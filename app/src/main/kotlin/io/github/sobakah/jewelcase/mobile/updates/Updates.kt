@@ -2,6 +2,7 @@ package io.github.sobakah.jewelcase.mobile.updates
 
 import io.github.sobakah.jewelcase.mobile.R
 import io.github.sobakah.jewelcase.mobile.WordedException
+import io.github.sobakah.jewelcase.mobile.plainMessage
 import java.io.IOException
 import java.io.OutputStream
 import kotlin.coroutines.cancellation.CancellationException
@@ -13,6 +14,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -22,7 +24,7 @@ import org.json.JSONObject
 /** What the check for updates keeps between starts (Settings). */
 interface UpdateMemory {
     /** *Check for Updates* is on. */
-    suspend fun checks(): Boolean
+    val checks: Flow<Boolean>
 
     /** When GitHub last answered (Unix ms, 0: never), and the latest release it told of. */
     suspend fun answer(): Pair<Long, String?>
@@ -40,10 +42,17 @@ interface Installer {
     /** The user said no to Android's question. */
     class Declined : IOException("The installation was declined")
 
+    companion object {
+        /** Android didn't take the APK: [why], in its own words. */
+        fun refused(why: String): IOException =
+            WordedException(R.string.update_error_refused, why, message = "Android didn't install the update: $why")
+    }
+
     /**
      * [write] writes the APK of [size] bytes (blocking, off the main thread), then [ready] is
      * told and Android installs it. Returning means it's installed, but installing ends the
-     * app, so usually nothing comes back. Throws [Declined], or why it didn't work.
+     * app, so usually nothing comes back. Throws [Declined], or why it didn't work
+     * (also Android's own exceptions, as they come).
      */
     suspend fun install(size: Long, write: (OutputStream) -> Unit, ready: () -> Unit)
 }
@@ -89,10 +98,12 @@ class Updates(
     /** Put off with *Later*, until the app starts anew. */
     private val later = MutableStateFlow<Version?>(null)
 
-    /** The release the banner offers: not put off, not skipped. */
-    val offered: Flow<Release?> = combine(state, later, memory.skipped) { state, later, skipped ->
-        (state as? State.Available)?.release?.takeIf { it.version != later && it.version.toString() != skipped }
-    }
+    /** The release the banner offers: not put off, not skipped, and only with *Check for Updates* on. */
+    val offered: Flow<Release?> =
+        combine(state, later, memory.skipped, memory.checks) { state, later, skipped, checks ->
+            (state as? State.Available)?.release
+                ?.takeIf { checks && it.version != later && it.version.toString() != skipped }
+        }
 
     private var asking = false
     private var installing: Job? = null
@@ -101,7 +112,7 @@ class Updates(
     fun checkIfDue() {
         if (!_supported.value) return
         scope.launch {
-            if (!memory.checks()) return@launch
+            if (!memory.checks.first()) return@launch
             val (at, answer) = memory.answer()
             if (_state.value == State.Idle && answer != null) {
                 // Kept by another version of the app maybe: unreadable is as good as none.
@@ -183,6 +194,10 @@ class Updates(
                 State.Available(release, if (isActive) words(e) else null)
             } catch (_: CancellationException) {
                 State.Available(release)
+            } catch (e: RuntimeException) {
+                // Android's installer refuses in several ways (SecurityException, IllegalStateException…).
+                log("the update failed: $e")
+                State.Available(release, words(Installer.refused(plainMessage(e))))
             }
         }
     }

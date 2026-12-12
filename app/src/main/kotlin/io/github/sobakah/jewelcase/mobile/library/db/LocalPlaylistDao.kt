@@ -222,7 +222,8 @@ interface LocalPlaylistDao {
 
     @Query(
         """
-        SELECT * FROM local_playlist_item i WHERE (i.trackId IS NOT NULL OR i.spotifyUri IS NULL)
+        SELECT * FROM local_playlist_item i
+        WHERE (i.trackId IS NOT NULL OR i.path IS NOT NULL OR i.spotifyUri IS NULL)
           AND NOT EXISTS (SELECT 1 FROM track t WHERE t.id = i.trackId)
         """
     )

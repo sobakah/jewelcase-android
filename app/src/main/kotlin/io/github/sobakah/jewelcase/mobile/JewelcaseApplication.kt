@@ -224,7 +224,7 @@ class AppContainer(private val application: Application) {
         scope,
         GitHubReleases(userAgent()),
         object : UpdateMemory {
-            override suspend fun checks() = settings.checkUpdates.first()
+            override val checks = settings.checkUpdates
 
             override suspend fun answer() = settings.updateAnswer.first()
 
@@ -261,10 +261,10 @@ class AppContainer(private val application: Application) {
 
     /** Pictures missing in the statistics and *Your Most Played*. */
     val playPictures = PlayPictures(
-        RoomPlayPictureStore(statsDao),
+        RoomPlayPictureStore(statsDao, shelfDao),
         connected = { spotifyAccount.state.value is SpotifyAccount.State.Connected },
         song = spotifyApi::song,
-        artist = shelves::findNamed,
+        artist = shelves::pictureNamed,
         online = { settings.onlineLookups.first() == true }
     )
 

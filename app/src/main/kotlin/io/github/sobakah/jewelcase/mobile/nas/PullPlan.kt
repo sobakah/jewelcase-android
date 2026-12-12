@@ -10,13 +10,13 @@ data class LocalFile(val path: String, val size: Long, val modified: Long)
 
 /**
  * What the pull wrote: the NAS's size and date of the file then, and the date the phone gave the
- * copy ([here]; null in older records).
+ * copy ([here]; null in older records, which can't tell whether the copy is still as it was).
  */
 data class Pulled(val size: Long, val modified: Long, val here: Long? = null) {
     fun isOf(file: RemoteFile) = size == file.size && modified == file.modified
 
     /** [file] is the copy as the pull wrote it: not another file put there, nor changed since. */
-    fun wrote(file: LocalFile) = size == file.size && (here == null || abs(here - file.modified) <= DATE_SLACK_MS)
+    fun wrote(file: LocalFile) = here != null && size == file.size && abs(here - file.modified) <= DATE_SLACK_MS
 
     private companion object {
         /** SD cards keep dates to two seconds. */
@@ -49,9 +49,9 @@ data class PullPlan(
      * older than the NAS's file: counted as pulled, not downloaded again.
      */
     val adopt: List<RemoteFile>,
-    /** Pulled once, gone from the NAS since, still on the phone: deleted only when asked. */
+    /** Gone from the NAS, and still on the phone as the pull wrote it: deleted only when asked. */
     val gone: List<String>,
-    /** Pulled once, gone from the NAS and the phone: only the record goes. */
+    /** Pulled once, gone from the NAS, and on the phone gone too or the user's now: only the record goes. */
     val forget: List<String>,
     val upToDate: Int,
     /** The user's own files a download would replace: left alone until the user has answered. */
@@ -88,16 +88,24 @@ data class PullPlan(
                 val answer = answers[file.path]
                 when {
                     here == null -> download += file
+
                     record != null && record.isOf(file) && here.size == file.size -> upToDate++
-                    record == null && here.size == file.size && here.modified >= file.modified -> adopt += file
-                    record != null && record.wrote(here) -> download += file
-                    answer != null && answer.replaces(file, here) -> download += file
+
+                    // Before the dates: the file kept may look like a copy once it's edited.
                     answer != null && answer.keeps(file) -> kept++
+
+                    record == null && here.size == file.size && here.modified >= file.modified -> adopt += file
+
+                    record != null && record.wrote(here) -> download += file
+
+                    answer != null && answer.replaces(file, here) -> download += file
+
                     else -> differ += Differing(file, here)
                 }
             }
             val onNas = remote.mapTo(HashSet()) { it.path }
-            val (gone, forget) = pulled.keys.filter { it !in onNas }.sorted().partition { it in local }
+            val (gone, forget) = pulled.keys.filter { it !in onNas }.sorted()
+                .partition { path -> local[path]?.let { pulled.getValue(path).wrote(it) } == true }
             return PullPlan(download, adopt, gone, forget, upToDate, differ, kept, local)
         }
     }
