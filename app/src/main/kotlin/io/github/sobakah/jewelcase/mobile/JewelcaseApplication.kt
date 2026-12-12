@@ -83,6 +83,11 @@ import io.github.sobakah.jewelcase.mobile.ui.LibraryLinks
 import io.github.sobakah.jewelcase.mobile.ui.SongLinks
 import io.github.sobakah.jewelcase.mobile.ui.covers.CoverFetcher
 import io.github.sobakah.jewelcase.mobile.ui.covers.CoverThumbnails
+import io.github.sobakah.jewelcase.mobile.updates.ApkInstaller
+import io.github.sobakah.jewelcase.mobile.updates.GitHubReleases
+import io.github.sobakah.jewelcase.mobile.updates.UpdateMemory
+import io.github.sobakah.jewelcase.mobile.updates.Updates
+import io.github.sobakah.jewelcase.mobile.updates.Version
 import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
@@ -126,6 +131,7 @@ class JewelcaseApplication :
                     // Changes to Spotify playlists left from before (offline, the app left).
                     container.spotifyEdits.schedule()
                     container.expireSpotify()
+                    container.updates.checkIfDue()
                 }
 
                 // What changed while open goes to the desktop's side when the app is left.
@@ -212,6 +218,28 @@ class AppContainer(private val application: Application) {
     val localPlaylists = LocalPlaylists(db.localPlaylistDao(), library.dao)
     val playlistCovers =
         PlaylistCovers(java.io.File(application.filesDir, "playlist-covers"), application.contentResolver)
+
+    /** Newer releases of the app itself (DESIGN.md §3.3). */
+    val updates = Updates(
+        scope,
+        GitHubReleases(userAgent()),
+        object : UpdateMemory {
+            override suspend fun checks() = settings.checkUpdates.first()
+
+            override suspend fun answer() = settings.updateAnswer.first()
+
+            override suspend fun keep(at: Long, answer: String?) = settings.setUpdateAnswer(at, answer)
+
+            override val skipped = settings.skippedUpdate
+
+            override suspend fun skip(version: String) = settings.setSkippedUpdate(version)
+        },
+        ApkInstaller(application),
+        installed = Version.parse(version()),
+        supported = !debuggable,
+        words = { it.words(application) },
+        log = { Log.i("JcUpdates", it) }
+    )
 
     /** The pull from the NAS (DESIGN.md §4.4). */
     val nasPull = NasPull(application, scope, settings, NasPassword(application), library)
@@ -434,7 +462,7 @@ class AppContainer(private val application: Application) {
      * (adb can put it there).
      */
     fun useTestNas(address: String, user: String, password: String, certificateFile: String?) {
-        if (application.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE == 0) return
+        if (!debuggable) return
         scope.launch {
             val pem = certificateFile?.let { name ->
                 withContext(Dispatchers.IO) {
@@ -449,12 +477,12 @@ class AppContainer(private val application: Application) {
     }
 
     /**
-     * Debug builds only: Spotify, MusicBrainz, LRCLIB, Deezer and Wikimedia at a stand-in server (`http://10.0.2.2:<port>`
-     * from the emulator; CLAUDE.md, Testing), until the app stops. Started with
+     * Debug builds only: Spotify, MusicBrainz, LRCLIB, Deezer, Wikimedia and GitHub (the app's
+     * releases) at a stand-in server (`http://10.0.2.2:<port>` from the emulator; CLAUDE.md, Testing), until the app stops. Started with
      * `adb shell am start … --es stand_in <url>`.
      */
     fun useStandIn(base: String) {
-        if (application.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE == 0) return
+        if (!debuggable) return
         Log.w("JcSpotify", "using the stand-in server $base")
         spotifyAuth.accountsBase = base
         spotifyAuth.apiBase = base
@@ -464,11 +492,14 @@ class AppContainer(private val application: Application) {
         deezer.base = base
         wikimedia.wikidata = base
         wikimedia.wikipedia = { host -> "$base/wikipedia/$host" }
+        updates.useStandIn(base)
+        updates.checkIfDue()
     }
 
-    /** MusicBrainz, LRCLIB and Deezer get the app, its version and where it's from; nothing about the user. */
-    private fun userAgent(): String {
-        val version = application.packageManager.getPackageInfo(application.packageName, 0).versionName
-        return "JewelcaseMobile/$version ( https://github.com/sobakah/jewelcase-android )"
-    }
+    private val debuggable get() = application.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
+
+    private fun version() = application.packageManager.getPackageInfo(application.packageName, 0).versionName.orEmpty()
+
+    /** MusicBrainz, LRCLIB, Deezer and GitHub get the app, its version and where it's from; nothing about the user. */
+    private fun userAgent() = "JewelcaseMobile/${version()} ( https://github.com/sobakah/jewelcase-android )"
 }

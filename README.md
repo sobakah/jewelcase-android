@@ -28,7 +28,17 @@ A music player for Android, for your own music files and Spotify. Your Spotify p
 1. On the phone, download `jewelcase-mobile-*.apk` from the [releases page](https://github.com/sobakah/jewelcase-android/releases) and open it.
 2. Open Jewelcase Mobile and choose your music folder.
 
-A new release installs over the old one and keeps your data. A copy you built yourself has to be uninstalled first.
+A copy you built yourself has to be uninstalled first.
+
+### Updates
+
+The app asks GitHub for a newer release at most twice a day, when you open it. A banner then shows what's new, and *Install* downloads the release.
+
+- The first time, Android asks you to allow Jewelcase to install apps. It also asks before each update. The app closes while it's updated and keeps your data.
+- Google Play Protect may offer to scan the app, because it doesn't come from the Play Store.
+- Settings → About has *Check Now*, and *Check for Updates* turns the daily checks off.
+
+You can also install a newer APK from the releases page over the old one.
 
 ## Using it
 

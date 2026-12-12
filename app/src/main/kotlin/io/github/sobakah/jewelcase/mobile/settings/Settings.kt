@@ -494,7 +494,36 @@ class Settings(private val store: DataStore<Preferences>) {
         store.edit { it[SHOW_FOLLOWED_PLAYLISTS] = on }
     }
 
+    /** *Check for Updates* (Jewelcase's `check-updates`, on): a newer release on GitHub is offered. */
+    val checkUpdates: Flow<Boolean> = setting { it[CHECK_UPDATES] ?: true }
+
+    suspend fun setCheckUpdates(on: Boolean) {
+        store.edit { it[CHECK_UPDATES] = on }
+    }
+
+    /** When GitHub last answered about releases (Unix ms), and the latest release it told of (its JSON). */
+    val updateAnswer: Flow<Pair<Long, String?>> = setting { (it[UPDATE_CHECKED] ?: 0L) to it[UPDATE_ANSWER] }
+
+    /** [answer] null: GitHub refused; what it told before stays. */
+    suspend fun setUpdateAnswer(at: Long, answer: String?) {
+        store.edit { prefs ->
+            prefs[UPDATE_CHECKED] = at
+            answer?.let { prefs[UPDATE_ANSWER] = it }
+        }
+    }
+
+    /** The version *Skip This Version* was chosen for: not offered by itself any more. */
+    val skippedUpdate: Flow<String?> = setting { it[SKIPPED_UPDATE] }
+
+    suspend fun setSkippedUpdate(version: String) {
+        store.edit { it[SKIPPED_UPDATE] = version }
+    }
+
     private companion object {
+        val CHECK_UPDATES = booleanPreferencesKey("check_updates")
+        val UPDATE_CHECKED = longPreferencesKey("update_checked")
+        val UPDATE_ANSWER = stringPreferencesKey("update_answer")
+        val SKIPPED_UPDATE = stringPreferencesKey("skipped_update")
         val ALBUM_SORT = stringPreferencesKey("album_sort")
         val POPULAR_SONGS = stringPreferencesKey("popular_songs")
         val ALBUMS_AS_LIST = booleanPreferencesKey("albums_as_list")

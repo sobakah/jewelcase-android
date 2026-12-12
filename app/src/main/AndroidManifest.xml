@@ -12,6 +12,9 @@
     <uses-permission android:name="android.permission.RUN_USER_INITIATED_JOBS" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
+    <!-- The app's own updates (DESIGN.md §3.3): Android asks before each one. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
     <!-- Settings → Spotify says whether the Spotify app is installed. -->
     <queries>
         <package android:name="com.spotify.music" />

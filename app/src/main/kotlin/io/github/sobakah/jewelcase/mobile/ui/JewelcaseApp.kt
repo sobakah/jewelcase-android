@@ -64,6 +64,8 @@ import io.github.sobakah.jewelcase.mobile.R
 import io.github.sobakah.jewelcase.mobile.playback.QueueSong
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifyEdits
 import io.github.sobakah.jewelcase.mobile.ui.components.EmptyState
+import io.github.sobakah.jewelcase.mobile.ui.components.UpdateBanner
+import io.github.sobakah.jewelcase.mobile.ui.components.UpdateDialog
 import io.github.sobakah.jewelcase.mobile.ui.player.FullPlayer
 import io.github.sobakah.jewelcase.mobile.ui.player.LocalPlayer
 import io.github.sobakah.jewelcase.mobile.ui.player.MiniPlayer
@@ -150,6 +152,11 @@ fun JewelcaseApp() {
     // A page asked for from outside the tab (the player's menu): the tab's PageNav opens it.
     var pageAsked by remember { mutableStateOf<PageKey?>(null) }
     var detailsOf by rememberSaveable(stateSaver = SongRefSaver) { mutableStateOf<SongRef?>(null) }
+    // A newer release of the app (DESIGN.md §3.3): its banner, and what's new in it.
+    val updates = container.updates
+    val offered by updates.offered.collectAsStateWithLifecycle(null)
+    val updateState by updates.state.collectAsStateWithLifecycle()
+    var updateOpen by rememberSaveable { mutableStateOf(false) }
     var adding by remember { mutableStateOf<List<QueueSong>?>(null) }
     val scope = rememberCoroutineScope()
     // How far the player is open: 0 the mini player, 1 the full player (DESIGN.md §7.1). Drags,
@@ -225,6 +232,9 @@ fun JewelcaseApp() {
             Scaffold(
                 bottomBar = {
                     Column {
+                        offered?.let {
+                            UpdateBanner(it, onOpen = { updateOpen = true }, onLater = updates::later)
+                        }
                         MiniPlayer(
                             playerState,
                             position,
@@ -400,5 +410,6 @@ fun JewelcaseApp() {
     }
     detailsOf?.let { SongDetailsSheet(it, onDismiss = { detailsOf = null }) }
     adding?.let { AddToPlaylistSheet(it, onDismiss = { adding = null }) }
+    if (updateOpen) UpdateDialog(updates, updateState, onDismiss = { updateOpen = false })
     if (!settingsOpen) settingsBack = 0f
 }

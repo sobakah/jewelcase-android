@@ -434,6 +434,7 @@ fun SettingsScreen(onClose: () -> Unit, viewModel: SettingsViewModel = viewModel
 
             Section(R.string.settings_about)
             ListItem(supportingContent = { Text(version) }) { Text(stringResource(R.string.settings_version)) }
+            UpdateSection()
             ListItem(
                 supportingContent = { Text(stringResource(R.string.settings_licences_body)) },
                 modifier = Modifier.clickable { showingLicences = true }
@@ -801,7 +802,7 @@ private fun AppIconImage(icon: AppIcon, size: Dp) {
  * state as one; a tap anywhere on it toggles).
  */
 @Composable
-private fun SwitchRow(title: Int, body: Int, checked: Boolean, onChange: (Boolean) -> Unit) {
+internal fun SwitchRow(title: Int, body: Int, checked: Boolean, onChange: (Boolean) -> Unit) {
     ListItem(
         supportingContent = { Text(stringResource(body)) },
         trailingContent = { Switch(checked = checked, onCheckedChange = null) },

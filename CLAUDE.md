@@ -76,8 +76,8 @@ Silverblue, Bluefin and other image-based systems* under its installation.
   `git tag -a X.Y.Z -m "<program> X.Y.Z"`, push of the branch and the tag, then a GitHub release
   titled `<program> X.Y.Z` whose notes are that version's CHANGELOG section.
 - Installed copies look for newer releases by their tags, so a tag above the current version must
-  never exist. Pre-releases below 1.0.0 on GitHub are an archive; they are not mentioned in the
-  repository.
+  never exist. Pre-releases below 1.0.0 on GitHub are drafts, which only the owner sees; they are
+  not mentioned in the repository.
 
 ### Documentation
 
@@ -124,7 +124,8 @@ app/        the Android app; Kotlin in src/main/kotlin/io/github/sobakah/jewelca
   matching/   Matcher, Source (where a song plays from), MusicBrainz
   lyrics/     SongLyrics, Lrclib, AutoRomanization
   nas/        the pull from a NAS; sync/: the sync with Jewelcase; settings/: DataStore, AppIcons,
-              AppLanguage; Failures.kt: errors in the app's language
+              AppLanguage; updates/: the app's own new releases;
+              Failures.kt: errors in the app's language
 app/src/debug/    debug builds: stand-in servers, the name Jewelcase Dev, icons with a badge
 app/schemas/      Room's exported schemas
 app/libs/         Spotify's App Remote (.aar, not on Maven; README.md there)
@@ -141,7 +142,7 @@ gradle/     libs.versions.toml: all versions
   nothing generated is committed.
 - Application ID `io.github.sobakah.jewelcase.mobile`; debug builds end in `.debug` (*Jewelcase
   Dev*, own data, installs next to a release).
-- Repository: `sobakah/jewelcase-android`, private.
+- Repository: `sobakah/jewelcase-android`, public.
 
 ## Commands
 
@@ -171,7 +172,7 @@ tools/make-test-media.py --copies 700 <scratchpad>/lib   # a library for timing 
 output.
 
 **Logs:** tags `JcSpotify` (requests by kind), `JcAppRemote`, `JcPlayback`, `JcLibrary`, `JcSync`,
-`JcNasPull`.
+`JcNasPull`, `JcUpdates`.
 
 ## Rules that must not break
 
@@ -260,6 +261,10 @@ adb -s emulator-5554 shell am start -n io.github.sobakah.jewelcase.mobile.debug/
 - The emulator has no Spotify app, so Spotify songs stop there. App Remote is tested with fakes
   (`MixedQueueTest`, `MixedPlayerTest`), and for real only on the phone with the owner.
 
+**Updates**, end to end: the same stand-in answers `/repos/sobakah/jewelcase-android/releases/latest`
+(GitHub's JSON, its asset's `url` at `10.0.2.2` too) and serves a debug APK built with a higher
+`appVersion`. Without a stand-in a debug build doesn't look for updates.
+
 **The pull from the NAS**, end to end on the emulator, never against the owner's NAS:
 
 1. On the computer, `rclone serve webdav <scratch>/nas --addr 127.0.0.1:<port> --cert … --key …
@@ -291,6 +296,8 @@ The version is `appVersion` in `app/build.gradle.kts`; `versionCode` follows fro
    `gh release create X.Y.Z --latest --title "Jewelcase Mobile X.Y.Z" --notes-file <the version's
    CHANGELOG section> <the APK>`.
 
+- Installed copies take the release marked *Latest* and its first `.apk`, and show its notes as plain
+  text. A release without the APK isn't offered.
 - The signing isn't in Gradle, because the password would land in its configuration cache.
 - A build signed with another key can't update the app: uninstall first. The sync brings back
   choices, lyrics, plays and playlists.

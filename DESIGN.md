@@ -57,6 +57,7 @@ app (Kotlin)
   nas/       the pull from a NAS
   sync/      the sync with Jewelcase
   settings/  DataStore, language, app icon
+  updates/   newer releases of the app itself
       │ UniFFI
 rust/ (jewelcase-mobile-core)
   tags, album grouping, matching, lyrics, romanization, statistics' ranking
@@ -77,6 +78,15 @@ Jewelcase has these rules in Rust, with tests, and they took long to get right: 
 - They are copies and not a shared crate: they hardly change, and a shared crate would mean splitting Jewelcase's `core` and giving this build access to another private repository.
 - The Rust side is functions without stored state: no database, no network. The exception is the matching index, an object built from the library.
 - Android hands out open files, not paths. So the tag and lyrics readers take a file descriptor, and Kotlin reads the sidecar files and passes their text.
+
+### 3.3 Updates
+
+The app finds its own new releases on GitHub (`Updates`), as Jewelcase does, because no store does it.
+
+- **The check** runs when the app comes to the foreground, at most twice a day. The answer is kept, so a release found is offered again after a restart without asking. A refusal counts as an answer.
+- **Installing** uses Android's `PackageInstaller`. Android asks the user, and refuses an APK of another package or signed with another key. The SHA-256 that GitHub lists is checked first, which finds damaged downloads.
+- Android's question can only appear over the app, so a finished download waits until the app is visible.
+- Debug builds have another package and key and don't look for updates, except with a stand-in server.
 
 ## 4. Local library
 

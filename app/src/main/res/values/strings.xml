@@ -139,6 +139,15 @@
     <string name="app_icon_white">White</string>
     <string name="settings_about">About</string>
     <string name="settings_version">Version</string>
+    <string name="settings_updates">Check for Updates</string>
+    <string name="settings_updates_body">New versions of Jewelcase Mobile on GitHub, twice a day when you open the app; installed only when you choose to</string>
+    <string name="settings_update_check">Check Now</string>
+    <string name="settings_update_tap">Tap to ask GitHub for a newer version</string>
+    <string name="settings_update_checking">Asking GitHub…</string>
+    <string name="settings_update_current">Up to date</string>
+    <string name="settings_update_failed">The check failed: %1$s</string>
+    <string name="settings_update_to">Update to %1$s</string>
+    <string name="settings_update_new">Tap to see what\'s new</string>
     <string name="settings_licences">Licences</string>
     <string name="settings_licences_body">Jewelcase Mobile and what it\'s built from</string>
     <!-- Names and licences (DESIGN.md §7.3, About; §7.6, the Spotify SDK's terms). -->
@@ -853,4 +862,16 @@
     <string name="error_answered">%1$s answered: %2$s</string>
     <string name="error_unreadable">The answer from %1$s couldn\'t be read</string>
     <string name="error_busy">%1$s is busy; try again later</string>
+
+    <!-- The app's own updates (updates/). -->
+    <string name="update_available">Jewelcase %1$s is available</string>
+    <string name="update_whats_new">See what\'s new</string>
+    <string name="update_later">Later</string>
+    <string name="update_skip">Skip This Version</string>
+    <string name="update_install">Install</string>
+    <string name="update_closes">The download is %1$s. Android asks once more, then Jewelcase closes to be updated; what\'s playing stops. Your data stays.</string>
+    <string name="update_downloading">Downloading the update: %1$s of %2$s</string>
+    <string name="update_installing">Android is installing the update…</string>
+    <string name="update_error_damaged">The download is damaged; try again</string>
+    <string name="update_error_refused">Android didn\'t install the update: %1$s</string>
 </resources>

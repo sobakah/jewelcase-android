@@ -139,6 +139,15 @@
     <string name="app_icon_white">Weiß</string>
     <string name="settings_about">Info</string>
     <string name="settings_version">Version</string>
+    <string name="settings_updates">Nach Aktualisierungen suchen</string>
+    <string name="settings_updates_body">Neue Versionen von Jewelcase Mobile auf GitHub, zweimal am Tag, wenn Sie die App öffnen; installiert wird nur, wenn Sie es möchten</string>
+    <string name="settings_update_check">Jetzt suchen</string>
+    <string name="settings_update_tap">Tippen Sie, um GitHub nach einer neueren Version zu fragen</string>
+    <string name="settings_update_checking">GitHub wird gefragt …</string>
+    <string name="settings_update_current">Auf dem neuesten Stand</string>
+    <string name="settings_update_failed">Die Suche ist fehlgeschlagen: %1$s</string>
+    <string name="settings_update_to">Auf %1$s aktualisieren</string>
+    <string name="settings_update_new">Tippen Sie, um zu sehen, was neu ist</string>
     <string name="settings_licences">Lizenzen</string>
     <string name="settings_licences_body">Jewelcase Mobile und woraus es besteht</string>
     <string name="settings_close">Schließen</string>
@@ -832,4 +841,16 @@
     <string name="error_answered">%1$s hat geantwortet: %2$s</string>
     <string name="error_unreadable">Die Antwort von %1$s war nicht lesbar</string>
     <string name="error_busy">%1$s ist ausgelastet; versuchen Sie es später noch einmal</string>
+
+    <!-- The app's own updates (updates/). -->
+    <string name="update_available">Jewelcase %1$s ist verfügbar</string>
+    <string name="update_whats_new">Ansehen, was neu ist</string>
+    <string name="update_later">Später</string>
+    <string name="update_skip">Diese Version überspringen</string>
+    <string name="update_install">Installieren</string>
+    <string name="update_closes">Heruntergeladen werden %1$s. Android fragt noch einmal nach, dann wird Jewelcase zum Aktualisieren geschlossen und die Wiedergabe endet. Ihre Daten bleiben erhalten.</string>
+    <string name="update_downloading">Die Aktualisierung wird heruntergeladen: %1$s von %2$s</string>
+    <string name="update_installing">Android installiert die Aktualisierung …</string>
+    <string name="update_error_damaged">Die heruntergeladene Datei ist beschädigt; versuchen Sie es noch einmal</string>
+    <string name="update_error_refused">Android hat die Aktualisierung nicht installiert: %1$s</string>
 </resources>

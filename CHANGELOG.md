@@ -8,6 +8,9 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
 
 ### Added
 
+- **Jewelcase Mobile updates itself**: when there's a new release on GitHub, a banner says so and
+  shows what's new. *Install* downloads it, and Android asks once more before it replaces the
+  app. Settings → About has *Check for Updates* and *Check Now*.
 - **Jewelcase Mobile speaks German**, whenever the phone does. Settings → Appearance →
   *Language* chooses English or German whatever the phone's language is; so does the phone's own
   list of app languages.
