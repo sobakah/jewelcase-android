@@ -126,6 +126,23 @@ class NasPull(
         }
     }
 
+    /**
+     * The user's answer about the files of their own [plan] would replace. It's kept, since the
+     * job plans anew. Returns what's there to pull with it, which is shown too (null: nothing).
+     */
+    suspend fun answer(plan: PullPlan, replace: Boolean): State.Ready? {
+        try {
+            withContext(Dispatchers.IO) { record.answer(plan.differ, replace) }
+        } catch (e: IOException) {
+            Log.w(TAG, "the answers can't be saved", e)
+            status.set(State.Failed(e.words(context)))
+            return null
+        }
+        val ready = State.Ready(plan.answered(replace))
+        status.set(ready)
+        return ready.takeIf { PullRow.tap(it) == PullRow.Tap.START }
+    }
+
     /** Starts the pull as a user-initiated job (only while the app is visible: from Settings). */
     fun start(plan: PullPlan) {
         val job = JobInfo.Builder(JOB_ID, ComponentName(context, PullJobService::class.java))
@@ -147,6 +164,13 @@ class NasPull(
         PullJobService.stopRequested = true
         context.getSystemService(JobScheduler::class.java).cancel(JOB_ID)
         stopped()
+        scope.launch(Dispatchers.IO) {
+            try {
+                record.forgetReplacing()
+            } catch (e: IOException) {
+                Log.w(TAG, "the answers can't be saved", e)
+            }
+        }
     }
 
     /** The job's work: a fresh plan (the NAS may have changed since the check), then the pull. */

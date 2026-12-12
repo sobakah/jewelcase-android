@@ -45,7 +45,9 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.sobakah.jewelcase.mobile.JewelcaseApplication
 import io.github.sobakah.jewelcase.mobile.R
+import io.github.sobakah.jewelcase.mobile.nas.Differing
 import io.github.sobakah.jewelcase.mobile.nas.NasPull
+import io.github.sobakah.jewelcase.mobile.nas.PullPlan
 import io.github.sobakah.jewelcase.mobile.nas.PullRow
 import io.github.sobakah.jewelcase.mobile.nas.WebDav
 import io.github.sobakah.jewelcase.mobile.settings.NasSettings
@@ -90,6 +92,16 @@ fun NasSection(folderChosen: Boolean, onChooseMusicFolder: () -> Unit) {
         pending?.let { pull.start(it.plan) }
         pending = null
     }
+    fun start(ready: NasPull.State.Ready) {
+        if (needsNotificationPermission(context)) {
+            pending = ready
+            askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            pull.start(ready.plan)
+        }
+    }
+    // The check whose pull would replace files of the user's own: asked about first.
+    var asking by remember { mutableStateOf<PullPlan?>(null) }
     val chooseCertificate = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
         scope.launch {
@@ -158,18 +170,9 @@ fun NasSection(folderChosen: Boolean, onChooseMusicFolder: () -> Unit) {
                 val s = state
                 when (PullRow.tap(s)) {
                     PullRow.Tap.STOP -> pull.stop()
-
-                    PullRow.Tap.START -> if (s is NasPull.State.Ready) {
-                        if (needsNotificationPermission(context)) {
-                            pending = s
-                            askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
-                        } else {
-                            pull.start(s.plan)
-                        }
-                    }
-
+                    PullRow.Tap.ASK -> if (s is NasPull.State.Ready) asking = s.plan
+                    PullRow.Tap.START -> if (s is NasPull.State.Ready) start(s)
                     PullRow.Tap.CHECK -> pull.check()
-
                     PullRow.Tap.NOTHING -> Unit
                 }
             }
@@ -211,6 +214,17 @@ fun NasSection(folderChosen: Boolean, onChooseMusicFolder: () -> Unit) {
         )
     }
 
+    asking?.let { plan ->
+        ReplaceDialog(
+            plan.differ,
+            onAnswer = { replace ->
+                asking = null
+                scope.launch { pull.answer(plan, replace)?.let(::start) }
+            },
+            onDismiss = { asking = null }
+        )
+    }
+
     if (deleting) {
         AlertDialog(
             onDismissRequest = { deleting = false },
@@ -226,6 +240,42 @@ fun NasSection(folderChosen: Boolean, onChooseMusicFolder: () -> Unit) {
         )
     }
 }
+
+/**
+ * Asks whether the pull may replace [files], the user's own (copied to the phone by hand, or
+ * changed there after a pull). Dismissed, nothing is pulled.
+ */
+@Composable
+fun ReplaceDialog(files: List<Differing>, onAnswer: (replace: Boolean) -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(pluralStringResource(R.plurals.settings_nas_replace_title, files.size, files.size)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(12.dp)) {
+                Text(pluralStringResource(R.plurals.settings_nas_replace_text, files.size))
+                Column {
+                    files.take(NAMED_FILES).forEach { Text(it.nas.path, style = MaterialTheme.typography.bodySmall) }
+                    val more = files.size - NAMED_FILES
+                    if (more > 0) {
+                        Text(
+                            pluralStringResource(R.plurals.settings_nas_replace_more, more, more),
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                }
+                Text(stringResource(R.string.settings_nas_replace_keep_text))
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onAnswer(true) }) { Text(stringResource(R.string.settings_nas_replace)) }
+        },
+        dismissButton = {
+            TextButton(onClick = { onAnswer(false) }) { Text(stringResource(R.string.settings_nas_keep)) }
+        }
+    )
+}
+
+private const val NAMED_FILES = 5
 
 private fun needsNotificationPermission(context: Context) =
     context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
@@ -255,10 +305,13 @@ private fun pullStatus(context: Context, state: NasPull.State, lastPull: Long?):
                 plan.adopt.isNotEmpty() ->
                     pluralStringResource(R.plurals.settings_nas_adopt, plan.adopt.size, plan.adopt.size)
 
+                plan.differ.isNotEmpty() ->
+                    pluralStringResource(R.plurals.settings_nas_differ, plan.differ.size, plan.differ.size)
+
                 else -> stringResource(
                     R.string.settings_nas_up_to_date,
                     last ?: stringResource(R.string.settings_nas_never)
-                )
+                ) + stayed(plan.kept)
             }
         }
 
@@ -283,7 +336,7 @@ private fun pullStatus(context: Context, state: NasPull.State, lastPull: Long?):
                         result.failed.size,
                         result.failed.first().second
                     )
-                }
+                } + stayed(state.plan.kept + state.plan.differ.size)
         }
 
         is NasPull.State.NoRoom -> stringResource(R.string.settings_nas_no_room, size(state.needed), size(state.free))
@@ -291,6 +344,11 @@ private fun pullStatus(context: Context, state: NasPull.State, lastPull: Long?):
         is NasPull.State.Failed -> stringResource(R.string.settings_nas_failed, state.reason)
     }
 }
+
+/** The user's own files the NAS has in another version, after what the row says. */
+@Composable
+private fun stayed(files: Int): String =
+    if (files == 0) "" else pluralStringResource(R.plurals.settings_nas_stayed, files, files)
 
 /**
  * The NAS's WebDAV server: address, user, password, its music and sync folders. *Save* tests the

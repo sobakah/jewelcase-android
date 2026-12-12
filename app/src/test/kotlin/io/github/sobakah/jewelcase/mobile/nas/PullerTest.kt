@@ -84,13 +84,87 @@ class PullerTest {
 
         val plan = puller.plan()
         assertEquals(listOf("A/same.flac"), plan.adopt.map { it.path })
-        assertEquals(setOf("A/older-here.flac", "A/other-size.flac"), plan.download.map { it.path }.toSet())
+        assertTrue(plan.download.isEmpty())
+        assertEquals(setOf("A/older-here.flac", "A/other-size.flac"), plan.differ.map { it.nas.path }.toSet())
         puller.run(plan)
+        assertEquals("not asked yet: left alone", "abcde", phoneText("A/older-here.flac"))
+        assertEquals("123", phoneText("A/other-size.flac"))
+
+        record.answer(plan.differ, replace = true)
+        val agreed = puller.plan()
+        assertEquals(setOf("A/older-here.flac", "A/other-size.flac"), agreed.download.map { it.path }.toSet())
+        puller.run(agreed)
         assertEquals("12345", phoneText("A/older-here.flac"))
         assertEquals("123456", phoneText("A/other-size.flac"))
         assertEquals("mine", phoneText("A/only-here.flac"))
         assertEquals(3, record.load().size)
         assertEquals(3, puller.plan().upToDate)
+    }
+
+    @Test
+    fun aFileTheUserKeepsIsAskedAboutAgainWhenTheNasFileChanges() = runBlocking {
+        onNas("A/a.flac", "the NAS's")
+        onPhone("A/a.flac", "mine")
+        record.answer(puller.plan().differ, replace = false)
+        val plan = puller.plan()
+        assertEquals(1, plan.kept)
+        assertTrue(plan.differ.isEmpty() && plan.download.isEmpty())
+        onPhone("A/a.flac", "mine, changed again")
+        assertEquals("the user's to change", 1, puller.plan().kept)
+
+        onNas("A/a.flac", "the NAS's, newer", modified = 1_700_000_100_000)
+        assertEquals(listOf("A/a.flac"), puller.plan().differ.map { it.nas.path })
+        assertEquals("mine, changed again", phoneText("A/a.flac"))
+    }
+
+    @Test
+    fun replacingHoldsOnlyForTheFilesAskedAbout() = runBlocking {
+        onNas("A/a.flac", "the NAS's")
+        onPhone("A/a.flac", "mine")
+        record.answer(puller.plan().differ, replace = true)
+        assertEquals(1, puller.plan().download.size)
+        onPhone("A/a.flac", "another of mine")
+        assertEquals(1, puller.plan().differ.size)
+        onPhone("A/a.flac", "mine")
+        assertEquals(1, puller.plan().download.size)
+        record.forgetReplacing() // the user stopped the pull
+        assertEquals(1, puller.plan().differ.size)
+    }
+
+    @Test
+    fun aPulledCopyChangedOnThePhoneIsAskedAbout() = runBlocking {
+        onNas("A/tagged.flac", "12345")
+        onNas("A/longer.flac", "12345")
+        puller.run(puller.plan())
+        assertEquals("untouched", 2, puller.plan().upToDate)
+        onPhone("A/longer.flac", "123456789")
+        assertEquals(listOf("A/longer.flac"), puller.plan().differ.map { it.nas.path })
+        // Tags edited within the file's padding: the same size, only the date tells.
+        onPhone("A/tagged.flac", "abcde")
+        onNas("A/tagged.flac", "54321", modified = 1_700_000_100_000)
+        assertEquals(setOf("A/longer.flac", "A/tagged.flac"), puller.plan().differ.map { it.nas.path }.toSet())
+    }
+
+    @Test
+    fun aRecordWithoutThePhonesDatesGetsThem() = runBlocking {
+        onNas("A/a.flac", "12345")
+        onPhone("A/a.flac", "12345")
+        File(records, "pulled.json").writeText("""{"A/a.flac":[5,1700000000000]}""")
+        assertEquals(1, puller.plan().upToDate)
+        assertEquals(1_800_000_000_000, record.load()["A/a.flac"]?.here)
+        onNas("A/a.flac", "123456", modified = 1_700_000_100_000)
+        assertEquals("the pull's own copy", 1, puller.plan().download.size)
+    }
+
+    @Test
+    fun aFilePutThereDuringThePullStays() = runBlocking {
+        onNas("A/a.flac", "the NAS's")
+        val plan = puller.plan()
+        onPhone("A/a.flac", "mine")
+        val result = puller.run(plan)
+        assertEquals(listOf("A/a.flac"), result.failed.map { it.first })
+        assertEquals("mine", phoneText("A/a.flac"))
+        assertTrue(record.load().isEmpty())
     }
 
     @Test
@@ -171,8 +245,9 @@ class PullerTest {
         )
         // Pulled, then deleted on the phone: again.
         assertEquals(listOf(r), PullPlan.of(listOf(r), emptyMap(), mapOf("a" to Pulled(10, 100))).download)
-        // A hand copy older than the NAS's file: downloaded, not adopted.
-        assertEquals(listOf(r), PullPlan.of(listOf(r), mapOf("a" to LocalFile("a", 10, 99)), emptyMap()).download)
+        // A hand copy older than the NAS's file: asked about, not adopted.
+        val older = LocalFile("a", 10, 99)
+        assertEquals(listOf(Differing(r, older)), PullPlan.of(listOf(r), mapOf("a" to older), emptyMap()).differ)
         assertEquals(listOf(r), PullPlan.of(listOf(r), mapOf("a" to LocalFile("a", 10, 100)), emptyMap()).adopt)
     }
 
@@ -189,6 +264,8 @@ class PullerTest {
                 val path = it.relativeTo(root).invariantSeparatorsPath
                 path to LocalFile(path, it.length(), it.lastModified())
             }
+
+        override fun local(path: String) = files()[path]
 
         private fun part(path: String) = File(root, path).let { File(it.parentFile, ".jcpull-${it.name}") }
 

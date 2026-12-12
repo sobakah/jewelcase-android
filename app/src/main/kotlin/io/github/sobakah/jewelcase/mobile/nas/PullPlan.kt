@@ -1,13 +1,41 @@
 package io.github.sobakah.jewelcase.mobile.nas
 
+import kotlin.math.abs
+
 /** A file in the NAS's music folder. */
 data class RemoteFile(val path: String, val size: Long, val modified: Long)
 
 /** A file in the phone's music folder. */
 data class LocalFile(val path: String, val size: Long, val modified: Long)
 
-/** What the pull wrote: the NAS's size and date of the file then. */
-data class Pulled(val size: Long, val modified: Long)
+/**
+ * What the pull wrote: the NAS's size and date of the file then, and the date the phone gave the
+ * copy ([here]; null in older records).
+ */
+data class Pulled(val size: Long, val modified: Long, val here: Long? = null) {
+    fun isOf(file: RemoteFile) = size == file.size && modified == file.modified
+
+    /** [file] is the copy as the pull wrote it: not another file put there, nor changed since. */
+    fun wrote(file: LocalFile) = size == file.size && (here == null || abs(here - file.modified) <= DATE_SLACK_MS)
+
+    private companion object {
+        /** SD cards keep dates to two seconds. */
+        const val DATE_SLACK_MS = 2_000L
+    }
+}
+
+/** A file the NAS has too, but another one: [here] isn't the pull's own copy. */
+data class Differing(val nas: RemoteFile, val here: LocalFile)
+
+/**
+ * The user's answer about a [Differing] file. *Replace* holds for exactly the two files asked
+ * about, *keep* until the NAS's file changes.
+ */
+data class Answer(val replace: Boolean, val about: Differing) {
+    fun replaces(nas: RemoteFile, here: LocalFile) = replace && about == Differing(nas, here)
+
+    fun keeps(nas: RemoteFile) = !replace && about.nas == nas
+}
 
 /**
  * What a pull does (DESIGN.md §4.4), worked out before it starts, so the space can be checked
@@ -25,32 +53,52 @@ data class PullPlan(
     val gone: List<String>,
     /** Pulled once, gone from the NAS and the phone: only the record goes. */
     val forget: List<String>,
-    val upToDate: Int
+    val upToDate: Int,
+    /** The user's own files a download would replace: left alone until the user has answered. */
+    val differ: List<Differing> = emptyList(),
+    /** The user's own files that stay, as the user answered. */
+    val kept: Int = 0,
+    /** The phone's files by path, as they were when planning: a download replaces no other. */
+    val local: Map<String, LocalFile> = emptyMap()
 ) {
     val bytes: Long get() = download.sumOf { it.size }
-    val nothingToDo: Boolean get() = download.isEmpty() && adopt.isEmpty() && forget.isEmpty()
+
+    /** The plan once the user has answered about [differ]. */
+    fun answered(replace: Boolean): PullPlan = if (replace) {
+        copy(download = download + differ.map { it.nas }, differ = emptyList())
+    } else {
+        copy(kept = kept + differ.size, differ = emptyList())
+    }
 
     companion object {
-        fun of(remote: List<RemoteFile>, local: Map<String, LocalFile>, pulled: Map<String, Pulled>): PullPlan {
+        fun of(
+            remote: List<RemoteFile>,
+            local: Map<String, LocalFile>,
+            pulled: Map<String, Pulled>,
+            answers: Map<String, Answer> = emptyMap()
+        ): PullPlan {
             val download = mutableListOf<RemoteFile>()
             val adopt = mutableListOf<RemoteFile>()
+            val differ = mutableListOf<Differing>()
             var upToDate = 0
+            var kept = 0
             for (file in remote) {
                 val here = local[file.path]
                 val record = pulled[file.path]
+                val answer = answers[file.path]
                 when {
-                    here != null && record != null && record == Pulled(file.size, file.modified) &&
-                        here.size == file.size -> upToDate++
-
-                    here != null && record == null && here.size == file.size && here.modified >= file.modified ->
-                        adopt += file
-
-                    else -> download += file
+                    here == null -> download += file
+                    record != null && record.isOf(file) && here.size == file.size -> upToDate++
+                    record == null && here.size == file.size && here.modified >= file.modified -> adopt += file
+                    record != null && record.wrote(here) -> download += file
+                    answer != null && answer.replaces(file, here) -> download += file
+                    answer != null && answer.keeps(file) -> kept++
+                    else -> differ += Differing(file, here)
                 }
             }
             val onNas = remote.mapTo(HashSet()) { it.path }
             val (gone, forget) = pulled.keys.filter { it !in onNas }.sorted().partition { it in local }
-            return PullPlan(download, adopt, gone, forget, upToDate)
+            return PullPlan(download, adopt, gone, forget, upToDate, differ, kept, local)
         }
     }
 }

@@ -72,7 +72,7 @@ The pull goes on when you leave the app, and continues later where it was stoppe
 **What happens to your files:**
 
 - Files that are only on the phone stay.
-- If a file on the phone differs from the NAS's file of the same name and folder, the NAS's version replaces it.
+- If you copied a file to the phone yourself or changed it there, and the NAS has another version, the app asks whether to replace it. There's no trash. A file you keep is asked about again only when it changes on the NAS.
 - If files were deleted on the NAS, the app offers to delete the copies it made. It asks first, and there's no trash.
 
 Nothing else in the app changes your music files.

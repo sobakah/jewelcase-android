@@ -758,6 +758,29 @@
     </plurals>
     <string name="settings_nas_no_room">Nicht genug Platz: Zum Kopieren werden %1$s benötigt, auf dem Telefon sind %2$s frei (1 GB bleibt reserviert)</string>
     <string name="settings_nas_failed">Das Kopieren ist fehlgeschlagen: %1$s</string>
+    <plurals name="settings_nas_differ">
+        <item quantity="one">%1$d eigene Datei unterscheidet sich von der auf dem NAS: Tippen Sie, um sie zu ersetzen oder zu behalten</item>
+        <item quantity="other">%1$d eigene Dateien unterscheiden sich von denen auf dem NAS: Tippen Sie, um sie zu ersetzen oder zu behalten</item>
+    </plurals>
+    <plurals name="settings_nas_stayed">
+        <item quantity="one">; %1$d eigene Datei bleibt, obwohl die auf dem NAS anders ist</item>
+        <item quantity="other">; %1$d eigene Dateien bleiben, obwohl die auf dem NAS anders sind</item>
+    </plurals>
+    <plurals name="settings_nas_replace_title">
+        <item quantity="one">%1$d eigene Datei ersetzen?</item>
+        <item quantity="other">%1$d eigene Dateien ersetzen?</item>
+    </plurals>
+    <plurals name="settings_nas_replace_text">
+        <item quantity="one">Auf dem NAS liegt eine andere Fassung dieser Datei, die Sie selbst auf das Telefon kopiert oder dort geändert haben:</item>
+        <item quantity="other">Auf dem NAS liegen andere Fassungen dieser Dateien, die Sie selbst auf das Telefon kopiert oder dort geändert haben:</item>
+    </plurals>
+    <plurals name="settings_nas_replace_more">
+        <item quantity="one">und %1$d weitere</item>
+        <item quantity="other">und %1$d weitere</item>
+    </plurals>
+    <string name="settings_nas_replace_keep_text">Es gibt keinen Papierkorb: Was ersetzt wird, ist auf dem Telefon weg. Nach Dateien, die Sie behalten, wird erst wieder gefragt, wenn sie sich auf dem NAS ändern.</string>
+    <string name="settings_nas_replace">Ersetzen</string>
+    <string name="settings_nas_keep">Behalten</string>
     <string name="settings_nas_gone">Nicht mehr auf dem NAS</string>
     <plurals name="settings_nas_gone_body">
         <item quantity="one">%1$d vom NAS kopierte Datei gibt es dort nicht mehr: Tippen Sie, um sie vom Telefon zu löschen</item>
@@ -798,6 +821,7 @@
     <string name="nas_error_nothing_sent">Das NAS hat für %1$s nichts gesendet</string>
     <string name="nas_error_not_whole">%1$s ist nicht vollständig angekommen</string>
     <string name="nas_error_not_written">%1$s kann nicht in den Musikordner geschrieben werden</string>
+    <string name="nas_error_changed_here">%1$s wurde inzwischen auf dem Telefon geändert und bleibt</string>
     <string name="nas_error_not_set_up">Es ist kein NAS eingerichtet</string>
     <string name="nas_error_no_folder">Wählen Sie zuerst den Musikordner</string>
     <string name="nas_error_not_started">Android hat das Kopieren nicht gestartet</string>

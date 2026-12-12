@@ -37,6 +37,9 @@ interface PullTarget {
     /** The music folder's files (not hidden ones). */
     fun files(): Map<String, LocalFile>
 
+    /** The file at [path] as it is now; null: none. */
+    fun local(path: String): LocalFile?
+
     /** How much of [path] is downloaded already (its hidden part file), 0 without one. */
     fun partSize(path: String): Long
 
@@ -54,10 +57,12 @@ interface PullTarget {
 
 /**
  * The files the pull wrote and the NAS's size and date for each (a JSON file of the app's), and
- * apart from them the version each part file is of: only a part of the same version is resumed.
+ * apart from them the version each part file is of (only a part of the same version is resumed)
+ * and the user's answers about files of their own.
  */
 class PulledFiles(private val file: File) {
     private val partsFile = File(file.parentFile, file.nameWithoutExtension + "-parts.json")
+    private val answersFile = File(file.parentFile, file.nameWithoutExtension + "-answers.json")
 
     fun load(): MutableMap<String, Pulled> = read(file)
 
@@ -67,13 +72,39 @@ class PulledFiles(private val file: File) {
 
     fun saveParts(parts: Map<String, Pulled>) = write(partsFile, parts)
 
+    fun loadAnswers(): Map<String, Answer> = readArrays(answersFile) { path, a ->
+        Answer(
+            a.getBoolean(0),
+            Differing(RemoteFile(path, a.getLong(1), a.getLong(2)), LocalFile(path, a.getLong(3), a.getLong(4)))
+        )
+    }
+
+    /** The answers about [files]; earlier ones about others stay. */
     @Synchronized
-    private fun read(file: File): MutableMap<String, Pulled> = try {
+    fun answer(files: List<Differing>, replace: Boolean) =
+        saveAnswers(loadAnswers() + files.associate { it.nas.path to Answer(replace, it) })
+
+    /** The pull was stopped by the user: what it would have replaced is asked about again. */
+    @Synchronized
+    fun forgetReplacing() = saveAnswers(loadAnswers().filterValues { !it.replace })
+
+    private fun saveAnswers(answers: Map<String, Answer>) = writeArrays(answersFile, answers) {
+        val (nas, here) = it.about
+        JSONArray().put(it.replace).put(nas.size).put(nas.modified).put(here.size).put(here.modified)
+    }
+
+    private fun read(file: File) = readArrays(file) { _, a ->
+        Pulled(a.getLong(0), a.getLong(1), if (a.length() > 2) a.getLong(2) else null)
+    }
+
+    private fun write(file: File, pulled: Map<String, Pulled>) = writeArrays(file, pulled) { p ->
+        JSONArray().put(p.size).put(p.modified).apply { p.here?.let { put(it) } }
+    }
+
+    @Synchronized
+    private fun <T> readArrays(file: File, value: (String, JSONArray) -> T): MutableMap<String, T> = try {
         val json = JSONObject(file.readText())
-        json.keys().asSequence().associateWithTo(HashMap()) { path ->
-            val pair = json.getJSONArray(path)
-            Pulled(pair.getLong(0), pair.getLong(1))
-        }
+        json.keys().asSequence().associateWithTo(HashMap()) { path -> value(path, json.getJSONArray(path)) }
     } catch (_: IOException) {
         HashMap()
     } catch (_: JSONException) {
@@ -81,9 +112,9 @@ class PulledFiles(private val file: File) {
     }
 
     @Synchronized
-    private fun write(file: File, pulled: Map<String, Pulled>) {
+    private fun <T> writeArrays(file: File, values: Map<String, T>, array: (T) -> JSONArray) {
         val json = JSONObject()
-        pulled.forEach { (path, p) -> json.put(path, JSONArray().put(p.size).put(p.modified)) }
+        values.forEach { (path, v) -> json.put(path, array(v)) }
         val temp = File(file.parentFile, file.name + ".new")
         temp.writeText(json.toString())
         if (!temp.renameTo(file)) throw IOException("${file.name} can't be saved")
@@ -125,7 +156,22 @@ class Puller(
         val nas = async(Dispatchers.IO) { remote.files().also { log("plan: NAS ${it.size} files in ${ms(start)} ms") } }
         val phone = target.files()
         log("plan: phone ${phone.size} files in ${ms(start)} ms")
-        PullPlan.of(nas.await(), phone, record.load())
+        val remote = nas.await()
+        PullPlan.of(remote, phone, dated(remote, phone), record.loadAnswers())
+    }
+
+    /** The record; copies in an older one get the date they have now. */
+    private fun dated(remote: List<RemoteFile>, phone: Map<String, LocalFile>): Map<String, Pulled> {
+        val pulled = record.load()
+        var changed = false
+        for (file in remote) {
+            val old = pulled[file.path]?.takeIf { it.here == null && it.isOf(file) } ?: continue
+            val here = phone[file.path]?.takeIf { it.size == old.size } ?: continue
+            pulled[file.path] = old.copy(here = here.modified)
+            changed = true
+        }
+        if (changed) record.save(pulled)
+        return pulled
     }
 
     /** Throws [NoRoom] before writing anything when the phone hasn't room for [plan]. */
@@ -144,7 +190,7 @@ class Puller(
         checkRoom(plan)
         log("room checked in ${ms(start)} ms")
         val pulled = record.load()
-        plan.adopt.forEach { pulled[it.path] = Pulled(it.size, it.modified) }
+        plan.adopt.forEach { pulled[it.path] = Pulled(it.size, it.modified, plan.local[it.path]?.modified) }
         plan.forget.forEach { pulled.remove(it) }
         record.save(pulled)
         val total = plan.bytes
@@ -157,8 +203,10 @@ class Puller(
             progress(Progress(done, total, i, plan.download.size, file.path))
             try {
                 waiting +=
-                    fetch(file) { bytes -> progress(Progress(done + bytes, total, i, plan.download.size, file.path)) }
-                pulled[file.path] = Pulled(file.size, file.modified)
+                    fetch(file, plan.local[file.path]) { bytes ->
+                        progress(Progress(done + bytes, total, i, plan.download.size, file.path))
+                    }
+                pulled[file.path] = Pulled(file.size, file.modified, target.local(file.path)?.modified)
                 record.save(pulled)
             } catch (e: IOException) {
                 failed += file.path to words(e)
@@ -188,8 +236,11 @@ class Puller(
         record.save(pulled)
     }
 
-    /** Downloads [file] into place; returns the nanoseconds spent besides reading the NAS's bytes. */
-    private suspend fun fetch(file: RemoteFile, copied: (Long) -> Unit): Long {
+    /**
+     * Downloads [file] into place, where [replaced] was when planning (null: nothing); returns
+     * the nanoseconds spent besides reading the NAS's bytes.
+     */
+    private suspend fun fetch(file: RemoteFile, replaced: LocalFile?, copied: (Long) -> Unit): Long {
         val start = System.nanoTime()
         var reading = 0L
         val version = Pulled(file.size, file.modified)
@@ -220,6 +271,10 @@ class Puller(
         }
         val size = target.partSize(file.path)
         if (size != file.size) throw notWhole(file.path, "$size of ${file.size} bytes arrived")
+        // Put there or changed since the plan: the user's, and not asked about.
+        if (target.local(file.path) != replaced) {
+            throw WordedException(R.string.nas_error_changed_here, file.path, message = "${file.path}: changed here")
+        }
         target.commit(file.path)
         parts.remove(file.path)
         record.saveParts(parts)

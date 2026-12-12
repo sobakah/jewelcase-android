@@ -176,8 +176,9 @@ output.
 ## Rules that must not break
 
 - **Jewelcase Mobile never changes music files**, sidecars or covers in the music folder. The one
-  writer is the pull from the NAS (the owner's decision): it **only copies whole files from the NAS
-  and deletes only its own copies**, after the user agreed (DESIGN.md §4.4).
+  writer is the pull from the NAS (the owner's decision): it **only copies whole files from the NAS,
+  replaces a file that isn't its own unchanged copy only after the user agreed, and deletes only
+  its own copies**, also after the user agreed (DESIGN.md §4.4).
 - **The owner's data is the owner's**: the music, the Spotify account, the phone. Never test
   against the real account. Install on the phone, run on it, read its `adb logcat` or play on it
   only when the owner says so; the emulator is the default.
@@ -350,9 +351,6 @@ The version is `appVersion` in `app/build.gradle.kts`; `versionCode` follows fro
 
 ## Open items
 
-- The pull replaces a file the user copied to the phone if the NAS's file of the same path differs,
-  without asking (`PullPlan`, `SafPullTarget.commit`). Jewelcase moves such a file to the trash
-  first. The owner hasn't decided whether the phone should do something similar.
 - App Remote connecting again after a lost connection (`ReconnectRule`) is a guess at why playback
   sometimes stopped. When it happens again, read `JcAppRemote` in the log at once, with the owner's
   go-ahead.

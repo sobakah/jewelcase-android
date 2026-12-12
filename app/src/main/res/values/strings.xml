@@ -779,6 +779,29 @@
     </plurals>
     <string name="settings_nas_no_room">Not enough room: the pull needs %1$s, the phone has %2$s free (and keeps 1 GB)</string>
     <string name="settings_nas_failed">The pull failed: %1$s</string>
+    <plurals name="settings_nas_differ">
+        <item quantity="one">%1$d of your own files differs from the NAS\'s: tap to replace or keep it</item>
+        <item quantity="other">%1$d of your own files differ from the NAS\'s: tap to replace or keep them</item>
+    </plurals>
+    <plurals name="settings_nas_stayed">
+        <item quantity="one">; %1$d of your own files stays, though the NAS\'s differs</item>
+        <item quantity="other">; %1$d of your own files stay, though the NAS\'s differ</item>
+    </plurals>
+    <plurals name="settings_nas_replace_title">
+        <item quantity="one">Replace %1$d of Your Own Files?</item>
+        <item quantity="other">Replace %1$d of Your Own Files?</item>
+    </plurals>
+    <plurals name="settings_nas_replace_text">
+        <item quantity="one">The NAS has another version of this file, which you copied to the phone or changed there:</item>
+        <item quantity="other">The NAS has another version of these files, which you copied to the phone or changed there:</item>
+    </plurals>
+    <plurals name="settings_nas_replace_more">
+        <item quantity="one">and %1$d more</item>
+        <item quantity="other">and %1$d more</item>
+    </plurals>
+    <string name="settings_nas_replace_keep_text">There\'s no trash: what\'s replaced is gone from the phone. What you keep is asked about again only when it changes on the NAS.</string>
+    <string name="settings_nas_replace">Replace</string>
+    <string name="settings_nas_keep">Keep Mine</string>
     <string name="settings_nas_gone">Gone From the NAS</string>
     <plurals name="settings_nas_gone_body">
         <item quantity="one">%1$d file the pull put here isn\'t on the NAS any more: tap to delete it from the phone</item>
@@ -819,6 +842,7 @@
     <string name="nas_error_nothing_sent">The NAS sent nothing for %1$s</string>
     <string name="nas_error_not_whole">%1$s didn\'t arrive whole</string>
     <string name="nas_error_not_written">%1$s can\'t be written in the music folder</string>
+    <string name="nas_error_changed_here">%1$s was changed on the phone meanwhile and stays</string>
     <string name="nas_error_not_set_up">No NAS is set up</string>
     <string name="nas_error_no_folder">Choose the music folder first</string>
     <string name="nas_error_not_started">Android didn\'t start the pull</string>

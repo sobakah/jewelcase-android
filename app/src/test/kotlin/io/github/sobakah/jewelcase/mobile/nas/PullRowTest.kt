@@ -21,6 +21,22 @@ class PullRowTest {
         }
     }
 
+    /** Files of the user's own were replaced without asking. */
+    @Test
+    fun ownFilesThatDifferAreAskedAboutBeforeAnythingIsPulled() {
+        val differ = listOf(Differing(song, LocalFile(song.path, 90, 5)))
+        for (plan in listOf(toPull, upToDate)) {
+            val ready = NasPull.State.Ready(plan.copy(differ = differ))
+            assertEquals(PullRow.Tap.ASK, PullRow.tap(ready))
+            assertTrue(PullRow.offersCheckAgain(ready))
+        }
+        // Replacing is a pull; keeping them leaves nothing to do where nothing else is new.
+        val asked = upToDate.copy(differ = differ)
+        assertEquals(PullRow.Tap.START, PullRow.tap(NasPull.State.Ready(asked.answered(replace = true))))
+        assertEquals(PullRow.Tap.CHECK, PullRow.tap(NasPull.State.Ready(asked.answered(replace = false))))
+        assertEquals(1, asked.answered(replace = false).kept)
+    }
+
     @Test
     fun everywhereElseTheTapChecksAndThereIsNoCheckAgain() {
         val states = listOf(

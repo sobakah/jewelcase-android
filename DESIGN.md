@@ -108,7 +108,7 @@ The entities in `library/db/` describe the tables, and `app/schemas/` holds ever
 
 The phone mirrors the music folder of a NAS over WebDAV. The transfer is the app's own, so no sync app is needed on the phone.
 
-**The rule: the pull copies whole files from the NAS, and what is gone from the NAS it deletes only from its own copies**, after you agree. `PulledFiles` records what it wrote.
+**The rule: the pull copies whole files from the NAS. It replaces a file that isn't its own unchanged copy only after you agree, and what is gone from the NAS it deletes only from its own copies**, also after you agree. `PulledFiles` records what it wrote, with the date the phone gave each copy, and your answers.
 
 How a file is planned (`PullPlan`), before anything is written:
 
@@ -116,8 +116,11 @@ How a file is planned (`PullPlan`), before anything is written:
 |---|---|
 | is in the record, with the NAS's size and date | nothing |
 | is on the phone without a record, same size, not older than the NAS's | counted as pulled, not downloaded |
-| anything else on the NAS | downloaded; a different file at that path is replaced, also one you copied there yourself |
+| isn't on the phone, or is there as the pull wrote it | downloaded |
+| is on the phone as another file: copied by hand, or changed since the pull | left alone and asked about |
 | in the record, but gone from the NAS | offered for deletion |
+
+The answers are saved, because the job plans anew and Android may start it again later. *Replace* holds for exactly the two files asked about, and ends when you stop the pull. *Keep* holds until the NAS's file changes. A file that appears or changes on the phone during the pull stays, and counts as failed.
 
 How the pull runs (`Puller`):
 

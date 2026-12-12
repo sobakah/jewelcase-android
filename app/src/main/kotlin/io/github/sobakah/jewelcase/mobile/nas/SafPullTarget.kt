@@ -107,6 +107,8 @@ class SafPullTarget(private val resolver: ContentResolver, private val tree: Uri
         return children(id).firstOrNull { it.name == name && !it.folder }
     }
 
+    override fun local(path: String): LocalFile? = find(path)?.let { LocalFile(path, it.size, it.modified) }
+
     private fun partPath(path: String): String {
         val (folder, name) = split(path)
         return if (folder.isEmpty()) "$PART$name" else "$folder/$PART$name"
