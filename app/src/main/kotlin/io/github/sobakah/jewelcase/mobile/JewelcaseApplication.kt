@@ -26,9 +26,11 @@ import io.github.sobakah.jewelcase.mobile.library.KeptKind
 import io.github.sobakah.jewelcase.mobile.library.Library
 import io.github.sobakah.jewelcase.mobile.library.LocalPlaylists
 import io.github.sobakah.jewelcase.mobile.library.OwnArtistPictures
+import io.github.sobakah.jewelcase.mobile.library.PlayPictures
 import io.github.sobakah.jewelcase.mobile.library.PlaylistCovers
 import io.github.sobakah.jewelcase.mobile.library.PopularSongs
 import io.github.sobakah.jewelcase.mobile.library.RoomArtistPictureStore
+import io.github.sobakah.jewelcase.mobile.library.RoomPlayPictureStore
 import io.github.sobakah.jewelcase.mobile.library.SpotifyKeep
 import io.github.sobakah.jewelcase.mobile.library.Wikimedia
 import io.github.sobakah.jewelcase.mobile.library.db.ArtistAboutEntity
@@ -228,6 +230,16 @@ class AppContainer(private val application: Application) {
         RoomArtistPictureStore(library.dao),
         online = { settings.onlineLookups.first() == true }
     )
+
+    /** Pictures missing in the statistics and *Your Most Played*. */
+    val playPictures = PlayPictures(
+        RoomPlayPictureStore(statsDao),
+        connected = { spotifyAccount.state.value is SpotifyAccount.State.Connected },
+        song = spotifyApi::song,
+        artist = shelves::findNamed,
+        online = { settings.onlineLookups.first() == true }
+    )
+
     val lyrics = LyricsFinder(
         folder = { settings.musicFolder.first()?.let { SafLyricsFolder(application.contentResolver, it.toUri()) } },
         track = { library.dao.tracksById(listOf(it)).firstOrNull() },

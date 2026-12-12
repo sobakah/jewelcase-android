@@ -62,6 +62,9 @@ interface SyncStore {
     suspend fun skippedPlayIds(): Set<String>
     suspend fun addPlays(plays: List<PlayLogEntity>)
 
+    /** Links plays without their song here to it, by title and artist. */
+    suspend fun relinkPlays()
+
     suspend fun playlists(): List<LocalPlaylistEntity>
     suspend fun items(playlistId: Long): List<LocalPlaylistItemEntity>
     suspend fun deletedPlaylists(): List<LocalPlaylistDeletedEntity>
@@ -113,6 +116,7 @@ class DesktopSync(
             }
             ensureSyncIds()
             others.filter { synced(it.device) }.sortedBy { it.written }.forEach { merge(it) }
+            if (others.any { synced(it.device) }) store.relinkPlays()
             folder.write(own, SyncJson.encode(snapshot()))
             val devices = others.sortedByDescending { it.written }
                 .map { Device(it.device, it.name.ifEmpty { it.device }, it.written, synced(it.device)) }

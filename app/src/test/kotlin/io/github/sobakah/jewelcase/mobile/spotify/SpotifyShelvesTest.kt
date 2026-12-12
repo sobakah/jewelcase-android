@@ -174,6 +174,18 @@ class SpotifyShelvesTest {
     }
 
     @Test
+    fun anArtistMetOnlyInPlaysIsSearchedOnceAndOnlyTheFirstIsKept() = runBlocking {
+        spotify.foundArtists += FakeSpotify.artist("n", "Emp")
+        spotify.foundArtists += FakeSpotify.artist("m", "EMP")
+        shelves.findNamed("EMP")
+        // Both kept, neither could be told from the other afterwards.
+        assertEquals(setOf("n"), dao.artists.keys)
+        spotify.requests.clear()
+        shelves.findNamed("emp")
+        assertEquals(0, spotify.apiRequests().size)
+    }
+
+    @Test
     fun savingAnAlbumPutsItFirstOnTheShelfAndUnsavingTakesItOff() = runBlocking {
         spotify.savedAlbums += FakeSpotify.album("s1", "Saved Before")
         spotify.albums["x"] = FakeSpotify.album("x", "New One") to listOf(FakeSpotify.albumTrack("t1", "One", 1))

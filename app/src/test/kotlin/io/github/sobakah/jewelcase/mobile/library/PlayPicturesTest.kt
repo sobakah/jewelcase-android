@@ -1,0 +1,124 @@
+package io.github.sobakah.jewelcase.mobile.library
+
+import io.github.sobakah.jewelcase.mobile.library.db.NamedSong
+import io.github.sobakah.jewelcase.mobile.library.db.creditedTo
+import io.github.sobakah.jewelcase.mobile.library.db.songsAgain
+import io.github.sobakah.jewelcase.mobile.spotify.SpotifyException
+import io.github.sobakah.jewelcase.mobile.spotify.SpotifySong
+import java.io.IOException
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** Pictures missing where plays are shown, and plays whose song got a new ID. */
+class PlayPicturesTest {
+    /** The log's Spotify songs and their images; [known]: what the phone has elsewhere. */
+    private class Store(vararg uris: String) : PlayPictureStore {
+        val images = uris.associateWith { null as String? }.toMutableMap()
+        val known = mutableMapOf<String, String>()
+
+        override suspend fun fillKnownImages() = images.keys.forEach { uri -> images[uri] = images[uri] ?: known[uri] }
+
+        override suspend fun withoutImage(uris: List<String>) = uris.filter { images[it] == null }
+
+        override suspend fun setSong(uri: String, imageUrl: String?, durationMs: Long) {
+            images[uri] = imageUrl
+        }
+    }
+
+    private fun track(id: String) = "spotify:track:$id"
+
+    private fun song(id: String, image: String?) =
+        SpotifySong(track(id), id, listOf("A"), null, 1000, null, image, isLocal = false, isPlayable = true)
+
+    private val askedSongs = mutableListOf<String>()
+    private val askedArtists = mutableListOf<String>()
+    private var connected = true
+    private var online = true
+    private var failure: IOException? = null
+
+    private fun pictures(store: Store) = PlayPictures(
+        store,
+        connected = { connected },
+        song = {
+            askedSongs += it
+            failure?.let { e -> throw e }
+            song(it, if (it == "bare") null else "image-$it")
+        },
+        artist = {
+            failure?.let { e -> throw e }
+            askedArtists += it
+        },
+        online = { online }
+    )
+
+    @Test
+    fun whatThePhoneKnowsComesFirstAndSpotifyIsAskedOnceForTheRest() = runBlocking {
+        val store = Store(track("a"), track("b"), track("bare"))
+        store.known[track("a")] = "kept"
+        val pictures = pictures(store)
+        val shown = listOf(track("a"), track("b"), track("bare"), track("b"), "spotify:local:x")
+        pictures.songs(shown)
+        assertEquals("kept", store.images[track("a")])
+        assertEquals("image-b", store.images[track("b")])
+        pictures.songs(shown)
+        assertEquals("a song Spotify has no image of isn't asked about again", listOf("b", "bare"), askedSongs)
+    }
+
+    @Test
+    fun withoutAConnectionItIsAskedNextTimeButNotForASongThatsGone() = runBlocking {
+        val store = Store(track("a"), track("b"))
+        val pictures = pictures(store)
+        failure = IOException("offline")
+        pictures.songs(listOf(track("a"), track("b")))
+        assertEquals("the others wouldn't work either", listOf("a"), askedSongs)
+
+        failure = SpotifyException.Status(404, null)
+        pictures.songs(listOf(track("a"), track("b")))
+        assertEquals(listOf("a", "a", "b"), askedSongs)
+        failure = null
+        pictures.songs(listOf(track("a"), track("b")))
+        assertEquals(listOf("a", "a", "b"), askedSongs)
+    }
+
+    @Test
+    fun nothingIsAskedWithoutSpotifyOrOnceThePageIsLeftAndArtistsOnlyOnline() = runBlocking {
+        val pictures = pictures(Store(track("a")))
+        pictures.songs(listOf(track("a")), shown = { false })
+        connected = false
+        pictures.songs(listOf(track("a")))
+        pictures.artists(listOf("Arca"))
+        connected = true
+        online = false
+        pictures.artists(listOf("Arca"))
+        assertEquals(emptyList<String>(), askedSongs + askedArtists)
+        online = true
+        pictures.artists(listOf("Arca", "Arca"))
+        assertEquals(listOf("Arca"), askedArtists)
+    }
+
+    @Test
+    fun playsFollowASongThatCameBackOnItsOwnAlbumFirst() {
+        val library = listOf(
+            NamedSong(10, "Élan", "Adele", "C"),
+            NamedSong(11, "Élan", "Adele", "B"),
+            NamedSong(12, "Élan", "Someone Else", "B")
+        )
+        val lost = listOf(
+            NamedSong(1, "ÉLAN", "adele", "b"),
+            NamedSong(2, "Élan", "Adele", null),
+            NamedSong(3, "Hello", "Adele", "B")
+        )
+        assertEquals(mapOf(11L to listOf(1L), 10L to listOf(2L)), songsAgain(lost, library))
+    }
+
+    @Test
+    fun anAlbumsCreditStartsWithTheWholeArtist() {
+        assertTrue(creditedTo("Björk\u001fArca", "björk"))
+        assertTrue(creditedTo("Björk, Arca", "Björk, Arca"))
+        assertFalse("a part of a name", creditedTo("Björk", "Bj"))
+        assertFalse("the guest", creditedTo("Björk, Arca", "Arca"))
+    }
+}

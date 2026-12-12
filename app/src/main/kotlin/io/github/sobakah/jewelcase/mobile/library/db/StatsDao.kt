@@ -5,6 +5,7 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
+import java.util.Locale
 import kotlinx.coroutines.flow.Flow
 
 /** The play log for the listening statistics (Jewelcase's `play_log`, CONCEPT.md §6.3). */
@@ -88,10 +89,170 @@ interface StatsDao {
     )
     fun artistMostPlayed(key: String?, name: String, limit: Int): Flow<List<MostPlayedRow>>
 
+    // Plays whose song is gone (`relink_plays` in Jewelcase's `core/src/db/stats.rs`) -----------
+
+    /** Plays of library songs that are gone, or (another device's) never found here. */
+    @Query(
+        """
+        SELECT p.id, p.title, COALESCE(p.artist, p.albumArtist) AS artist, p.album FROM play_log p
+        WHERE p.title <> '' AND (p.trackId IS NOT NULL OR p.spotifyUri IS NULL)
+          AND NOT EXISTS (SELECT 1 FROM track t WHERE t.id = p.trackId)
+        """
+    )
+    suspend fun lostPlays(): List<NamedSong>
+
+    @Query("SELECT id, title, relativePath, COALESCE(artist, albumArtist) AS artist, album FROM track ORDER BY id")
+    suspend fun librarySongs(): List<LibrarySong>
+
+    @Query("UPDATE play_log SET trackId = :trackId WHERE id IN (:plays)")
+    suspend fun linkPlays(plays: List<Long>, trackId: Long)
+
+    /**
+     * Points plays whose song is gone at the same song under the ID it has now: one whose file
+     * went and came back gets a new one. Returns how many plays.
+     */
+    @Transaction
+    suspend fun relinkPlays(): Int {
+        val lost = lostPlays()
+        if (lost.isEmpty()) return 0
+        val found = songsAgain(lost, librarySongs().map { it.named() })
+        found.forEach { (trackId, plays) -> plays.chunked(MAX_BOUND).forEach { linkPlays(it, trackId) } }
+        return found.values.sumOf { it.size }
+    }
+
+    // Pictures (Jewelcase's `streams_without_image`, `spotify_album_picture`) -------------------
+
+    @Query("SELECT id, spotifyUri AS uri FROM play_log WHERE spotifyUri IS NOT NULL AND imageUrl IS NULL")
+    suspend fun playsWithoutImage(): List<PlayUri>
+
+    /** The album images of these Spotify songs, from anything kept that has them. */
+    @Query(
+        """
+        SELECT uri, imageUrl FROM playlist_item WHERE uri IN (:uris) AND imageUrl IS NOT NULL
+        UNION SELECT spotifyUri, imageUrl FROM local_playlist_item
+            WHERE spotifyUri IN (:uris) AND imageUrl IS NOT NULL
+        UNION SELECT spotifyUri, imageUrl FROM play_log WHERE spotifyUri IN (:uris) AND imageUrl IS NOT NULL
+        UNION SELECT uri, imageUrl FROM spotify_version WHERE uri IN (:uris) AND imageUrl IS NOT NULL
+        UNION SELECT uri, imageUrl FROM deezer_spotify_match WHERE uri IN (:uris) AND imageUrl IS NOT NULL
+        """
+    )
+    suspend fun knownImages(uris: List<String>): List<UriImage>
+
+    @Query("UPDATE play_log SET imageUrl = :imageUrl WHERE id IN (:plays)")
+    suspend fun setImage(plays: List<Long>, imageUrl: String)
+
+    /** Gives other devices' plays (their files have no images) those this phone knows. */
+    @Transaction
+    suspend fun fillKnownImages() {
+        val plays = playsWithoutImage().groupBy({ it.uri }, { it.id })
+        plays.keys.chunked(MAX_URIS).forEach { uris ->
+            knownImages(uris).associate { it.uri to it.imageUrl }.forEach { (uri, image) ->
+                plays.getValue(uri).chunked(MAX_BOUND).forEach { setImage(it, image) }
+            }
+        }
+    }
+
+    /** What Spotify said about a song, where its plays don't know it. */
+    @Query(
+        """
+        UPDATE play_log SET imageUrl = COALESCE(imageUrl, :imageUrl),
+               durationMs = CASE WHEN durationMs > 0 THEN durationMs ELSE :durationMs END
+        WHERE spotifyUri = :uri
+        """
+    )
+    suspend fun setSong(uri: String, imageUrl: String?, durationMs: Long)
+
+    /** Spotify's images of albums called [album], whoever they're by. */
+    @Query(
+        """
+        SELECT artists, imageUrl FROM playlist_item WHERE album = :album COLLATE NOCASE AND imageUrl IS NOT NULL
+        UNION SELECT artists, imageUrl FROM spotify_album
+            WHERE name = :album COLLATE NOCASE AND imageUrl IS NOT NULL
+        UNION SELECT artists, imageUrl FROM local_playlist_item
+            WHERE album = :album COLLATE NOCASE AND imageUrl IS NOT NULL
+        UNION SELECT COALESCE(artist, albumArtist, ''), imageUrl FROM play_log
+            WHERE album = :album COLLATE NOCASE AND imageUrl IS NOT NULL
+        """
+    )
+    suspend fun albumImages(album: String): List<AlbumImage>
+
+    /** The library's songs with a cover on albums called [album], whoever they're by. */
+    @Query(
+        """
+        SELECT id, coverKey, COALESCE(albumArtist, artist, '') AS artist FROM track
+        WHERE album = :album COLLATE NOCASE AND coverKey IS NOT NULL ORDER BY id
+        """
+    )
+    suspend fun albumCovers(album: String): List<AlbumCover>
+
+    /**
+     * An album's picture, by its name and [artist]: the library's cover of it, else Spotify's
+     * image from anything kept that names it. Null without an artist: too many share a name.
+     */
+    suspend fun albumPicture(album: String?, artist: String?): AlbumPicture? {
+        if (album.isNullOrBlank() || artist.isNullOrBlank()) return null
+        albumCovers(album).firstOrNull { creditedTo(it.artist, artist) }
+            ?.let { return AlbumPicture(it.coverKey, null, it.id) }
+        return albumImages(album).firstOrNull { creditedTo(it.artists, artist) }
+            ?.let { AlbumPicture(null, it.imageUrl, null) }
+    }
+
+    /** Whatever brings an artist's picture, for the page to read again. */
+    @Query("SELECT (SELECT COUNT(*) FROM spotify_artist) + (SELECT COUNT(*) FROM artist_picture)")
+    fun artistPictures(): Flow<Int>
+
     /** The library's artist names: they stay whole when credits are split ("Earth, Wind & Fire"). */
     @Query("SELECT DISTINCT name FROM artist")
     suspend fun artistNames(): List<String>
 }
+
+/** SQLite's limit on bound values; [StatsDao.knownImages] binds each URI five times. */
+private const val MAX_BOUND = 900
+private const val MAX_URIS = MAX_BOUND / 5
+
+/** A song (a play's, or a library song) by its names. */
+data class NamedSong(val id: Long, val title: String, val artist: String?, val album: String?)
+
+data class LibrarySong(
+    val id: Long,
+    val title: String?,
+    val relativePath: String,
+    val artist: String?,
+    val album: String?
+) {
+    /** By the names the play log has: a song without a title goes by its file's. */
+    fun named() = NamedSong(id, title ?: relativePath.substringAfterLast('/'), artist, album)
+}
+
+data class PlayUri(val id: Long, val uri: String)
+
+data class UriImage(val uri: String, val imageUrl: String)
+
+/** [artists] as its table keeps them: joined with the unit separator or ", ". */
+data class AlbumImage(val artists: String, val imageUrl: String)
+
+data class AlbumCover(val id: Long, val coverKey: String, val artist: String)
+
+/** An album's picture: the library's cover ([trackId]: the song it's from), or Spotify's image. */
+data class AlbumPicture(val coverKey: String?, val imageUrl: String?, val trackId: Long?)
+
+/**
+ * The library's songs that [lost] plays were of, by title and artist (case aside): the one on the
+ * same album, else the first. Track ID to the plays.
+ */
+fun songsAgain(lost: List<NamedSong>, library: List<NamedSong>): Map<Long, List<Long>> {
+    fun key(song: NamedSong) = song.title.lowercase(Locale.ROOT) to song.artist.orEmpty().lowercase(Locale.ROOT)
+    val songs = library.groupBy(::key)
+    return lost.mapNotNull { play ->
+        val same = songs[key(play)] ?: return@mapNotNull null
+        (same.firstOrNull { it.album.orEmpty().equals(play.album.orEmpty(), ignoreCase = true) } ?: same.first()).id to
+            play.id
+    }.groupBy({ it.first }, { it.second })
+}
+
+/** Whether [credit] ("Artist", or "Artist, Guest") starts with [artist], a whole name. */
+fun creditedTo(credit: String, artist: String): Boolean =
+    "${credit.replace("\u001f", ", ")}, ".startsWith("$artist, ", ignoreCase = true)
 
 /** One of an artist's songs played most ([StatsDao.artistMostPlayed]). */
 data class MostPlayedRow(

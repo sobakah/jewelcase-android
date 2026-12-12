@@ -370,6 +370,10 @@ In the background only the decoding is left. The app holds no wake locks or alar
 
 As Jewelcase's (CONCEPT.md §6.3). A play counts after half the song or 30 seconds. The log is never shortened, because the statistics of past years come from it. The ranking is Jewelcase's own code (`rust/src/stats.rs`).
 
+**Plays and their songs.** A file that went and came back gets a new track ID. After each scan and sync, `StatsDao.relinkPlays` points plays without a song at the song of the same title and artist, on the same album first.
+
+**Pictures** come from the song, then from the library's album of that name, then from any Spotify image the phone keeps for it. The sync files carry no images, so `PlayPictures` asks Spotify for what is still missing on screen: one request per song or artist, once while the app runs. Artists are searched by name only with *Online* on. The answers are kept in the play log and with the known Spotify artists.
+
 ### 10.2 Playlists on the phone
 
 - They mix files and Spotify songs. A Spotify song plays from a file where one matches, as everywhere.

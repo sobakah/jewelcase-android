@@ -3,12 +3,17 @@ package io.github.sobakah.jewelcase.mobile
 import androidx.room.Room
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import io.github.sobakah.jewelcase.mobile.library.db.AlbumPicture
 import io.github.sobakah.jewelcase.mobile.library.db.LibraryDatabase
+import io.github.sobakah.jewelcase.mobile.library.db.LocalPlaylistEntity
+import io.github.sobakah.jewelcase.mobile.library.db.LocalPlaylistItemEntity
 import io.github.sobakah.jewelcase.mobile.library.db.PlayLogEntity
+import io.github.sobakah.jewelcase.mobile.library.db.TrackEntity
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -42,5 +47,75 @@ class StatsDaoTest {
         assertEquals(3, stats.count().first())
         stats.deleteAll()
         assertEquals(0, stats.count().first())
+    }
+
+    private fun track(path: String, album: String, title: String? = "Hello", coverKey: String? = "e:$path") =
+        TrackEntity(
+            relativePath = path, documentUri = "doc:$path", lastModified = 1, size = 1, added = 1,
+            coverKey = coverKey, title = title, artist = "Adele", album = album, albumArtist = "Adele",
+            albumArtists = emptyList(), albumArtistSort = null, disc = 1, number = 1, year = 2020, genres = emptyList(),
+            mbAlbumId = null, mbReleaseGroupId = null, mbAlbumArtistIds = emptyList(), releaseComment = null,
+            releaseType = null, compilation = false, isrc = null, barcode = null, gainTrackDb = null,
+            gainAlbumDb = null, peakTrack = null, peakAlbum = null, hasLyrics = false, lyricsSynced = false,
+            hasCover = false, durationMs = 1000, format = "FLAC", bitrate = null, sampleRate = null, bitDepth = null,
+            channels = null
+        )
+
+    private fun libraryPlay(at: Long, trackId: Long?, title: String, album: String) = PlayLogEntity(
+        played = at, msPlayed = 30_000, durationMs = 180_000, trackId = trackId, spotifyUri = null,
+        title = title, artist = "Adele", album = album, albumArtist = "Adele", genre = null, imageUrl = null
+    )
+
+    /** A song whose file went and came back got a new ID: its plays had no cover and didn't play. */
+    @Test
+    fun playsFollowASongThatWasScannedInAgain() = runBlocking {
+        val files = listOf(track("a/25/1.flac", "25"), track("a/30/1.flac", "30"), track("a/30/2.flac", "30", null))
+        db.dao().upsertTracks(files)
+        suspend fun id(path: String) = db.dao().trackByPath(path)!!.id
+        val old = files.map { id(it.relativePath) }
+        stats.log(libraryPlay(1, old[0], "Hello", "25"))
+        stats.log(libraryPlay(2, old[1], "Hello", "30"))
+        stats.log(libraryPlay(3, old[2], "2.flac", "30"))
+        // Another device's, read before its file was here; and a Spotify song of the same name.
+        stats.log(libraryPlay(4, null, "hello", "30"))
+        stats.log(play(5, "Hello").copy(artist = "Adele"))
+        assertEquals("only the other device's is without its song", 1, stats.relinkPlays())
+
+        db.dao().deleteTracks(old)
+        db.dao().upsertTracks(files)
+        assertNotEquals(old[0], id("a/25/1.flac"))
+        assertEquals(4, stats.relinkPlays())
+        val expected = listOf("a/25/1.flac", "a/30/1.flac", "a/30/2.flac", "a/30/1.flac").map { id(it) }
+        assertEquals(expected + null, stats.plays(0, 10).map { it.trackId })
+        assertEquals(0, stats.relinkPlays())
+    }
+
+    /** The sync files have no images: other devices' plays of Spotify songs showed none. */
+    @Test
+    fun imagesFromWhateverThePhoneKeeps() = runBlocking {
+        stats.log(play(1, "a").copy(remoteId = "desk:1"))
+        stats.log(play(2, "a").copy(remoteId = "desk:2"))
+        stats.log(play(3, "b").copy(remoteId = "desk:3", durationMs = 0))
+        val playlists = db.localPlaylistDao()
+        val playlist = playlists.insert(LocalPlaylistEntity(name = "P", created = 1, modified = 1))
+        playlists.insertItems(
+            listOf(
+                LocalPlaylistItemEntity(
+                    playlistId = playlist, position = 0, trackId = null, spotifyUri = "spotify:track:a", title = "a",
+                    artists = listOf("Björk", "Arca"), album = "Vulnicura", durationMs = 1, imageUrl = "u1", added = 1
+                )
+            )
+        )
+        stats.fillKnownImages()
+        assertEquals(listOf("u1", "u1", null), stats.plays(0, 10).map { it.imageUrl })
+        stats.setSong("spotify:track:b", "u2", 200_000)
+        assertEquals("u2" to 200_000L, stats.plays(3, 4).single().let { it.imageUrl to it.durationMs })
+
+        assertEquals(AlbumPicture(null, "u1", null), stats.albumPicture("vulnicura", "Björk"))
+        assertNull("another artist's album of that name", stats.albumPicture("Vulnicura", "Bj"))
+        assertNull(stats.albumPicture("Vulnicura", null))
+        // The library's own cover comes first.
+        db.dao().upsertTracks(listOf(track("b/1.flac", "Vulnicura").copy(albumArtist = "Björk")))
+        assertEquals("e:b/1.flac", stats.albumPicture("Vulnicura", "Björk")?.coverKey)
     }
 }

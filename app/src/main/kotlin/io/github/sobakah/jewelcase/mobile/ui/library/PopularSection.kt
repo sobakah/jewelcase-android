@@ -117,6 +117,14 @@ class PopularState(
     val deezer: StateFlow<List<DeezerEntry>> = _deezer.asStateFlow()
 
     init {
+        // Songs played on another device come without an image: found, the list shows it.
+        scope.launch {
+            played.collect { rows ->
+                container.playPictures.songs(
+                    rows.filter { it.coverKey == null && it.imageUrl == null }.mapNotNull { it.spotifyUri }
+                )
+            }
+        }
         scope.launch {
             combine(mode, container.settings.onlineLookups) { mode, online ->
                 mode == PopularMode.WithDeezer &&

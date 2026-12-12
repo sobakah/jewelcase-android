@@ -39,6 +39,7 @@ class DesktopSyncTest {
         val lyrics = mutableMapOf<String, OnlineLyricsEntity>()
         val plays = mutableListOf<PlayLogEntity>()
         val skipped = mutableSetOf<String>()
+        var relinked = 0
         val playlists = mutableMapOf<Long, LocalPlaylistEntity>()
         val items = mutableMapOf<Long, List<LocalPlaylistItemEntity>>()
         val deleted = mutableMapOf<String, Long>()
@@ -79,6 +80,10 @@ class DesktopSyncTest {
         override suspend fun addPlays(plays: List<PlayLogEntity>) {
             plays.forEach { p -> this.plays += p.copy(id = nextId++) }
         }
+        override suspend fun relinkPlays() {
+            relinked++
+        }
+
         override suspend fun playlists() = playlists.values.toList()
         override suspend fun items(playlistId: Long) = items[playlistId].orEmpty()
         override suspend fun deletedPlaylists() = deleted.map { (id, at) -> LocalPlaylistDeletedEntity(id, at) }
@@ -347,6 +352,7 @@ class DesktopSyncTest {
         phone.sync(folder)
         assertEquals(listOf("desk:1", "desk:2"), store.plays.mapNotNull { it.remoteId })
         assertEquals(7L, store.plays.last().trackId)
+        assertEquals("after each sync, those without a path by name", 2, store.relinked)
         // The phone writes only its own plays.
         val mine = SyncJson.decode(folder.files.getValue(SyncFile.fileName("phone")))!!
         assertEquals(listOf("phone:1"), mine.plays.map { it.id })

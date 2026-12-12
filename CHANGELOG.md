@@ -22,6 +22,13 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
 
 ### Fixed
 
+- **Pictures missing in the listening statistics** and in *Your Most Played*: Spotify songs played
+  on your computer get their covers, and artists outside your library their pictures. Albums show
+  their cover also when the song played last has none.
+- Plays find their song again after its file was gone for a while: it has its cover, plays from
+  the statistics and counts in *Your Most Played*.
+- A tap on a song in the statistics no longer plays another one when a song above it can't be
+  played.
 - In the listening statistics, long listening times are no longer cut off in their tile, and the
   last date no longer runs past the chart's edge.
 - Settings no longer says that the listening statistics never leave the phone: syncing shares

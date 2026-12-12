@@ -103,6 +103,8 @@ lyrembed's list as text, one group per line (`TOMORROW X TOGETHER = TXT`). Only 
 
 A device writes only its own plays. A reader adds those whose `id` it doesn't have, and keeps the `id`. Deleting the statistics on a device also remembers the deleted IDs of others, so they don't come back. The other devices keep theirs.
 
+A reader links a play to its own song: by `path`, else by `uri`, else by title and artist. The last also happens later, once the file is there.
+
 ### `playlists`: the apps' own playlists
 
 ```json

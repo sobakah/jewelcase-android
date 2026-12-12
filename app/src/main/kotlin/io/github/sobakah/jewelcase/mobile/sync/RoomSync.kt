@@ -51,6 +51,10 @@ class RoomSyncStore(private val db: LibraryDatabase, private val settings: Setti
     override suspend fun skippedPlayIds() = stats.skippedIds().toSet()
     override suspend fun addPlays(plays: List<PlayLogEntity>) = stats.logRemote(plays)
 
+    override suspend fun relinkPlays() {
+        stats.relinkPlays()
+    }
+
     override suspend fun playlists() = playlists.all()
     override suspend fun items(playlistId: Long) = playlists.itemsNow(playlistId)
     override suspend fun deletedPlaylists() = playlists.deleted()

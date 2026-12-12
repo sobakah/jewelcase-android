@@ -67,6 +67,7 @@ import io.github.sobakah.jewelcase.mobile.core.Ranked
 import io.github.sobakah.jewelcase.mobile.core.Summary
 import io.github.sobakah.jewelcase.mobile.core.Trend
 import io.github.sobakah.jewelcase.mobile.core.listeningSummary
+import io.github.sobakah.jewelcase.mobile.library.db.AlbumPicture
 import io.github.sobakah.jewelcase.mobile.library.db.PlayLogEntity
 import io.github.sobakah.jewelcase.mobile.playback.QueueSong
 import io.github.sobakah.jewelcase.mobile.ui.PageKey
@@ -81,6 +82,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
@@ -95,15 +97,28 @@ data class StatsPage(
     val timeline: List<Pair<Bucket, Long>>,
     /** The log's rows by id (a Ranked's `trackId`): covers, pages, playing. */
     val rows: Map<Long, PlayLogEntity>,
-    /** Library artists by lowercase name: their key and picture. */
-    val artists: Map<String, Pair<String, String?>>,
-    /** Library albums of the rows' songs: track id → album key. */
+    /** The most played artists by lowercase name. */
+    val artists: Map<String, StatsArtist>,
+    /** The most played albums' and songs' pictures, by row id; none where nothing is known yet. */
+    val albumPictures: Map<Long, AlbumPicture>,
+    val songPictures: Map<Long, AlbumPicture>,
+    /** The library's albums among the most played: row id → album key. */
     val albumKeys: Map<Long, String>,
-    /** Library songs' covers: track id → cover key. */
-    val covers: Map<Long, String?>,
+    /** The rows' songs the library has, by track id. */
+    val inLibrary: Set<Long>,
     /** Whether plays are being logged. */
     val logging: Boolean
-)
+) {
+    /** Spotify songs shown without a picture. */
+    val songsWithoutPicture: List<String>
+        get() = summary.albums.take(TOP_ALBUMS).filter { it.trackId !in albumPictures }.withUri() +
+            summary.songs.take(TOP_SONGS).filter { it.trackId !in songPictures }.withUri()
+
+    private fun List<Ranked>.withUri() = mapNotNull { rows[it.trackId]?.spotifyUri }
+}
+
+/** An artist in the statistics: [key] in the library (null: not there), and their picture. */
+data class StatsArtist(val name: String, val key: String?, val imageUrl: String?)
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class StatisticsViewModel(application: Application) : AndroidViewModel(application) {
@@ -113,10 +128,30 @@ class StatisticsViewModel(application: Application) : AndroidViewModel(applicati
     private val dao = container.library.dao
 
     val page: StateFlow<StatsPage?> =
-        combine(settings.statisticsPeriod, stats.count(), settings.listeningStats) { period, _, logging ->
+        combine(
+            settings.statisticsPeriod,
+            stats.count(),
+            stats.artistPictures(),
+            settings.listeningStats
+        ) { period, _, _, logging ->
             period to logging
         }.mapLatest { (period, logging) -> withContext(Dispatchers.Default) { load(period, logging) } }
             .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    init {
+        // Pictures found are written down, and the page is read again with them.
+        viewModelScope.launch {
+            page.filterNotNull().collect { page ->
+                val shown = { this@StatisticsViewModel.page.value?.period == page.period }
+                container.playPictures.songs(page.songsWithoutPicture, shown)
+                val (library, others) = page.artists.values.filter { it.imageUrl == null }.partition { it.key != null }
+                library.forEach { artist ->
+                    dao.artist(artist.key!!).first()?.let { container.artistPictures.lookUp(it) }
+                }
+                container.playPictures.artists(others.map { it.name }, shown)
+            }
+        }
+    }
 
     fun setPeriod(period: StatsPeriod) {
         viewModelScope.launch { settings.setStatisticsPeriod(period) }
@@ -138,13 +173,39 @@ class StatisticsViewModel(application: Application) : AndroidViewModel(applicati
         val timeline = buckets.map { bucket ->
             bucket to current.filter { it.played >= bucket.start && it.played < bucket.end }.sumOf { it.msPlayed }
         }
-        val artists = dao.artists().first().associate { it.name.lowercase(Locale.ROOT) to (it.key to it.imageUrl) }
+        val library = dao.artists().first().associateBy { it.name.lowercase(Locale.ROOT) }
+        val artists = summary.artists.take(TOP_ARTISTS).associate { ranked ->
+            val key = ranked.name.lowercase(Locale.ROOT)
+            val known = library[key]
+            val image = known?.imageUrl ?: container.shelfDao.knownNamed(ranked.name).first()?.imageUrl
+            key to StatsArtist(ranked.name, known?.key, image)
+        }
         val rows = current.associateBy { it.id }
-        val covers = dao.tracksById(current.mapNotNull { it.trackId }.distinct()).associate { it.id to it.coverKey }
-        val albumKeys = summary.albums.take(TOP_ALBUMS).mapNotNull { rows[it.trackId]?.trackId }
-            .associateWith { dao.albumKeyOf(it) }
-            .mapNotNull { (track, key) -> key?.let { track to it } }.toMap()
-        return StatsPage(period, summary, timeline, rows, artists, albumKeys, covers, logging)
+        val tracks = dao.tracksById(current.mapNotNull { it.trackId }.distinct()).associateBy { it.id }
+
+        // A song's own cover, else its album's from whatever names it (the song may be gone).
+        suspend fun picture(row: PlayLogEntity): AlbumPicture? =
+            tracks[row.trackId]?.coverKey?.let { AlbumPicture(it, null, row.trackId) }
+                ?: row.imageUrl?.let { AlbumPicture(null, it, null) }
+                ?: stats.albumPicture(row.album, row.albumArtist ?: row.artist)
+        val songPictures = summary.songs.take(TOP_SONGS).mapNotNull { song ->
+            rows[song.trackId]?.let { picture(it) }?.let { song.trackId to it }
+        }.toMap()
+        val albumPictures = HashMap<Long, AlbumPicture>()
+        val albumKeys = HashMap<Long, String>()
+        for (album in summary.albums.take(TOP_ALBUMS)) {
+            val row = rows[album.trackId] ?: continue
+            // The library's cover before the image of the song played last.
+            val found = stats.albumPicture(album.name, album.artist)
+            val shown = found?.takeIf { it.coverKey != null && tracks[row.trackId]?.coverKey == null }
+                ?: picture(row) ?: found
+            shown?.let { albumPictures[album.trackId] = it }
+            (tracks[row.trackId]?.id ?: found?.trackId)?.let { dao.albumKeyOf(it) }
+                ?.let { albumKeys[album.trackId] = it }
+        }
+        return StatsPage(
+            period, summary, timeline, rows, artists, albumPictures, songPictures, albumKeys, tracks.keys, logging
+        )
     }
 
     private fun entry(row: PlayLogEntity) = PlayEntry(
@@ -216,14 +277,14 @@ fun StatisticsScreen(open: (PageKey) -> Unit, back: () -> Unit) {
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         items(summary.artists.take(TOP_ARTISTS), key = { it.name }) { artist ->
-                            val library = shown.artists[artist.name.lowercase(Locale.ROOT)]
+                            val known = shown.artists[artist.name.lowercase(Locale.ROOT)]
                             Tile(
                                 artist,
                                 since,
                                 round = true,
                                 coverKey = null,
-                                imageUrl = library?.second,
-                                onClick = library?.let { { open(PageKey.ArtistPage(it.first)) } }
+                                imageUrl = known?.imageUrl,
+                                onClick = known?.key?.let { { open(PageKey.ArtistPage(it)) } }
                             )
                         }
                     }
@@ -237,21 +298,21 @@ fun StatisticsScreen(open: (PageKey) -> Unit, back: () -> Unit) {
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         items(summary.albums.take(TOP_ALBUMS), key = { "${it.name}\u001f${it.artist}" }) { album ->
-                            val row = shown.rows[album.trackId]
-                            val key = row?.trackId?.let { shown.albumKeys[it] }
+                            val picture = shown.albumPictures[album.trackId]
                             Tile(
                                 album,
                                 since,
                                 round = false,
-                                coverKey = row?.trackId?.let { shown.covers[it] },
-                                imageUrl = row?.imageUrl,
-                                onClick = key?.let { { open(PageKey.AlbumPage(it)) } }
+                                coverKey = picture?.coverKey,
+                                imageUrl = picture?.imageUrl,
+                                onClick = shown.albumKeys[album.trackId]?.let { { open(PageKey.AlbumPage(it)) } }
                             )
                         }
                     }
                 }
             }
             val songs = summary.songs.take(TOP_SONGS)
+            val queue = songs.mapNotNull { shown.queueSong(it) }
             if (songs.isNotEmpty()) {
                 item(key = "songs-h") {
                     Row(
@@ -260,15 +321,19 @@ fun StatisticsScreen(open: (PageKey) -> Unit, back: () -> Unit) {
                     ) {
                         Box(Modifier.weight(1f)) { Heading(R.string.stats_top_songs) }
                         FilledTonalButton(onClick = {
-                            player.playSongs(songs.mapNotNull { shown.rows[it.trackId]?.queueSong() }, 0, "stats")
+                            player.playSongs(queue, 0, "stats")
                         }) { Text(stringResource(R.string.stats_play)) }
                     }
                 }
                 itemsIndexed(songs, key = { _, s -> "${s.name}\u001f${s.artist}" }) { place, song ->
-                    val row = shown.rows[song.trackId]
-                    SongRow(place + 1, song, since, row, row?.trackId?.let { shown.covers[it] }) {
-                        player.playSongs(songs.mapNotNull { shown.rows[it.trackId]?.queueSong() }, place, "stats")
-                    }
+                    val own = shown.queueSong(song)
+                    SongRow(
+                        place + 1,
+                        song,
+                        since,
+                        shown.songPictures[song.trackId],
+                        onClick = own?.let { { player.playSongs(queue, queue.indexOf(it), "stats") } }
+                    )
                 }
             }
             if (summary.genres.isNotEmpty()) {
@@ -281,19 +346,14 @@ fun StatisticsScreen(open: (PageKey) -> Unit, back: () -> Unit) {
     }
 }
 
-private fun PlayLogEntity.queueSong(): QueueSong? = when {
-    trackId != null -> QueueSong.Library(trackId)
-
-    spotifyUri != null -> QueueSong.Stream(
-        spotifyUri,
-        title,
-        artist?.split(", ").orEmpty(),
-        album,
-        durationMs,
-        imageUrl
-    )
-
-    else -> null
+/** The song to play again: its file, else on Spotify; null when neither is there. */
+private fun StatsPage.queueSong(song: Ranked): QueueSong? {
+    val row = rows[song.trackId] ?: return null
+    if (row.trackId in inLibrary) return QueueSong.Library(row.trackId!!)
+    val image = row.imageUrl ?: songPictures[song.trackId]?.imageUrl
+    return row.spotifyUri?.let {
+        QueueSong.Stream(it, row.title, row.artist?.split(", ").orEmpty(), row.album, row.durationMs, image)
+    }
 }
 
 private val periods = listOf(
@@ -463,14 +523,7 @@ private fun Tile(
 }
 
 @Composable
-private fun SongRow(
-    place: Int,
-    song: Ranked,
-    since: Int?,
-    row: PlayLogEntity?,
-    coverKey: String?,
-    onClick: () -> Unit
-) {
+private fun SongRow(place: Int, song: Ranked, since: Int?, picture: AlbumPicture?, onClick: (() -> Unit)?) {
     ListItem(
         leadingContent = {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -481,7 +534,7 @@ private fun SongRow(
                     textAlign = TextAlign.End,
                     modifier = Modifier.width(28.dp).padding(end = 8.dp)
                 )
-                Cover(coverKey, RoundedCornerShape(8.dp), Modifier.size(44.dp), imageUrl = row?.imageUrl)
+                Cover(picture?.coverKey, RoundedCornerShape(8.dp), Modifier.size(44.dp), imageUrl = picture?.imageUrl)
             }
         },
         supportingContent = {
@@ -492,7 +545,7 @@ private fun SongRow(
             )
         },
         trailingContent = { TrendBadge(song.trend, since) },
-        modifier = Modifier.clickable(onClick = onClick)
+        modifier = if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier
     ) { Text(song.name, maxLines = 1, overflow = TextOverflow.Ellipsis) }
 }
 

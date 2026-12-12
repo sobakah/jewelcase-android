@@ -350,6 +350,9 @@ class SpotifyApi(
         }
     }
 
+    /** A song (`GET /tracks/{id}`), for the image and length of another device's play. */
+    fun song(id: String): SpotifySong? = parseSong(get("$apiBase/v1/tracks/${encode(id)}"), false)
+
     /**
      * A song's album and artists (`GET /tracks/{id}`), for *Go to Album* and *Go to Artist* on
      * a Spotify song: one request when chosen, as on the desktop.
