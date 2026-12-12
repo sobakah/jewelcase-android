@@ -337,7 +337,7 @@
     <string name="lyrics_layout_romanization_top">Romanization on Top</string>
     <string name="lyrics_layout_original_only">Original Only</string>
     <string name="settings_lyrics_romanize">Romanize Automatically</string>
-    <string name="settings_lyrics_romanize_body">Lyrics without a romanization get one: Japanese as the desktop’s lyrembed reads it, Chinese as pinyin, Korean from Android, spelt letter by letter</string>
+    <string name="settings_lyrics_romanize_body">Lyrics without a romanization get one: Japanese as the desktop’s lyrembed reads it, Chinese as pinyin (Cantonese as Jyutping), Korean from Android, spelt letter by letter</string>
     <string name="settings_lyrics_lrclib">Lyrics From LRCLIB</string>
     <string name="settings_lyrics_lrclib_body">For Spotify songs, while their lyrics are shown; with Online on</string>
 

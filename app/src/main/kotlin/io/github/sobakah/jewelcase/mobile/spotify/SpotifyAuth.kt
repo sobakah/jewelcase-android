@@ -135,10 +135,10 @@ class SpotifyAuth(
         const val ACCOUNTS_BASE = "https://accounts.spotify.com"
         const val API_BASE = "https://api.spotify.com"
 
-        /** Which device Spotify plays on (DESIGN.md §6.1); added in phase 3, so older logins lack it. */
+        /** Which device Spotify plays on (DESIGN.md §6.1); older logins lack it. */
         const val PLAYBACK_STATE = "user-read-playback-state"
 
-        /** The followed artists (CONCEPT.md §9.8); added after phase 5. */
+        /** The followed artists (CONCEPT.md §9.8); older logins lack it. */
         const val FOLLOW_READ = "user-follow-read"
 
         /** Following and unfollowing artists (`/me/library`, Jewelcase's); saving albums is `user-library-modify`. */

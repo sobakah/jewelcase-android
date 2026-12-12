@@ -41,7 +41,7 @@ import java.security.MessageDigest
 
 /**
  * Settings → Spotify (DESIGN.md §7.3): the client ID with its setup steps, the account, and
- * whether the Spotify app is there (it plays Spotify's songs from phase 3).
+ * whether the Spotify app is there (it plays Spotify's songs).
  */
 @Composable
 fun SpotifySettings(

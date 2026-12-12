@@ -11,7 +11,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 
 /**
- * *Remove from Spotify…* (DESIGN.md §5.5, stage 3; Jewelcase's): one's own playlist is deleted,
+ * *Remove from Spotify…* (DESIGN.md §5.5; Jewelcase's): one's own playlist is deleted,
  * someone else's unfollowed (`DELETE /me/library`); its changes waiting go, a linked playlist on
  * the phone stays (unlinked), and a Spotify playlist can stay as a local copy. Spotify's list may
  * still name it for a while: the playlists sync passes over it for 10 minutes.

@@ -138,7 +138,7 @@ private fun folderName(treeUri: String?, internal: String): String? {
     return id.substringAfter(':').ifEmpty { internal }
 }
 
-/** Settings (DESIGN.md §7.3): Library, Spotify, Playback, Online (with Kept on This Phone), About. Lyrics come with phase 4. */
+/** Settings (DESIGN.md §7.3), one list of sections. */
 @Composable
 fun SettingsScreen(onClose: () -> Unit, viewModel: SettingsViewModel = viewModel()) {
     val folder by viewModel.folder.collectAsStateWithLifecycle()

@@ -8,8 +8,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * Spotify's part of the Search tab (DESIGN.md §7.2), as Jewelcase asks (CONCEPT.md, *Spotify in
- * search*): one request for songs, albums and artists, each query once while the app runs, 10
+ * Spotify's part of the Search tab (DESIGN.md §7.2), as Jewelcase asks (CONCEPT.md
+ * §4.1): one request for songs, albums and artists, each query once while the app runs, 10
  * of each (Development Mode's limit), or one kind chosen before searching, read further 10 at
  * a time on request; each with the library's copy when there is one (a song
  * the matcher is sure of, the same release, an artist of that name). A failed search is no

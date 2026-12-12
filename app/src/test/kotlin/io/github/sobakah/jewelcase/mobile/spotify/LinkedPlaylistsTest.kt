@@ -5,7 +5,7 @@ import io.github.sobakah.jewelcase.mobile.library.db.PlaylistItemEntity
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** A linked playlist taking Spotify's newer version in (DESIGN.md §5.5, stage 2). */
+/** A linked playlist taking Spotify's newer version in (DESIGN.md §5.5). */
 class LinkedPlaylistsTest {
     private fun mine(id: Long, uri: String?, title: String = uri ?: "only-$id") = LocalPlaylistItemEntity(
         id = id, playlistId = 1, position = 0, trackId = id, spotifyUri = uri, title = title, artists = emptyList(),

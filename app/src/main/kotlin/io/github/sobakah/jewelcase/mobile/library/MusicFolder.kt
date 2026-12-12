@@ -77,7 +77,8 @@ class FolderListing(
 /**
  * Everything below the folder [rootId], walked breadth first. The folders of a level are listed
  * [threads] at a time: each listing is a round trip to the provider, and one after another they
- * were most of a scan that found nothing new (DESIGN.md §9, the performance review). The result is in the level's order, the same as one after another.
+ * were most of a scan that found nothing new (DESIGN.md §4.2).
+ * The result is in the level's order, the same as one after another.
  */
 fun walkLevels(rootId: String, threads: Int, list: (id: String, path: String) -> FolderListing): Listing {
     val audio = mutableListOf<AudioDocument>()

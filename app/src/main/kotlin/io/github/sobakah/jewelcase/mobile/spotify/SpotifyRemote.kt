@@ -21,7 +21,7 @@ import io.github.sobakah.jewelcase.mobile.playback.SpotifySide
 
 /**
  * The Spotify app, played through App Remote (DESIGN.md §6.1): connects when a Spotify song is
- * to play (half a second, measured in phase 0), holds commands until then, and passes every
+ * to play (half a second), holds commands until then, and passes every
  * player state on to [onState] for the hand-over. Failures go to [onFailure] in words for the
  * player. Everything runs on the main thread, as the player does.
  */

@@ -9,8 +9,8 @@ import kotlinx.coroutines.delay
 /**
  * Frames for a slow, endless motion (the play button's turn, the seek bar's wave): about 30 a
  * second instead of the display's 60 to 120. Each frame draws the whole window again, so while
- * music plays these motions were most of what the app cost with the screen on (DESIGN.md §9,
- * the power review). [onFrame] gets the frame's time in milliseconds; runs until cancelled.
+ * music plays these motions were most of what the app cost with the screen on (DESIGN.md §9).
+ * [onFrame] gets the frame's time in milliseconds; runs until cancelled.
  */
 suspend fun steadyFrames(onFrame: (Long) -> Unit) {
     while (true) {

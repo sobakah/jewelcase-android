@@ -173,7 +173,7 @@ class Settings(private val store: DataStore<Preferences>) {
 
     /**
      * What the login granted (Spotify's `scope`), so a login from before a scope was added is
-     * known (it asks to connect again); `null` for logins from before phase 3.
+     * known (it asks to connect again); `null` for older logins.
      */
     val spotifyScopes: Flow<Set<String>?> = setting { it[SPOTIFY_SCOPES] }
 
@@ -219,7 +219,7 @@ class Settings(private val store: DataStore<Preferences>) {
     }
 
     /**
-     * Look up ISRCs (MusicBrainz) and, from phase 4, lyrics (LRCLIB) online (DESIGN.md §7.3).
+     * Look up ISRCs (MusicBrainz) and lyrics (LRCLIB) online (DESIGN.md §7.3).
      * `null` until the user answered once: off meanwhile.
      */
     val onlineLookups: Flow<Boolean?> = setting { it[ONLINE_LOOKUPS] }

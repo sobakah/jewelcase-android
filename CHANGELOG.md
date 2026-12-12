@@ -22,7 +22,7 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
 - In the listening statistics, long listening times are no longer cut off in their tile, and the
   last date no longer runs past the chart's edge.
 - Settings no longer says that the listening statistics never leave the phone: syncing shares
-  them with your other devices.
+  them with your other devices. *Romanize Automatically* mentions Cantonese.
 
 ## [1.3.0] — 2026-12-11
 

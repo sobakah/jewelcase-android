@@ -8,7 +8,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** The mixed queue's hand-overs with fake sides (DESIGN.md §6.1, §10). Songs are strings; "spotify:…" streams. */
+/** The mixed queue's hand-overs with fake sides (DESIGN.md §6.1). Songs are strings; "spotify:…" streams. */
 class MixedQueueTest {
     private var now = 1_000_000L
     private val calls = mutableListOf<String>()

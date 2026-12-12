@@ -2,10 +2,10 @@ package io.github.sobakah.jewelcase.mobile.spotify
 
 /**
  * Tells from App Remote's player states when the song we asked Spotify to play has ended, and
- * when the user chose something else in Spotify (Jewelcase's rule, CONCEPT.md §9.7). Pure
- * logic, so tests replay the sequences seen on the phone (DESIGN.md §6.1, *As built*).
+ * when the user chose something else in Spotify (Jewelcase's rule, CONCEPT.md §9.4). Pure
+ * logic, so tests replay the sequences seen on the phone (DESIGN.md §6.1).
  *
- * How a song played with `play(uri)` ends on Spotify 9.2 (phase 0): about a second before the
+ * How a song played with `play(uri)` ends on Spotify 9.2: about a second before the
  * end it reports speed 0 while not paused; then a state without a track (twice); then the same
  * song again, paused at 0. With Spotify's queue holding the next song, the next song's state
  * comes instead. A skip looks the same as an end, only with more of the song left.

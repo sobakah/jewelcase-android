@@ -53,7 +53,7 @@ class RoomLinkStore(private val local: LocalPlaylistDao, private val spotify: Sp
 }
 
 /**
- * Local playlists linked with a Spotify playlist (DESIGN.md §5.5, stage 2; Jewelcase's published
+ * Local playlists linked with a Spotify playlist (DESIGN.md §5.5; Jewelcase's published
  * playlists): *Create on Spotify…* makes the Spotify playlist from a local one, which stays the
  * playlist shown; its songs with a Spotify URI are the Spotify playlist's, in order, the others
  * are only on the phone. An edit here makes Spotify follow ([SpotifyEdits.follow]); a newer

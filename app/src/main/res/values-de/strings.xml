@@ -318,7 +318,7 @@
     <string name="lyrics_layout_romanization_top">Romanisierung oben</string>
     <string name="lyrics_layout_original_only">Nur Original</string>
     <string name="settings_lyrics_romanize">Automatisch romanisieren</string>
-    <string name="settings_lyrics_romanize_body">Liedtexte ohne Romanisierung erhalten eine: Japanisch so, wie lyrembed auf dem Computer es liest, Chinesisch als Pinyin, Koreanisch von Android, Buchstabe für Buchstabe</string>
+    <string name="settings_lyrics_romanize_body">Liedtexte ohne Romanisierung erhalten eine: Japanisch so, wie lyrembed auf dem Computer es liest, Chinesisch als Pinyin (Kantonesisch als Jyutping), Koreanisch von Android, Buchstabe für Buchstabe</string>
     <string name="settings_lyrics_lrclib">Liedtexte von LRCLIB</string>
     <string name="settings_lyrics_lrclib_body">Zu Spotify-Titeln, solange der Liedtext angezeigt wird; nur mit eingeschaltetem Nachschlagen im Internet</string>
 

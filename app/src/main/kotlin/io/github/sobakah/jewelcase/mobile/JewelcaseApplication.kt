@@ -105,7 +105,7 @@ class JewelcaseApplication :
         super.onCreate()
         container = AppContainer(this)
         // Unplugged (from the computer, maybe, after its sync over USB): the desktop's file read
-        // at once while the app runs (DESIGN.md §10, the desktop sync).
+        // at once while the app runs (DESIGN.md §10.3).
         ContextCompat.registerReceiver(
             this,
             object : BroadcastReceiver() {
@@ -373,7 +373,7 @@ class AppContainer(private val application: Application) {
 
     /**
      * Which device Spotify plays on (DESIGN.md §6.1): one request, when the queue starts a
-     * Spotify song after starting or resuming; never polled. Logins from before phase 3 lack
+     * Spotify song after starting or resuming; never polled. Older logins lack
      * the permission and ask nothing.
      */
     fun checkSpotifyDevice() {

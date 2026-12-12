@@ -123,7 +123,7 @@ class PlaybackService : MediaSessionService() {
 
     /**
      * Audio offload: the phone's audio hardware decodes the song, and the CPU sleeps while the
-     * screen is off (DESIGN.md §9, the power review). Only where the hardware plays gapless, and
+     * screen is off (DESIGN.md §6.2). Only where the hardware plays gapless, and
      * not with crossfades: two songs play at once then, and their volumes change step by step.
      * Formats the hardware can't take play as before.
      */

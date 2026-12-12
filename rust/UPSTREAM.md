@@ -1,54 +1,42 @@
 # Copied from Jewelcase
 
-The files here that come from Jewelcase (`sobakah/jewelcase`), the commit they were copied
-from, and how they differ. `src/library/` mirrors Jewelcase's `core/src/library/`, so the
-copies keep their `super::` paths. Keep the differences small; when a bug fixed here is a bug in
-Jewelcase too, suggest the fix there (DESIGN.md §3.2).
+Which files here come from Jewelcase (`sobakah/jewelcase`), from which commit, and how they differ. Keep the differences small, and suggest a fix there when a bug fixed here is also Jewelcase's. Why copies: DESIGN.md §3.2.
 
-`tools/check-upstream.py` lists Jewelcase's changes to these files since then (`--diff` shows
-them, `--ours FILE` this copy's own differences) and the Kotlin ports below. *Checked* is the
-Jewelcase commit up to which its changes were read and taken or left (the reason in *Ports* or
-under *Differences*); empty: the commit copied from. Raise it after reading a change.
+`tools/check-upstream.py` reads both tables and lists Jewelcase's changes since. *Checked* is the Jewelcase commit up to which its changes were read; without one, it's the commit copied from. After reading a change, take it or write down why not, and raise *Checked*.
+
+## Copies
 
 | File here | Jewelcase file | Commit | Checked |
 |---|---|---|---|
 | `src/library/tags.rs` | `core/src/library/tags.rs` | `5d5b2e18a013` |  |
 | `src/library/flac.rs` | `core/src/library/flac.rs` | `bccc5abd59b6` |  |
-| `src/library/titles.rs` | `core/src/library/titles.rs` | `bccc5abd59b6` |  |
-| `src/library/grouping.rs` | `core/src/library/grouping.rs` | `bccc5abd59b6` |  |
-| `src/library/artists.rs` | `core/src/library/artists.rs` | `bccc5abd59b6` |  |
+| `src/library/titles.rs` | `core/src/library/titles.rs` | `f69434b` |  |
+| `src/library/grouping.rs` | `core/src/library/grouping.rs` | `f69434b` |  |
+| `src/library/artists.rs` | `core/src/library/artists.rs` | `f69434b` |  |
 | `src/matching.rs` | `core/src/matching.rs` | `99252feb5d68` |  |
 | `src/lyrics/mod.rs` | `lyrics/src/lib.rs` | `e8a3279` | `59a9492` |
 | `src/lyrics/lrc.rs` | `lyrics/src/lrc.rs` | `99252feb5d68` |  |
 | `src/lyrics/sources.rs` | `lyrics/src/sources.rs` | `99252feb5d68` |  |
-| `src/stats.rs` (part) | `core/src/db/stats.rs` | `8544d30` | `ac5143f` |
+| `src/stats.rs` (part) | `core/src/db/stats.rs` | `8544d30` | `f69434b` |
 
-Changes read and left: `lyrics/src/lib.rs` 59a9492 (the Cantonese reading: the phone has its
-own in `cjk.rs`); `core/src/db/stats.rs` 621b5dd and ac5143f (the database half, not copied).
+Changes left out: 59a9492 in the lyrics (the Cantonese reading; the phone has its own in `cjk.rs`), and 621b5dd, ac5143f and f69434b in the statistics (the database half, which isn't copied).
+
+**Not from Jewelcase:** `src/lib.rs` (the functions Kotlin calls), `src/cjk.rs`, `src/jyutping.rs`, `src/romanization.rs`, `src/transliterate.rs` and `build.rs` (romanization, DESIGN.md §8), `src/library/mod.rs` and `tests/`.
 
 ## Ports
 
-Kotlin code and parts of the UniFFI front (`src/lib.rs`) that follow Jewelcase's Rust (they
-name the file in backticks; the script finds them). Only those whose Jewelcase file changed after the Kotlin file was written are listed;
-the script reads the others by date.
+Kotlin code, and parts of `src/lib.rs`, that follow Jewelcase's Rust name its file in backticks. The script finds them and compares dates. Listed here are those whose Jewelcase file changed later:
 
 | Kotlin file | Jewelcase file | Checked | Changes left, and why |
 |---|---|---|---|
 | `Crossfade.kt` | `app/src/player.rs` | `8a891fb` | 7b12023, 8a891fb: the shuffle and the queue view, nothing of the fade |
-| `ReplayGain.kt` | `app/src/player.rs` | `8a891fb` | the same; the gain rule unchanged |
-| `SpotifyEdits.kt` | `app/src/spotify/sync.rs` | `08a2217` | e40ab7d: Liked Songs on the desktop (the phone had them); b611cd5: Liked Songs as a Spotify context (the phone queues songs, no contexts); d358022 taken, in `SpotifySync` (2026-12-11); 08a2217: expired playlist pictures downloaded again (the phone's come through Coil by URL, fetched again by themselves) |
-| `SpotifyApi.kt` | `spotify/src/lib.rs` | `e40ab7d` | e40ab7d: Liked Songs' pages, as the phone's `likedFirstPage`/`likedRest` |
-| `ArtistAbout.kt` | `metadata/src/lib.rs` | `e8a3279` | 2e33e84: Spotify artists' bios (the phone has them); e8a3279: Wikidata says whether a Spotify song's artist sings Cantonese, not on the phone (its Spotify songs' Chinese reads by itself or by the user's choice) |
-| `SpreadShuffle.kt` | `core/src/spread.rs` | `7b12023` | the same shuffle, made the same day |
-| `lib.rs` | `app/src/spotify/sync.rs` | `08a2217` | `spotify_search_queries`: `search_queries` and `quote`, ported 2026-12-11 for *Use Spotify Version* and the Popular section; the ISRC query stays the Kotlin callers'; 08a2217 as for `SpotifyEdits.kt` |
-
-Not copied: `src/cjk.rs` (Japanese and Chinese romanization, the phone's own, modelled on
-lyrembed's `text.py`, not Jewelcase code: kakasi and pinyin crates), `src/jyutping.rs` and
-`build.rs` (Cantonese: rime-cantonese's data and rust-canto's segmentation, `data/jyutping/`), `src/lib.rs` (the UniFFI
-front, including the gain rule below and the Spotify search's queries, Ports above), `src/library/mod.rs`
-(only `TrackRecord`, as in Jewelcase's `library/mod.rs`), `tests/` (new tests on generated
-media). `matching.rs` sits at the crate root as in Jewelcase's `core`, so its
-`crate::library::artists` path holds.
+| `ReplayGain.kt` | `app/src/player.rs` | `8a891fb` | the same; the gain rule is unchanged |
+| `SpotifyEdits.kt` | `app/src/spotify/sync.rs` | `f69434b` | e40ab7d: Liked Songs, which the phone had; b611cd5: Liked Songs as a Spotify context, but the phone queues songs; 08a2217: expired pictures, which Coil fetches again by itself; f69434b: a comment |
+| `SpotifyApi.kt` | `spotify/src/lib.rs` | `e40ab7d` | e40ab7d: Liked Songs' pages, as the phone's `likedFirstPage` and `likedRest` |
+| `ArtistAbout.kt` | `metadata/src/lib.rs` | `e8a3279` | 2e33e84: texts of Spotify artists, which the phone has; e8a3279: Wikidata tells whether an artist sings Cantonese, which the phone doesn't ask |
+| `PlaylistFiles.kt` | `core/src/playlist_files.rs` | `f69434b` | f69434b: a comment |
+| `SpreadShuffle.kt` | `core/src/spread.rs` | `7b12023` | the same shuffle |
+| `lib.rs` | `app/src/spotify/sync.rs` | `f69434b` | `spotify_search_queries` is `search_queries` and `quote`; the ISRC query is made in Kotlin; the rest as for `SpotifyEdits.kt` |
 
 ## Differences
 
@@ -73,15 +61,13 @@ media). `matching.rs` sits at the crate root as in Jewelcase's `core`, so its
 
 ### `src/library/titles.rs`, `src/library/grouping.rs`, `src/library/artists.rs`
 
-- Unchanged. `artists.rs` gets lyrembed's alias list from the desktop's sync file
-  (docs/SYNC.md; empty until a sync brought one); its `tracing` lines go nowhere. `TrackRecord.path` holds the path below the music
-  folder (grouping uses only its folders).
+- Unchanged. `artists.rs` gets lyrembed's alias list from the desktop's sync file (docs/SYNC.md;
+  empty until a sync brought one). `TrackRecord.path` holds the path below the music folder.
 
 ### `src/matching.rs`
 
-- Unchanged. `lib.rs` wraps its `MatchIndex` as `LibraryIndex`, with the aliases from the
-  desktop's sync file. Without them an artist spelt another way ("TXT" for "TOMORROW X
-  TOGETHER") makes a match *Likely* at best, and the user decides. The ISRCs passed in are the file's, else MusicBrainz's.
+- Unchanged. It sits at the crate root as in Jewelcase's `core`, so its
+  `crate::library::artists` path holds. `lib.rs` wraps its `MatchIndex` as `LibraryIndex`.
 
 ### `src/lyrics/` (Jewelcase's `jewelcase-lyrics` crate)
 

@@ -26,7 +26,7 @@ import org.junit.runner.RunWith
 
 /**
  * The mixed player with a real ExoPlayer and the generated one-second songs, and a stand-in
- * for App Remote that answers as Spotify did on the phone (DESIGN.md §6.1, *As built*): the
+ * for App Remote that answers as Spotify did on the phone (DESIGN.md §6.1): the
  * song plays 200 ms after `play`, and ends with speed 0 a second before its stated end.
  */
 @RunWith(AndroidJUnit4::class)

@@ -6,7 +6,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Sequences as App Remote reported them on the phone (Spotify 9.2, phase 0); times in ms. */
+/** Sequences as App Remote reported them on the phone (Spotify 9.2); times in ms. */
 class EndDetectorTest {
     private val ours = "spotify:track:ours"
     private val next = "spotify:track:next"
