@@ -22,6 +22,7 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
   asking. What you keep is asked about again only when it changes on the NAS. For files pulled
   with an earlier version, the app can't tell whether you changed them, so it asks about each
   once, when it changes on the NAS.
+- The descriptions in Settings are shorter and easier to understand.
 - What went wrong is said in the app's language, and more plainly: no connection, no answer in
   time, or a service that answers with an error.
 

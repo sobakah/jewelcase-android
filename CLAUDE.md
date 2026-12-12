@@ -215,8 +215,10 @@ output.
 - Strings in `strings.xml`; no hard-coded text in composables.
 - **Translations** (`values-de/strings.xml`, German complete): a commit that adds or changes a
   text also has its German; `TranslationsTest` fails while one is missing or lost a placeholder
-  or plural form. German as Jewelcase's `po/de.po`: *Sie*, „…“, a no-break space before "…",
+  or plural form. German as Jewelcase's `po/de.po`: *du* (the owner's choice), „…“, a no-break space before "…",
   *Titel* (song), *Liedtext*, *Warteschlange*, *Playlist*. Date patterns and units are texts too.
+- **Descriptions in Settings are short and plain** (the owner's wish): one sentence, two at most, on
+  what the setting does for you. No internals, no list of exceptions; those belong in README.
 - **What goes wrong is a `WordedException`** (`Failures.kt`): a text for the user in the app's
   language, an English `message` for the log. Screens show `Throwable.words(context)`, never
   `message`.

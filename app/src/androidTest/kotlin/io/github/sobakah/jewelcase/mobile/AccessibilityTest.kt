@@ -53,7 +53,7 @@ class AccessibilityTest {
         compose.onNodeWithText("Settings").performClick()
         compose.onRoot().tryPerformAccessibilityChecks()
         compose.onNodeWithText("Shuffle Whole Albums").performScrollTo().performClick()
-        compose.onNodeWithText("Look Up ISRCs, Lyrics and Pictures Online").performScrollTo()
+        compose.onNodeWithText("Look Things Up Online").performScrollTo()
         compose.onRoot().tryPerformAccessibilityChecks()
     }
 }

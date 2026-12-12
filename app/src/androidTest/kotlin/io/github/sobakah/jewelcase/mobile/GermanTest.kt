@@ -33,7 +33,7 @@ class GermanTest {
     fun failuresAreWordedInTheAppsLanguage() {
         val offline = UnknownHostException("Unable to resolve host")
         val nas = DavException(R.string.nas_error_no_answer, offline, message = "The NAS doesn't answer")
-        assertEquals("Das NAS antwortet nicht: Keine Verbindung; prüfen Sie das Netzwerk", nas.words(german))
+        assertEquals("Das NAS antwortet nicht: Keine Verbindung; prüfe das Netzwerk", nas.words(german))
         assertEquals(
             "The NAS doesn't answer: No connection; check the network",
             nas.words(speaking(Locale.UK))

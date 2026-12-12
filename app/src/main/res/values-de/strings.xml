@@ -15,23 +15,23 @@
     <string name="player_shuffle_on">Zufallswiedergabe: Titel</string>
     <string name="player_shuffle_albums">Zufallswiedergabe: Alben</string>
     <string name="settings_shuffle_albums">Ganze Alben mischen</string>
-    <string name="settings_shuffle_albums_body">Bei einer Warteschlange mit mehreren Alben (einer Playlist, eingereihten Alben): Die Zufallswiedergabe spielt die Alben in zufälliger Reihenfolge, jedes von Anfang bis Ende. Ein einzelnes Album wird weiterhin Titel für Titel gemischt</string>
+    <string name="settings_shuffle_albums_body">Alben in der Warteschlange in zufälliger Reihenfolge spielen, jedes von Anfang bis Ende</string>
     <string name="settings_crossfade">Überblenden</string>
-    <string name="settings_crossfade_off">Aus: Titel folgen lückenlos aufeinander</string>
+    <string name="settings_crossfade_off">Aus: Titel laufen ohne Lücke</string>
     <plurals name="settings_crossfade_seconds">
         <item quantity="one">%1$d Sekunde</item>
         <item quantity="other">%1$d Sekunden</item>
     </plurals>
-    <string name="settings_crossfade_body">Das Ende eines Titels geht in den nächsten über. Nur zwischen Titeln aus Ihren Dateien, nicht bei Titeln von Spotify, beim Wiederholen eines Titels oder bei kurzen Titeln.</string>
+    <string name="settings_crossfade_body">Titel gehen ineinander über. Funktioniert nur bei deinen eigenen Dateien.</string>
     <string name="settings_crossfade_done">Fertig</string>
     <string name="settings_crossfade_albums">Auch innerhalb von Alben</string>
-    <string name="settings_crossfade_albums_body">Auch ein in seiner Reihenfolge laufendes Album wird übergeblendet, statt lückenlos zu bleiben</string>
+    <string name="settings_crossfade_albums_body">Auch zwischen den Titeln eines Albums überblenden</string>
     <string name="settings_listening_stats">Hörstatistik</string>
-    <string name="settings_listening_stats_body">Aufzeichnen, was Sie wiedergeben, für die Statistik im Menü der Bibliothek. Die Aufzeichnung bleibt auf dem Telefon und den Geräten, mit denen Sie abgleichen</string>
+    <string name="settings_listening_stats_body">Merken, was du hörst. Wird nur mit Geräten geteilt, mit denen du abgleichst</string>
     <string name="settings_delete_stats">Statistik löschen\u00A0…</string>
     <string name="settings_delete_stats_body">Alles bisher Wiedergegebene</string>
     <string name="settings_delete_stats_title">Statistik löschen?</string>
-    <string name="settings_delete_stats_question">Jede bisher aufgezeichnete Wiedergabe wird gelöscht. Das lässt sich nicht rückgängig machen.</string>
+    <string name="settings_delete_stats_question">Alles, was du bisher gehört hast, wird aus der Statistik gelöscht. Das lässt sich nicht rückgängig machen.</string>
     <string name="settings_delete_stats_confirm">Löschen</string>
     <string name="player_repeat_off">Wiederholen: Aus</string>
     <string name="player_repeat_all">Wiederholen: Alle</string>
@@ -59,7 +59,7 @@
     <string name="player_open">Player öffnen</string>
     <!-- The queue let go after another song was chosen in the Spotify app (DESIGN.md §6.1). -->
     <string name="player_playing_in_spotify">Läuft in Spotify</string>
-    <string name="player_playing_in_spotify_body">Sie haben in der Spotify-App einen anderen Titel gewählt. „Wiedergeben“ kehrt zu dieser Warteschlange zurück.</string>
+    <string name="player_playing_in_spotify_body">Du hast in der Spotify-App einen anderen Titel gewählt. „Wiedergeben“ kehrt zu dieser Warteschlange zurück.</string>
     <string name="player_playing_on">Läuft auf %1$s</string>
     <string name="player_play_on_this_phone">Auf diesem Telefon wiedergeben</string>
     <string name="player_lyrics">Liedtext</string>
@@ -71,7 +71,7 @@
     <string name="player_show_cover">Cover anzeigen</string>
     <string name="player_show_length">Länge des Titels anzeigen</string>
     <string name="player_show_remaining">Verbleibende Zeit anzeigen</string>
-    <string name="player_show_hints">Anzeigen, wohin Sie wischen können</string>
+    <string name="player_show_hints">Anzeigen, wohin du wischen kannst</string>
     <string name="player_queue_next">Als Nächstes</string>
     <string name="player_file_failed">Die Datei konnte nicht wiedergegeben werden (%1$s)</string>
 
@@ -90,7 +90,7 @@
     <string name="lyrics_romanized_automatically">Automatisch romanisiert</string>
     <string name="lyrics_none">Kein Liedtext in der Datei dieses Titels.</string>
     <string name="lyrics_none_lrclib">LRCLIB hat keinen Liedtext zu diesem Titel.</string>
-    <string name="lyrics_spotify_not_asked">Liedtexte zu Spotify-Titeln kommen von LRCLIB, wenn in den Einstellungen das Nachschlagen im Internet und „Liedtexte von LRCLIB“ eingeschaltet sind.</string>
+    <string name="lyrics_spotify_not_asked">Schalte für Liedtexte zu Spotify-Titeln „Online“ und „Liedtexte von LRCLIB“ in den Einstellungen ein.</string>
     <string name="album_play">Wiedergeben</string>
     <string name="album_shuffle">Mischen</string>
 
@@ -107,18 +107,18 @@
     <string name="replay_gain_auto">Automatisch</string>
     <string name="replay_gain_track">Titel</string>
     <string name="replay_gain_album">Album</string>
-    <string name="replay_gain_off_body">Titel werden unverändert wiedergegeben</string>
-    <string name="replay_gain_auto_body">Albumwert für ein Album in seiner Reihenfolge, sonst der Wert des Titels</string>
+    <string name="replay_gain_off_body">Titel in ihrer ursprünglichen Lautstärke</string>
+    <string name="replay_gain_auto_body">Nach Album, wenn du ein Album hörst, sonst nach Titel</string>
     <string name="replay_gain_track_body">Alle Titel gleich laut</string>
-    <string name="replay_gain_album_body">Alben behalten ihre leisen und lauten Titel</string>
+    <string name="replay_gain_album_body">Leise und laute Titel eines Albums bleiben so</string>
     <string name="settings_restore_queue">Warteschlange beim Start wiederherstellen</string>
-    <string name="settings_restore_queue_body">Angehalten an der letzten Stelle</string>
+    <string name="settings_restore_queue_body">Dort weitermachen, wo du aufgehört hast</string>
     <string name="settings_appearance">Erscheinungsbild</string>
     <!-- The languages' own names are in settings/AppLanguage.kt. -->
     <string name="settings_language">Sprache</string>
     <string name="settings_language_system">Systemsprache</string>
     <string name="settings_app_icon">App-Symbol</string>
-    <string name="settings_app_icon_body">Das neue Symbol erscheint, sobald Sie die App verlassen. Eine Verknüpfung auf dem Startbildschirm verschwindet dabei: Fügen Sie sie aus der App-Liste neu hinzu.</string>
+    <string name="settings_app_icon_body">Das neue Symbol erscheint, wenn du die App verlässt. Lag Jewelcase auf dem Startbildschirm, füge es dort neu hinzu.</string>
     <string name="app_icon_water_slide">Wasserrutsche</string>
     <string name="app_icon_two_slides">Zwei Rutschen</string>
     <string name="app_icon_waves">Wellen</string>
@@ -140,16 +140,16 @@
     <string name="settings_about">Info</string>
     <string name="settings_version">Version</string>
     <string name="settings_updates">Nach Aktualisierungen suchen</string>
-    <string name="settings_updates_body">Neue Versionen von Jewelcase Mobile auf GitHub, zweimal am Tag, wenn Sie die App öffnen; installiert wird nur, wenn Sie es möchten</string>
+    <string name="settings_updates_body">Auf GitHub nach neuen Versionen suchen. Du entscheidest, wann installiert wird</string>
     <string name="settings_update_check">Jetzt suchen</string>
-    <string name="settings_update_tap">Tippen Sie, um GitHub nach einer neueren Version zu fragen</string>
+    <string name="settings_update_tap">Tippen, um jetzt zu suchen</string>
     <string name="settings_update_checking">GitHub wird gefragt …</string>
     <string name="settings_update_current">Auf dem neuesten Stand</string>
     <string name="settings_update_failed">Die Suche ist fehlgeschlagen: %1$s</string>
     <string name="settings_update_to">Auf %1$s aktualisieren</string>
-    <string name="settings_update_new">Tippen Sie, um zu sehen, was neu ist</string>
+    <string name="settings_update_new">Tippen, um zu sehen, was neu ist</string>
     <string name="settings_licences">Lizenzen</string>
-    <string name="settings_licences_body">Jewelcase Mobile und woraus es besteht</string>
+    <string name="settings_licences_body">Jewelcase Mobile und die Software, die es nutzt</string>
     <string name="settings_close">Schließen</string>
 
     <!-- Navigation bar -->
@@ -159,10 +159,10 @@
 
     <!-- Empty states -->
     <string name="playlists_empty_title">Noch keine Playlists</string>
-    <string name="playlists_empty_body">Verbinden Sie Spotify in den Einstellungen, um hier Ihre Playlists und Lieblingssongs zu sehen.</string>
+    <string name="playlists_empty_body">Verbinde Spotify in den Einstellungen, um hier deine Playlists und Lieblingssongs zu sehen.</string>
 
     <!-- Playlists (DESIGN.md §7.2, §7.3) -->
-    <string name="playlists_connect_body">Hier erscheinen Ihre Spotify-Playlists und Lieblingssongs, aus Ihren eigenen Dateien wiedergegeben, wo Sie welche haben.</string>
+    <string name="playlists_connect_body">Hier erscheinen deine Spotify-Playlists und Lieblingssongs. Titel, die du selbst hast, laufen aus deinen eigenen Dateien.</string>
     <string name="playlists_set_up">Spotify einrichten</string>
     <string name="playlists_none">Keine Playlists auf Spotify.</string>
     <string name="playlists_search">Playlists suchen</string>
@@ -175,21 +175,21 @@
     <string name="playlist_not_read">Noch nicht gelesen</string>
     <string name="playlist_empty">Keine Titel</string>
     <!-- No noun after the numbers: nothing to pluralise. -->
-    <string name="playlist_from_library_short" tools:ignore="PluralsCandidate">%1$d von %2$d aus Ihrer Bibliothek</string>
+    <string name="playlist_from_library_short" tools:ignore="PluralsCandidate">%1$d von %2$d aus deiner Bibliothek</string>
     <plurals name="playlist_from_library">
-        <item quantity="one">%1$d von %2$d Titel wird aus Ihrer Bibliothek wiedergegeben</item>
-        <item quantity="other">%1$d von %2$d Titeln werden aus Ihrer Bibliothek wiedergegeben</item>
+        <item quantity="one">%1$d von %2$d Titel wird aus deiner Bibliothek wiedergegeben</item>
+        <item quantity="other">%1$d von %2$d Titeln werden aus deiner Bibliothek wiedergegeben</item>
     </plurals>
     <string name="playlist_library_only">Nur Titel in meiner Bibliothek</string>
     <plurals name="likely_banner">
-        <item quantity="one">%d Titel ist vielleicht in Ihrer Bibliothek</item>
-        <item quantity="other">%d Titel sind vielleicht in Ihrer Bibliothek</item>
+        <item quantity="one">%d Titel ist vielleicht in deiner Bibliothek</item>
+        <item quantity="other">%d Titel sind vielleicht in deiner Bibliothek</item>
     </plurals>
     <string name="likely_review">Ansehen</string>
-    <string name="likely_title">In Ihrer Bibliothek?</string>
-    <string name="likely_body">Diese Spotify-Titel sehen aus wie Titel in Ihrer Bibliothek. Sollen sie aus Ihren Dateien wiedergegeben werden?</string>
+    <string name="likely_title">In deiner Bibliothek?</string>
+    <string name="likely_body">Diese Spotify-Titel sehen aus wie Titel in deiner Bibliothek. Sollen sie aus deinen Dateien wiedergegeben werden?</string>
     <string name="likely_on_spotify">Auf Spotify</string>
-    <string name="likely_in_library">In Ihrer Bibliothek</string>
+    <string name="likely_in_library">In deiner Bibliothek</string>
     <string name="likely_play_from_library">Aus der Bibliothek</string>
     <string name="likely_keep_streaming">Weiter streamen</string>
     <string name="choose_file_title">Datei aus der Bibliothek verwenden</string>
@@ -208,7 +208,7 @@
     <string name="sync_rate_limited">Spotify bittet, bis %1$s mit dem erneuten Lesen zu warten.</string>
     <string name="sync_failed">Spotify konnte nicht gelesen werden: %1$s</string>
     <string name="online_question_title">Im Internet nachschlagen?</string>
-    <string name="online_question_body">Den meisten Ihrer Titel fehlt der ISRC, der Code, der sie sicher denen von Spotify zuordnet. Jewelcase kann MusicBrainz danach fragen, einmal pro Album, LRCLIB nach den Liedtexten von Spotify-Titeln und Deezer nach Bildern von Künstlern. Über Sie wird nichts gesendet.</string>
+    <string name="online_question_body">Jewelcase kann bei MusicBrainz nachsehen, welche deiner Titel zu denen von Spotify passen. Liedtexte kommen von LRCLIB, Künstlerbilder und beliebte Titel von Deezer, Biografien von Wikipedia. Gesendet werden nur Angaben zur Musik, nichts über dich.</string>
     <string name="online_not_now">Nicht jetzt</string>
     <string name="online_turn_on">Einschalten</string>
 
@@ -216,80 +216,80 @@
     <string name="settings_spotify">Spotify</string>
     <string name="settings_playlists">Playlists</string>
     <string name="settings_playlist_sort">Spotify-Playlists</string>
-    <string name="settings_local_playlist_sort">Ihre Playlists</string>
-    <string name="settings_playlist_sort_body">Wie Titel in Playlists geordnet sind, deren Sortierung Sie nicht geändert haben. Eine in einer Playlist gewählte Sortierung bleibt, bis Sie dort wieder die Standardsortierung wählen.</string>
+    <string name="settings_local_playlist_sort">Deine Playlists</string>
+    <string name="settings_playlist_sort_body">So sind Playlists sortiert, in denen du selbst nichts gewählt hast.</string>
     <string name="spotify_client_id_title">Spotify-Client-ID</string>
     <string name="spotify_client_id_none">Nicht festgelegt</string>
     <string name="spotify_client_id_label">Client-ID</string>
-    <string name="spotify_setup_1">1. Legen Sie im Entwickler-Dashboard von Spotify eine eigene App an (anmelden, dann „Create App“).</string>
+    <string name="spotify_setup_1">1. Lege im Entwickler-Dashboard von Spotify eine eigene App an (anmelden, dann „Create App“).</string>
     <string name="spotify_open_dashboard">Dashboard öffnen</string>
-    <string name="spotify_setup_2">2. Fügen Sie als Weiterleitungs-URI („Redirect URI“) hinzu:</string>
-    <string name="spotify_setup_3">3. Wählen Sie „Web API“ und „Android“. Fügen Sie als Android-Paket hinzu:</string>
+    <string name="spotify_setup_2">2. Füge als Weiterleitungs-URI („Redirect URI“) hinzu:</string>
+    <string name="spotify_setup_3">3. Wähle „Web API“ und „Android“. Füge als Android-Paket hinzu:</string>
     <string name="spotify_setup_4">mit diesem Fingerabdruck (SHA-1):</string>
-    <string name="spotify_setup_5">4. Speichern Sie und kopieren Sie dann die Client-ID der App hierher.</string>
+    <string name="spotify_setup_5">4. Speichere und kopiere dann die Client-ID der App hierher.</string>
     <string name="spotify_save">Speichern</string>
     <string name="cancel">Abbrechen</string>
     <string name="spotify_account">Spotify-Konto</string>
     <string name="spotify_connect_title">Spotify verbinden</string>
-    <string name="spotify_connect_body">Melden Sie sich an, um Ihre Playlists und Lieblingssongs zu lesen</string>
-    <string name="spotify_connect_needs_id">Geben Sie zuerst die Client-ID ein</string>
+    <string name="spotify_connect_body">Melde dich an, um deine Playlists und Lieblingssongs zu lesen</string>
+    <string name="spotify_connect_needs_id">Gib zuerst die Client-ID ein</string>
     <string name="spotify_connect">Spotify verbinden</string>
     <string name="spotify_finishing">Anmeldung wird abgeschlossen\u00A0…</string>
     <string name="spotify_failed">Die Anmeldung hat nicht funktioniert: %1$s</string>
-    <string name="spotify_logged_out">Spotify akzeptiert die Anmeldung nicht mehr. Verbinden Sie sich erneut.</string>
+    <string name="spotify_logged_out">Spotify akzeptiert die Anmeldung nicht mehr. Verbinde dich erneut.</string>
     <string name="spotify_connected_as">Verbunden als %1$s</string>
     <string name="spotify_disconnect">Trennen</string>
     <string name="spotify_app">Spotify-App</string>
     <string name="spotify_app_installed">Installiert</string>
-    <string name="spotify_app_missing">Nicht installiert. Titel, die es nur auf Spotify gibt, werden über sie wiedergegeben.</string>
+    <string name="spotify_app_missing">Nicht installiert. Sie wird für Titel benötigt, die du nicht selbst hast.</string>
     <string name="spotify_reconnect">Erneut verbinden</string>
-    <string name="spotify_reconnect_body">Spotify fragt noch einmal nach, damit Jewelcase dort Ihre Playlists ändern, Ihren Künstlern folgen und sehen kann, wo Spotify läuft</string>
+    <string name="spotify_reconnect_body">Nötig, damit Jewelcase deine Playlists ändern, Künstlern folgen und sehen kann, wo Spotify läuft</string>
     <string name="spotify_reconnect_toast">Spotify benötigt eine weitere Berechtigung: „Erneut verbinden“ unter Einstellungen → Spotify</string>
 
     <!-- App Remote's failures, shown in the player -->
     <string name="spotify_error_no_app">Die Spotify-App ist nicht installiert.</string>
-    <string name="spotify_error_no_client">Verbinden Sie zuerst Spotify in den Einstellungen.</string>
-    <string name="spotify_error_not_logged_in">Melden Sie sich zuerst in der Spotify-App an.</string>
-    <string name="spotify_error_not_authorized">Spotify lässt sich von Jewelcase Mobile nicht steuern. Prüfen Sie das Android-Paket und seinen SHA-1 im Dashboard von Spotify (Einstellungen → Spotify → Client-ID).</string>
+    <string name="spotify_error_no_client">Verbinde zuerst Spotify in den Einstellungen.</string>
+    <string name="spotify_error_not_logged_in">Melde dich zuerst in der Spotify-App an.</string>
+    <string name="spotify_error_not_authorized">Spotify lässt sich von Jewelcase Mobile nicht steuern. Prüfe das Android-Paket und seinen SHA-1 im Dashboard von Spotify (Einstellungen → Spotify → Client-ID).</string>
     <string name="spotify_error_offline">Die Spotify-App ist offline.</string>
     <string name="spotify_error_other">Spotify konnte den Titel nicht wiedergeben: %1$s</string>
     <string name="spotify_error_other_login">Die Antwort gehört nicht zu dieser Anmeldung</string>
     <string name="spotify_error_incomplete">Die Antwort von Spotify war unvollständig</string>
-    <string name="spotify_error_no_login_waiting">Auf diese Antwort hat keine Anmeldung gewartet; verbinden Sie sich erneut</string>
+    <string name="spotify_error_no_login_waiting">Auf diese Antwort hat keine Anmeldung gewartet; verbinde dich erneut</string>
     <string name="settings_online">Online</string>
-    <string name="settings_online_lookups">ISRCs, Liedtexte und Bilder im Internet nachschlagen</string>
-    <string name="settings_online_body">Fragt MusicBrainz nach den ISRCs Ihrer Alben, damit mehr Spotify-Titel aus Ihren Dateien wiedergegeben werden, LRCLIB nach den Liedtexten von Spotify-Titeln und Deezer nach Bildern von Künstlern und (mit „Beliebte Titel“) nach ihren beliebtesten Titeln</string>
+    <string name="settings_online_lookups">Im Internet nachschlagen</string>
+    <string name="settings_online_body">Mehr deiner Titel erkennen, dazu Liedtexte, Künstlerbilder und beliebte Titel finden. Nutzt MusicBrainz, LRCLIB, Deezer und Wikipedia</string>
     <string name="settings_kept">Auf diesem Telefon gespeichert</string>
     <string name="settings_spotify_keep">Spotifys Daten behalten</string>
-    <string name="settings_spotify_keep_body">%1$s. Antworten und Bilder; die Entwicklerbedingungen von Spotify erlauben, sie nur eine Zeit lang zu behalten. Was älter ist, wird wieder abgefragt, wenn es gebraucht wird.</string>
+    <string name="settings_spotify_keep_body">%1$s. Ältere Daten werden bei Bedarf neu geladen</string>
     <string name="spotify_keep_week">Eine Woche</string>
     <string name="spotify_keep_month">Einen Monat</string>
     <string name="spotify_keep_three_months">Drei Monate</string>
     <string name="spotify_keep_for_good">Dauerhaft</string>
     <string name="kept_pictures">Bilder von Spotify und Deezer</string>
-    <string name="kept_pictures_body">Cover und Bilder von Künstlern, so wie sie heruntergeladen wurden</string>
-    <string name="kept_pictures_question">Sie werden wieder heruntergeladen, wenn sie angezeigt werden. Ihre Albumcover und die von Ihnen gewählten Bilder bleiben.</string>
-    <string name="kept_thumbnails">Cover aus Ihren Titeln</string>
-    <string name="kept_thumbnails_body">Kleine Kopien der Bilder in Ihren Musikdateien, für die Listen</string>
-    <string name="kept_thumbnails_question">Sie werden aus Ihren Musikdateien neu erstellt, wenn sie angezeigt werden. Ihre Dateien werden nicht verändert.</string>
+    <string name="kept_pictures_body">Heruntergeladene Cover und Künstlerbilder</string>
+    <string name="kept_pictures_question">Sie werden bei Bedarf neu heruntergeladen. Deine Albumcover und die Bilder, die du gewählt hast, bleiben.</string>
+    <string name="kept_thumbnails">Cover aus deinen Titeln</string>
+    <string name="kept_thumbnails_body">Kleine Kopien deiner Albumcover, damit Listen schneller laden</string>
+    <string name="kept_thumbnails_question">Sie werden bei Bedarf neu erstellt. Deine Musikdateien werden nicht verändert.</string>
     <string name="kept_spotify">Spotify</string>
-    <string name="kept_spotify_body">Veröffentlichungen von Künstlern, Titel von Alben sowie Alben und Künstler von Titeln</string>
-    <string name="kept_spotify_question">Spotify wird wieder gefragt, wenn sie gebraucht werden. Die Veröffentlichungen von Künstlern zählen zum täglichen Kontingent Ihres Spotify-Kontos für Künstlerabfragen, das es sich mit Jewelcase auf dem Computer teilt. Ihre gespeicherten Alben und die Künstler, denen Sie folgen, bleiben.</string>
+    <string name="kept_spotify_body">Angaben zu Künstlern, Alben und Titeln</string>
+    <string name="kept_spotify_question">Sie werden bei Bedarf neu geladen. Spotify begrenzt, wie viele Künstler pro Tag abgefragt werden können; leere dies also nur, wenn es nötig ist. Deine gespeicherten Alben und die Künstler, denen du folgst, bleiben.</string>
     <string name="kept_lyrics">Liedtexte von LRCLIB</string>
-    <string name="kept_lyrics_body">Zu Spotify-Titeln, auch welche LRCLIB nicht hat</string>
-    <string name="kept_lyrics_question">LRCLIB wird wieder gefragt, wenn der Liedtext eines Spotify-Titels angezeigt wird.</string>
+    <string name="kept_lyrics_body">Liedtexte zu Spotify-Titeln</string>
+    <string name="kept_lyrics_question">Sie werden bei Bedarf neu gesucht.</string>
     <string name="kept_romanized">Romanisierte Liedtexte</string>
-    <string name="kept_romanized_body">Auf dem Telefon erstellt, für Liedtexte ohne Romanisierung</string>
-    <string name="kept_romanized_question">Die Liedtexte werden wieder romanisiert, wenn sie angezeigt werden.</string>
+    <string name="kept_romanized_body">Liedtexte in lateinischer Schrift, auf dem Telefon erstellt</string>
+    <string name="kept_romanized_question">Sie werden bei Bedarf neu erstellt.</string>
     <string name="kept_about">Informationen zu Künstlern</string>
     <string name="kept_about_body">Texte und Links von MusicBrainz und Wikipedia</string>
-    <string name="kept_about_question">MusicBrainz und Wikipedia werden wieder gefragt, wenn eine Künstlerseite geöffnet wird.</string>
+    <string name="kept_about_question">Sie werden neu geladen, wenn du eine Künstlerseite öffnest.</string>
     <string name="kept_artist_pictures">Gefundene Künstlerbilder</string>
-    <string name="kept_artist_pictures_body">Welches Bild Deezer für jeden Künstler hat, und für welche es keines hat</string>
-    <string name="kept_artist_pictures_question">Deezer wird für jeden Künstler wieder gefragt. Die von Ihnen gewählten Bilder bleiben.</string>
+    <string name="kept_artist_pictures_body">Links zu den Künstlerbildern auf Deezer</string>
+    <string name="kept_artist_pictures_question">Sie werden bei Bedarf neu gesucht. Die Bilder, die du gewählt hast, bleiben.</string>
     <string name="kept_popular">Beliebte Titel von Deezer</string>
-    <string name="kept_popular_body">Die beliebtesten Titel der Künstler auf Deezer, und welcher Künstler dort welcher ist</string>
-    <string name="kept_popular_question">Deezer wird wieder gefragt, wenn eine Künstlerseite geöffnet wird.</string>
+    <string name="kept_popular_body">Die beliebtesten Titel der Künstler</string>
+    <string name="kept_popular_question">Sie werden neu geladen, wenn du eine Künstlerseite öffnest.</string>
     <string name="kept_nothing">Nichts gespeichert</string>
     <string name="kept_clear">Leeren</string>
     <string name="kept_clear_title">„%1$s“ leeren?</string>
@@ -302,9 +302,9 @@
     <string name="kept_kinds_shown">Einzelne Arten eingeblendet</string>
     <string name="kept_kinds_hidden">Einzelne Arten ausgeblendet</string>
     <string name="kept_older">Ältere Daten löschen\u00A0…</string>
-    <string name="kept_older_body">Alles, was länger gespeichert ist, als Sie wählen, gleich welcher Art</string>
+    <string name="kept_older_body">Alles löschen, was älter ist als der gewählte Zeitraum</string>
     <string name="kept_older_title">Ältere Daten löschen</string>
-    <string name="kept_older_question">Sie werden wieder abgefragt oder erstellt, wenn sie gebraucht werden. Ihre gespeicherten Alben, die Künstler, denen Sie folgen, und die von Ihnen gewählten Bilder bleiben.</string>
+    <string name="kept_older_question">Sie werden bei Bedarf neu geladen. Deine gespeicherten Alben, die Künstler, denen du folgst, und die Bilder, die du gewählt hast, bleiben.</string>
     <string name="kept_age_week">Älter als eine Woche</string>
     <string name="kept_age_month">Älter als ein Monat</string>
     <string name="kept_age_three_months">Älter als drei Monate</string>
@@ -318,24 +318,24 @@
     <string name="settings_lyrics_layout">Anordnung der Liedtexte</string>
     <string name="settings_popular">Beliebte Titel</string>
     <string name="settings_popular_off">Aus</string>
-    <string name="settings_popular_played">Ihre meistgehörten</string>
-    <string name="settings_popular_deezer">Ihre und die von Deezer</string>
-    <string name="settings_popular_off_body">Kein Abschnitt „Beliebt“ auf Künstlerseiten</string>
-    <string name="settings_popular_played_body">Die Titel des Künstlers, die Sie am meisten gehört haben, aus der Hörstatistik</string>
-    <string name="settings_popular_deezer_body">Auch die beliebtesten Titel auf Deezer; dafür muss das Nachschlagen im Internet eingeschaltet sein</string>
+    <string name="settings_popular_played">Deine meistgehörten</string>
+    <string name="settings_popular_deezer">Deine und die von Deezer</string>
+    <string name="settings_popular_off_body">Künstlerseiten zeigen keine beliebten Titel</string>
+    <string name="settings_popular_played_body">Die Titel, die du am meisten gehört hast</string>
+    <string name="settings_popular_deezer_body">Auch die beliebtesten Titel des Künstlers auf Deezer. Benötigt „Online“</string>
     <string name="lyrics_layout_original_top">Original oben</string>
     <string name="lyrics_layout_romanization_top">Romanisierung oben</string>
     <string name="lyrics_layout_original_only">Nur Original</string>
     <string name="settings_lyrics_romanize">Automatisch romanisieren</string>
-    <string name="settings_lyrics_romanize_body">Liedtexte ohne Romanisierung erhalten eine: Japanisch so, wie lyrembed auf dem Computer es liest, Chinesisch als Pinyin (Kantonesisch als Jyutping), Koreanisch von Android, Buchstabe für Buchstabe</string>
+    <string name="settings_lyrics_romanize_body">Japanische, chinesische und koreanische Liedtexte auch in lateinischer Schrift anzeigen</string>
     <string name="settings_lyrics_lrclib">Liedtexte von LRCLIB</string>
-    <string name="settings_lyrics_lrclib_body">Zu Spotify-Titeln, solange der Liedtext angezeigt wird; nur mit eingeschaltetem Nachschlagen im Internet</string>
+    <string name="settings_lyrics_lrclib_body">Liedtexte zu Spotify-Titeln finden. Benötigt „Online“</string>
 
     <string name="library_empty_title">Kein Musikordner</string>
-    <string name="library_empty_body">Wählen Sie den Ordner, in dem Ihre Musik liegt. Jewelcase verändert Ihre Musik nie; nur das Kopieren von Ihrem NAS legt dort Dateien ab.</string>
+    <string name="library_empty_body">Wähle den Ordner, in dem deine Musik liegt. Jewelcase verändert deine eigenen Dateien nie.</string>
     <string name="library_choose_folder">Musikordner wählen</string>
 
-    <string name="library_folder_lost">Jewelcase darf Ihren Musikordner nicht mehr lesen. Wählen Sie ihn erneut.</string>
+    <string name="library_folder_lost">Jewelcase darf deinen Musikordner nicht mehr lesen. Wähle ihn erneut.</string>
     <plurals name="library_songs">
         <item quantity="one">%d Titel</item>
         <item quantity="other">%d Titel</item>
@@ -404,19 +404,19 @@
     <string name="details_none">Keine</string>
     <string name="details_plays_from">Wiedergabe von</string>
     <string name="details_plays_from_spotify">Spotify</string>
-    <string name="details_plays_from_library">Ihrer Bibliothek</string>
+    <string name="details_plays_from_library">deiner Bibliothek</string>
     <string name="details_spotify_uri">Spotify-URI</string>
     <string name="artist_albums">Alben</string>
     <string name="artist_collaborations">Kollaborationen</string>
     <string name="artist_appears_on">Wirkt mit bei</string>
     <string name="popular_title">Beliebt</string>
-    <string name="popular_played">Ihre meistgehörten</string>
+    <string name="popular_played">Deine meistgehörten</string>
     <string name="popular_deezer">Beliebt auf Deezer</string>
     <plurals name="popular_plays">
         <item quantity="one">%1$d Wiedergabe</item>
         <item quantity="other">%1$d Wiedergaben</item>
     </plurals>
-    <string name="popular_not_playable">Nicht in Ihrer Bibliothek; verbinden Sie Spotify, um den Titel wiederzugeben</string>
+    <string name="popular_not_playable">Nicht in deiner Bibliothek; verbinde Spotify, um den Titel wiederzugeben</string>
     <string name="popular_not_found">„%1$s“ wurde nicht auf Spotify gefunden</string>
     <string name="popular_find_failed">Spotify konnte nicht gefragt werden: %1$s</string>
     <string name="album_disc">CD %1$d</string>
@@ -451,14 +451,14 @@
     <string name="playlist_search_nothing">Keine passenden Titel in dieser Playlist.</string>
     <string name="shelf_fold">Einklappen</string>
     <string name="shelf_unfold">Ausklappen</string>
-    <string name="shelf_followed_connect_again">Verbinden Sie sich unter Einstellungen → Spotify erneut, um die Künstler zu sehen, denen Sie folgen.</string>
+    <string name="shelf_followed_connect_again">Verbinde dich unter Einstellungen → Spotify erneut, um die Künstler zu sehen, denen du folgst.</string>
     <string name="spotify_page_failed">Spotify kann gerade nicht gefragt werden: %1$s</string>
     <string name="spotify_wait_minutes">Spotify bittet, %1$d min zu warten</string>
     <string name="spotify_read_ago">Von Spotify gelesen: %1$s</string>
     <string name="spotify_read_now">Gerade eben von Spotify gelesen</string>
     <string name="spotify_ask_again">Spotify erneut fragen</string>
     <string name="spotify_no_releases">Keine Alben, EPs oder Singles auf Spotify.</string>
-    <string name="spotify_all_in_library">Alles, was hier von Spotify angezeigt wird, ist in Ihrer Bibliothek.</string>
+    <string name="spotify_all_in_library">Alles, was hier von Spotify angezeigt wird, ist in deiner Bibliothek.</string>
     <plurals name="spotify_show_all_releases">
         <item quantity="one">Veröffentlichung anzeigen</item>
         <item quantity="other">Alle %1$d Veröffentlichungen anzeigen</item>
@@ -471,21 +471,21 @@
     <string name="artist_picture_change">Bild ändern\u00A0…</string>
     <string name="artist_picture_title">Künstlerbild</string>
     <string name="artist_picture_automatic">Automatisch</string>
-    <string name="artist_picture_automatic_body">Das Bild eines Spotify-Künstlers, dem Sie folgen, sonst das von Deezer</string>
+    <string name="artist_picture_automatic_body">Das Bild eines Spotify-Künstlers, dem du folgst, sonst das von Deezer</string>
     <string name="artist_picture_spotify">Spotify</string>
     <string name="artist_picture_find_spotify">Auf Spotify suchen</string>
     <string name="artist_picture_spotify_none">Kein Künstler mit diesem Namen auf Spotify.</string>
-    <string name="artist_picture_spotify_not_connected">Verbinden Sie Spotify in den Einstellungen, um Bilder von dort zu verwenden.</string>
+    <string name="artist_picture_spotify_not_connected">Verbinde Spotify in den Einstellungen, um Bilder von dort zu verwenden.</string>
     <string name="artist_picture_deezer_source">Deezer</string>
     <string name="artist_picture_deezer_none">Kein Künstler mit diesem Namen auf Deezer.</string>
-    <string name="artist_picture_deezer_off">Schalten Sie in den Einstellungen das Nachschlagen im Internet ein, um Bilder von Deezer zu sehen.</string>
+    <string name="artist_picture_deezer_off">Schalte in den Einstellungen „Online“ ein, um Bilder von Deezer zu sehen.</string>
     <string name="artist_picture_failed">Die Abfrage ist fehlgeschlagen: %1$s</string>
-    <string name="artist_picture_own_section">Ihre Fotos</string>
-    <string name="artist_picture_own">Aus Ihren Fotos wählen\u00A0…</string>
+    <string name="artist_picture_own_section">Deine Fotos</string>
+    <string name="artist_picture_own">Aus deinen Fotos wählen …</string>
     <string name="artist_about">Info</string>
     <string name="artist_about_shown">Eingeblendet</string>
     <string name="artist_about_hidden">Ausgeblendet</string>
-    <string name="artist_about_off">Schalten Sie unter Einstellungen → Online das Nachschlagen ein, um hier mehr zu lesen.</string>
+    <string name="artist_about_off">Schalte unter Einstellungen → Online das Nachschlagen ein, um hier mehr zu lesen.</string>
     <string name="artist_about_failed">Das Nachschlagen ist fehlgeschlagen: %1$s</string>
     <string name="artist_about_none">Im Internet wurde nichts gefunden.</string>
     <string name="artist_about_from_wikipedia">Aus der Wikipedia</string>
@@ -500,14 +500,14 @@
     </plurals>
 
     <string name="search_empty_title">Suchen</string>
-    <string name="search_empty_body">Titel, Alben und Künstler aus Ihrer Bibliothek und von Spotify.</string>
+    <string name="search_empty_body">Titel, Alben und Künstler aus deiner Bibliothek und von Spotify.</string>
 
     <!-- Search (DESIGN.md §7.2) -->
     <string name="search_hint">Bibliothek und Spotify durchsuchen</string>
     <string name="search_hint_chosen">%1$s %2$s suchen</string>
     <string name="search_hint_everything">Alles</string>
     <string name="search_hint_kind">%1$s suchen</string>
-    <string name="search_hint_library">in Ihrer Bibliothek</string>
+    <string name="search_hint_library">in deiner Bibliothek</string>
     <string name="search_hint_spotify">auf Spotify</string>
     <string name="search_clear">Suche leeren</string>
     <!-- The Search tab's filter chips. -->
@@ -524,7 +524,7 @@
     <string name="search_albums">Alben</string>
     <string name="search_artists">Künstler</string>
     <string name="search_on_spotify">Auf Spotify</string>
-    <string name="search_nothing">Nichts in Ihrer Bibliothek gefunden.</string>
+    <string name="search_nothing">Nichts in deiner Bibliothek gefunden.</string>
     <string name="search_spotify_nothing">Nichts auf Spotify gefunden.</string>
     <string name="search_spotify_more">Mehr von Spotify</string>
     <string name="song_added_to_queue">Zur Warteschlange hinzugefügt</string>
@@ -535,7 +535,7 @@
         <item quantity="other">%d ausgewählt</item>
     </plurals>
     <string name="search_spotify_failed">Die Ergebnisse von Spotify sind nicht verfügbar: %1$s</string>
-    <string name="search_spotify_not_connected">Verbinden Sie Spotify in den Einstellungen, um auch dort zu suchen.</string>
+    <string name="search_spotify_not_connected">Verbinde Spotify in den Einstellungen, um auch dort zu suchen.</string>
     <!-- Listening statistics (Jewelcase's, CONCEPT.md §6.3). -->
     <string name="stats_title">Hörstatistik</string>
     <string name="stats_week">Woche</string>
@@ -586,7 +586,7 @@
         <item quantity="other">%1$d Plätze nach unten %2$s</item>
     </plurals>
     <!-- Playlists kept on the phone. -->
-    <string name="local_playlists">Ihre Playlists</string>
+    <string name="local_playlists">Deine Playlists</string>
     <string name="playlists_from_spotify">Von Spotify</string>
     <string name="local_playlist_new">Neue Playlist\u00A0…</string>
     <string name="local_playlist_new_short">Neu</string>
@@ -623,8 +623,8 @@
         <item quantity="other">%1$d Änderungen warten auf das Senden</item>
     </plurals>
     <plurals name="local_playlist_imported">
-        <item quantity="one">Importiert: %1$d von %2$d Titel ist in Ihrer Bibliothek</item>
-        <item quantity="other">Importiert: %1$d von %2$d Titeln sind in Ihrer Bibliothek</item>
+        <item quantity="one">Importiert: %1$d von %2$d Titel ist in deiner Bibliothek</item>
+        <item quantity="other">Importiert: %1$d von %2$d Titeln sind in deiner Bibliothek</item>
     </plurals>
     <plurals name="local_playlist_songs">
         <item quantity="one">%1$d Titel · %2$s</item>
@@ -634,22 +634,22 @@
         <item quantity="one">Enthält %1$d von diesen %2$d</item>
         <item quantity="other">Enthält %1$d von diesen %2$d</item>
     </plurals>
-    <string name="local_playlist_empty">Noch keine Titel. Fügen Sie welche mit „Zu Playlist hinzufügen\u00A0…“ im Menü eines Titels oder Albums hinzu.</string>
+    <string name="local_playlist_empty">Noch keine Titel. Füge welche mit „Zu Playlist hinzufügen …“ im Menü eines Titels oder Albums hinzu.</string>
     <string name="local_playlist_rename">Umbenennen\u00A0…</string>
     <string name="local_playlist_rename_title">Playlist umbenennen</string>
     <string name="local_playlist_rename_confirm">Umbenennen</string>
     <string name="playlist_rename_spotify_title">Auf Spotify umbenennen</string>
-    <string name="playlist_busy">„%1$s“ wird gerade an Spotify gesendet; versuchen Sie es gleich noch einmal</string>
-    <string name="playlist_arrange_banner">Ziehen Sie Titel, um die Reihenfolge zu ändern, hier und auf Spotify</string>
+    <string name="playlist_busy">„%1$s“ wird gerade an Spotify gesendet; versuche es gleich noch einmal</string>
+    <string name="playlist_arrange_banner">Ziehe Titel, um die Reihenfolge zu ändern, hier und auf Spotify</string>
     <string name="playlist_arrange_done">Fertig</string>
     <string name="playlist_arrange_sending">Wird gesendet\u00A0…</string>
     <string name="playlist_changes_sending">Änderungen werden an Spotify gesendet\u00A0…</string>
     <string name="spotify_edit_merged">„%1$s“ wurde anderswo geändert – zusammengeführt</string>
     <string name="spotify_edit_refused">Spotify hat eine Änderung an „%1$s“ nicht angenommen</string>
     <string name="spotify_add_finding">Titel werden auf Spotify gesucht\u00A0…</string>
-    <string name="spotify_add_offline">Spotify ist nicht erreichbar; versuchen Sie es später noch einmal</string>
+    <string name="spotify_add_offline">Spotify ist nicht erreichbar; versuche es später noch einmal</string>
     <string name="spotify_add_likely_title">Wahrscheinlich derselbe Titel</string>
-    <string name="spotify_add_likely_body">Spotify hat diese Titel in einer Fassung, die vielleicht nicht Ihre ist. Wählen Sie die aus, die hinzugefügt werden sollen.</string>
+    <string name="spotify_add_likely_body">Spotify hat diese Titel in einer Fassung, die vielleicht nicht deine ist. Wähle die aus, die hinzugefügt werden sollen.</string>
     <string name="spotify_add_confirm">Hinzufügen</string>
     <string name="local_playlist_publish">Auf Spotify anlegen\u00A0…</string>
     <string name="local_playlist_publish_title">„%1$s“ auf Spotify anlegen?</string>
@@ -664,7 +664,7 @@
     <string name="spotify_remove_own_body">Spotify bewahrt eine gelöschte Playlist 90 Tage lang auf; unter spotify.com/account/recover-playlists lässt sie sich wiederherstellen. Wer ihr folgt, behält sie.</string>
     <string name="spotify_remove_own_confirm">Auf Spotify löschen</string>
     <string name="spotify_remove_other_title">„%1$s“ nicht mehr folgen?</string>
-    <string name="spotify_remove_other_body">Sie verschwindet aus Ihren Playlists auf Spotify; wem sie gehört, behält sie.</string>
+    <string name="spotify_remove_other_body">Sie verschwindet aus deinen Playlists auf Spotify; wem sie gehört, behält sie.</string>
     <string name="spotify_remove_other_confirm">Nicht mehr folgen</string>
     <string name="spotify_remove_keep">Als lokale Playlist behalten</string>
     <string name="spotify_save_album">Speichern</string>
@@ -672,20 +672,20 @@
     <string name="spotify_follow">Folgen</string>
     <string name="spotify_following">Gefolgt</string>
     <string name="spotify_album_saved">„%1$s“ auf Spotify gespeichert</string>
-    <string name="spotify_album_unsaved">„%1$s“ aus Ihren Alben auf Spotify entfernt</string>
-    <string name="spotify_artist_followed">Sie folgen %1$s jetzt auf Spotify</string>
-    <string name="spotify_artist_unfollowed">Sie folgen %1$s auf Spotify nicht mehr</string>
-    <string name="spotify_library_connect_again">Spotify hat die Änderung nicht erlaubt; verbinden Sie sich unter Einstellungen → Spotify erneut (eine weitere Berechtigung) und versuchen Sie es dann noch einmal</string>
+    <string name="spotify_album_unsaved">„%1$s“ aus deinen Alben auf Spotify entfernt</string>
+    <string name="spotify_artist_followed">Du folgst %1$s jetzt auf Spotify</string>
+    <string name="spotify_artist_unfollowed">Du folgst %1$s auf Spotify nicht mehr</string>
+    <string name="spotify_library_connect_again">Spotify hat die Änderung nicht erlaubt; verbinde dich unter Einstellungen → Spotify erneut (eine weitere Berechtigung) und versuche es dann noch einmal</string>
     <string name="spotify_library_failed">Auf Spotify konnte nichts geändert werden: %1$s</string>
     <string name="spotify_removed">„%1$s“ von Spotify entfernt</string>
-    <string name="spotify_remove_connect_again">Spotify hat das Entfernen von „%1$s“ nicht erlaubt; verbinden Sie sich unter Einstellungen → Spotify erneut (eine weitere Berechtigung) und versuchen Sie es dann noch einmal</string>
-    <string name="spotify_remove_failed">„%1$s“ konnte nicht von Spotify entfernt werden; versuchen Sie es später noch einmal</string>
+    <string name="spotify_remove_connect_again">Spotify hat das Entfernen von „%1$s“ nicht erlaubt; verbinde dich unter Einstellungen → Spotify erneut (eine weitere Berechtigung) und versuche es dann noch einmal</string>
+    <string name="spotify_remove_failed">„%1$s“ konnte nicht von Spotify entfernt werden; versuche es später noch einmal</string>
     <string name="local_playlist_import">Playlist importieren\u00A0…</string>
     <string name="local_playlist_import_failed">Die Playlist konnte nicht importiert werden</string>
     <string name="local_playlist_export">Exportieren\u00A0…</string>
     <string name="local_playlist_export_title">Playlist exportieren</string>
-    <string name="local_playlist_export_xspf">Ihre Dateien und Spotify-Titel; Jewelcase und die meisten Player lesen es</string>
-    <string name="local_playlist_export_m3u8">Nur Ihre Dateien; fast jeder Player liest es. Im Musikordner gespeichert, findet die Playlist sie dort</string>
+    <string name="local_playlist_export_xspf">Deine Dateien und Spotify-Titel; Jewelcase und die meisten Player lesen es</string>
+    <string name="local_playlist_export_m3u8">Nur deine Dateien; fast jeder Player liest es. Im Musikordner gespeichert, findet die Playlist sie dort</string>
     <string name="local_playlist_exported">Playlist exportiert</string>
     <string name="local_playlist_export_failed">Die Playlist konnte nicht exportiert werden</string>
     <string name="local_playlist_change_cover">Cover ändern\u00A0…</string>
@@ -701,20 +701,20 @@
     <!-- Settings → Sync: with the desktop Jewelcase through sync files (docs/SYNC.md). -->
     <string name="settings_sync">Mit dem Computer abgleichen</string>
     <string name="settings_sync_folder">Abgleichordner</string>
-    <string name="settings_sync_no_folder">Nicht festgelegt: Wählen Sie einen Ordner, den auch Jewelcase auf dem Computer erreicht (einen Cloud-Ordner oder einen, den Sie kopieren)</string>
+    <string name="settings_sync_no_folder">Wähle einen Ordner, den auch Jewelcase auf dem Computer öffnen kann, z. B. einen Cloud-Ordner</string>
     <string name="settings_sync_now">Jetzt abgleichen</string>
     <string name="settings_sync_syncing">Wird abgeglichen\u00A0…</string>
     <string name="settings_sync_failed">Der Abgleich ist fehlgeschlagen: %1$s</string>
-    <string name="settings_sync_alone">Abgeglichen; im Ordner liegt noch keine Datei eines anderen Geräts</string>
+    <string name="settings_sync_alone">Abgeglichen. Noch kein anderes Gerät nutzt diesen Ordner</string>
     <string name="settings_sync_done">Mit %1$s abgeglichen</string>
-    <string name="settings_sync_all_off">Abgeglichen; alle anderen Geräte sind unten ausgeschaltet</string>
+    <string name="settings_sync_all_off">Abgeglichen. Alle anderen Geräte sind unten ausgeschaltet</string>
     <string name="settings_sync_devices">Geräte im Ordner</string>
-    <string name="settings_sync_devices_body">Mit einem Gerät wird erst abgeglichen, wenn Sie es einschalten; ein neues ist zunächst ausgeschaltet. Schalten Sie es wieder aus, bleibt erhalten, was von ihm kam. Geräte geben weiter, was sie gelesen haben: Um eines ganz herauszuhalten, schalten Sie es auf jedem Gerät aus.</string>
-    <string name="settings_sync_device_written">Geschrieben: %1$s</string>
-    <string name="settings_sync_device_written_id">Geschrieben: %1$s · %2$s</string>
+    <string name="settings_sync_devices_body">Schalte die Geräte ein, mit denen du abgleichen möchtest. Schaltest du eines aus, bleiben seine bisherigen Daten erhalten. Neue können weiterhin über ein anderes Gerät kommen, das mit ihm abgleicht.</string>
+    <string name="settings_sync_device_written">Letzte Änderung: %1$s</string>
+    <string name="settings_sync_device_written_id">Letzte Änderung: %1$s · %2$s</string>
     <plurals name="settings_sync_skipped">
-        <item quantity="one">%1$d Datei übersprungen (nicht lesbar oder von einer neueren Version).</item>
-        <item quantity="other">%1$d Dateien übersprungen (nicht lesbar oder von einer neueren Version).</item>
+        <item quantity="one">%1$d Datei übersprungen: beschädigt oder von einer neueren Version.</item>
+        <item quantity="other">%1$d Dateien übersprungen: beschädigt oder von einer neueren Version.</item>
     </plurals>
     <string name="settings_sync_last">Zuletzt abgeglichen: %1$s</string>
     <string name="settings_sync_never">Noch nicht abgeglichen</string>
@@ -723,39 +723,39 @@
     <!-- The NAS (DESIGN.md §4.4): the pull of the library and the sync files over WebDAV. -->
     <string name="settings_nas">NAS</string>
     <string name="settings_nas_server">Server</string>
-    <string name="settings_nas_not_set">Nicht festgelegt: ein WebDAV-Server auf Ihrem NAS, der die Musik anbietet</string>
+    <string name="settings_nas_not_set">Musik von deinem NAS kopieren. Dafür ist ein WebDAV-Server nötig</string>
     <string name="settings_nas_certificate">Zertifikat</string>
-    <string name="settings_nas_certificate_system">Die des Systems. Für ein NAS mit eigener Zertifizierungsstelle (etwa der von Caddy) wählen Sie deren Wurzelzertifikat</string>
+    <string name="settings_nas_certificate_system">Nur nötig, wenn dein NAS ein eigenes Zertifikat verwendet</string>
     <plurals name="settings_nas_certificates">
-        <item quantity="one">%1$d Zertifikat, zusätzlich zu denen des Systems</item>
-        <item quantity="other">%1$d Zertifikate, zusätzlich zu denen des Systems</item>
+        <item quantity="one">%1$d Zertifikat hinzugefügt</item>
+        <item quantity="other">%1$d Zertifikate hinzugefügt</item>
     </plurals>
     <string name="settings_nas_certificate_remove">Zertifikat entfernen</string>
-    <string name="settings_nas_certificate_none">Kein Zertifikat in dieser Datei (benötigt wird PEM-Text)</string>
+    <string name="settings_nas_certificate_none">Diese Datei enthält kein Zertifikat (PEM-Format nötig)</string>
     <string name="settings_nas_local_network">Lokales Netzwerk</string>
-    <string name="settings_nas_local_network_body">Jewelcase erlauben, das NAS in Ihrem Heimnetz zu erreichen</string>
+    <string name="settings_nas_local_network_body">Jewelcase erlauben, dein NAS zu erreichen</string>
     <string name="settings_nas_folder_write">Musikordner</string>
-    <string name="settings_nas_folder_write_body">Wählen Sie den Musikordner erneut, damit dorthin kopiert werden darf</string>
+    <string name="settings_nas_folder_write_body">Wähle den Musikordner noch einmal, damit dorthin kopiert werden darf</string>
     <string name="settings_nas_pull">Vom NAS kopieren</string>
     <string name="settings_nas_pull_stop">Kopieren anhalten</string>
-    <string name="settings_nas_check">Tippen Sie, um zu sehen, was auf dem NAS neu ist</string>
+    <string name="settings_nas_check">Tippen, um nach neuer Musik zu suchen</string>
     <string name="settings_nas_checking">Das NAS wird geprüft\u00A0…</string>
     <string name="settings_nas_check_again">Erneut prüfen</string>
-    <string name="settings_nas_check_again_body">Vor dem Kopieren noch einmal nachsehen: Auf dem NAS kann sich etwas geändert haben</string>
+    <string name="settings_nas_check_again_body">Nachsehen, ob sich auf dem NAS etwas geändert hat</string>
     <string name="settings_nas_up_to_date">Aktuell: %1$s</string>
     <string name="settings_nas_last_pull">Zuletzt kopiert: %1$s</string>
     <string name="settings_nas_never">noch nie kopiert</string>
     <plurals name="settings_nas_to_pull">
-        <item quantity="one">%1$d Datei herunterzuladen (%2$s): zum Kopieren tippen</item>
-        <item quantity="other">%1$d Dateien herunterzuladen (%2$s): zum Kopieren tippen</item>
+        <item quantity="one">%1$d neue Datei (%2$s). Zum Kopieren tippen</item>
+        <item quantity="other">%1$d neue Dateien (%2$s). Zum Kopieren tippen</item>
     </plurals>
     <plurals name="settings_nas_adopt">
-        <item quantity="one">%1$d Datei ist schon auf dem Telefon: Tippen Sie, um sie als kopiert zu zählen</item>
-        <item quantity="other">%1$d Dateien sind schon auf dem Telefon: Tippen Sie, um sie als kopiert zu zählen</item>
+        <item quantity="one">%1$d Datei ist schon auf dem Telefon. Tippen, um sie mit dem NAS aktuell zu halten</item>
+        <item quantity="other">%1$d Dateien sind schon auf dem Telefon. Tippen, um sie mit dem NAS aktuell zu halten</item>
     </plurals>
     <plurals name="settings_nas_pulling">
-        <item quantity="one">%1$d von %2$d Datei, %3$s von %4$s; angehalten, geht es beim nächsten Mal dort weiter</item>
-        <item quantity="other">%1$d von %2$d Dateien, %3$s von %4$s; angehalten, geht es beim nächsten Mal dort weiter</item>
+        <item quantity="one">%1$d von %2$d Datei, %3$s von %4$s. Du kannst anhalten und später weitermachen</item>
+        <item quantity="other">%1$d von %2$d Dateien, %3$s von %4$s. Du kannst anhalten und später weitermachen</item>
     </plurals>
     <plurals name="settings_nas_pulled">
         <item quantity="one">%1$d Datei kopiert</item>
@@ -765,46 +765,46 @@
         <item quantity="one">; %1$d fehlgeschlagen (%2$s)</item>
         <item quantity="other">; %1$d fehlgeschlagen (zuerst: %2$s)</item>
     </plurals>
-    <string name="settings_nas_no_room">Nicht genug Platz: Zum Kopieren werden %1$s benötigt, auf dem Telefon sind %2$s frei (1 GB bleibt reserviert)</string>
+    <string name="settings_nas_no_room">Nicht genug Platz: %1$s nötig, %2$s frei. 1 GB bleibt immer frei</string>
     <string name="settings_nas_failed">Das Kopieren ist fehlgeschlagen: %1$s</string>
     <plurals name="settings_nas_differ">
-        <item quantity="one">%1$d eigene Datei unterscheidet sich von der auf dem NAS: Tippen Sie, um sie zu ersetzen oder zu behalten</item>
-        <item quantity="other">%1$d eigene Dateien unterscheiden sich von denen auf dem NAS: Tippen Sie, um sie zu ersetzen oder zu behalten</item>
+        <item quantity="one">%1$d Datei auf dem Telefon ist deine eigene Fassung. Tippen, um sie zu ersetzen oder zu behalten</item>
+        <item quantity="other">%1$d Dateien auf dem Telefon sind deine eigenen Fassungen. Tippen, um sie zu ersetzen oder zu behalten</item>
     </plurals>
     <plurals name="settings_nas_stayed">
-        <item quantity="one">; %1$d eigene Datei bleibt, obwohl die auf dem NAS anders ist</item>
-        <item quantity="other">; %1$d eigene Dateien bleiben, obwohl die auf dem NAS anders sind</item>
+        <item quantity="one">; %1$d eigene Datei behalten</item>
+        <item quantity="other">; %1$d eigene Dateien behalten</item>
     </plurals>
     <plurals name="settings_nas_replace_title">
         <item quantity="one">%1$d eigene Datei ersetzen?</item>
         <item quantity="other">%1$d eigene Dateien ersetzen?</item>
     </plurals>
     <plurals name="settings_nas_replace_text">
-        <item quantity="one">Auf dem NAS liegt eine andere Fassung dieser Datei, die Sie selbst auf das Telefon kopiert oder dort geändert haben:</item>
-        <item quantity="other">Auf dem NAS liegen andere Fassungen dieser Dateien, die Sie selbst auf das Telefon kopiert oder dort geändert haben:</item>
+        <item quantity="one">Auf dem NAS liegt eine andere Fassung dieser Datei. Vielleicht hast du deine geändert oder selbst hierher kopiert:</item>
+        <item quantity="other">Auf dem NAS liegen andere Fassungen dieser Dateien. Vielleicht hast du deine geändert oder selbst hierher kopiert:</item>
     </plurals>
     <plurals name="settings_nas_replace_more">
         <item quantity="one">und %1$d weitere</item>
         <item quantity="other">und %1$d weitere</item>
     </plurals>
-    <string name="settings_nas_replace_keep_text">Es gibt keinen Papierkorb: Was ersetzt wird, ist auf dem Telefon weg. Nach Dateien, die Sie behalten, wird erst wieder gefragt, wenn sie sich auf dem NAS ändern.</string>
+    <string name="settings_nas_replace_keep_text">Ersetzte Dateien lassen sich nicht wiederherstellen. Behältst du deine, wirst du erst wieder gefragt, wenn sich die Fassung auf dem NAS ändert.</string>
     <string name="settings_nas_replace">Ersetzen</string>
     <string name="settings_nas_keep">Behalten</string>
     <string name="settings_nas_gone">Nicht mehr auf dem NAS</string>
     <plurals name="settings_nas_gone_body">
-        <item quantity="one">%1$d vom NAS kopierte Datei gibt es dort nicht mehr: Tippen Sie, um sie vom Telefon zu löschen</item>
-        <item quantity="other">%1$d vom NAS kopierte Dateien gibt es dort nicht mehr: Tippen Sie, um sie vom Telefon zu löschen</item>
+        <item quantity="one">%1$d kopierte Datei ist nicht mehr auf dem NAS. Tippen, um sie vom Telefon zu löschen</item>
+        <item quantity="other">%1$d kopierte Dateien sind nicht mehr auf dem NAS. Tippen, um sie vom Telefon zu löschen</item>
     </plurals>
     <plurals name="settings_nas_gone_title">
         <item quantity="one">%1$d Datei vom Telefon löschen?</item>
         <item quantity="other">%1$d Dateien vom Telefon löschen?</item>
     </plurals>
-    <string name="settings_nas_gone_text">Sie wurden auf dem NAS gelöscht. Dateien, die Sie selbst in den Musikordner gelegt haben, bleiben. Es gibt keinen Papierkorb: Auf dem Telefon sind sie dann weg.</string>
+    <string name="settings_nas_gone_text">Diese Dateien sind nicht mehr auf dem NAS. Das Löschen lässt sich nicht rückgängig machen. Deine eigenen Dateien bleiben.</string>
     <string name="settings_nas_delete">Löschen</string>
     <string name="settings_sync_through_nas">Über das NAS</string>
-    <string name="settings_sync_through_nas_body">Die Abgleichdateien liegen im Abgleichordner des NAS statt in einem Ordner auf dem Telefon</string>
+    <string name="settings_sync_through_nas_body">Abgleichdateien auf dem NAS statt auf dem Telefon ablegen</string>
     <string name="nas_dialog_title">Das NAS</string>
-    <string name="nas_dialog_text">Die Adresse des WebDAV-Servers auf Ihrem NAS und der Benutzer, unter dem es das Telefon kennt.</string>
+    <string name="nas_dialog_text">Die Adresse des WebDAV-Servers auf deinem NAS und deine Anmeldung dort.</string>
     <string name="nas_address">Adresse (https://nas.local:8447)</string>
     <string name="nas_user">Benutzer</string>
     <string name="nas_password">Passwort</string>
@@ -834,15 +834,15 @@
     <string name="nas_error_not_set_up">Es ist kein NAS eingerichtet</string>
     <string name="nas_error_folder_unread">Der Musikordner kann nicht gelesen werden</string>
     <string name="nas_error_record_not_saved">Die Liste der vom NAS kopierten Dateien kann nicht auf dem Telefon gespeichert werden</string>
-    <string name="nas_error_no_folder">Wählen Sie zuerst den Musikordner</string>
+    <string name="nas_error_no_folder">Wähle zuerst den Musikordner</string>
     <string name="nas_error_not_started">Android hat das Kopieren nicht gestartet</string>
 
     <!-- Failures of several services (Failures.kt): %1$s is a service's name, %2$s its answer. -->
-    <string name="error_no_connection">Keine Verbindung; prüfen Sie das Netzwerk</string>
+    <string name="error_no_connection">Keine Verbindung; prüfe das Netzwerk</string>
     <string name="error_timeout">Die Antwort hat zu lange gedauert</string>
     <string name="error_answered">%1$s hat geantwortet: %2$s</string>
     <string name="error_unreadable">Die Antwort von %1$s war nicht lesbar</string>
-    <string name="error_busy">%1$s ist ausgelastet; versuchen Sie es später noch einmal</string>
+    <string name="error_busy">%1$s ist ausgelastet; versuche es später noch einmal</string>
 
     <!-- The app's own updates (updates/). -->
     <string name="update_available">Jewelcase %1$s ist verfügbar</string>
@@ -850,9 +850,9 @@
     <string name="update_later">Später</string>
     <string name="update_skip">Diese Version überspringen</string>
     <string name="update_install">Installieren</string>
-    <string name="update_closes">Heruntergeladen werden %1$s. Android fragt noch einmal nach, dann wird Jewelcase zum Aktualisieren geschlossen und die Wiedergabe endet. Ihre Daten bleiben erhalten.</string>
+    <string name="update_closes">Download: %1$s. Android fragt noch einmal nach, dann schließt sich Jewelcase und die Musik stoppt. Deine Daten bleiben erhalten.</string>
     <string name="update_downloading">Die Aktualisierung wird heruntergeladen: %1$s von %2$s</string>
     <string name="update_installing">Android installiert die Aktualisierung …</string>
-    <string name="update_error_damaged">Die heruntergeladene Datei ist beschädigt; versuchen Sie es noch einmal</string>
+    <string name="update_error_damaged">Die heruntergeladene Datei ist beschädigt; versuche es noch einmal</string>
     <string name="update_error_refused">Android hat die Aktualisierung nicht installiert: %1$s</string>
 </resources>

@@ -15,23 +15,23 @@
     <string name="player_shuffle_on">Shuffle: Songs</string>
     <string name="player_shuffle_albums">Shuffle: Albums</string>
     <string name="settings_shuffle_albums">Shuffle Whole Albums</string>
-    <string name="settings_shuffle_albums_body">For a queue of several albums (a playlist, albums you queued): shuffle plays the albums in random order, each from start to end. One album is still shuffled song by song</string>
+    <string name="settings_shuffle_albums_body">Play the albums in a queue in random order, each from start to end</string>
     <string name="settings_crossfade">Crossfade</string>
-    <string name="settings_crossfade_off">Off: songs follow each other without a gap</string>
+    <string name="settings_crossfade_off">Off: songs play without a gap</string>
     <plurals name="settings_crossfade_seconds">
         <item quantity="one">%1$d second</item>
         <item quantity="other">%1$d seconds</item>
     </plurals>
-    <string name="settings_crossfade_body">The end of a song fades into the next. Only between songs from your files, not for Spotify\'s, Repeat One or short songs.</string>
+    <string name="settings_crossfade_body">Songs fade into each other. Works only for your own files.</string>
     <string name="settings_crossfade_done">Done</string>
     <string name="settings_crossfade_albums">Crossfade Within Albums</string>
-    <string name="settings_crossfade_albums_body">An album playing in order fades too, instead of staying gapless</string>
+    <string name="settings_crossfade_albums_body">Also fade between the songs of an album</string>
     <string name="settings_listening_stats">Listening Statistics</string>
-    <string name="settings_listening_stats_body">Keep a log of what you play, for the statistics in the Library\'s menu. It stays on the phone and the devices you sync with</string>
+    <string name="settings_listening_stats_body">Remember what you play. Shared only with devices you sync with</string>
     <string name="settings_delete_stats">Delete Statistics…</string>
     <string name="settings_delete_stats_body">Everything played so far</string>
     <string name="settings_delete_stats_title">Delete Statistics?</string>
-    <string name="settings_delete_stats_question">Every play logged so far is deleted. This can\'t be undone.</string>
+    <string name="settings_delete_stats_question">This deletes everything you\'ve played so far from the statistics. It can\'t be undone.</string>
     <string name="settings_delete_stats_confirm">Delete</string>
     <string name="player_repeat_off">Repeat: Off</string>
     <string name="player_repeat_all">Repeat: All</string>
@@ -90,7 +90,7 @@
     <string name="lyrics_romanized_automatically">Romanized Automatically</string>
     <string name="lyrics_none">No lyrics in this song\'s file.</string>
     <string name="lyrics_none_lrclib">LRCLIB has no lyrics for this song.</string>
-    <string name="lyrics_spotify_not_asked">Lyrics for Spotify songs come from LRCLIB, with Online and Lyrics From LRCLIB on in Settings.</string>
+    <string name="lyrics_spotify_not_asked">For lyrics of Spotify songs, turn on Online and Lyrics From LRCLIB in Settings.</string>
     <string name="album_play">Play</string>
     <string name="album_shuffle">Shuffle</string>
 
@@ -107,18 +107,18 @@
     <string name="replay_gain_auto">Automatic</string>
     <string name="replay_gain_track">Track</string>
     <string name="replay_gain_album">Album</string>
-    <string name="replay_gain_off_body">Songs play as they are</string>
-    <string name="replay_gain_auto_body">Album gain for an album played in order, track gain otherwise</string>
-    <string name="replay_gain_track_body">Every song equally loud</string>
-    <string name="replay_gain_album_body">Albums keep their quiet and loud songs</string>
+    <string name="replay_gain_off_body">Play songs at their original volume</string>
+    <string name="replay_gain_auto_body">By album when you play an album, otherwise by song</string>
+    <string name="replay_gain_track_body">All songs equally loud</string>
+    <string name="replay_gain_album_body">Quiet and loud songs on an album stay that way</string>
     <string name="settings_restore_queue">Restore the Queue at Start</string>
-    <string name="settings_restore_queue_body">Paused where it was</string>
+    <string name="settings_restore_queue_body">Continue where you left off</string>
     <string name="settings_appearance">Appearance</string>
     <!-- The languages' own names are in settings/AppLanguage.kt. -->
     <string name="settings_language">Language</string>
     <string name="settings_language_system">System Language</string>
     <string name="settings_app_icon">App Icon</string>
-    <string name="settings_app_icon_body">The new icon appears once you leave the app. A home screen shortcut goes when the icon changes: add it again from the app list.</string>
+    <string name="settings_app_icon_body">The new icon appears when you leave the app. If Jewelcase is on your home screen, add it there again.</string>
     <string name="app_icon_water_slide">Water Slide</string>
     <string name="app_icon_two_slides">Two Slides</string>
     <string name="app_icon_waves">Waves</string>
@@ -140,16 +140,16 @@
     <string name="settings_about">About</string>
     <string name="settings_version">Version</string>
     <string name="settings_updates">Check for Updates</string>
-    <string name="settings_updates_body">New versions of Jewelcase Mobile on GitHub, twice a day when you open the app; installed only when you choose to</string>
+    <string name="settings_updates_body">Look for new versions on GitHub. You decide when to install</string>
     <string name="settings_update_check">Check Now</string>
-    <string name="settings_update_tap">Tap to ask GitHub for a newer version</string>
+    <string name="settings_update_tap">Tap to check now</string>
     <string name="settings_update_checking">Asking GitHub…</string>
     <string name="settings_update_current">Up to date</string>
     <string name="settings_update_failed">The check failed: %1$s</string>
     <string name="settings_update_to">Update to %1$s</string>
     <string name="settings_update_new">Tap to see what\'s new</string>
     <string name="settings_licences">Licences</string>
-    <string name="settings_licences_body">Jewelcase Mobile and what it\'s built from</string>
+    <string name="settings_licences_body">Jewelcase Mobile and the software it uses</string>
     <!-- Names and licences (DESIGN.md §7.3, About; §7.6, the Spotify SDK's terms). -->
     <string-array name="licences" translatable="false">
         <item>Jewelcase Mobile, with code from Jewelcase — GPL-3.0-or-later</item>
@@ -227,7 +227,7 @@
     <string name="sync_rate_limited">Spotify asks to wait until %1$s before reading again.</string>
     <string name="sync_failed">Reading Spotify failed: %1$s</string>
     <string name="online_question_title">Look Things Up Online?</string>
-    <string name="online_question_body">Most of your songs carry no ISRC, the code that matches them to Spotify\'s for sure. Jewelcase can ask MusicBrainz for them, once per album, LRCLIB for the lyrics of Spotify songs, and Deezer for artists\' pictures. Nothing about you is sent.</string>
+    <string name="online_question_body">Jewelcase can ask MusicBrainz which of your songs match Spotify\'s. Lyrics come from LRCLIB, artist pictures and popular songs from Deezer, and biographies from Wikipedia. Only details of the music are sent, nothing about you.</string>
     <string name="online_not_now">Not Now</string>
     <string name="online_turn_on">Turn On</string>
 
@@ -236,7 +236,7 @@
     <string name="settings_playlists">Playlists</string>
     <string name="settings_playlist_sort">Spotify Playlists</string>
     <string name="settings_local_playlist_sort">Your Playlists</string>
-    <string name="settings_playlist_sort_body">How songs are listed in playlists whose sort you haven’t changed. A sort chosen in a playlist stays until you choose the default sort there again.</string>
+    <string name="settings_playlist_sort_body">How playlists are sorted when you haven\'t chosen a sort in them.</string>
     <string name="spotify_client_id_title">Spotify Client ID</string>
     <string name="spotify_client_id_none">Not set</string>
     <string name="spotify_client_id_label">Client ID</string>
@@ -260,9 +260,9 @@
     <string name="spotify_disconnect">Disconnect</string>
     <string name="spotify_app">Spotify App</string>
     <string name="spotify_app_installed">Installed</string>
-    <string name="spotify_app_missing">Not installed. Songs only on Spotify play through it.</string>
+    <string name="spotify_app_missing">Not installed. It\'s needed for songs you don\'t have yourself.</string>
     <string name="spotify_reconnect">Connect Again</string>
-    <string name="spotify_reconnect_body">Spotify asks once more, so Jewelcase can change your playlists there, follow your artists and see where Spotify plays</string>
+    <string name="spotify_reconnect_body">Needed so Jewelcase can change your playlists, follow artists and see where Spotify plays</string>
     <string name="spotify_reconnect_toast">Spotify needs one more permission: Connect Again in Settings → Spotify</string>
 
     <!-- App Remote's failures, shown in the player -->
@@ -276,39 +276,39 @@
     <string name="spotify_error_incomplete">Spotify\'s answer was incomplete</string>
     <string name="spotify_error_no_login_waiting">No login was waiting for this answer; connect again</string>
     <string name="settings_online">Online</string>
-    <string name="settings_online_lookups">Look Up ISRCs, Lyrics and Pictures Online</string>
-    <string name="settings_online_body">Asks MusicBrainz for the ISRCs of your albums, so more Spotify songs play from your files, LRCLIB for the lyrics of Spotify songs, and Deezer for artists\' pictures and (with Popular Songs) their most popular songs</string>
+    <string name="settings_online_lookups">Look Things Up Online</string>
+    <string name="settings_online_body">Find more of your songs, plus lyrics, artist pictures and popular songs. Uses MusicBrainz, LRCLIB, Deezer and Wikipedia</string>
     <string name="settings_kept">Kept on This Phone</string>
     <string name="settings_spotify_keep">Keep Spotify’s Data</string>
-    <string name="settings_spotify_keep_body">%1$s. Its answers and pictures; Spotify’s developer terms allow keeping them only for a while. What’s older is asked for again when it’s needed.</string>
+    <string name="settings_spotify_keep_body">%1$s. Older data is loaded again when needed</string>
     <string name="spotify_keep_week">A Week</string>
     <string name="spotify_keep_month">A Month</string>
     <string name="spotify_keep_three_months">Three Months</string>
     <string name="spotify_keep_for_good">For Good</string>
     <string name="kept_pictures">Pictures From Spotify and Deezer</string>
-    <string name="kept_pictures_body">Covers and artists\' pictures, as they were downloaded</string>
-    <string name="kept_pictures_question">They\'re downloaded again when they\'re shown. Your album covers and the pictures you chose stay.</string>
+    <string name="kept_pictures_body">Downloaded covers and artist pictures</string>
+    <string name="kept_pictures_question">They\'re downloaded again when needed. Your album covers and the pictures you chose stay.</string>
     <string name="kept_thumbnails">Covers From Your Songs</string>
-    <string name="kept_thumbnails_body">Small copies of the pictures in your music files, for the lists</string>
-    <string name="kept_thumbnails_question">They\'re made again from your music files when they\'re shown. Your files aren\'t changed.</string>
+    <string name="kept_thumbnails_body">Small copies of your album covers, so lists load faster</string>
+    <string name="kept_thumbnails_question">They\'re made again when needed. Your music files aren\'t changed.</string>
     <string name="kept_spotify">Spotify</string>
-    <string name="kept_spotify_body">Artists\' releases, albums\' songs, and songs\' albums and artists</string>
-    <string name="kept_spotify_question">Spotify is asked again when they\'re needed. Artists\' releases count against the allowance Spotify gives your account for artist requests each day, shared with Jewelcase on the computer. Your saved albums and followed artists stay.</string>
+    <string name="kept_spotify_body">Details about artists, albums and songs</string>
+    <string name="kept_spotify_question">They\'re loaded again when needed. Spotify limits how many artists can be looked up each day, so clear this only if you have to. Your saved albums and followed artists stay.</string>
     <string name="kept_lyrics">Lyrics From LRCLIB</string>
-    <string name="kept_lyrics_body">For Spotify songs, also the songs LRCLIB doesn\'t have</string>
-    <string name="kept_lyrics_question">LRCLIB is asked again when a Spotify song\'s lyrics are shown.</string>
+    <string name="kept_lyrics_body">Lyrics for Spotify songs</string>
+    <string name="kept_lyrics_question">They\'re looked up again when needed.</string>
     <string name="kept_romanized">Romanized Lyrics</string>
-    <string name="kept_romanized_body">Made on the phone for lyrics without a romanization</string>
-    <string name="kept_romanized_question">The lyrics are romanized again when they\'re shown.</string>
+    <string name="kept_romanized_body">Lyrics in Latin letters, made on the phone</string>
+    <string name="kept_romanized_question">They\'re made again when needed.</string>
     <string name="kept_about">Artist Information</string>
-    <string name="kept_about_body">Text and links from MusicBrainz and Wikipedia</string>
-    <string name="kept_about_question">MusicBrainz and Wikipedia are asked again when an artist page opens.</string>
+    <string name="kept_about_body">Texts and links from MusicBrainz and Wikipedia</string>
+    <string name="kept_about_question">They\'re loaded again when you open an artist page.</string>
     <string name="kept_artist_pictures">Artists\' Pictures Found</string>
-    <string name="kept_artist_pictures_body">Which picture Deezer has for each artist, and the artists it has none for</string>
-    <string name="kept_artist_pictures_question">Deezer is asked again for each artist. The pictures you chose stay.</string>
+    <string name="kept_artist_pictures_body">Links to the artists\' pictures on Deezer</string>
+    <string name="kept_artist_pictures_question">They\'re looked up again when needed. The pictures you chose stay.</string>
     <string name="kept_popular">Popular Songs From Deezer</string>
-    <string name="kept_popular_body">Artists\' most popular songs on Deezer, and which Deezer artist each is</string>
-    <string name="kept_popular_question">Deezer is asked again when an artist page opens.</string>
+    <string name="kept_popular_body">The artists\' most popular songs</string>
+    <string name="kept_popular_question">They\'re loaded again when you open an artist page.</string>
     <string name="kept_nothing">Nothing kept</string>
     <string name="kept_clear">Clear</string>
     <string name="kept_clear_title">Clear %1$s?</string>
@@ -321,9 +321,9 @@
     <string name="kept_kinds_shown">Each kind shown</string>
     <string name="kept_kinds_hidden">Each kind hidden</string>
     <string name="kept_older">Clear Older Data…</string>
-    <string name="kept_older_body">Everything kept longer ago than you choose, of every kind</string>
+    <string name="kept_older_body">Clear everything older than the age you choose</string>
     <string name="kept_older_title">Clear Older Data</string>
-    <string name="kept_older_question">It\'s asked for or made again when it\'s needed. Your saved albums, followed artists and the pictures you chose stay.</string>
+    <string name="kept_older_question">It\'s loaded again when needed. Your saved albums, followed artists and chosen pictures stay.</string>
     <string name="kept_age_week">Older Than a Week</string>
     <string name="kept_age_month">Older Than a Month</string>
     <string name="kept_age_three_months">Older Than Three Months</string>
@@ -339,19 +339,19 @@
     <string name="settings_popular_off">Off</string>
     <string name="settings_popular_played">Your Most Played</string>
     <string name="settings_popular_deezer">Yours and Deezer\'s</string>
-    <string name="settings_popular_off_body">No Popular section on artist pages</string>
-    <string name="settings_popular_played_body">The artist\'s songs you played most, from the listening statistics</string>
-    <string name="settings_popular_deezer_body">Also their most popular songs on Deezer; needs Online</string>
+    <string name="settings_popular_off_body">Artist pages show no popular songs</string>
+    <string name="settings_popular_played_body">The songs you\'ve played most</string>
+    <string name="settings_popular_deezer_body">Also the artist\'s most popular songs on Deezer. Needs Online</string>
     <string name="lyrics_layout_original_top">Original on Top</string>
     <string name="lyrics_layout_romanization_top">Romanization on Top</string>
     <string name="lyrics_layout_original_only">Original Only</string>
     <string name="settings_lyrics_romanize">Romanize Automatically</string>
-    <string name="settings_lyrics_romanize_body">Lyrics without a romanization get one: Japanese as the desktop’s lyrembed reads it, Chinese as pinyin (Cantonese as Jyutping), Korean from Android, spelt letter by letter</string>
+    <string name="settings_lyrics_romanize_body">Show Japanese, Chinese and Korean lyrics in Latin letters too</string>
     <string name="settings_lyrics_lrclib">Lyrics From LRCLIB</string>
-    <string name="settings_lyrics_lrclib_body">For Spotify songs, while their lyrics are shown; with Online on</string>
+    <string name="settings_lyrics_lrclib_body">Find lyrics for Spotify songs. Needs Online</string>
 
     <string name="library_empty_title">No Music Folder</string>
-    <string name="library_empty_body">Choose the folder your music is in. Jewelcase never changes your music; only a pull from your NAS adds copies there.</string>
+    <string name="library_empty_body">Choose the folder your music is in. Jewelcase never changes your own files.</string>
     <string name="library_choose_folder">Choose Music Folder</string>
 
     <string name="library_folder_lost">Jewelcase may no longer read your music folder. Choose it again.</string>
@@ -720,22 +720,22 @@
     <!-- Settings → Sync: with the desktop Jewelcase through sync files (docs/SYNC.md). -->
     <string name="settings_sync">Sync With the Desktop</string>
     <string name="settings_sync_folder">Sync Folder</string>
-    <string name="settings_sync_no_folder">Not set: choose a folder the desktop Jewelcase reaches too (a cloud folder, or one you copy)</string>
+    <string name="settings_sync_no_folder">Choose a folder that Jewelcase on your computer can also open, such as a cloud folder</string>
     <string name="settings_sync_now">Sync Now</string>
     <string name="settings_sync_syncing">Syncing…</string>
     <string name="settings_sync_failed">The sync failed: %1$s</string>
-    <string name="settings_sync_alone">Synced; no other device\'s file in the folder yet</string>
+    <string name="settings_sync_alone">Synced. No other device has used this folder yet</string>
     <string name="settings_sync_done">Synced with %1$s</string>
-    <string name="settings_sync_all_off">Synced; every other device is turned off below</string>
+    <string name="settings_sync_all_off">Synced. All other devices are turned off below</string>
     <string name="settings_sync_devices">Devices in the Folder</string>
-    <string name="settings_sync_devices_body">A device is synced with once you turn it on; a new one starts off. Turned off again, what came from it stays. Devices pass on what they read, so turn a device off on each of them to keep it apart.</string>
-    <string name="settings_sync_device_written">Wrote %1$s</string>
-    <string name="settings_sync_device_written_id">Wrote %1$s · %2$s</string>
+    <string name="settings_sync_devices_body">Turn on the devices you want to sync with. If you turn one off, the data you already have from it stays. Its data can still arrive through another device that syncs with it.</string>
+    <string name="settings_sync_device_written">Last change: %1$s</string>
+    <string name="settings_sync_device_written_id">Last change: %1$s · %2$s</string>
     <!-- This app's name in its sync file, as other devices list it (debug builds: their own). -->
     <string name="sync_device_name" translatable="false">Jewelcase Mobile</string>
     <plurals name="settings_sync_skipped">
-        <item quantity="one">%1$d file skipped (not readable, or from a newer version).</item>
-        <item quantity="other">%1$d files skipped (not readable, or from a newer version).</item>
+        <item quantity="one">%1$d file skipped: damaged, or from a newer version.</item>
+        <item quantity="other">%1$d files skipped: damaged, or from a newer version.</item>
     </plurals>
     <string name="settings_sync_last">Last synced %1$s</string>
     <string name="settings_sync_never">Not synced yet</string>
@@ -744,39 +744,39 @@
     <!-- The NAS (DESIGN.md §4.4): the pull of the library and the sync files over WebDAV. -->
     <string name="settings_nas">NAS</string>
     <string name="settings_nas_server">Server</string>
-    <string name="settings_nas_not_set">Not set: a WebDAV server on your NAS that shows the music</string>
+    <string name="settings_nas_not_set">Copy music from your NAS. It needs a WebDAV server</string>
     <string name="settings_nas_certificate">Certificate</string>
-    <string name="settings_nas_certificate_system">The system\'s. For a NAS with an authority of its own (such as Caddy\'s), choose its root certificate</string>
+    <string name="settings_nas_certificate_system">Only needed if your NAS uses its own certificate</string>
     <plurals name="settings_nas_certificates">
-        <item quantity="one">%1$d certificate, besides the system\'s</item>
-        <item quantity="other">%1$d certificates, besides the system\'s</item>
+        <item quantity="one">%1$d certificate added</item>
+        <item quantity="other">%1$d certificates added</item>
     </plurals>
     <string name="settings_nas_certificate_remove">Remove the Certificate</string>
-    <string name="settings_nas_certificate_none">No certificate in that file (PEM text is needed)</string>
+    <string name="settings_nas_certificate_none">This file contains no certificate (PEM format needed)</string>
     <string name="settings_nas_local_network">Local Network</string>
-    <string name="settings_nas_local_network_body">Allow Jewelcase to reach the NAS on your home network</string>
+    <string name="settings_nas_local_network_body">Allow Jewelcase to reach your NAS</string>
     <string name="settings_nas_folder_write">Music Folder</string>
-    <string name="settings_nas_folder_write_body">Choose the music folder again so the pull may write into it</string>
+    <string name="settings_nas_folder_write_body">Choose the music folder again to allow copying into it</string>
     <string name="settings_nas_pull">Pull From the NAS</string>
     <string name="settings_nas_pull_stop">Stop the Pull</string>
-    <string name="settings_nas_check">Tap to see what\'s new on the NAS</string>
+    <string name="settings_nas_check">Tap to look for new music</string>
     <string name="settings_nas_checking">Looking at the NAS…</string>
     <string name="settings_nas_check_again">Check Again</string>
-    <string name="settings_nas_check_again_body">Look at the NAS anew before pulling: it may have changed since</string>
+    <string name="settings_nas_check_again_body">See whether anything has changed on the NAS</string>
     <string name="settings_nas_up_to_date">Up to date: %1$s</string>
     <string name="settings_nas_last_pull">Last pull %1$s</string>
     <string name="settings_nas_never">never pulled yet</string>
     <plurals name="settings_nas_to_pull">
-        <item quantity="one">%1$d file to download (%2$s): tap to pull</item>
-        <item quantity="other">%1$d files to download (%2$s): tap to pull</item>
+        <item quantity="one">%1$d new file (%2$s). Tap to copy</item>
+        <item quantity="other">%1$d new files (%2$s). Tap to copy</item>
     </plurals>
     <plurals name="settings_nas_adopt">
-        <item quantity="one">%1$d file is on the phone already: tap to count it as pulled</item>
-        <item quantity="other">%1$d files are on the phone already: tap to count them as pulled</item>
+        <item quantity="one">%1$d file is already on the phone. Tap to keep it up to date from the NAS</item>
+        <item quantity="other">%1$d files are already on the phone. Tap to keep them up to date from the NAS</item>
     </plurals>
     <plurals name="settings_nas_pulling">
-        <item quantity="one">%1$d of %2$d file, %3$s of %4$s; stopped, it goes on from there next time</item>
-        <item quantity="other">%1$d of %2$d files, %3$s of %4$s; stopped, it goes on from there next time</item>
+        <item quantity="one">%1$d of %2$d file, %3$s of %4$s. You can stop and continue later</item>
+        <item quantity="other">%1$d of %2$d files, %3$s of %4$s. You can stop and continue later</item>
     </plurals>
     <plurals name="settings_nas_pulled">
         <item quantity="one">Pulled %1$d file</item>
@@ -786,46 +786,46 @@
         <item quantity="one">; %1$d failed (%2$s)</item>
         <item quantity="other">; %1$d failed (first: %2$s)</item>
     </plurals>
-    <string name="settings_nas_no_room">Not enough room: the pull needs %1$s, the phone has %2$s free (and keeps 1 GB)</string>
+    <string name="settings_nas_no_room">Not enough space: %1$s needed, %2$s free. 1 GB always stays free</string>
     <string name="settings_nas_failed">The pull failed: %1$s</string>
     <plurals name="settings_nas_differ">
-        <item quantity="one">%1$d of your own files differs from the NAS\'s: tap to replace or keep it</item>
-        <item quantity="other">%1$d of your own files differ from the NAS\'s: tap to replace or keep them</item>
+        <item quantity="one">%1$d file on the phone is your own version. Tap to replace or keep it</item>
+        <item quantity="other">%1$d files on the phone are your own versions. Tap to replace or keep them</item>
     </plurals>
     <plurals name="settings_nas_stayed">
-        <item quantity="one">; %1$d of your own files stays, though the NAS\'s differs</item>
-        <item quantity="other">; %1$d of your own files stay, though the NAS\'s differ</item>
+        <item quantity="one">; %1$d of your own files kept</item>
+        <item quantity="other">; %1$d of your own files kept</item>
     </plurals>
     <plurals name="settings_nas_replace_title">
         <item quantity="one">Replace %1$d of Your Own Files?</item>
         <item quantity="other">Replace %1$d of Your Own Files?</item>
     </plurals>
     <plurals name="settings_nas_replace_text">
-        <item quantity="one">The NAS has another version of this file, which you copied to the phone or changed there:</item>
-        <item quantity="other">The NAS has another version of these files, which you copied to the phone or changed there:</item>
+        <item quantity="one">The NAS has a different version of this file. You may have changed yours or copied it here yourself:</item>
+        <item quantity="other">The NAS has different versions of these files. You may have changed yours or copied them here yourself:</item>
     </plurals>
     <plurals name="settings_nas_replace_more">
         <item quantity="one">and %1$d more</item>
         <item quantity="other">and %1$d more</item>
     </plurals>
-    <string name="settings_nas_replace_keep_text">There\'s no trash: what\'s replaced is gone from the phone. What you keep is asked about again only when it changes on the NAS.</string>
+    <string name="settings_nas_replace_keep_text">Replaced files can\'t be brought back. If you keep yours, you\'re asked again only when the NAS\'s version changes.</string>
     <string name="settings_nas_replace">Replace</string>
     <string name="settings_nas_keep">Keep Mine</string>
     <string name="settings_nas_gone">Gone From the NAS</string>
     <plurals name="settings_nas_gone_body">
-        <item quantity="one">%1$d file the pull put here isn\'t on the NAS any more: tap to delete it from the phone</item>
-        <item quantity="other">%1$d files the pull put here aren\'t on the NAS any more: tap to delete them from the phone</item>
+        <item quantity="one">%1$d copied file is no longer on the NAS. Tap to delete it from the phone</item>
+        <item quantity="other">%1$d copied files are no longer on the NAS. Tap to delete them from the phone</item>
     </plurals>
     <plurals name="settings_nas_gone_title">
         <item quantity="one">Delete %1$d File From the Phone?</item>
         <item quantity="other">Delete %1$d Files From the Phone?</item>
     </plurals>
-    <string name="settings_nas_gone_text">They were deleted on the NAS. Files you put in the music folder yourself stay. There\'s no trash: they\'re gone from the phone.</string>
+    <string name="settings_nas_gone_text">These files are no longer on the NAS. Deleting them can\'t be undone. Your own files stay.</string>
     <string name="settings_nas_delete">Delete</string>
     <string name="settings_sync_through_nas">Through the NAS</string>
-    <string name="settings_sync_through_nas_body">The sync files go to the NAS\'s sync folder instead of a folder on the phone</string>
+    <string name="settings_sync_through_nas_body">Store the sync files on the NAS instead of the phone</string>
     <string name="nas_dialog_title">The NAS</string>
-    <string name="nas_dialog_text">The address of the WebDAV server on your NAS, and the user it knows the phone by.</string>
+    <string name="nas_dialog_text">The address of your NAS\'s WebDAV server, and your login there.</string>
     <string name="nas_address">Address (https://nas.local:8447)</string>
     <string name="nas_user">User</string>
     <string name="nas_password">Password</string>
@@ -871,7 +871,7 @@
     <string name="update_later">Later</string>
     <string name="update_skip">Skip This Version</string>
     <string name="update_install">Install</string>
-    <string name="update_closes">The download is %1$s. Android asks once more, then Jewelcase closes to be updated; what\'s playing stops. Your data stays.</string>
+    <string name="update_closes">Download: %1$s. Android asks once more, then Jewelcase closes and the music stops. Your data stays.</string>
     <string name="update_downloading">Downloading the update: %1$s of %2$s</string>
     <string name="update_installing">Android is installing the update…</string>
     <string name="update_error_damaged">The download is damaged; try again</string>
