@@ -38,6 +38,7 @@ import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.layout
@@ -70,12 +71,15 @@ import io.github.sobakah.jewelcase.mobile.core.listeningSummary
 import io.github.sobakah.jewelcase.mobile.library.db.AlbumPicture
 import io.github.sobakah.jewelcase.mobile.library.db.PlayLogEntity
 import io.github.sobakah.jewelcase.mobile.playback.QueueSong
+import io.github.sobakah.jewelcase.mobile.ui.LocalSongActions
 import io.github.sobakah.jewelcase.mobile.ui.PageKey
 import io.github.sobakah.jewelcase.mobile.ui.components.ConnectedChoice
 import io.github.sobakah.jewelcase.mobile.ui.covers.Cover
 import io.github.sobakah.jewelcase.mobile.ui.player.LocalPlayer
+import io.github.sobakah.jewelcase.mobile.ui.unansweredToast
 import java.time.ZonedDateTime
 import java.util.Locale
+import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -117,8 +121,11 @@ data class StatsPage(
     private fun List<Ranked>.withUri() = mapNotNull { rows[it.trackId]?.spotifyUri }
 }
 
-/** An artist in the statistics: [key] in the library (null: not there), and their picture. */
-data class StatsArtist(val name: String, val key: String?, val imageUrl: String?)
+/**
+ * An artist in the statistics: [key] in the library (null: not there), their picture, and the
+ * Spotify songs of theirs played in the period, most played first (to find their Spotify page).
+ */
+data class StatsArtist(val name: String, val key: String?, val imageUrl: String?, val songs: List<String> = emptyList())
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class StatisticsViewModel(application: Application) : AndroidViewModel(application) {
@@ -179,7 +186,19 @@ class StatisticsViewModel(application: Application) : AndroidViewModel(applicati
             val known = library[key]
             val image = known?.imageUrl ?: container.shelfDao.knownNamed(ranked.name).first()?.imageUrl
                 ?: stats.artistFound(ranked.name)?.imageUrl
-            key to StatsArtist(ranked.name, known?.key, image)
+            key to
+                StatsArtist(
+                    ranked.name,
+                    known?.key,
+                    image,
+                    if (known ==
+                        null
+                    ) {
+                        songsOf(ranked.name, current)
+                    } else {
+                        emptyList()
+                    }
+                )
         }
         val rows = current.associateBy { it.id }
         val tracks = dao.tracksById(current.mapNotNull { it.trackId }.distinct()).associateBy { it.id }
@@ -209,6 +228,14 @@ class StatisticsViewModel(application: Application) : AndroidViewModel(applicati
         )
     }
 
+    /** The Spotify songs credited to [name] among [plays], most played first. */
+    private fun songsOf(name: String, plays: List<PlayLogEntity>): List<String> = plays
+        .filter { row ->
+            row.spotifyUri?.startsWith("spotify:track:") == true &&
+                listOfNotNull(row.artist, row.albumArtist).any { it.contains(name, ignoreCase = true) }
+        }
+        .groupingBy { it.spotifyUri!! }.eachCount().entries.sortedByDescending { it.value }.map { it.key }
+
     private fun entry(row: PlayLogEntity) = PlayEntry(
         played = row.played,
         msPlayed = row.msPlayed.coerceAtLeast(0).toULong(),
@@ -233,6 +260,32 @@ fun StatisticsScreen(open: (PageKey) -> Unit, back: () -> Unit) {
     val viewModel = viewModel { StatisticsViewModel(app) }
     val page by viewModel.page.collectAsStateWithLifecycle()
     val player = LocalPlayer.current
+    val actions = LocalSongActions.current
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+
+    /** The library's artist, else the Spotify artist found through their songs; null: nowhere to go. */
+    fun openArtist(artist: StatsArtist): (() -> Unit)? = when {
+        artist.key != null -> {
+            { open(PageKey.ArtistPage(artist.key)) }
+        }
+
+        actions == null || artist.songs.isEmpty() -> null
+
+        else -> {
+            {
+                scope.launch {
+                    try {
+                        actions.links.artistNamed(artist.name, artist.songs)?.let(open)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        unansweredToast(context)
+                    }
+                }
+            }
+        }
+    }
 
     Column(Modifier.fillMaxSize()) {
         TopAppBar(
@@ -285,7 +338,7 @@ fun StatisticsScreen(open: (PageKey) -> Unit, back: () -> Unit) {
                                 round = true,
                                 coverKey = null,
                                 imageUrl = known?.imageUrl,
-                                onClick = known?.key?.let { { open(PageKey.ArtistPage(it)) } }
+                                onClick = known?.let { artist -> openArtist(artist) }
                             )
                         }
                     }

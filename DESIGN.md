@@ -383,7 +383,7 @@ As Jewelcase's (CONCEPT.md §6.3). A play counts after half the song or 30 secon
 
 **Plays and their songs.** A file that went and came back gets a new track ID. After each scan and sync, `StatsDao.relinkPlays` points plays without a song at the song of the same title and artist, on the same album first.
 
-**Pictures** come from the song, then from the library's album of that name, then from any Spotify image the phone keeps for it. The sync files carry no images, so `PlayPictures` asks Spotify for what is still missing on screen: one request per song or artist. Artists are searched by name only with *Online* on. The answers, also that there is no picture (for 30 days), have tables of their own: they go with Spotify's other data, the plays stay. An artist found this way isn't kept as a known one, because it may be a namesake, whom *Go to Artist* and *Follow* would then offer.
+**Pictures** come from the song, then from the library's album of that name, then from any Spotify image the phone keeps for it. The sync files carry no images, so `PlayPictures` asks Spotify for what is still missing on screen: one request per song or artist. Artists are searched by name only with *Online* on. The answers, also that there is no picture (for 30 days), have tables of their own: they go with Spotify's other data, the plays stay. An artist found this way isn't kept as a known one, because it may be a namesake, whom *Go to Artist* and *Follow* would then offer. A tap on such an artist opens their Spotify page, found through the links of a song of theirs that was played (`SongLinks.artistNamed`), for the same reason.
 
 ### 10.2 Playlists on the phone
 

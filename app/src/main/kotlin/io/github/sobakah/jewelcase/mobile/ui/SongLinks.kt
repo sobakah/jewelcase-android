@@ -110,6 +110,22 @@ class SongLinks(private val library: LibraryLinks, private val shelves: SpotifyS
         return PageKey.SpotifyArtistPage(id)
     }
 
+    /**
+     * The page of an artist met in plays (the listening statistics): the library's of that name,
+     * else the Spotify artist of that name on one of [songs] (Spotify URIs of songs credited to
+     * them), so that a namesake isn't taken for them; else a known one of the name. Throws as
+     * [SpotifyApi].
+     */
+    suspend fun artistNamed(name: String, songs: List<String>): PageKey? {
+        library.artistKeyNamed(name)?.let { return PageKey.ArtistPage(it) }
+        for (uri in songs.distinct().take(MAX_SONGS_ASKED)) {
+            val artist = links(SongRef(name, spotifyUri = uri))?.artists
+                ?.firstOrNull { (_, credited) -> credited.trim().equals(name.trim(), ignoreCase = true) }
+            if (artist != null) return PageKey.SpotifyArtistPage(artist.first)
+        }
+        return shelves.knownArtistNamed(name)?.let(PageKey::SpotifyArtistPage)
+    }
+
     private suspend fun links(song: SongRef): Links? {
         val id = spotifyId(song) ?: return null
         synchronized(asked) { asked[id] }?.let { return it }
@@ -123,6 +139,11 @@ class SongLinks(private val library: LibraryLinks, private val shelves: SpotifyS
 
     /** Settings cleared what's kept. */
     fun forgetKept() = synchronized(asked) { asked.clear() }
+
+    private companion object {
+        /** Songs asked about for [artistNamed]: the first usually has them. */
+        const val MAX_SONGS_ASKED = 3
+    }
 
     private fun spotifyId(song: SongRef) =
         song.spotifyUri?.takeIf { it.startsWith("spotify:track:") }?.removePrefix("spotify:track:")?.ifEmpty { null }

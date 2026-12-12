@@ -14,6 +14,8 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
 - **Jewelcase Mobile speaks German**, whenever the phone does. Settings → Appearance →
   *Language* chooses English or German whatever the phone's language is; so does the phone's own
   list of app languages.
+- **Artists outside your library open from the listening statistics**: a tap on an artist you
+  played from Spotify opens their Spotify page.
 
 ### Changed
 

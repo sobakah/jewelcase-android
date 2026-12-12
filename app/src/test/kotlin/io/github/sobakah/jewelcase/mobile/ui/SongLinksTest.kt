@@ -134,4 +134,23 @@ class SongLinksTest {
         assertFalse(links.hasAlbum(nothing))
         assertNull(links.album(nothing))
     }
+
+    /** The listening statistics' artists outside the library: through a song of theirs, not a namesake. */
+    @Test
+    fun anArtistMetInPlaysIsFoundThroughTheirSongs() = runBlocking {
+        shelfDao.upsertArtists(listOf(SpotifyArtistEntity("namesake", "Emp", null, emptyList(), null)))
+        spotify.tracks["s1"] = track("s1", FakeSpotify.album("a"), "other" to "Someone", "emp-id" to "EMP")
+        assertEquals(
+            PageKey.SpotifyArtistPage("emp-id"),
+            links.artistNamed("Emp", listOf("spotify:track:s1", "spotify:track:s1"))
+        )
+        assertEquals("kept: not asked again", 1, spotify.apiRequests().size)
+        links.forgetKept()
+        assertEquals(PageKey.SpotifyArtistPage("emp-id"), links.artistNamed("Emp", listOf("spotify:track:s1")))
+        assertEquals(1, spotify.apiRequests().size)
+        // The library's artist first; without a song of theirs, a known one of the name.
+        assertEquals(PageKey.ArtistPage("iu"), links.artistNamed("IU", listOf("spotify:track:s1")))
+        assertEquals(PageKey.SpotifyArtistPage("namesake"), links.artistNamed("Emp", emptyList()))
+        assertNull(links.artistNamed("Nobody", emptyList()))
+    }
 }
