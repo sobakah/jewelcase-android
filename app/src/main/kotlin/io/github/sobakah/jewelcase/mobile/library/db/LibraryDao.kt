@@ -5,6 +5,7 @@ import androidx.room.Insert
 import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Upsert
+import io.github.sobakah.jewelcase.mobile.library.SongFinder
 import kotlinx.coroutines.flow.Flow
 
 /** What the scan needs to know of a file it has seen before. */
@@ -65,7 +66,7 @@ data class TrackRow(
 data class ArtistMbids(val albumArtists: List<String>, val mbAlbumArtistIds: List<String>, val mbAlbumId: String?)
 
 @Dao
-interface LibraryDao {
+interface LibraryDao : SongFinder {
     /** The reading chosen for a song's Chinese lyrics ([SongLanguageEntity]). */
     @Query("SELECT language FROM song_language WHERE song = :song")
     fun songLanguage(song: String): Flow<String?>
@@ -222,13 +223,13 @@ interface LibraryDao {
     // Another device's songs (the desktop sync, docs/SYNC.md) ---------------------------------
 
     @Query("SELECT * FROM track WHERE relativePath = :path")
-    suspend fun trackByPath(path: String): TrackEntity?
+    override suspend fun trackByPath(path: String): TrackEntity?
 
     @Query("SELECT * FROM track WHERE isrc = :isrc")
-    suspend fun tracksByIsrc(isrc: String): List<TrackEntity>
+    override suspend fun tracksByIsrc(isrc: String): List<TrackEntity>
 
     @Query("SELECT * FROM track WHERE title = :title COLLATE NOCASE AND artist = :artist COLLATE NOCASE")
-    suspend fun tracksNamed(title: String, artist: String): List<TrackEntity>
+    override suspend fun tracksNamed(title: String, artist: String): List<TrackEntity>
 
     /** Every file's path below the music folder (a playlist file's locations end with one). */
     @Query("SELECT id, relativePath FROM track")

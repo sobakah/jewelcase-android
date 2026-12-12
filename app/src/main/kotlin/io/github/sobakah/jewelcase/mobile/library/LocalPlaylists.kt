@@ -110,13 +110,7 @@ class LocalPlaylists(
         val items = entries.map { entry ->
             val byPath = entry.location?.let { PlaylistFiles.matchPath(it, paths) }
             val track = byPath?.let { library.tracksById(listOf(it)).firstOrNull() }
-                ?: if (entry.title != null && entry.artist != null) {
-                    library.tracksNamed(entry.title, entry.artist).filter { t ->
-                        entry.durationMs == null || kotlin.math.abs(t.durationMs - entry.durationMs) <= SAME_LENGTH_MS
-                    }.singleOrNull()
-                } else {
-                    null
-                }
+                ?: library.findSong(null, null, entry.title, entry.artist, entry.durationMs)
             if (track != null) {
                 matched++
                 LocalPlaylistItemEntity(
@@ -140,8 +134,4 @@ class LocalPlaylists(
 
     /** Its own cover ([name], a [PlaylistCovers] file), or the mosaic again (null). */
     suspend fun setCover(id: Long, name: String?) = dao.setCover(id, name)
-
-    private companion object {
-        const val SAME_LENGTH_MS = 3_000L
-    }
 }

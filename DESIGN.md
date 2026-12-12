@@ -379,6 +379,7 @@ As Jewelcase's (CONCEPT.md §6.3). A play counts after half the song or 30 secon
 - They mix files and Spotify songs. A Spotify song plays from a file where one matches, as everywhere.
 - M3U8 and XSPF can be imported and exported. Paths are relative to the music folder, because the phone knows no others. Only XSPF carries a Spotify song's address.
 - A file is found by the end of its path, then by title, artist and length. Songs that can't be found stay in the playlist as unavailable.
+- After each scan, `LocalPlaylistDao.relink` looks the same way for songs without their file (by path, ISRC, then title, artist and length): a file that went and came back has a new track ID. It leaves the playlist's time alone, so the sync doesn't take it for an edit.
 - Covers are the songs' covers, an album's, or a photo. They aren't synced.
 
 ### 10.3 The sync with Jewelcase

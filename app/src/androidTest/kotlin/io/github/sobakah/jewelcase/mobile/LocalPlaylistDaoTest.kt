@@ -124,4 +124,47 @@ class LocalPlaylistDaoTest {
         assertEquals(emptyList<Any>(), dao.songs(mine).first())
         assertEquals(listOf("Other"), dao.playlists().first().map { it.name })
     }
+
+    /** A song whose file went and came back got a new ID: it had no cover and didn't play. */
+    @Test
+    fun songsFindTheirFileAgain() = runBlocking {
+        db.dao().upsertTracks(
+            listOf(
+                file(1, "A/one.flac", "One", "A", 100_000).copy(coverKey = "e:one"),
+                file(2, "A/two.flac", "Two", "A", 100_000).copy(isrc = "DEA000000002"),
+                file(3, "A/three.flac", "Three", "A", 100_000),
+                file(4, "A/four.flac", "Four", "A", 100_000),
+                file(5, "A/five.flac", "Five", "A", 100_000)
+            )
+        )
+        val id = playlists.create("Mine", (1L..5L).map(QueueSong::Library) + stream("a"))
+        assertEquals("nothing is lost yet", 0, dao.relink(db.dao()))
+        val modified = dao.playlistNow(id)?.modified
+
+        db.dao().deleteTracks((1L..5L).toList())
+        assertEquals(0, dao.relink(db.dao()))
+        assertEquals("kept without their files", 6, dao.songs(id).first().size)
+        db.dao().upsertTracks(
+            listOf(
+                file(11, "A/one.flac", "One", "A", 100_000).copy(coverKey = "e:one"),
+                // Moved and renamed: by its ISRC, then by title, artist and length.
+                file(12, "B/2.flac", "Two (Remastered)", "A", 90_000).copy(isrc = "DEA000000002"),
+                file(13, "B/3.flac", "three", "a", 101_000),
+                // Another length, and two that fit: not taken for it.
+                file(14, "B/4.flac", "Four", "A", 200_000),
+                file(15, "B/5.flac", "Five", "A", 100_000),
+                file(16, "C/5.flac", "Five", "A", 100_000),
+                file(17, "C/a.flac", "Song a", "A, B", 60_000)
+            )
+        )
+        assertEquals(3, dao.relink(db.dao()))
+        val songs = dao.songs(id).first()
+        assertEquals(listOf(11L, 12L, 13L), songs.take(3).map { it.trackId })
+        assertEquals(listOf("One", "Two (Remastered)", "three", null, null, null), songs.map { it.fileTitle })
+        assertEquals("e:one", songs[0].coverKey)
+        assertEquals("a Spotify song stays one", null, songs[5].trackId)
+        assertEquals("the sync names the file's new place", "B/3.flac", dao.itemsNow(id)[2].path)
+        assertEquals("not a change for the sync", modified, dao.playlistNow(id)?.modified)
+        assertEquals(0, dao.relink(db.dao()))
+    }
 }

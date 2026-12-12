@@ -1,5 +1,6 @@
 package io.github.sobakah.jewelcase.mobile.sync
 
+import io.github.sobakah.jewelcase.mobile.library.SongFinder
 import io.github.sobakah.jewelcase.mobile.library.db.ForgottenChoiceEntity
 import io.github.sobakah.jewelcase.mobile.library.db.LocalPlaylistDeletedEntity
 import io.github.sobakah.jewelcase.mobile.library.db.LocalPlaylistEntity
@@ -10,9 +11,9 @@ import io.github.sobakah.jewelcase.mobile.library.db.MbReleaseEntity
 import io.github.sobakah.jewelcase.mobile.library.db.OnlineLyricsEntity
 import io.github.sobakah.jewelcase.mobile.library.db.PlayLogEntity
 import io.github.sobakah.jewelcase.mobile.library.db.TrackEntity
+import io.github.sobakah.jewelcase.mobile.library.findSong
 import java.io.IOException
 import java.util.UUID
-import kotlin.math.abs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -36,16 +37,13 @@ fun othersChanged(seen: Map<String, Long>, now: Map<String, Long>, own: String):
     now.filterKeys { it != own } != seen.filterKeys { it != own }
 
 /** What the sync reads and changes (Room in the app). */
-interface SyncStore {
+interface SyncStore : SongFinder {
     suspend fun decisions(): List<MatchDecisionEntity>
     suspend fun forgotten(): List<ForgottenChoiceEntity>
     suspend fun setDecision(decision: MatchDecisionEntity)
     suspend fun clearDecision(uri: String, at: Long)
 
     suspend fun tracksById(ids: List<Long>): List<TrackEntity>
-    suspend fun trackByPath(path: String): TrackEntity?
-    suspend fun tracksByIsrc(isrc: String): List<TrackEntity>
-    suspend fun tracksNamed(title: String, artist: String): List<TrackEntity>
 
     /** A Spotify song's length as this phone knows it; null: unknown. */
     suspend fun spotifyLength(uri: String): Long?
@@ -271,16 +269,9 @@ class DesktopSync(
         )
     }
 
-    /** This phone's file for another device's song: by its path, else its ISRC, else title, artist and length. */
-    private suspend fun find(song: SyncFile.SongFile): TrackEntity? {
-        song.path?.let { store.trackByPath(it) }?.let { return it }
-        song.isrc?.let { store.tracksByIsrc(it.uppercase()) }?.singleOrNull()?.let { return it }
-        val title = song.title ?: return null
-        val artist = song.artist ?: return null
-        return store.tracksNamed(title, artist)
-            .filter { t -> song.durationMs == null || abs(t.durationMs - song.durationMs) <= SAME_LENGTH_MS }
-            .singleOrNull()
-    }
+    /** This phone's file for another device's song. */
+    private suspend fun find(song: SyncFile.SongFile): TrackEntity? =
+        store.findSong(song.path, song.isrc, song.title, song.artist, song.durationMs)
 
     // Writing ----------------------------------------------------------------------------------
 
@@ -374,8 +365,5 @@ class DesktopSync(
 
     private companion object {
         const val MS = 1000L
-
-        /** A song of another device with this close a length is the same (docs/SYNC.md). */
-        const val SAME_LENGTH_MS = 3_000L
     }
 }

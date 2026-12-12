@@ -4,6 +4,8 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.Query
 import androidx.room.Transaction
+import io.github.sobakah.jewelcase.mobile.library.SongFinder
+import io.github.sobakah.jewelcase.mobile.library.findSong
 import kotlinx.coroutines.flow.Flow
 
 /** A local playlist in the Playlists tab: its songs, length and covers (the mosaic). */
@@ -214,6 +216,32 @@ interface LocalPlaylistDao {
         val start = nextPosition(id)
         insertItems(items.mapIndexed { i, item -> item.copy(id = 0, playlistId = id, position = start + i) })
         touch(id, at)
+    }
+
+    // Songs whose file is gone (Jewelcase's `relink_playlists` in `core/src/db.rs`) --------------
+
+    @Query(
+        """
+        SELECT * FROM local_playlist_item i WHERE (i.trackId IS NOT NULL OR i.spotifyUri IS NULL)
+          AND NOT EXISTS (SELECT 1 FROM track t WHERE t.id = i.trackId)
+        """
+    )
+    suspend fun lostSongs(): List<LocalPlaylistItemEntity>
+
+    @Query("UPDATE local_playlist_item SET trackId = :trackId, path = :path, isrc = :isrc WHERE id = :itemId")
+    suspend fun linkSong(itemId: Long, trackId: Long, path: String, isrc: String?)
+
+    /**
+     * Points songs without their file at the one [library] has now: a file that went and came back
+     * got a new ID, another may only have arrived. Not a change for the sync:
+     * [LocalPlaylistEntity.modified] stays. Returns how many songs.
+     */
+    @Transaction
+    suspend fun relink(library: SongFinder): Int = lostSongs().count { song ->
+        val artist = song.artists.joinToString(", ").takeIf { it.isNotEmpty() }
+        val file = library.findSong(song.path, song.isrc, song.title, artist, song.durationMs.takeIf { it > 0 })
+        if (file != null) linkSong(song.id, file.id, file.relativePath, file.isrc ?: song.isrc)
+        file != null
     }
 
     /** The songs in a new order (by item id), renumbered; for moves and removals. */

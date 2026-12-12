@@ -27,6 +27,9 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
   their cover also when the song played last has none.
 - Plays find their song again after its file was gone for a while: it has its cover, plays from
   the statistics and counts in *Your Most Played*.
+- **Songs in the phone's playlists find their file again** after it was gone for a while or was
+  moved: they play from it and have its cover. So do songs of a synced playlist whose file comes
+  to the phone later.
 - A tap on a song in the statistics no longer plays another one when a song above it can't be
   played.
 - In the listening statistics, long listening times are no longer cut off in their tile, and the

@@ -135,6 +135,8 @@ class Library(
             // Also after a scan that found nothing new: songs may have come back before this rule.
             val linked = db.statsDao().relinkPlays()
             if (linked > 0) Log.i(TAG, "$linked plays linked to their song again")
+            val songs = db.localPlaylistDao().relink(dao)
+            if (songs > 0) Log.i(TAG, "$songs playlist songs linked to their file again")
             _state.value = State.Ready(result)
             if (result.read > 0 || result.removed > 0 || result.regrouped) onChanged()
         } catch (e: Exception) {
