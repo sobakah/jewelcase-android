@@ -1,5 +1,8 @@
 package io.github.sobakah.jewelcase.mobile.spotify
 
+import io.github.sobakah.jewelcase.mobile.R
+import io.github.sobakah.jewelcase.mobile.WordedException
+import io.github.sobakah.jewelcase.mobile.plainMessage
 import io.github.sobakah.jewelcase.mobile.settings.Settings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -21,7 +24,9 @@ class SpotifyAccount(
     private val tokens: TokenStore,
     private val settings: Settings,
     private val scope: CoroutineScope,
-    private val clock: () -> Long = System::currentTimeMillis
+    private val clock: () -> Long = System::currentTimeMillis,
+    /** A failure as the user reads it. */
+    private val words: (Throwable) -> String = ::plainMessage
 ) {
     sealed interface State {
         /** Not known yet (reading the stored login). */
@@ -74,7 +79,14 @@ class SpotifyAccount(
     /** The redirect arrived (`jewelcase-mobile://callback?…`). */
     fun finish(redirect: String) {
         val started = pending ?: run {
-            _state.value = State.Failed("No login was waiting for this answer; connect again")
+            _state.value = State.Failed(
+                words(
+                    WordedException(
+                        R.string.spotify_error_no_login_waiting,
+                        message = "No login was waiting for this answer; connect again"
+                    )
+                )
+            )
             return
         }
         pending = null
@@ -85,7 +97,10 @@ class SpotifyAccount(
                     val code = auth.codeFromRedirect(redirect, started)
                     val received = auth.exchange(code, started)
                     val refresh =
-                        received.refreshToken ?: throw SpotifyAuth.AuthException("Spotify sent no refresh token")
+                        received.refreshToken ?: throw SpotifyAuth.AuthException(
+                            R.string.spotify_error_incomplete,
+                            message = "Spotify sent no refresh token"
+                        )
                     tokens.save(StoredTokens(received.accessToken, refresh, clock() + received.expiresInSeconds * 1000))
                     auth.me(received.accessToken) to received.scope.split(' ').filter { it.isNotEmpty() }.toSet()
                 }.let { (user, scopes) ->
@@ -95,7 +110,7 @@ class SpotifyAccount(
                 onConnected()
                 State.Connected(user.id, user.displayName)
             } catch (e: Exception) {
-                State.Failed(e.message ?: e.javaClass.simpleName)
+                State.Failed(words(e))
             }
         }
     }

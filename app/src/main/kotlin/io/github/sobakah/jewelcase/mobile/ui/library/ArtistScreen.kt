@@ -77,6 +77,7 @@ import io.github.sobakah.jewelcase.mobile.ui.spotify.Asked
 import io.github.sobakah.jewelcase.mobile.ui.spotify.SpotifyLibraryButton
 import io.github.sobakah.jewelcase.mobile.ui.spotify.SpotifyLibraryToggle
 import io.github.sobakah.jewelcase.mobile.ui.spotify.spotifyReleases
+import io.github.sobakah.jewelcase.mobile.words
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.Flow
@@ -186,7 +187,7 @@ class ArtistViewModel(application: Application, private val key: String) : Andro
             try {
                 container.artistPictures.pin(key, container.ownArtistPictures.save(key, photo), ArtistPictures.OWN)
             } catch (e: java.io.IOException) {
-                failed(e.message ?: e.javaClass.simpleName)
+                failed(e.words(getApplication()))
             }
         }
     }
@@ -250,7 +251,7 @@ class ArtistViewModel(application: Application, private val key: String) : Andro
                 container.scope.async { container.shelves.releases(id, all, force) }.await()
                 Asked.Done
             } catch (e: java.io.IOException) {
-                Asked.Failed(e.message ?: e.javaClass.simpleName)
+                Asked.Failed(e.words(getApplication()))
             }
         }
     }

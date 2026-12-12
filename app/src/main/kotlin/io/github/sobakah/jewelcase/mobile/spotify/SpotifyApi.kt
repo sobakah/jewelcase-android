@@ -1,5 +1,8 @@
 package io.github.sobakah.jewelcase.mobile.spotify
 
+import androidx.annotation.StringRes
+import io.github.sobakah.jewelcase.mobile.R
+import io.github.sobakah.jewelcase.mobile.WordedException
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
@@ -90,15 +93,27 @@ data class SpotifyDevice(val name: String, val type: String)
 data class Page<T>(val items: List<T>, val total: Int, val next: String?)
 
 /** What went wrong with a request. Network trouble stays a plain [IOException]. */
-sealed class SpotifyException(message: String) : IOException(message) {
+sealed class SpotifyException(@StringRes text: Int, vararg args: Any, message: String) :
+    WordedException(text, *args, message = message) {
     /** Spotify asks to wait; for longer waits, requests of that kind fail here until then. */
-    class RateLimited(val waitSeconds: Long) : SpotifyException("Spotify asks to wait $waitSeconds s")
+    class RateLimited(val waitSeconds: Long) :
+        SpotifyException(
+            R.string.spotify_wait_minutes,
+            waitSeconds / 60 + 1,
+            message = "Spotify asks to wait $waitSeconds s"
+        )
 
     /** The login is gone (revoked, or the refresh token no longer works). */
-    class LoggedOut : SpotifyException("The Spotify login is no longer valid")
+    class LoggedOut :
+        SpotifyException(R.string.spotify_logged_out, message = "The Spotify login is no longer valid")
 
     class Status(val status: Int, detail: String?) :
-        SpotifyException("Spotify answered $status" + (detail?.let { ": $it" } ?: ""))
+        SpotifyException(
+            R.string.error_answered,
+            "Spotify",
+            "HTTP $status" + (detail?.let { ": $it" } ?: ""),
+            message = "Spotify answered $status" + (detail?.let { ": $it" } ?: "")
+        )
 }
 
 /** The tokens as kept: the access token's end in Unix milliseconds. */
@@ -448,7 +463,12 @@ class SpotifyApi(
     private fun <T> readable(text: String, parse: (String) -> T): T = try {
         parse(text)
     } catch (e: JSONException) {
-        throw IOException("Spotify's answer couldn't be read", e)
+        throw WordedException(
+            R.string.error_unreadable,
+            "Spotify",
+            message = "Spotify's answer couldn't be read",
+            cause = e
+        )
     }
 
     /** The answer's text (an object, or an array as `/me/library/contains` gives); empty: none. */

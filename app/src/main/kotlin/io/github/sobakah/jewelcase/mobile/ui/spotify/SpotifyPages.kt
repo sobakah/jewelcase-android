@@ -104,6 +104,7 @@ import io.github.sobakah.jewelcase.mobile.ui.rememberCopy
 import io.github.sobakah.jewelcase.mobile.ui.rememberSongSelection
 import io.github.sobakah.jewelcase.mobile.ui.songClicks
 import io.github.sobakah.jewelcase.mobile.ui.songRowColors
+import io.github.sobakah.jewelcase.mobile.words
 import java.io.IOException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -123,12 +124,6 @@ sealed interface Asked {
     data object Done : Asked
 
     data class Failed(val reason: String) : Asked
-}
-
-/** Why Spotify couldn't be asked, in words for the page. */
-internal fun reason(context: Context, e: IOException): String = when (e) {
-    is SpotifyException.RateLimited -> context.getString(R.string.spotify_wait_minutes, e.waitSeconds / 60 + 1)
-    else -> e.message ?: e.javaClass.simpleName
 }
 
 /** A song of a Spotify album, with the library song it surely is (it then plays from the file). */
@@ -189,7 +184,7 @@ class SpotifyAlbumViewModel(application: Application, private val albumId: Strin
                 }
                 _asked.value = Asked.Done
             } catch (e: IOException) {
-                _asked.value = Asked.Failed(reason(getApplication(), e))
+                _asked.value = Asked.Failed(e.words(getApplication()))
             }
         }
     }
@@ -528,7 +523,7 @@ class SpotifyArtistViewModel(application: Application, private val artistId: Str
                 container.scope.async { container.shelves.releases(artistId, all, force) }.await()
                 Asked.Done
             } catch (e: IOException) {
-                Asked.Failed(reason(getApplication(), e))
+                Asked.Failed(e.words(getApplication()))
             }
         }
     }

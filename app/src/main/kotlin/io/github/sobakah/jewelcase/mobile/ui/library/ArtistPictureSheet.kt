@@ -60,6 +60,7 @@ import io.github.sobakah.jewelcase.mobile.ui.components.PictureSection
 import io.github.sobakah.jewelcase.mobile.ui.components.PictureSheet
 import io.github.sobakah.jewelcase.mobile.ui.components.rememberSheetScroll
 import io.github.sobakah.jewelcase.mobile.ui.components.sheetScroll
+import io.github.sobakah.jewelcase.mobile.words
 import java.io.IOException
 import kotlinx.coroutines.launch
 
@@ -104,7 +105,7 @@ fun ArtistPictureSheet(viewModel: ArtistViewModel, onDismiss: () -> Unit) {
             }
                 ?: Offer.Off
         } catch (e: IOException) {
-            Offer.Failed(e.message ?: e.javaClass.simpleName)
+            Offer.Failed(e.words(context))
         }
     }
     val failedText = stringResource(R.string.artist_picture_own_failed)
@@ -152,7 +153,7 @@ fun ArtistPictureSheet(viewModel: ArtistViewModel, onDismiss: () -> Unit) {
                                 spotify = try {
                                     Offer.Pictures(viewModel.findOnSpotify().map { Choice(it.imageUrl!!, null) })
                                 } catch (e: IOException) {
-                                    Offer.Failed(e.message ?: e.javaClass.simpleName)
+                                    Offer.Failed(e.words(context))
                                 }
                             }
                         },

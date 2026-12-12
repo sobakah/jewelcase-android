@@ -17,6 +17,7 @@ import androidx.media3.common.util.Util
 import androidx.media3.exoplayer.ExoPlayer
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
+import io.github.sobakah.jewelcase.mobile.plainMessage
 
 /**
  * ExoPlayer as the queue's library side: the current file and the next one, nothing else. With a
@@ -30,6 +31,8 @@ class ExoLocal(
     first: ExoPlayer,
     private val fader: ExoPlayer? = null,
     private val attributes: AudioAttributes = MUSIC,
+    /** What the user reads when a file can't be played. */
+    private val words: (PlaybackException) -> String = ::plainMessage,
     private val log: (String) -> Unit = {}
 ) : LocalSide<MediaItem> {
     lateinit var queue: MixedQueue<MediaItem>
@@ -89,7 +92,7 @@ class ExoLocal(
         }
 
         override fun onPlayerError(error: PlaybackException) {
-            if (player === active) queue.localFailed(error.message ?: error.errorCodeName) else endFade()
+            if (player === active) queue.localFailed(words(error)) else endFade()
         }
     }
 
@@ -242,9 +245,11 @@ class MixedPlayer(
     spotify: SpotifySide,
     /** A second player for crossfades (none: always gapless). */
     fader: ExoPlayer? = null,
+    /** What the user reads when a file can't be played. */
+    words: (PlaybackException) -> String = ::plainMessage,
     log: (String) -> Unit
 ) : SimpleBasePlayer(Looper.getMainLooper()) {
-    val local = ExoLocal(exo, fader, log = log)
+    val local = ExoLocal(exo, fader, words = words, log = log)
     val queue = MixedQueue(
         local,
         spotify,

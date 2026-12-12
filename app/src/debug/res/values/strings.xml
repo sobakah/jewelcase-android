@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Debug builds' name in the launcher, so they can sit next to a release build. -->
-    <string name="app_name">Jewelcase Dev</string>
+    <string name="app_name" translatable="false">Jewelcase Dev</string>
     <!-- Its name in the sync file (docs/SYNC.md), so the other devices tell it from the app. -->
     <string name="sync_device_name" translatable="false">Jewelcase Mobile Dev</string>
 </resources>

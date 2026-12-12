@@ -5,6 +5,7 @@ import io.github.sobakah.jewelcase.mobile.library.db.MatchDecisionEntity
 import io.github.sobakah.jewelcase.mobile.library.db.SpotifyDao
 import io.github.sobakah.jewelcase.mobile.matching.IsrcLookup
 import io.github.sobakah.jewelcase.mobile.matching.Matcher
+import io.github.sobakah.jewelcase.mobile.plainMessage
 import io.github.sobakah.jewelcase.mobile.settings.Settings
 import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
@@ -31,7 +32,9 @@ class SpotifyPlaylists(
     private val sync: SpotifySync,
     private val isrcs: IsrcLookup,
     private val matcher: Matcher,
-    private val shelves: SpotifyShelves
+    private val shelves: SpotifyShelves,
+    /** A failure as the user reads it. */
+    private val words: (Throwable) -> String = ::plainMessage
 ) {
     sealed interface State {
         data object Idle : State
@@ -142,13 +145,13 @@ class SpotifyPlaylists(
                 _state.value = State.Failed(Problem.RateLimited(System.currentTimeMillis() + e.waitSeconds * 1000))
             } catch (e: SpotifyException) {
                 Log.w(TAG, "sync: ${e.message}")
-                _state.value = State.Failed(Problem.Other(e.message ?: e.javaClass.simpleName))
+                _state.value = State.Failed(Problem.Other(words(e)))
             } catch (e: IOException) {
                 Log.w(TAG, "sync: offline? ${e.message}")
                 _state.value = State.Failed(Problem.Offline)
             } catch (e: org.json.JSONException) {
                 Log.w(TAG, "sync: unexpected answer: ${e.message}")
-                _state.value = State.Failed(Problem.Other(e.message ?: "unexpected answer"))
+                _state.value = State.Failed(Problem.Other(words(e)))
             }
             lookUpAndMatch()
             afterSync()

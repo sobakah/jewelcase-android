@@ -14,6 +14,7 @@ A music player for Android, for your own music files and Spotify. It's the phone
 - **Playlists** that mix your files and Spotify songs. Import and export M3U8 and XSPF, sort them, and give them a cover. On album pages, a dot after a song's title shows that it's already in one of your playlists.
 - **Listening statistics**: your most played artists, albums, songs and genres by week, month, year or all time.
 - **Sync with Jewelcase**: playlists, statistics, lyrics and your song choices are kept the same on the phone and the computer, through a shared folder, your NAS or over USB. Set it up in Settings → *Sync With the Desktop*, and switch on each device to sync with.
+- **English and German**, in the phone's language or the one you choose in Settings → Appearance → *Language*.
 - **Eighteen app icons** to choose from in Settings → Appearance, the desktop's discs.
 - **Fewer requests**: what Spotify, LRCLIB, MusicBrainz, Wikipedia and Deezer answered is kept on the phone (Deezer's popular songs for a day), and so are small copies of your covers. Settings → Online → *Kept on This Phone* shows how much is kept, clears each kind, and *Clear Older Data…* clears what was kept more than a week, a month, three months or a year ago. What Spotify told is kept for a month, as Spotify's developer terms allow keeping its data only for a while; *Keep Spotify's Data* above it sets a week, three months or for good.
 - **Your library from your NAS**: the pull copies your music from a NAS to the phone, and later only what's new or changed there.
@@ -63,7 +64,7 @@ With your music on a NAS, Jewelcase Mobile copies it to the phone over your home
 
 ## Limits
 
-- Only available as an APK, not in the Play Store. English only.
+- Only available as an APK, not in the Play Store.
 - No crossfade or gapless playback between your files and Spotify songs.
 - With *Crossfade* on, your files are played by the processor, not the phone's audio hardware, which uses a little more battery with the screen off.
 - The songs of Spotify playlists you follow but don't own aren't shown.

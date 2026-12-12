@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -23,6 +22,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -40,6 +40,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
@@ -50,9 +51,11 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
@@ -72,6 +75,7 @@ import io.github.sobakah.jewelcase.mobile.ui.covers.Cover
 import io.github.sobakah.jewelcase.mobile.ui.player.LocalPlayer
 import java.time.ZonedDateTime
 import java.util.Locale
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.SharingStarted
@@ -119,7 +123,11 @@ class StatisticsViewModel(application: Application) : AndroidViewModel(applicati
     }
 
     private suspend fun load(period: StatsPeriod, logging: Boolean): StatsPage {
-        val buckets = buckets(period, ZonedDateTime.now(), stats.firstPlay(), Locale.getDefault())
+        val resources = getApplication<Application>().resources
+        val patterns =
+            DayPatterns(resources.getString(R.string.stats_day_long), resources.getString(R.string.stats_day_short))
+        val locale = resources.configuration.locales[0]
+        val buckets = buckets(period, ZonedDateTime.now(), stats.firstPlay(), locale, patterns)
         val from = buckets.first().start
         val to = buckets.last().end
         val current = stats.plays(from, to)
@@ -324,22 +332,27 @@ private fun Totals(summary: Summary) {
                 modifier = Modifier.weight(1f).semantics(mergeDescendants = true) {}
             ) {
                 Column(
-                    Modifier.padding(horizontal = 8.dp, vertical = 12.dp),
+                    Modifier.padding(horizontal = 4.dp, vertical = 12.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Text(value, style = MaterialTheme.typography.titleLarge, maxLines = 1)
+                    // "123 h 45 min" and "Wiedergaben" shrink until they fit their tile.
+                    val number = MaterialTheme.typography.titleLarge
+                    Text(value, style = number, maxLines = 1, autoSize = upTo(number))
+                    val name = MaterialTheme.typography.labelMedium
                     Text(
                         label,
-                        style = MaterialTheme.typography.labelMedium,
+                        style = name,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        autoSize = upTo(name)
                     )
                 }
             }
         }
     }
 }
+
+private fun upTo(style: TextStyle) = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = style.fontSize)
 
 /** Listening time as bars; TalkBack reads the buckets that have any. */
 @Composable
@@ -370,9 +383,10 @@ private fun Timeline(timeline: List<Pair<Bucket, Long>>) {
                 )
             }
         }
-        // Each label starts under its bar and may run past it (most are empty).
+        // Each label starts under its bar and may run past it (most are empty), but not past the chart.
         BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 4.dp)) {
-            val slot = maxWidth / timeline.size
+            val slot = constraints.maxWidth.toFloat() / timeline.size
+            val end = constraints.maxWidth
             timeline.forEachIndexed { i, (bucket, _) ->
                 if (bucket.label.isNotEmpty()) {
                     Text(
@@ -381,7 +395,12 @@ private fun Timeline(timeline: List<Pair<Bucket, Long>>) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         softWrap = false,
-                        modifier = Modifier.offset(x = slot * i)
+                        modifier = Modifier.layout { text, space ->
+                            val label = text.measure(space.copy(minWidth = 0))
+                            layout(label.width, label.height) {
+                                label.placeRelative(minOf((slot * i).roundToInt(), end - label.width), 0)
+                            }
+                        }
                     )
                 }
             }

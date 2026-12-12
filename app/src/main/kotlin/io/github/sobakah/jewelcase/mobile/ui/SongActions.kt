@@ -360,10 +360,10 @@ internal fun audioFormat(track: TrackEntity, bitDepth: String?): String = listOf
     bitDepth,
     track.sampleRate?.let { rate ->
         val khz = rate / 1000.0
-        (if (rate % 1000 == 0) "%.0f" else "%.1f").format(Locale.ROOT, khz) + " kHz"
+        (if (rate % 1000 == 0) "%.0f" else "%.1f").format(Locale.getDefault(), khz) + " kHz"
     },
     track.bitrate?.let { "$it kbps" }
 ).joinToString(" · ")
 
 /** "+1.25 dB". */
-private fun gainText(db: Double) = "%+.2f dB".format(Locale.ROOT, db)
+private fun gainText(db: Double) = "%+.2f dB".format(Locale.getDefault(), db)

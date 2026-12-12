@@ -77,6 +77,7 @@ import io.github.sobakah.jewelcase.mobile.ui.library.AlbumRow
 import io.github.sobakah.jewelcase.mobile.ui.library.AlbumTile
 import io.github.sobakah.jewelcase.mobile.ui.library.ArtistItem
 import io.github.sobakah.jewelcase.mobile.ui.player.LocalPlayer
+import io.github.sobakah.jewelcase.mobile.words
 import java.io.IOException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
@@ -206,7 +207,7 @@ class SearchViewModel(application: Application) : AndroidViewModel(application) 
                             _spotify.value = try {
                                 SpotifyResults.Done(container.spotifySearch.search(ask.query, ask.kind))
                             } catch (e: IOException) {
-                                SpotifyResults.Failed(e.message ?: e.javaClass.simpleName)
+                                SpotifyResults.Failed(e.words(getApplication()))
                             }
                         }
                     }
@@ -232,7 +233,7 @@ class SearchViewModel(application: Application) : AndroidViewModel(application) 
             _spotify.value = try {
                 SpotifyResults.Done(container.spotifySearch.more(q, kind))
             } catch (e: IOException) {
-                shown.copy(moreFailed = e.message ?: e.javaClass.simpleName)
+                shown.copy(moreFailed = e.words(getApplication()))
             }
         }
     }

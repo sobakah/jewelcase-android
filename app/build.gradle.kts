@@ -62,6 +62,11 @@ android {
         disable += "ChromeOsAbiSupport"
     }
 
+    androidResources {
+        // The app's languages, for the libraries' texts too (settings/AppLanguage.kt).
+        localeFilters += listOf("en", "de")
+    }
+
     buildFeatures {
         compose = true
     }

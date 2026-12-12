@@ -257,7 +257,7 @@ private fun pullStatus(context: Context, state: NasPull.State, lastPull: Long?):
 
                 else -> stringResource(
                     R.string.settings_nas_up_to_date,
-                    last ?: stringResource(R.string.settings_sync_never)
+                    last ?: stringResource(R.string.settings_nas_never)
                 )
             }
         }

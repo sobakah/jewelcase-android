@@ -5,6 +5,8 @@ import android.net.Uri
 import android.os.StatFs
 import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
+import io.github.sobakah.jewelcase.mobile.R
+import io.github.sobakah.jewelcase.mobile.WordedException
 import java.io.File
 import java.io.FilterOutputStream
 import java.io.IOException
@@ -86,13 +88,16 @@ class SafPullTarget(private val resolver: ContentResolver, private val tree: Uri
             create -> DocumentsContract.createDocument(resolver, uri(parent), Document.MIME_TYPE_DIR, name)
                 ?.let(DocumentsContract::getDocumentId)
                 ?.also { changed(parent) }
-                ?: throw IOException("The folder $name can't be made in the music folder")
+                ?: throw notWritten(name, "the folder can't be made")
 
             else -> return null
         }
         synchronized(this) { folderIds[path] = id }
         return id
     }
+
+    private fun notWritten(path: String, why: String) =
+        WordedException(R.string.nas_error_not_written, path, message = "$path can't be written: $why")
 
     private fun split(path: String) = path.substringBeforeLast('/', "") to path.substringAfterLast('/')
 
@@ -115,10 +120,10 @@ class SafPullTarget(private val resolver: ContentResolver, private val tree: Uri
         val existing = children(folderId).firstOrNull { it.name == "$PART$name" && !it.folder }
         val partUri = existing?.let { uri(it.id) }
             ?: DocumentsContract.createDocument(resolver, uri(folderId), "application/octet-stream", "$PART$name")
-            ?: throw IOException("$path can't be written in the music folder")
+            ?: throw notWritten(path, "no file or stream")
         changed(folderId)
         val stream = resolver.openOutputStream(partUri, if (append && existing != null) "wa" else "wt")
-            ?: throw IOException("$path can't be written in the music folder")
+            ?: throw notWritten(path, "no file or stream")
         // The part's size changes as it's written: its folder is read again afterwards.
         return object : FilterOutputStream(stream) {
             override fun write(b: ByteArray, off: Int, len: Int) = out.write(b, off, len)
@@ -135,16 +140,16 @@ class SafPullTarget(private val resolver: ContentResolver, private val tree: Uri
 
     override fun commit(path: String) {
         val (folder, name) = split(path)
-        val part = find(partPath(path)) ?: throw IOException("$path's download is gone")
-        val folderId = folderId(folder, create = false) ?: throw IOException("$path's folder is gone")
+        val part = find(partPath(path)) ?: throw notWritten(path, "its download is gone")
+        val folderId = folderId(folder, create = false) ?: throw notWritten(path, "its folder is gone")
         try {
             find(path)?.let { DocumentsContract.deleteDocument(resolver, uri(it.id)) }
             DocumentsContract.renameDocument(resolver, uri(part.id), name)
-                ?: throw IOException("$path can't be renamed into place")
+                ?: throw notWritten(path, "not renamed into place")
         } catch (e: IllegalStateException) {
-            throw IOException("$path can't be renamed into place: ${e.message}")
+            throw notWritten(path, "not renamed into place: ${e.message}")
         } catch (e: SecurityException) {
-            throw IOException("The music folder can't be written: ${e.message}")
+            throw notWritten(path, "no permission: ${e.message}")
         } finally {
             changed(folderId)
         }

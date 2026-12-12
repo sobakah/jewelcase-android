@@ -9,6 +9,7 @@ import androidx.core.net.toUri
 import io.github.sobakah.jewelcase.mobile.core.buildLibrary
 import io.github.sobakah.jewelcase.mobile.library.db.LibraryDatabase
 import io.github.sobakah.jewelcase.mobile.settings.Settings
+import io.github.sobakah.jewelcase.mobile.words
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -135,7 +136,7 @@ class Library(
             if (result.read > 0 || result.removed > 0 || result.regrouped) onChanged()
         } catch (e: Exception) {
             Log.e(TAG, "scan failed", e)
-            _state.value = State.Failed(e.message ?: e.javaClass.simpleName)
+            _state.value = State.Failed(e.words(context))
         }
     }
 

@@ -77,6 +77,8 @@ import io.github.sobakah.jewelcase.mobile.library.SpotifyKeep
 import io.github.sobakah.jewelcase.mobile.playback.Crossfade
 import io.github.sobakah.jewelcase.mobile.playback.ReplayGainMode
 import io.github.sobakah.jewelcase.mobile.settings.AppIcon
+import io.github.sobakah.jewelcase.mobile.settings.AppLanguage
+import io.github.sobakah.jewelcase.mobile.settings.AppLanguages
 import io.github.sobakah.jewelcase.mobile.settings.LyricsLayout
 import io.github.sobakah.jewelcase.mobile.settings.PopularMode
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifyAuth
@@ -190,6 +192,8 @@ fun SettingsScreen(onClose: () -> Unit, viewModel: SettingsViewModel = viewModel
     val context = LocalContext.current
     val appIcons = (context.applicationContext as JewelcaseApplication).container.appIcons
     var appIcon by remember { mutableStateOf(appIcons.current()) }
+    val languages = remember(context) { AppLanguages(context) }
+    var choosingLanguage by rememberSaveable { mutableStateOf(false) }
     val version = remember(context) {
         context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
     }
@@ -358,6 +362,11 @@ fun SettingsScreen(onClose: () -> Unit, viewModel: SettingsViewModel = viewModel
             }
 
             Section(R.string.settings_appearance)
+            // The phone's settings have the same choice (Apps → Jewelcase → Language).
+            ListItem(
+                supportingContent = { Text(languages.current().title()) },
+                modifier = Modifier.clickable { choosingLanguage = true }
+            ) { Text(stringResource(R.string.settings_language)) }
             ListItem(
                 leadingContent = { AppIconImage(appIcon, 40.dp) },
                 supportingContent = { Text(stringResource(appIcon.title)) },
@@ -448,7 +457,7 @@ fun SettingsScreen(onClose: () -> Unit, viewModel: SettingsViewModel = viewModel
             R.string.settings_replay_gain,
             ReplayGainMode.entries,
             replayGain,
-            label = { it.label() },
+            label = { stringResource(it.label()) },
             description = { it.description() },
             onChoose = { mode ->
                 scope.launch { viewModel.settings.setReplayGain(mode) }
@@ -540,6 +549,20 @@ fun SettingsScreen(onClose: () -> Unit, viewModel: SettingsViewModel = viewModel
         )
     }
 
+    if (choosingLanguage) {
+        ChoiceDialog(
+            R.string.settings_language,
+            AppLanguage.entries,
+            languages.current(),
+            label = { it.title() },
+            onChoose = { language ->
+                choosingLanguage = false
+                languages.choose(language)
+            },
+            onDismiss = { choosingLanguage = false }
+        )
+    }
+
     if (choosingIcon) {
         AppIconDialog(
             appIcon,
@@ -557,7 +580,7 @@ fun SettingsScreen(onClose: () -> Unit, viewModel: SettingsViewModel = viewModel
             R.string.settings_local_playlist_sort,
             LocalPlaylistSongSortChoices.map { it.first },
             localSort,
-            label = { sort -> LocalPlaylistSongSortChoices.first { it.first == sort }.second },
+            label = { sort -> stringResource(LocalPlaylistSongSortChoices.first { it.first == sort }.second) },
             description = null,
             onChoose = { sort ->
                 scope.launch { viewModel.settings.setLocalPlaylistSongSortDefault(sort) }
@@ -571,7 +594,7 @@ fun SettingsScreen(onClose: () -> Unit, viewModel: SettingsViewModel = viewModel
             R.string.settings_playlist_sort,
             PlaylistSongSortChoices.map { it.first },
             playlistSort,
-            label = { sort -> PlaylistSongSortChoices.first { it.first == sort }.second },
+            label = { sort -> stringResource(PlaylistSongSortChoices.first { it.first == sort }.second) },
             description = null,
             onChoose = { sort ->
                 scope.launch { viewModel.settings.setPlaylistSongSortDefault(sort) }
@@ -585,7 +608,7 @@ fun SettingsScreen(onClose: () -> Unit, viewModel: SettingsViewModel = viewModel
             R.string.settings_spotify_keep,
             SpotifyKeep.entries,
             spotifyKeep,
-            label = { it.label() },
+            label = { stringResource(it.label()) },
             onChoose = { keep ->
                 scope.launch { viewModel.settings.setSpotifyKeep(keep) }
                 choosingSpotifyKeep = false
@@ -598,7 +621,7 @@ fun SettingsScreen(onClose: () -> Unit, viewModel: SettingsViewModel = viewModel
             R.string.settings_popular,
             PopularMode.entries,
             popular,
-            label = { it.label() },
+            label = { stringResource(it.label()) },
             description = { it.description() },
             onChoose = { mode ->
                 scope.launch { viewModel.settings.setPopularSongs(mode) }
@@ -612,7 +635,7 @@ fun SettingsScreen(onClose: () -> Unit, viewModel: SettingsViewModel = viewModel
             R.string.settings_lyrics_layout,
             LyricsLayout.entries,
             lyricsLayout,
-            label = { it.label() },
+            label = { stringResource(it.label()) },
             onChoose = { layout ->
                 scope.launch { viewModel.settings.setLyricsLayout(layout) }
                 choosingLayout = false
@@ -628,7 +651,7 @@ private fun <T> ChoiceDialog(
     title: Int,
     choices: List<T>,
     selected: T,
-    label: (T) -> Int,
+    label: @Composable (T) -> String,
     description: ((T) -> Int)? = null,
     onChoose: (T) -> Unit,
     onDismiss: () -> Unit
@@ -649,7 +672,7 @@ private fun <T> ChoiceDialog(
                             role = Role.RadioButton,
                             onClick = { onChoose(choice) }
                         )
-                    ) { Text(stringResource(label(choice))) }
+                    ) { Text(label(choice)) }
                 }
             }
         },
@@ -658,6 +681,9 @@ private fun <T> ChoiceDialog(
         }
     )
 }
+
+@Composable
+private fun AppLanguage.title(): String = label ?: stringResource(R.string.settings_language_system)
 
 private fun SpotifyKeep.label() = when (this) {
     SpotifyKeep.Week -> R.string.spotify_keep_week

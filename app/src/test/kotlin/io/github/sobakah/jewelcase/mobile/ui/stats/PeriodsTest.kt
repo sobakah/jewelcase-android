@@ -43,4 +43,11 @@ class PeriodsTest {
         val years = buckets(StatsPeriod.All, now, at(2022, 5, 1), Locale.UK)
         assertEquals(listOf("2022", "2023", "2024", "2025", "2026"), years.map { it.label })
     }
+
+    @Test
+    fun daysAreWrittenAsTheLanguageDoes() {
+        val month = buckets(StatsPeriod.Month, now, null, Locale.GERMANY, DayPatterns("EEEE, d. MMMM", "d. MMM"))
+        assertEquals("Montag, 23. November", month.last().name)
+        assertEquals("25. Okt.", month.first().label)
+    }
 }

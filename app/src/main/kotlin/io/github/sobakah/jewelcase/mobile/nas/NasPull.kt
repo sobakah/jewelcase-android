@@ -9,9 +9,12 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.util.Log
 import androidx.core.net.toUri
+import io.github.sobakah.jewelcase.mobile.R
+import io.github.sobakah.jewelcase.mobile.WordedException
 import io.github.sobakah.jewelcase.mobile.library.Library
 import io.github.sobakah.jewelcase.mobile.settings.NasSettings
 import io.github.sobakah.jewelcase.mobile.settings.Settings
+import io.github.sobakah.jewelcase.mobile.words
 import java.io.IOException
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -56,8 +59,6 @@ class NasPull(
     private val _gone = MutableStateFlow<List<String>>(emptyList())
     val gone: StateFlow<List<String>> = _gone.asStateFlow()
 
-    private class Why(message: String) : IOException(message)
-
     /** The WebDAV client for the settings (with the saved password unless [password] is given). */
     fun dav(nas: NasSettings, password: String? = null) =
         WebDav(nas.address, nas.user, password ?: this.password.load().orEmpty(), nas.certificates)
@@ -70,7 +71,7 @@ class NasPull(
             dav.check(nas.syncFolder)
             null
         } catch (e: IOException) {
-            e.message ?: e.javaClass.simpleName
+            e.words(context)
         }
     }
 
@@ -86,14 +87,19 @@ class NasPull(
     }
 
     private suspend fun puller(): Puller {
-        val nas = settings.nas.first() ?: throw Why("No NAS is set up")
-        val folder = settings.musicFolder.first()?.toUri() ?: throw Why("Choose the music folder first")
-        if (!canWriteFolder()) throw Why("Choose the music folder again so the pull may write into it")
+        val nas = settings.nas.first()
+            ?: throw WordedException(R.string.nas_error_not_set_up, message = "No NAS is set up")
+        val folder = settings.musicFolder.first()?.toUri()
+            ?: throw WordedException(R.string.nas_error_no_folder, message = "No music folder is chosen")
+        if (!canWriteFolder()) {
+            throw WordedException(R.string.settings_nas_folder_write_body, message = "The music folder isn't writable")
+        }
         val free = context.getExternalFilesDir(null) ?: context.filesDir
         return Puller(
             NasLibrary(dav(nas), nas.musicFolder),
             SafPullTarget(context.contentResolver, folder, free),
-            record
+            record,
+            words = { it.words(context) }
         ) { Log.i(TAG, it) }
     }
 
@@ -110,9 +116,9 @@ class NasPull(
                         State.Ready(plan)
                     } catch (e: IOException) {
                         Log.w(TAG, "check failed", e)
-                        State.Failed(e.message ?: e.javaClass.simpleName)
+                        State.Failed(e.words(context))
                     } catch (e: SecurityException) {
-                        State.Failed(e.message ?: e.javaClass.simpleName)
+                        State.Failed(e.words(context))
                     }
                 }
                 status.set(checked)
@@ -129,7 +135,7 @@ class NasPull(
             .build()
         val scheduled = context.getSystemService(JobScheduler::class.java).schedule(job)
         if (scheduled != JobScheduler.RESULT_SUCCESS) {
-            status.set(State.Failed("Android didn't start the pull"))
+            status.set(State.Failed(context.getString(R.string.nas_error_not_started)))
         } else {
             status.started(Puller.Progress(0, plan.bytes, 0, plan.download.size, null))
         }
@@ -162,9 +168,9 @@ class NasPull(
                     State.NoRoom(e.needed, e.free)
                 } catch (e: IOException) {
                     Log.w(TAG, "pull failed", e)
-                    State.Failed(e.message ?: e.javaClass.simpleName)
+                    State.Failed(e.words(context))
                 } catch (e: SecurityException) {
-                    State.Failed(e.message ?: e.javaClass.simpleName)
+                    State.Failed(e.words(context))
                 }
             }
         } catch (e: CancellationException) {
@@ -191,9 +197,9 @@ class NasPull(
                         puller().deleteGone(paths)
                         _gone.value = emptyList()
                     } catch (e: IOException) {
-                        status.set(State.Failed(e.message ?: e.javaClass.simpleName))
+                        status.set(State.Failed(e.words(context)))
                     } catch (e: SecurityException) {
-                        status.set(State.Failed(e.message ?: e.javaClass.simpleName))
+                        status.set(State.Failed(e.words(context)))
                     }
                 }
                 library.rescan()

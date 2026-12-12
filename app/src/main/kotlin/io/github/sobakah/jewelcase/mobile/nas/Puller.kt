@@ -1,5 +1,8 @@
 package io.github.sobakah.jewelcase.mobile.nas
 
+import io.github.sobakah.jewelcase.mobile.R
+import io.github.sobakah.jewelcase.mobile.WordedException
+import io.github.sobakah.jewelcase.mobile.plainMessage
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
@@ -96,6 +99,8 @@ class Puller(
     private val remote: RemoteLibrary,
     private val target: PullTarget,
     private val record: PulledFiles,
+    /** A failure as the user reads it. */
+    private val words: (Throwable) -> String = ::plainMessage,
     /** How long the steps took (JcNasPull in the app). */
     private val log: (String) -> Unit = {}
 ) {
@@ -156,7 +161,7 @@ class Puller(
                 pulled[file.path] = Pulled(file.size, file.modified)
                 record.save(pulled)
             } catch (e: IOException) {
-                failed += file.path to (e.message ?: e.javaClass.simpleName)
+                failed += file.path to words(e)
             }
             done += file.size
         }
@@ -168,6 +173,9 @@ class Puller(
         )
         return Result(plan.download.size - failed.size, plan.adopt.size, failed)
     }
+
+    private fun notWhole(path: String, why: String) =
+        WordedException(R.string.nas_error_not_whole, path, message = "$path: $why")
 
     /** Deletes files the pull wrote and the NAS no longer has (after the user agreed). */
     fun deleteGone(paths: List<String>) {
@@ -206,12 +214,12 @@ class Puller(
                     out.write(buffer, 0, n)
                     written += n
                     copied(written)
-                    if (written > file.size) throw IOException("${file.path} is longer on the NAS than listed")
+                    if (written > file.size) throw notWhole(file.path, "longer on the NAS than listed")
                 }
             }
         }
         val size = target.partSize(file.path)
-        if (size != file.size) throw IOException("${file.path}: $size of ${file.size} bytes arrived")
+        if (size != file.size) throw notWhole(file.path, "$size of ${file.size} bytes arrived")
         target.commit(file.path)
         parts.remove(file.path)
         record.saveParts(parts)

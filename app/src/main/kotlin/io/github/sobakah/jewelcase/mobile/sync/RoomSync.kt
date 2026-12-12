@@ -3,6 +3,8 @@ package io.github.sobakah.jewelcase.mobile.sync
 import android.content.ContentResolver
 import android.net.Uri
 import android.provider.DocumentsContract
+import io.github.sobakah.jewelcase.mobile.R
+import io.github.sobakah.jewelcase.mobile.WordedException
 import io.github.sobakah.jewelcase.mobile.library.db.LibraryDatabase
 import io.github.sobakah.jewelcase.mobile.library.db.LocalPlaylistDeletedEntity
 import io.github.sobakah.jewelcase.mobile.library.db.LocalPlaylistEntity
@@ -81,9 +83,15 @@ class SafSyncFolder(private val resolver: ContentResolver, private val tree: Uri
         val list = mutableListOf<Child>()
         resolver.query(uri, columns, null, null, null)?.use { c ->
             while (c.moveToNext()) list += Child(c.getString(0), c.getString(1))
-        } ?: throw IOException("The sync folder can't be read")
+        } ?: throw notRead("no listing")
         return list
     }
+
+    private fun notRead(what: String) =
+        WordedException(R.string.sync_error_read, message = "The sync folder can't be read: $what")
+
+    private fun notWritten(what: String) =
+        WordedException(R.string.sync_error_write, message = "The sync folder can't be written: $what")
 
     private fun docUri(id: String) = DocumentsContract.buildDocumentUriUsingTree(tree, id)
 
@@ -99,7 +107,7 @@ class SafSyncFolder(private val resolver: ContentResolver, private val tree: Uri
                 val name = c.getString(0) ?: continue
                 if (name.startsWith(SyncFile.PREFIX) && name.endsWith(SyncFile.SUFFIX)) dates[name] = c.getLong(1)
             }
-        } ?: throw IOException("The sync folder can't be read")
+        } ?: throw notRead("no listing")
         dates
     }
 
@@ -109,7 +117,7 @@ class SafSyncFolder(private val resolver: ContentResolver, private val tree: Uri
             .associate { child ->
                 child.name to (
                     resolver.openInputStream(docUri(child.id))?.use { it.bufferedReader().readText() }
-                        ?: throw IOException("${child.name} can't be read")
+                        ?: throw notRead(child.name)
                     )
             }
     }
@@ -118,11 +126,11 @@ class SafSyncFolder(private val resolver: ContentResolver, private val tree: Uri
         val temp = "$name.tmp"
         children().filter { it.name == temp }.forEach { DocumentsContract.deleteDocument(resolver, docUri(it.id)) }
         val created = DocumentsContract.createDocument(resolver, root, "application/octet-stream", temp)
-            ?: throw IOException("The sync folder can't be written")
+            ?: throw notWritten("no file made")
         resolver.openOutputStream(created, "wt")?.use { it.write(text.toByteArray()) }
-            ?: throw IOException("$temp can't be written")
+            ?: throw notWritten(temp)
         children().filter { it.name == name }.forEach { DocumentsContract.deleteDocument(resolver, docUri(it.id)) }
-        DocumentsContract.renameDocument(resolver, created, name) ?: throw IOException("$temp can't be renamed")
+        DocumentsContract.renameDocument(resolver, created, name) ?: throw notWritten("$temp not renamed")
         Unit
     }
 }

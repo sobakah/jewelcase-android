@@ -34,6 +34,7 @@ import io.github.sobakah.jewelcase.mobile.library.AboutQuery
 import io.github.sobakah.jewelcase.mobile.library.db.ArtistAboutEntity
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifyUris
 import io.github.sobakah.jewelcase.mobile.ui.components.DelayedLoadingIndicator
+import io.github.sobakah.jewelcase.mobile.words
 import java.io.IOException
 import java.util.Locale
 import kotlinx.coroutines.CoroutineScope
@@ -92,7 +93,7 @@ class ArtistAboutState(
                 app.container.artistAbout.about(query(), Locale.getDefault().language, force)
                 AboutAsk.Idle
             } catch (e: IOException) {
-                AboutAsk.Failed(e.message ?: e.javaClass.simpleName)
+                AboutAsk.Failed(e.words(app))
             }
         }
     }

@@ -1,5 +1,9 @@
 package io.github.sobakah.jewelcase.mobile.nas
 
+import androidx.annotation.StringRes
+import io.github.sobakah.jewelcase.mobile.R
+import io.github.sobakah.jewelcase.mobile.WordedException
+import io.github.sobakah.jewelcase.mobile.plainMessage
 import java.io.ByteArrayInputStream
 import java.io.IOException
 import java.io.InputStream
@@ -38,7 +42,8 @@ data class DavEntry(
 )
 
 /** The NAS refused, didn't answer, or answered something that isn't WebDAV. */
-class DavException(message: String, val status: Int = 0) : IOException(message)
+class DavException(@StringRes text: Int, vararg args: Any, message: String, val status: Int = 0) :
+    WordedException(text, *args, message = message)
 
 /**
  * The NAS's files over WebDAV (HTTPS, Basic login; DESIGN.md §4.4): listing (`PROPFIND`, the
@@ -54,7 +59,8 @@ class WebDav(
     certificates: String? = null,
     client: OkHttpClient? = null
 ) {
-    private val base: HttpUrl = normalize(address) ?: throw DavException("“$address” isn't an https:// address")
+    private val base: HttpUrl = normalize(address)
+        ?: throw DavException(R.string.nas_error_address, address, message = "“$address” isn't an https:// address")
     private val http: OkHttpClient = (client ?: OkHttpClient()).newBuilder()
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(60, TimeUnit.SECONDS)
@@ -84,19 +90,30 @@ class WebDav(
             http.newCall(request.header("Authorization", Credentials.basic(user, password, Charsets.UTF_8)).build())
                 .execute()
         } catch (e: IOException) {
-            throw DavException("The NAS doesn't answer: ${e.message ?: e.javaClass.simpleName}")
+            throw DavException(R.string.nas_error_no_answer, e, message = "The NAS doesn't answer: ${plainMessage(e)}")
         }
         if (response.code in 200..299) return response
         response.close()
-        throw DavException(
-            when (response.code) {
-                401 -> "The NAS doesn't accept the user and password"
-                403 -> "The NAS refused (403)"
-                404 -> "Not found on the NAS: ${response.request.url.encodedPath}"
-                else -> "The NAS answered ${response.code}"
-            },
-            response.code
-        )
+        val code = response.code
+        val path = response.request.url.encodedPath
+        throw when (code) {
+            401 -> DavException(
+                R.string.nas_error_login,
+                message = "The NAS doesn't accept the user and password",
+                status = code
+            )
+
+            403 -> DavException(R.string.nas_error_refused, message = "The NAS refused (403)", status = code)
+
+            404 -> DavException(
+                R.string.nas_error_not_found,
+                path,
+                message = "Not found on the NAS: $path",
+                status = code
+            )
+
+            else -> DavException(R.string.nas_error_answered, code, message = "The NAS answered $code", status = code)
+        }
     }
 
     /** The folder's direct children (not the folder itself). */
@@ -107,7 +124,7 @@ class WebDav(
         val url = folderUrl(folder)
         val body = PROPFIND_BODY.toRequestBody(XML)
         call(Request.Builder().url(url).method("PROPFIND", body).header("Depth", depth)).use { response ->
-            val xml = response.body?.byteStream() ?: throw DavException("The NAS's answer was empty")
+            val xml = response.body?.byteStream() ?: throw unreadable("it was empty")
             val prefix = url.encodedPath
             return parseMultistatus(xml).mapNotNull { (href, entry) ->
                 val path = decode(hrefPath(href)).removePrefix(decode(prefix)).trim('/')
@@ -170,7 +187,7 @@ class WebDav(
         val response = call(request)
         val body = response.body ?: run {
             response.close()
-            throw DavException("The NAS sent nothing for $path")
+            throw nothingFor(path)
         }
         return Download(body.byteStream(), partial = response.code == 206, response)
     }
@@ -181,7 +198,7 @@ class WebDav(
     }
 
     fun readText(path: String): String = call(Request.Builder().url(url(path))).use { response ->
-        response.body?.string() ?: throw DavException("The NAS sent nothing for $path")
+        response.body?.string() ?: throw nothingFor(path)
     }
 
     fun put(path: String, bytes: ByteArray) {
@@ -228,6 +245,12 @@ class WebDav(
             return if (url.encodedPath.endsWith("/")) url else url.newBuilder().addPathSegment("").build()
         }
 
+        private fun unreadable(why: String) =
+            DavException(R.string.nas_error_not_webdav, message = "The NAS's answer isn't WebDAV: $why")
+
+        private fun nothingFor(path: String) =
+            DavException(R.string.nas_error_nothing_sent, path, message = "The NAS sent nothing for $path")
+
         fun httpDate(millis: Long): String =
             IMF_FIXDATE.format(ZonedDateTime.ofInstant(Instant.ofEpochMilli(millis), ZoneOffset.UTC))
 
@@ -244,7 +267,7 @@ class WebDav(
             val document = try {
                 builder().parse(xml)
             } catch (e: Exception) {
-                throw DavException("The NAS's answer isn't WebDAV: ${e.message}")
+                throw unreadable(plainMessage(e))
             }
             val responses = document.getElementsByTagNameNS("DAV:", "response")
             return (0 until responses.length).mapNotNull { i ->

@@ -164,7 +164,7 @@ class AppContainer(private val application: Application) {
         onBlock = { kind, until -> scope.launch { settings.addSpotifyBlock(kind, until) } },
         log = { Log.w("JcSpotify", it) }
     )
-    val spotifyAccount = SpotifyAccount(spotifyAuth, tokens, settings, scope)
+    val spotifyAccount = SpotifyAccount(spotifyAuth, tokens, settings, scope, words = { it.words(application) })
     val shelfDao = db.shelfDao()
     private val keptDao = db.keptDao()
     val shelves = SpotifyShelves(
@@ -317,7 +317,8 @@ class AppContainer(private val application: Application) {
         spotifySync,
         IsrcLookup(RoomIsrcStore(spotifyDao), musicBrainz),
         matcher,
-        shelves
+        shelves,
+        words = { it.words(application) }
     )
 
     /** A library song's Spotify version, for adding it to a Spotify playlist (DESIGN.md §5.5). */

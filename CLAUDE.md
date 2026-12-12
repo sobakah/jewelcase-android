@@ -270,7 +270,16 @@ tools/make-test-media.py --copies 700 <scratchpad>/lib   # a library for timing 
   `@ExperimentalMaterial3ExpressiveApi`.
 - Common symbols (play, pause, next, close, ⋮) have a content description, no tooltip. Shuffle
   and repeat name the current mode. Title case for buttons and menu items.
-- Strings in `strings.xml` from the first screen on; no hard-coded text in composables.
+- Strings in `strings.xml`; no hard-coded text in composables.
+- **Translations** (`values-de/strings.xml`, German complete): a commit that adds or changes a
+  text also has its German; `TranslationsTest` fails while one is missing or lost a placeholder
+  or plural form. German as Jewelcase's `po/de.po`: *Sie*, „…“, a no-break space before "…",
+  *Titel* (song), *Liedtext*, *Warteschlange*, *Playlist*. Date patterns and units are texts too.
+- **What goes wrong is a `WordedException`** (`Failures.kt`): a text for the user in the app's
+  language, an English `message` for the log. Screens show `Throwable.words(context)`, never
+  `message`.
+- **A new language**: `values-<tag>/strings.xml`, `res/xml/locales_config.xml`, `localeFilters` in
+  `app/build.gradle.kts` and `AppLanguage` (a test compares them).
 - **Keep what's learnt online, and cache what's slow** (the owner, 2026-12-06, as on the
   desktop): anything that saves requests to Spotify's API (its artist allowance is the account's,
   shared with the desktop) or to free services (MusicBrainz, Wikidata, LRCLIB, Deezer), and any
@@ -377,6 +386,10 @@ first; the sync brings back choices, ISRCs, lyrics, plays and playlists). Its la
   before suspecting the code. The App Remote SDK (0.8.0, `app/libs/`) is from 2023, unmaintained.
 - **ktlint (android_studio style) removes trailing commas** and reformats long calls: after
   `ktlintFormat`, re-read a file before editing it by exact text.
+- **The emulator can crash at boot** in its virtual camera scene: start it with `-camera-back none
+  -camera-front none`.
+- **The instrumented tests look for English texts**: with the app's language set to another one on
+  the emulator they fail. Uninstalling the app resets it.
 - **`connectedDebugAndroidTest` uninstalls the app** when it ends: the emulator's folder
   choice and database are gone afterwards (choose the folder again).
 - **The phone has a Private Space** (a second Android user): `adb install` without `--user 0`

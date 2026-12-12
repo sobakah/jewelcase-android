@@ -1,5 +1,7 @@
 package io.github.sobakah.jewelcase.mobile.library
 
+import io.github.sobakah.jewelcase.mobile.R
+import io.github.sobakah.jewelcase.mobile.WordedException
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
@@ -28,10 +30,10 @@ interface DeezerSource {
 
 class Deezer(private val userAgent: String, @Volatile var base: String = BASE) : DeezerSource {
     /** Deezer refused (an `error` object, e.g. "Quota limit exceeded", or a 429 or 5xx). */
-    class Refused(what: String) : IOException("Deezer: $what")
+    class Refused(what: String) : WordedException(R.string.error_answered, "Deezer", what, message = "Deezer: $what")
 
     /** Deezer has no such thing (its error 800, "no data"). */
-    class NotFound(what: String) : IOException("Deezer: $what")
+    class NotFound(what: String) : WordedException(R.string.error_answered, "Deezer", what, message = "Deezer: $what")
 
     override fun searchArtists(name: String) = request("/search/artist?q=${URLEncoder.encode(name, "UTF-8")}&limit=10")
 
@@ -52,15 +54,27 @@ class Deezer(private val userAgent: String, @Volatile var base: String = BASE) :
             connection.setRequestProperty("Accept", "application/json")
             when (val status = connection.responseCode) {
                 200 -> {}
-                429, in 500..599 -> throw Refused("answered $status")
-                else -> throw IOException("Deezer answered $status")
+
+                429, in 500..599 -> throw Refused("HTTP $status")
+
+                else -> throw WordedException(
+                    R.string.error_answered,
+                    "Deezer",
+                    "HTTP $status",
+                    message = "Deezer answered $status"
+                )
             }
             val text = connection.inputStream.bufferedReader().use { it.readText() }
             // A page instead of JSON is trouble the callers handle (IOException), as SpotifyApi's.
             val json = try {
                 JSONObject(text)
             } catch (e: JSONException) {
-                throw IOException("Deezer's answer couldn't be read", e)
+                throw WordedException(
+                    R.string.error_unreadable,
+                    "Deezer",
+                    message = "Deezer's answer couldn't be read",
+                    cause = e
+                )
             }
             // Deezer answers errors with HTTP 200 and an `error` object (Jewelcase's `deezer_error`).
             json.optJSONObject("error")?.let {

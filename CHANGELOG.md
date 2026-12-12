@@ -6,6 +6,24 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Jewelcase Mobile speaks German**, whenever the phone does. Settings → Appearance →
+  *Language* chooses English or German whatever the phone's language is; so does the phone's own
+  list of app languages.
+
+### Changed
+
+- What went wrong is said in the app's language, and more plainly: no connection, no answer in
+  time, or a service that answers with an error.
+
+### Fixed
+
+- In the listening statistics, long listening times are no longer cut off in their tile, and the
+  last date no longer runs past the chart's edge.
+- Settings no longer says that the listening statistics never leave the phone: syncing shares
+  them with your other devices.
+
 ## [1.3.0] — 2026-12-11
 
 ### Added

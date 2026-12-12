@@ -7,6 +7,7 @@ import androidx.core.net.toUri
 import io.github.sobakah.jewelcase.mobile.R
 import io.github.sobakah.jewelcase.mobile.library.db.LibraryDatabase
 import io.github.sobakah.jewelcase.mobile.settings.Settings
+import io.github.sobakah.jewelcase.mobile.words
 import java.io.IOException
 import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
@@ -135,10 +136,10 @@ class SyncController(
                     covers?.prune(db.localPlaylistDao().coversInUse())
                     State.Done(result.devices, result.skipped)
                 } catch (e: IOException) {
-                    State.Failed(e.message ?: e.javaClass.simpleName)
+                    State.Failed(e.words(context))
                 } catch (e: SecurityException) {
                     // The folder's permission went (the folder was moved or the permission taken back).
-                    State.Failed(e.message ?: e.javaClass.simpleName)
+                    State.Failed(e.words(context))
                 }
                 Log.i("JcSync", "sync: ${_state.value}")
                 done(_state.value)

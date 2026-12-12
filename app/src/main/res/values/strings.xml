@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:tools="http://schemas.android.com/tools">
-    <string name="app_name">Jewelcase</string>
+    <string name="app_name" translatable="false">Jewelcase</string>
 
     <!-- Common symbols -->
     <string name="back">Back</string>
@@ -27,7 +27,7 @@
     <string name="settings_crossfade_albums">Crossfade Within Albums</string>
     <string name="settings_crossfade_albums_body">An album playing in order fades too, instead of staying gapless</string>
     <string name="settings_listening_stats">Listening Statistics</string>
-    <string name="settings_listening_stats_body">Keep a log of what you play, for the statistics in the Library\'s menu; nothing leaves the phone</string>
+    <string name="settings_listening_stats_body">Keep a log of what you play, for the statistics in the Library\'s menu. It stays on the phone and the devices you sync with</string>
     <string name="settings_delete_stats">Delete Statistics…</string>
     <string name="settings_delete_stats_body">Everything played so far</string>
     <string name="settings_delete_stats_title">Delete Statistics?</string>
@@ -73,6 +73,7 @@
     <string name="player_show_remaining">Show Remaining Time</string>
     <string name="player_show_hints">Show Where to Swipe</string>
     <string name="player_queue_next">Next</string>
+    <string name="player_file_failed">The file couldn\'t be played (%1$s)</string>
 
     <!-- Lyrics (DESIGN.md §8); the source labels are Jewelcase's -->
     <string name="lyrics_source_in_the_file">In the File</string>
@@ -113,6 +114,9 @@
     <string name="settings_restore_queue">Restore the Queue at Start</string>
     <string name="settings_restore_queue_body">Paused where it was</string>
     <string name="settings_appearance">Appearance</string>
+    <!-- The languages' own names are in settings/AppLanguage.kt. -->
+    <string name="settings_language">Language</string>
+    <string name="settings_language_system">System Language</string>
     <string name="settings_app_icon">App Icon</string>
     <string name="settings_app_icon_body">The new icon appears once you leave the app. A home screen shortcut goes when the icon changes: add it again from the app list.</string>
     <string name="app_icon_water_slide">Water Slide</string>
@@ -259,6 +263,9 @@
     <string name="spotify_error_not_authorized">Spotify doesn\'t let Jewelcase Mobile control it. Check the Android package and its SHA-1 in Spotify\'s dashboard (Settings → Spotify → Client ID).</string>
     <string name="spotify_error_offline">The Spotify app is offline.</string>
     <string name="spotify_error_other">Spotify couldn\'t play it: %1$s</string>
+    <string name="spotify_error_other_login">The answer doesn\'t belong to this login</string>
+    <string name="spotify_error_incomplete">Spotify\'s answer was incomplete</string>
+    <string name="spotify_error_no_login_waiting">No login was waiting for this answer; connect again</string>
     <string name="settings_online">Online</string>
     <string name="settings_online_lookups">Look Up ISRCs, Lyrics and Pictures Online</string>
     <string name="settings_online_body">Asks MusicBrainz for the ISRCs of your albums, so more Spotify songs play from your files, LRCLIB for the lyrics of Spotify songs, and Deezer for artists\' pictures and (with Popular Songs) their most popular songs</string>
@@ -572,6 +579,9 @@
     <string name="stats_seconds">%1$d s</string>
     <string name="stats_minutes">%1$d min</string>
     <string name="stats_hours">%1$d h %2$d min</string>
+    <!-- How a day is written: in full, and under a bar (patterns of Java's DateTimeFormatter). -->
+    <string name="stats_day_long">EEEE, d MMMM</string>
+    <string name="stats_day_short">d MMM</string>
     <string name="stats_new">New</string>
     <string name="stats_since_week">since the week before</string>
     <string name="stats_since_month">since the month before</string>
@@ -720,6 +730,8 @@
     </plurals>
     <string name="settings_sync_last">Last synced %1$s</string>
     <string name="settings_sync_never">Not synced yet</string>
+    <string name="sync_error_read">The sync folder can\'t be read</string>
+    <string name="sync_error_write">The sync folder can\'t be written</string>
     <!-- The NAS (DESIGN.md §4.4): the pull of the library and the sync files over WebDAV. -->
     <string name="settings_nas">NAS</string>
     <string name="settings_nas_server">Server</string>
@@ -744,6 +756,7 @@
     <string name="settings_nas_check_again_body">Look at the NAS anew before pulling: it may have changed since</string>
     <string name="settings_nas_up_to_date">Up to date: %1$s</string>
     <string name="settings_nas_last_pull">Last pull %1$s</string>
+    <string name="settings_nas_never">never pulled yet</string>
     <plurals name="settings_nas_to_pull">
         <item quantity="one">%1$d file to download (%2$s): tap to pull</item>
         <item quantity="other">%1$d files to download (%2$s): tap to pull</item>
@@ -796,4 +809,24 @@
         <item quantity="one">%1$d of %2$d file, %3$s of %4$s</item>
         <item quantity="other">%1$d of %2$d files, %3$s of %4$s</item>
     </plurals>
+    <string name="nas_error_address">“%1$s” isn\'t an https:// address</string>
+    <string name="nas_error_no_answer">The NAS doesn\'t answer: %1$s</string>
+    <string name="nas_error_login">The NAS doesn\'t accept the user and password</string>
+    <string name="nas_error_refused">The NAS refused (403)</string>
+    <string name="nas_error_not_found">Not found on the NAS: %1$s</string>
+    <string name="nas_error_answered">The NAS answered %1$d</string>
+    <string name="nas_error_not_webdav">The NAS\'s answer isn\'t WebDAV</string>
+    <string name="nas_error_nothing_sent">The NAS sent nothing for %1$s</string>
+    <string name="nas_error_not_whole">%1$s didn\'t arrive whole</string>
+    <string name="nas_error_not_written">%1$s can\'t be written in the music folder</string>
+    <string name="nas_error_not_set_up">No NAS is set up</string>
+    <string name="nas_error_no_folder">Choose the music folder first</string>
+    <string name="nas_error_not_started">Android didn\'t start the pull</string>
+
+    <!-- Failures of several services (Failures.kt): %1$s is a service's name, %2$s its answer. -->
+    <string name="error_no_connection">No connection; check the network</string>
+    <string name="error_timeout">The answer took too long</string>
+    <string name="error_answered">%1$s answered: %2$s</string>
+    <string name="error_unreadable">The answer from %1$s couldn\'t be read</string>
+    <string name="error_busy">%1$s is busy; try again later</string>
 </resources>

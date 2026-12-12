@@ -53,7 +53,7 @@ import io.github.sobakah.jewelcase.mobile.ui.components.SourceBadge
 import io.github.sobakah.jewelcase.mobile.ui.components.formatDuration
 import io.github.sobakah.jewelcase.mobile.ui.covers.Cover
 import io.github.sobakah.jewelcase.mobile.ui.player.LocalPlayer
-import io.github.sobakah.jewelcase.mobile.ui.spotify.reason
+import io.github.sobakah.jewelcase.mobile.words
 import java.io.IOException
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
@@ -154,7 +154,7 @@ class PopularState(
             val stream = try {
                 container.scope.async { container.popularSongs.findOnSpotify(entry.song) }.await()
             } catch (e: IOException) {
-                toast(app.getString(R.string.popular_find_failed, reason(app, e)))
+                toast(app.getString(R.string.popular_find_failed, e.words(app)))
                 return@launch
             }
             if (stream == null) {

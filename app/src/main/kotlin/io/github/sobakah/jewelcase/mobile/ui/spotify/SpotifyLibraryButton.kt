@@ -14,6 +14,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.sobakah.jewelcase.mobile.R
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifyException
+import io.github.sobakah.jewelcase.mobile.words
 import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -41,15 +42,10 @@ class SpotifyLibraryToggle(private val scope: CoroutineScope, private val contex
                 if (e.status == 403) {
                     context.getString(R.string.spotify_library_connect_again)
                 } else {
-                    context.getString(R.string.spotify_library_failed, e.message ?: e.javaClass.simpleName)
+                    context.getString(R.string.spotify_library_failed, e.words(context))
                 }
             } catch (e: IOException) {
-                val reason = if (e is SpotifyException.RateLimited) {
-                    context.getString(R.string.spotify_wait_minutes, e.waitSeconds / 60 + 1)
-                } else {
-                    e.message ?: e.javaClass.simpleName
-                }
-                context.getString(R.string.spotify_library_failed, reason)
+                context.getString(R.string.spotify_library_failed, e.words(context))
             } finally {
                 _busy.value = false
             }

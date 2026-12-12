@@ -19,8 +19,10 @@ import androidx.media3.session.MediaSessionService
 import com.google.common.util.concurrent.ListenableFuture
 import io.github.sobakah.jewelcase.mobile.JewelcaseApplication
 import io.github.sobakah.jewelcase.mobile.MainActivity
+import io.github.sobakah.jewelcase.mobile.R
 import io.github.sobakah.jewelcase.mobile.library.db.QueueEntryEntity
 import io.github.sobakah.jewelcase.mobile.library.db.QueueStateEntity
+import io.github.sobakah.jewelcase.mobile.words
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -68,7 +70,12 @@ class PlaybackService : MediaSessionService() {
             .build()
         offload(true)
         for (each in listOf(exo, fader)) each.addAudioOffloadListener(offloadLog)
-        player = MixedPlayer(exo, container.spotifyRemote, fader) { Log.i(TAG, it) }
+        player = MixedPlayer(
+            exo,
+            container.spotifyRemote,
+            fader,
+            words = { getString(R.string.player_file_failed, it.words(this)) }
+        ) { Log.i(TAG, it) }
         player.local.crossfadeFor = ::crossfade
         container.spotifyRemote.onState = player.queue::spotifyState
         container.spotifyRemote.onFailure = player.queue::spotifyFailed

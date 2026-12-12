@@ -1,5 +1,7 @@
 package io.github.sobakah.jewelcase.mobile.matching
 
+import io.github.sobakah.jewelcase.mobile.R
+import io.github.sobakah.jewelcase.mobile.WordedException
 import io.github.sobakah.jewelcase.mobile.library.db.MbIsrcEntity
 import io.github.sobakah.jewelcase.mobile.library.db.MbReleaseEntity
 import io.github.sobakah.jewelcase.mobile.library.db.SpotifyDao
@@ -24,7 +26,7 @@ class MusicBrainz(
 ) {
     class NotFound(release: String) : IOException("MusicBrainz doesn't know $release")
 
-    class Busy : IOException("MusicBrainz is busy")
+    class Busy : WordedException(R.string.error_busy, "MusicBrainz", message = "MusicBrainz is busy")
 
     private var last = 0L
 
@@ -65,7 +67,12 @@ class MusicBrainz(
                         throw Busy()
                     }
 
-                    else -> throw IOException("MusicBrainz answered $status")
+                    else -> throw WordedException(
+                        R.string.error_answered,
+                        "MusicBrainz",
+                        "HTTP $status",
+                        message = "MusicBrainz answered $status"
+                    )
                 }
             } finally {
                 connection.disconnect()

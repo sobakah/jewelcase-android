@@ -1,5 +1,8 @@
 package io.github.sobakah.jewelcase.mobile.spotify
 
+import androidx.annotation.StringRes
+import io.github.sobakah.jewelcase.mobile.R
+import io.github.sobakah.jewelcase.mobile.WordedException
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URI
@@ -24,7 +27,8 @@ class SpotifyAuth(
     data class Tokens(val accessToken: String, val refreshToken: String?, val expiresInSeconds: Long, val scope: String)
 
     /** [status]: the HTTP status, when Spotify answered. */
-    class AuthException(message: String, val status: Int? = null) : IOException(message)
+    class AuthException(@StringRes text: Int, vararg args: Any, message: String, val status: Int? = null) :
+        WordedException(text, *args, message = message)
 
     fun start(clientId: String): Pending = Pending(clientId, Pkce.newVerifier(), Pkce.newState())
 
@@ -48,9 +52,16 @@ class SpotifyAuth(
             val (key, value) = it.split('=', limit = 2).let { p -> p[0] to p.getOrElse(1) { "" } }
             URLDecoder.decode(key, "UTF-8") to URLDecoder.decode(value, "UTF-8")
         }
-        query["error"]?.let { throw AuthException("Spotify answered: $it") }
-        if (query["state"] != pending.state) throw AuthException("The answer doesn't belong to this login")
-        return query["code"] ?: throw AuthException("Spotify sent no code")
+        query["error"]?.let {
+            throw AuthException(R.string.error_answered, "Spotify", it, message = "Spotify answered: $it")
+        }
+        if (query["state"] != pending.state) {
+            throw AuthException(R.string.spotify_error_other_login, message = "The answer doesn't belong to this login")
+        }
+        return query["code"] ?: throw AuthException(
+            R.string.spotify_error_incomplete,
+            message = "Spotify sent no code"
+        )
     }
 
     /** Exchanges the code for tokens (`POST /api/token`). Blocking: call it off the main thread. */
@@ -110,7 +121,8 @@ class SpotifyAuth(
                 val detail = error?.optString("error_description")?.ifEmpty { null }
                     ?: error?.optJSONObject("error")?.optString("message")?.ifEmpty { null }
                     ?: error?.optString("error")?.ifEmpty { null }
-                throw AuthException("HTTP $status" + (detail?.let { ": $it" } ?: ""), status)
+                val answer = "HTTP $status" + (detail?.let { ": $it" } ?: "")
+                throw AuthException(R.string.error_answered, "Spotify", answer, message = answer, status = status)
             }
             return JSONObject(text)
         } finally {
