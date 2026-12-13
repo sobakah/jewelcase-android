@@ -50,6 +50,8 @@ Silverblue, Bluefin and other image-based systems* under its installation.
   release is fixed with a new version.
 - **Commit messages**: English; a subject of at most 72 characters saying what changed; a body
   wrapped at 72 saying why and what was verified. Written directly, no draft files.
+  How commits are cut, and how long a body is: [docs/COMMITS.md](docs/COMMITS.md); read it before
+  committing.
 - **Before pushing**, check the diff for personal data: the owner's name, home paths, file and
   folder names or contents from the owner's libraries, details of the owner's machine. Those
   belong in `CLAUDE.local.md`.
@@ -133,6 +135,7 @@ rust/       jewelcase-mobile-core: lib.rs (what Kotlin calls), copies of Jewelca
             matching.rs, lyrics/ and stats.rs, the phone's own romanization (cjk.rs, jyutping.rs,
             romanization.rs, transliterate.rs); UPSTREAM.md: where the copies come from
 docs/       SYNC.md; DOCUMENTATION.md: how to write and rework documentation
+            COMMITS.md: how to write commits
 tools/      env.sh / env.fish (build environment), check-upstream.py, make-test-media.py,
             make-app-icons.py, sign-release.sh
 gradle/     libs.versions.toml: all versions
