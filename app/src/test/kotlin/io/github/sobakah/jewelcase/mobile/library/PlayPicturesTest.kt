@@ -141,10 +141,21 @@ class PlayPicturesTest {
         )
         val lost = listOf(
             NamedSong(1, "ÉLAN", "adele", "b"),
-            NamedSong(2, "Élan", "Adele", null),
-            NamedSong(3, "Hello", "Adele", "B")
+            NamedSong(2, "Hello", "Adele", null),
+            NamedSong(3, "Hello", "Adele", "B"),
+            // Without an album, and two of that name: neither.
+            NamedSong(4, "Élan", "Adele", null)
         )
-        assertEquals(mapOf(11L to listOf(1L), 10L to listOf(2L)), songsAgain(lost, library))
+        val hello = NamedSong(13, "Hello", "Adele", "25")
+        assertEquals(mapOf(11L to listOf(1L), 13L to listOf(2L)), songsAgain(lost, library + hello))
+    }
+
+    /** A gone song's plays went to the first song of that title and artist on any album. */
+    @Test
+    fun playsDontGoToAnotherAlbumsSongOfThatName() {
+        val library = listOf(NamedSong(10, "Intro", "Adele", "C"))
+        val lost = listOf(NamedSong(1, "Intro", "Adele", "B"))
+        assertEquals(emptyMap<Long, List<Long>>(), songsAgain(lost, library))
     }
 
     @Test

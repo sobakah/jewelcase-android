@@ -17,9 +17,9 @@ Which files here come from Jewelcase (`sobakah/jewelcase`), from which commit, a
 | `src/lyrics/mod.rs` | `lyrics/src/lib.rs` | `e8a3279` | `59a9492` |
 | `src/lyrics/lrc.rs` | `lyrics/src/lrc.rs` | `99252feb5d68` |  |
 | `src/lyrics/sources.rs` | `lyrics/src/sources.rs` | `99252feb5d68` |  |
-| `src/stats.rs` (part) | `core/src/db/stats.rs` | `8544d30` | `f69434b` |
+| `src/stats.rs` (part) | `core/src/db/stats.rs` | `8544d30` | `eb8eb75` |
 
-Changes left out: 59a9492 in the lyrics (the Cantonese reading; the phone has its own in `cjk.rs`), and 621b5dd, ac5143f and f69434b in the statistics (the database half, which isn't copied).
+Changes left out: 59a9492 in the lyrics (the Cantonese reading; the phone has its own in `cjk.rs`), and 621b5dd, ac5143f, f69434b and eb8eb75 in the statistics (the database half, which isn't copied).
 
 **Not from Jewelcase:** `src/lib.rs` (the functions Kotlin calls), `src/cjk.rs`, `src/jyutping.rs`, `src/romanization.rs`, `src/transliterate.rs` and `build.rs` (romanization, DESIGN.md §8), `src/library/mod.rs` and `tests/`.
 
@@ -29,13 +29,15 @@ Kotlin code, and parts of `src/lib.rs`, that follow Jewelcase's Rust name its fi
 
 | Kotlin file | Jewelcase file | Checked | Changes left, and why |
 |---|---|---|---|
-| `Crossfade.kt` | `app/src/player.rs` | `8a891fb` | 7b12023, 8a891fb: the shuffle and the queue view, nothing of the fade |
-| `ReplayGain.kt` | `app/src/player.rs` | `8a891fb` | the same; the gain rule is unchanged |
+| `Crossfade.kt` | `app/src/player.rs` | `eb8eb75` | 7b12023, 8a891fb: the shuffle and the queue view, nothing of the fade; eb8eb75: a streamed song's length from Soloist |
+| `ReplayGain.kt` | `app/src/player.rs` | `eb8eb75` | the same; the gain rule is unchanged |
 | `SpotifyEdits.kt` | `app/src/spotify/sync.rs` | `f69434b` | e40ab7d: Liked Songs, which the phone had; b611cd5: Liked Songs as a Spotify context, but the phone queues songs; 08a2217: expired pictures, which Coil fetches again by itself; f69434b: a comment |
 | `SpotifyApi.kt` | `spotify/src/lib.rs` | `e40ab7d` | e40ab7d: Liked Songs' pages, as the phone's `likedFirstPage` and `likedRest` |
 | `ArtistAbout.kt` | `metadata/src/lib.rs` | `e8a3279` | 2e33e84: texts of Spotify artists, which the phone has; e8a3279: Wikidata tells whether an artist sings Cantonese, which the phone doesn't ask |
 | `PlaylistFiles.kt` | `core/src/playlist_files.rs` | `f69434b` | f69434b: a comment |
 | `SpreadShuffle.kt` | `core/src/spread.rs` | `7b12023` | the same shuffle |
+| `StatsDao.kt` | `core/src/db/stats.rs` | `eb8eb75` | eb8eb75: plays no longer go to another album's song of that name, as here in `songsAgain`; plays kept on a Spotify song come back, which the phone never moves there (its plays keep their URI); names beyond ASCII in the picture lookups (the phone's `COLLATE NOCASE` is ASCII too: not changed) |
+| `LocalPlaylistDao.kt` | `core/src/db.rs` | `eb8eb75` | eb8eb75: a lowercase function for the statistics, nothing of the playlists |
 | `lib.rs` | `app/src/spotify/sync.rs` | `f69434b` | `spotify_search_queries` is `search_queries` and `quote`; the ISRC query is made in Kotlin; the rest as for `SpotifyEdits.kt` |
 
 ## Differences

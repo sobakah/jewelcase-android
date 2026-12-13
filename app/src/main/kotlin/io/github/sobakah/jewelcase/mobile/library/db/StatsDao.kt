@@ -267,15 +267,19 @@ data class AlbumPicture(val coverKey: String?, val imageUrl: String?, val trackI
 
 /**
  * The library's songs that [lost] plays were of, by title and artist (case aside): the one on the
- * same album, else the first. Track ID to the plays.
+ * same album; a play without an album takes the only one. Not another album's song of that name
+ * (an "Intro"). Track ID to the plays.
  */
 fun songsAgain(lost: List<NamedSong>, library: List<NamedSong>): Map<Long, List<Long>> {
     fun key(song: NamedSong) = song.title.lowercase(Locale.ROOT) to song.artist.orEmpty().lowercase(Locale.ROOT)
     val songs = library.groupBy(::key)
     return lost.mapNotNull { play ->
         val same = songs[key(play)] ?: return@mapNotNull null
-        (same.firstOrNull { it.album.orEmpty().equals(play.album.orEmpty(), ignoreCase = true) } ?: same.first()).id to
-            play.id
+        val album = play.album.orEmpty()
+        val song = same.firstOrNull { it.album.orEmpty().equals(album, ignoreCase = true) }
+            ?: same.singleOrNull()?.takeIf { album.isEmpty() }
+            ?: return@mapNotNull null
+        song.id to play.id
     }.groupBy({ it.first }, { it.second })
 }
 
