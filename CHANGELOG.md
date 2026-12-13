@@ -18,6 +18,8 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
 - A NAS pull ended just before a file was put in place no longer downloads it again.
 - Plays of a removed song no longer move to another album's song of the same name (an "Intro" on
   another album, a live version), with its cover.
+- Names whose accented capitals differ ("BJÖRK", "Björk") now find each other: pictures in the
+  listening statistics, an artist's page and most played songs, and *Follow*.
 
 ## [1.4.0] — 2026-12-13
 

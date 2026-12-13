@@ -82,7 +82,7 @@ interface ShelfDao {
     suspend fun artistNow(id: String): SpotifyArtistEntity?
 
     /** A followed artist of this name (the library's artists have no Spotify ID on the phone). */
-    @Query("SELECT * FROM spotify_artist WHERE followedPosition IS NOT NULL AND name = :name COLLATE NOCASE LIMIT 1")
+    @Query("SELECT * FROM spotify_artist WHERE followedPosition IS NOT NULL AND lower(name) = lower(:name) LIMIT 1")
     fun followedNamed(name: String): Flow<SpotifyArtistEntity?>
 
     /**
@@ -92,9 +92,9 @@ interface ShelfDao {
      */
     @Query(
         """
-        SELECT * FROM spotify_artist WHERE name = :name COLLATE NOCASE
+        SELECT * FROM spotify_artist WHERE lower(name) = lower(:name)
           AND (followedPosition IS NOT NULL
-            OR (SELECT COUNT(*) FROM spotify_artist WHERE name = :name COLLATE NOCASE) = 1)
+            OR (SELECT COUNT(*) FROM spotify_artist WHERE lower(name) = lower(:name)) = 1)
         ORDER BY followedPosition IS NULL, followedPosition LIMIT 1
         """
     )

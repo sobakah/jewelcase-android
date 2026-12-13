@@ -97,7 +97,7 @@ interface StatsDao {
                   SELECT at.trackId FROM album_track at
                     JOIN artist_album aa ON aa.albumKey = at.albumKey WHERE aa.artistKey = :key))
            OR (p.trackId IS NULL AND p.spotifyUri IS NOT NULL
-               AND (p.artist = :name COLLATE NOCASE OR p.albumArtist = :name COLLATE NOCASE))
+               AND (lower(p.artist) = lower(:name) OR lower(p.albumArtist) = lower(:name)))
         GROUP BY p.trackId, CASE WHEN p.trackId IS NULL THEN p.spotifyUri END
         ORDER BY plays DESC, lastPlayed DESC
         LIMIT :limit
@@ -180,22 +180,26 @@ interface StatsDao {
     @Upsert
     suspend fun saveFound(artist: PlayArtistFoundEntity)
 
-    @Query("SELECT * FROM play_artist_found WHERE name = :name")
+    @Query("SELECT * FROM play_artist_found WHERE lower(name) = lower(:name) LIMIT 1")
     suspend fun artistFound(name: String): PlayArtistFoundEntity?
 
-    /** Spotify's images of albums called [album], whoever they're by. */
+    /**
+     * Spotify's images of albums called [album], whoever they're by. Names are compared with
+     * `lower()`, which Android's SQLite applies beyond A to Z ("BJÖRK", "Björk"), unlike
+     * `COLLATE NOCASE` (Jewelcase's `ulower`).
+     */
     @Query(
         """
-        SELECT artists, imageUrl FROM playlist_item WHERE album = :album COLLATE NOCASE AND imageUrl IS NOT NULL
+        SELECT artists, imageUrl FROM playlist_item WHERE lower(album) = lower(:album) AND imageUrl IS NOT NULL
         UNION SELECT artists, imageUrl FROM spotify_album
-            WHERE name = :album COLLATE NOCASE AND imageUrl IS NOT NULL
+            WHERE lower(name) = lower(:album) AND imageUrl IS NOT NULL
         UNION SELECT artists, imageUrl FROM local_playlist_item
-            WHERE album = :album COLLATE NOCASE AND imageUrl IS NOT NULL
+            WHERE lower(album) = lower(:album) AND imageUrl IS NOT NULL
         UNION SELECT COALESCE(artist, albumArtist, ''), imageUrl FROM play_log
-            WHERE album = :album COLLATE NOCASE AND imageUrl IS NOT NULL
+            WHERE lower(album) = lower(:album) AND imageUrl IS NOT NULL
         UNION SELECT COALESCE(p.artist, p.albumArtist, ''), f.imageUrl
             FROM play_log p JOIN play_song_found f ON f.uri = p.spotifyUri
-            WHERE p.album = :album COLLATE NOCASE AND f.imageUrl IS NOT NULL
+            WHERE lower(p.album) = lower(:album) AND f.imageUrl IS NOT NULL
         """
     )
     suspend fun albumImages(album: String): List<AlbumImage>
@@ -204,7 +208,7 @@ interface StatsDao {
     @Query(
         """
         SELECT id, coverKey, COALESCE(albumArtist, artist, '') AS artist FROM track
-        WHERE album = :album COLLATE NOCASE AND coverKey IS NOT NULL ORDER BY id
+        WHERE lower(album) = lower(:album) AND coverKey IS NOT NULL ORDER BY id
         """
     )
     suspend fun albumCovers(album: String): List<AlbumCover>

@@ -5,9 +5,11 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.sobakah.jewelcase.mobile.library.RoomPlayPictureStore
 import io.github.sobakah.jewelcase.mobile.library.db.AlbumPicture
+import io.github.sobakah.jewelcase.mobile.library.db.ArtistEntity
 import io.github.sobakah.jewelcase.mobile.library.db.LibraryDatabase
 import io.github.sobakah.jewelcase.mobile.library.db.LocalPlaylistEntity
 import io.github.sobakah.jewelcase.mobile.library.db.LocalPlaylistItemEntity
+import io.github.sobakah.jewelcase.mobile.library.db.PlayArtistFoundEntity
 import io.github.sobakah.jewelcase.mobile.library.db.PlayLogEntity
 import io.github.sobakah.jewelcase.mobile.library.db.PlaySongFoundEntity
 import io.github.sobakah.jewelcase.mobile.library.db.SpotifyArtistEntity
@@ -149,5 +151,40 @@ class StatsDaoTest {
         // The library's own cover comes first.
         db.dao().upsertTracks(listOf(track("b/1.flac", "Vulnicura").copy(albumArtist = "Björk")))
         assertEquals("e:b/1.flac", stats.albumPicture("Vulnicura", "Björk")?.coverKey)
+    }
+
+    /**
+     * Names whose accented capitals differ ("BJÖRK", "Björk") found no picture, artist page or
+     * Follow: `COLLATE NOCASE` ignores case only for A to Z.
+     */
+    @Test
+    fun namesMatchWhateverTheirLettersCase() = runBlocking {
+        val playlists = db.localPlaylistDao()
+        val playlist = playlists.insert(LocalPlaylistEntity(name = "P", created = 1, modified = 1))
+        playlists.insertItems(
+            listOf(
+                LocalPlaylistItemEntity(
+                    playlistId = playlist, position = 0, trackId = null, spotifyUri = "spotify:track:a", title = "a",
+                    artists = listOf("Björk"), album = "Élan", durationMs = 1, imageUrl = "u1", added = 1
+                )
+            )
+        )
+        assertEquals(AlbumPicture(null, "u1", null), stats.albumPicture("ÉLAN", "BJÖRK"))
+        db.dao().upsertTracks(listOf(track("b/1.flac", "Élan").copy(albumArtist = "Björk")))
+        assertEquals("e:b/1.flac", stats.albumPicture("ÉLAN", "BJÖRK")?.coverKey)
+
+        val shelf = db.shelfDao()
+        shelf.upsertArtists(listOf(SpotifyArtistEntity("b", "Björk", "img", emptyList(), followedPosition = 0)))
+        assertEquals("b", shelf.knownNamed("BJÖRK").first()?.id)
+        assertEquals("b", shelf.followedNamed("BJÖRK").first()?.id)
+        assertEquals(true, db.dao().hasSpotifyPicture("BJÖRK"))
+        db.dao().insertArtists(listOf(ArtistEntity("name:björk", "Björk", "Björk")))
+        assertEquals("name:björk", db.dao().artistKeyNamed("BJÖRK"))
+
+        stats.saveFound(PlayArtistFoundEntity("Ólafur Arnalds", "u2", 1))
+        assertEquals("u2", stats.artistFound("ÓLAFUR ARNALDS")?.imageUrl)
+
+        stats.log(play(1, "s").copy(artist = "Björk"))
+        assertEquals(listOf("spotify:track:s"), stats.artistMostPlayed(null, "BJÖRK", 5).first().map { it.spotifyUri })
     }
 }

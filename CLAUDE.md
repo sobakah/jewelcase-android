@@ -151,7 +151,8 @@ Every build shell first sources the environment; without it Gradle's Rust tasks 
 ```sh
 . tools/env.sh                   # fish: source tools/env.fish
 ./gradlew assembleDebug          # debug APK, with the Rust library
-./gradlew test                   # JVM unit tests
+./gradlew test                   # JVM unit tests (they load rust/target/debug's library:
+                                 # after a clean, cargo build in rust/ first)
 ./gradlew lint ktlintCheck       # Android lint, Kotlin style (ktlintFormat fixes the style)
 (cd rust && cargo test && cargo fmt --check && cargo clippy --all-targets -- -D warnings)
 
@@ -307,6 +308,12 @@ The version is `appVersion` in `app/build.gradle.kts`; `versionCode` follows fro
   debug key and don't hand it out.
 
 ## Gotchas
+
+**Database**
+
+- **Names are compared with `lower(a) = lower(b)`, not `COLLATE NOCASE`**: NOCASE ignores case
+  only for A to Z ("BJÖRK" ≠ "Björk"); Android's `lower()` covers every letter, as Jewelcase's
+  `ulower` does. Android's `COLLATE LOCALIZED` also ignores accents ("Bjork" = "Björk").
 
 **Emulator and phone**
 

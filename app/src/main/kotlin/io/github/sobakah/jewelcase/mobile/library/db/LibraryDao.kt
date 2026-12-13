@@ -30,7 +30,7 @@ private const val ARTIST_PICTURE = """
     COALESCE(
         (SELECT p.url FROM artist_picture p WHERE p.artistKey = ar.key AND p.pinned = 1),
         (SELECT s.imageUrl FROM spotify_artist s WHERE s.followedPosition IS NOT NULL
-         AND s.name = ar.name COLLATE NOCASE AND s.imageUrl IS NOT NULL ORDER BY s.followedPosition LIMIT 1),
+         AND lower(s.name) = lower(ar.name) AND s.imageUrl IS NOT NULL ORDER BY s.followedPosition LIMIT 1),
         (SELECT p.url FROM artist_picture p WHERE p.artistKey = ar.key))
 """
 
@@ -276,7 +276,7 @@ interface LibraryDao : SongFinder {
     /** Whether a followed Spotify artist of this name has a picture (no need to ask Deezer). */
     @Query(
         "SELECT EXISTS(SELECT 1 FROM spotify_artist WHERE followedPosition IS NOT NULL " +
-            "AND name = :name COLLATE NOCASE AND imageUrl IS NOT NULL)"
+            "AND lower(name) = lower(:name) AND imageUrl IS NOT NULL)"
     )
     suspend fun hasSpotifyPicture(name: String): Boolean
 
@@ -289,7 +289,7 @@ interface LibraryDao : SongFinder {
         SELECT ar.* FROM artist ar LEFT JOIN artist_picture p ON p.artistKey = ar.key
         WHERE EXISTS(SELECT 1 FROM artist_album aa WHERE aa.artistKey = ar.key)
           AND NOT EXISTS(SELECT 1 FROM spotify_artist s WHERE s.followedPosition IS NOT NULL
-                         AND s.name = ar.name COLLATE NOCASE AND s.imageUrl IS NOT NULL)
+                         AND lower(s.name) = lower(ar.name) AND s.imageUrl IS NOT NULL)
           AND (p.pinned IS NULL OR p.pinned = 0)
           AND (p.artistKey IS NULL OR (p.url IS NOT NULL AND p.checkedAt < :foundBefore)
                OR (p.url IS NULL AND p.checkedAt < :missedBefore))
@@ -344,7 +344,7 @@ interface LibraryDao : SongFinder {
     suspend fun creditedArtistKey(albumKey: String): String?
 
     /** A library artist by name, case aside. */
-    @Query("SELECT `key` FROM artist WHERE name = :name COLLATE NOCASE LIMIT 1")
+    @Query("SELECT `key` FROM artist WHERE lower(name) = lower(:name) LIMIT 1")
     suspend fun artistKeyNamed(name: String): String?
 
     @Query("SELECT * FROM track WHERE id IN (:ids)")
