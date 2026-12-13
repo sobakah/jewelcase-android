@@ -10,7 +10,7 @@ plugins {
 }
 
 // The version lives here and only here. versionCode is derived from it: 1.2.3 → 10203.
-val appVersion = "1.4.0"
+val appVersion = "1.4.1"
 val appVersionCode = appVersion.split(".").map(String::toInt).let { (major, minor, patch) ->
     major * 10_000 + minor * 100 + patch
 }

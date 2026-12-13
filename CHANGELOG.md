@@ -6,6 +6,8 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.4.1] — 2026-12-13
+
 ### Fixed
 
 - A tap on an artist in the listening statistics could open another artist whose name contains
@@ -14,6 +16,8 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
   song's artist, with their picture or under *Follow*.
 - A failed update is no longer blamed on Android when the download went wrong.
 - A NAS pull ended just before a file was put in place no longer downloads it again.
+- Plays of a removed song no longer move to another album's song of the same name (an "Intro" on
+  another album, a live version), with its cover.
 
 ## [1.4.0] — 2026-12-13
 
