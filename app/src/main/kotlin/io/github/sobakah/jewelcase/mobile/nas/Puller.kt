@@ -252,12 +252,36 @@ class Puller(
         var reading = 0L
         val version = Pulled(file.size, file.modified)
         val parts = record.loadParts()
-        // A part of another version (the NAS's file changed since) would mix two files.
-        val have = partSize(file.path).takeIf { it in 1 until file.size && parts[file.path] == version } ?: 0L
-        if (have == 0L && parts[file.path] != version) {
+        // A part of another version (the NAS's file changed since) would mix two files. The
+        // phone's date is only added once the part is whole.
+        val same = parts[file.path]?.copy(here = null) == version
+        val partSize = partSize(file.path)
+        // Whole already: the app was ended before it was renamed into place.
+        val whole = same && partSize == file.size
+        val have = partSize.takeIf { it in 1 until file.size && same } ?: 0L
+        if (have == 0L && !same) {
             parts[file.path] = version
             record.saveParts(parts)
         }
+        if (!whole) reading = download(file, have, copied)
+        val part = target.part(file.path)
+        val size = part?.size ?: 0L
+        if (part == null || size != file.size) throw notWhole(file.path, "$size of ${file.size} bytes arrived")
+        // Put there or changed since the plan: the user's, and not asked about.
+        if (target.local(file.path) != replaced) {
+            throw WordedException(R.string.nas_error_changed_here, file.path, message = "${file.path}: changed here")
+        }
+        // The date stays when it's renamed: should the app end before the record is saved, the
+        // next plan knows the file by it ([recorded]).
+        parts[file.path] = version.copy(here = part.modified)
+        record.saveParts(parts)
+        target.commit(file.path)
+        return System.nanoTime() - start - reading
+    }
+
+    /** Downloads [file] into its part file from byte [have]; returns the nanoseconds spent reading. */
+    private suspend fun download(file: RemoteFile, have: Long, copied: (Long) -> Unit): Long {
+        var reading = 0L
         remote.open(file, have).use { opened ->
             val from = if (opened.partial) have else 0L
             target.openPart(file.path, append = from > 0).use { out ->
@@ -276,19 +300,7 @@ class Puller(
                 }
             }
         }
-        val part = target.part(file.path)
-        val size = part?.size ?: 0L
-        if (part == null || size != file.size) throw notWhole(file.path, "$size of ${file.size} bytes arrived")
-        // Put there or changed since the plan: the user's, and not asked about.
-        if (target.local(file.path) != replaced) {
-            throw WordedException(R.string.nas_error_changed_here, file.path, message = "${file.path}: changed here")
-        }
-        // The date stays when it's renamed: should the app end before the record is saved, the
-        // next plan knows the file by it ([recorded]).
-        parts[file.path] = version.copy(here = part.modified)
-        record.saveParts(parts)
-        target.commit(file.path)
-        return System.nanoTime() - start - reading
+        return reading
     }
 
     private fun partSize(path: String) = target.part(path)?.size ?: 0L

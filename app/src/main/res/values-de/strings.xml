@@ -371,6 +371,7 @@
     <string name="details_copy_all">Alles kopieren</string>
     <string name="details_copy">Kopieren</string>
     <string name="menu_copy_title">Titel kopieren</string>
+    <string name="stats_artist_not_found">„%1$s“ wurde bei Spotify nicht gefunden</string>
     <string name="go_to_unanswered">Spotify kann gerade nicht gefragt werden</string>
     <string name="details_artist">Künstler</string>
     <string name="details_album">Album</string>
@@ -854,5 +855,6 @@
     <string name="update_downloading">Die Aktualisierung wird heruntergeladen: %1$s von %2$s</string>
     <string name="update_installing">Android installiert die Aktualisierung …</string>
     <string name="update_error_damaged">Die heruntergeladene Datei ist beschädigt; versuche es noch einmal</string>
+    <string name="update_error_failed">Die Aktualisierung ist fehlgeschlagen: %1$s</string>
     <string name="update_error_refused">Android hat die Aktualisierung nicht installiert: %1$s</string>
 </resources>

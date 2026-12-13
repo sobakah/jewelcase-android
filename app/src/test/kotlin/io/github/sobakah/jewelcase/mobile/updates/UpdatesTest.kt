@@ -51,8 +51,18 @@ class UpdatesTest {
         @Volatile
         var answer = CompletableDeferred<Unit>()
 
+        /** Thrown while the APK is written: a mistake in the app's own download. */
+        @Volatile
+        var writing: RuntimeException? = null
+
         override suspend fun install(size: Long, write: (OutputStream) -> Unit, ready: () -> Unit) {
-            withContext(Dispatchers.IO) { write(written) }
+            val out = object : OutputStream() {
+                override fun write(b: Int) = writing?.let { throw it } ?: written.write(b)
+
+                override fun write(b: ByteArray, off: Int, len: Int) =
+                    writing?.let { throw it } ?: written.write(b, off, len)
+            }
+            withContext(Dispatchers.IO) { write(out) }
             ready()
             answer.await()
         }
@@ -256,12 +266,26 @@ class UpdatesTest {
             phone.answer = CompletableDeferred()
             val updates = installing()
             updates.await<State.Installing>()
-            phone.answer.completeExceptionally(refusal)
+            phone.answer.completeExceptionally(
+                runCatching {
+                    Installer.android<Unit> { throw refusal }
+                }.exceptionOrNull()!!
+            )
             assertEquals(
                 "Android didn't install the update: ${refusal.message}",
                 updates.await<State.Available>().problem
             )
         }
+    }
+
+    /** A mistake of the app's own while downloading isn't put on Android. */
+    @Test
+    fun aFailureOfTheAppsOwnIsNotCalledAndroidsRefusal() {
+        phone.writing = IllegalArgumentException("bad size")
+        val updates = installing()
+        val state =
+            runBlocking { withTimeout(10_000) { updates.state.first { (it as? State.Available)?.problem != null } } }
+        assertEquals("The update failed: bad size", (state as State.Available).problem)
     }
 
     @Test

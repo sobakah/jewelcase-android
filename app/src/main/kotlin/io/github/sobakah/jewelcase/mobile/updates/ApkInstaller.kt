@@ -28,21 +28,24 @@ class ApkInstaller(private val context: Context) : Installer {
 
     override suspend fun install(size: Long, write: (OutputStream) -> Unit, ready: () -> Unit) {
         val id = withContext(Dispatchers.IO) {
-            // Left over from a download the app didn't live to finish.
-            installer.mySessions.forEach { abandon(it.sessionId) }
-            val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
-            params.setAppPackageName(context.packageName)
-            params.setSize(size)
-            params.setInstallReason(PackageManager.INSTALL_REASON_USER)
-            installer.createSession(params)
+            Installer.android {
+                // Left over from a download the app didn't live to finish.
+                installer.mySessions.forEach { abandon(it.sessionId) }
+                val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
+                params.setAppPackageName(context.packageName)
+                params.setSize(size)
+                params.setInstallReason(PackageManager.INSTALL_REASON_USER)
+                installer.createSession(params)
+            }
         }
         var installed = false
         try {
-            installer.openSession(id).use { session ->
+            Installer.android { installer.openSession(id) }.use { session ->
                 withContext(Dispatchers.IO) {
-                    session.openWrite("base.apk", 0, size).use { out ->
+                    // Android's calls only: what the download throws comes as it is.
+                    Installer.android { session.openWrite("base.apk", 0, size) }.use { out ->
                         write(out)
-                        session.fsync(out)
+                        Installer.android { session.fsync(out) }
                     }
                 }
                 // Android shows its question only over the app itself.
@@ -81,14 +84,16 @@ class ApkInstaller(private val context: Context) : Installer {
         }
         ContextCompat.registerReceiver(context, receiver, IntentFilter(action), ContextCompat.RECEIVER_NOT_EXPORTED)
         try {
-            // Mutable: Android adds its answer to the intent, which goes to this app only.
-            val pending = PendingIntent.getBroadcast(
-                context,
-                id,
-                Intent(action).setPackage(context.packageName),
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE
-            )
-            session.commit(pending.intentSender)
+            Installer.android {
+                // Mutable: Android adds its answer to the intent, which goes to this app only.
+                val pending = PendingIntent.getBroadcast(
+                    context,
+                    id,
+                    Intent(action).setPackage(context.packageName),
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE
+                )
+                session.commit(pending.intentSender)
+            }
             answer.await()
         } finally {
             context.unregisterReceiver(receiver)

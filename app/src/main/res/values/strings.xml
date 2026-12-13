@@ -577,6 +577,7 @@
         <item quantity="other">Artists</item>
     </plurals>
     <string name="stats_top_artists">Top Artists</string>
+    <string name="stats_artist_not_found">“%1$s” wasn\'t found on Spotify</string>
     <string name="stats_top_albums">Top Albums</string>
     <string name="stats_top_songs">Top Songs</string>
     <string name="stats_top_genres">Top Genres</string>
@@ -875,5 +876,6 @@
     <string name="update_downloading">Downloading the update: %1$s of %2$s</string>
     <string name="update_installing">Android is installing the update…</string>
     <string name="update_error_damaged">The download is damaged; try again</string>
+    <string name="update_error_failed">The update failed: %1$s</string>
     <string name="update_error_refused">Android didn\'t install the update: %1$s</string>
 </resources>

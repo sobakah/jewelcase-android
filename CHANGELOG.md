@@ -6,6 +6,15 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- A tap on an artist in the listening statistics could open another artist whose name contains
+  theirs, or a namesake, or nothing; when no page is found, it now says so.
+- Artists of the same name that version 1.3.0 found for the statistics no longer show up as the
+  song's artist, with their picture or under *Follow*.
+- A failed update is no longer blamed on Android when the download went wrong.
+- A NAS pull ended just before a file was put in place no longer downloads it again.
+
 ## [1.4.0] — 2026-12-13
 
 ### Added

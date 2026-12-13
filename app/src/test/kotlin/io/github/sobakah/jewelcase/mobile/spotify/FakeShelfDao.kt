@@ -70,10 +70,6 @@ class FakeShelfDao : ShelfDao {
 
     override suspend fun artistNow(id: String) = artists[id]
 
-    override suspend fun spotifyArtistIdNamed(name: String) = artists.values
-        .filter { it.name.equals(name, ignoreCase = true) }
-        .minByOrNull { it.followedPosition == null }?.id
-
     override fun followedNamed(name: String) = flowOf(artists.values.firstOrNull { it.name == name })
 
     override suspend fun upsertArtists(artists: List<SpotifyArtistEntity>) = artists.forEach {

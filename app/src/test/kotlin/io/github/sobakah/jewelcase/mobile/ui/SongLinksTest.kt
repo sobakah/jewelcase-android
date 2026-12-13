@@ -153,4 +153,15 @@ class SongLinksTest {
         assertEquals(PageKey.SpotifyArtistPage("namesake"), links.artistNamed("Emp", emptyList()))
         assertNull(links.artistNamed("Nobody", emptyList()))
     }
+
+    /** Several known artists of a name can't be told apart: none is taken, unless one is followed. */
+    @Test
+    fun ofSeveralKnownNamesakesOnlyAFollowedOneIsTaken() = runBlocking {
+        shelfDao.upsertArtists(listOf("n1", "n2").map { SpotifyArtistEntity(it, "Emp", null, emptyList(), null) })
+        assertNull(links.artistNamed("Emp", emptyList()))
+        assertNull(links.artist(SongRef("x", artist = "emp")))
+        shelfDao.upsertArtists(listOf(SpotifyArtistEntity("n2", "Emp", null, emptyList(), followedPosition = 0)))
+        assertEquals(PageKey.SpotifyArtistPage("n2"), links.artistNamed("Emp", emptyList()))
+        assertEquals(0, spotify.apiRequests().size)
+    }
 }

@@ -37,6 +37,10 @@ interface UpdateMemory {
     suspend fun skip(version: String)
 }
 
+/** An update that failed for what isn't Android's refusal nor the network: [why]. */
+private fun failed(why: String) =
+    WordedException(R.string.update_error_failed, why, message = "The update failed: $why")
+
 /** Puts an APK in the place of the installed app (ApkInstaller). */
 interface Installer {
     /** The user said no to Android's question. */
@@ -46,13 +50,23 @@ interface Installer {
         /** Android didn't take the APK: [why], in its own words. */
         fun refused(why: String): IOException =
             WordedException(R.string.update_error_refused, why, message = "Android didn't install the update: $why")
+
+        /**
+         * A call to Android's installer, which refuses in several ways that aren't IOExceptions
+         * (SecurityException, IllegalStateException…): those become [refused].
+         */
+        inline fun <T> android(call: () -> T): T = try {
+            call()
+        } catch (e: RuntimeException) {
+            throw refused(plainMessage(e))
+        }
     }
 
     /**
      * [write] writes the APK of [size] bytes (blocking, off the main thread), then [ready] is
      * told and Android installs it. Returning means it's installed, but installing ends the
-     * app, so usually nothing comes back. Throws [Declined], or why it didn't work
-     * (also Android's own exceptions, as they come).
+     * app, so usually nothing comes back. Throws [Declined], or why it didn't work: Android's
+     * refusals as [refused], what [write] throws as it comes.
      */
     suspend fun install(size: Long, write: (OutputStream) -> Unit, ready: () -> Unit)
 }
@@ -195,9 +209,9 @@ class Updates(
             } catch (_: CancellationException) {
                 State.Available(release)
             } catch (e: RuntimeException) {
-                // Android's installer refuses in several ways (SecurityException, IllegalStateException…).
+                // Not Android's refusal (the installer words those): a mistake of the app's own.
                 log("the update failed: $e")
-                State.Available(release, words(Installer.refused(plainMessage(e))))
+                State.Available(release, words(failed(plainMessage(e))))
             }
         }
     }

@@ -804,8 +804,46 @@ pub fn listening_summary(
     stats::Summary::new(&current, &previous, &known.into_iter().collect())
 }
 
+/// Which of `credits` (songs' artist credits) name the artist `name`, as
+/// [`listening_summary`] splits them: whole names only ("IU" isn't in "Julius"); `known`:
+/// lowercase artist names that stay whole (the library's).
+#[uniffi::export]
+pub fn credits_naming(name: String, credits: Vec<String>, known: Vec<String>) -> Vec<bool> {
+    let known: std::collections::HashSet<String> = known.into_iter().collect();
+    let name = name.trim().to_lowercase();
+    credits
+        .iter()
+        .map(|credit| {
+            artists::track_artist_names_keeping(credit, |n| known.contains(&n.to_lowercase()))
+                .iter()
+                .any(|n| n.to_lowercase() == name)
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn credits_name_an_artist_only_whole() {
+        let credits = [
+            "Julius",
+            "IU (feat. SUGA)",
+            "Mumford & Sons",
+            "Mumford & IU",
+            "iu",
+        ]
+        .map(String::from)
+        .to_vec();
+        assert_eq!(
+            super::credits_naming("IU".into(), credits.clone(), vec![]),
+            [false, true, false, true, true]
+        );
+        assert_eq!(
+            super::credits_naming("Mumford".into(), credits, vec!["mumford & sons".into()]),
+            [false, false, false, true, false]
+        );
+    }
+
     #[test]
     fn spotify_search_queries_go_from_exact_to_forgiving() {
         let queries = super::spotify_search_queries(

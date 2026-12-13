@@ -10,6 +10,7 @@ import io.github.sobakah.jewelcase.mobile.library.db.SpotifyArtistReleaseEntity
 import io.github.sobakah.jewelcase.mobile.library.db.SpotifyTrackLinksEntity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -166,8 +167,11 @@ class SpotifyShelves(
     suspend fun pictureNamed(name: String): String? =
         withContext(Dispatchers.IO) { api.searchArtists(name) }.firstOrNull()?.imageUrl
 
-    /** A Spotify artist of this name the app knows (followed, or opened before), without asking. */
-    suspend fun knownArtistNamed(name: String): String? = dao.spotifyArtistIdNamed(name)
+    /**
+     * A Spotify artist of this name the app knows, without asking: a followed one, else the only
+     * one of the name ([ShelfDao.knownNamed]; of several namesakes none).
+     */
+    suspend fun knownArtistNamed(name: String): String? = dao.knownNamed(name).first()?.id
 
     /** The library's albums as Rust compares them, and their keys in the same order. */
     private suspend fun libraryFacts(): Pair<List<String>, List<AlbumFacts>> {

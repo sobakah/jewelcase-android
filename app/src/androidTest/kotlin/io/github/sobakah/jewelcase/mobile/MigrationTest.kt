@@ -410,6 +410,26 @@ class MigrationTest {
         }
     }
 
+    /** 1.3.0's namesakes from a search go; followed artists and those with releases kept stay. */
+    @Test
+    fun version24To25ForgetsSpotifyArtistsNeitherFollowedNorOpened() {
+        helper.createDatabase(DB25, 24).use { db ->
+            for ((id, followed) in listOf("searched" to "NULL", "followed" to "0", "opened" to "NULL")) {
+                db.execSQL(
+                    "INSERT INTO spotify_artist (id, name, imageUrl, genres, followedPosition, releasesReadAt, " +
+                        "releasesTotal) VALUES ('$id', 'Emp', 'u', '[]', $followed, NULL, NULL)"
+                )
+            }
+            db.execSQL("INSERT INTO spotify_artist_release (artistId, position, albumId) VALUES ('opened', 0, 'a')")
+        }
+        helper.runMigrationsAndValidate(DB25, 25, true).use { db ->
+            db.query("SELECT id FROM spotify_artist ORDER BY id").use {
+                val ids = buildList { while (it.moveToNext()) add(it.getString(0)) }
+                assertEquals(listOf("followed", "opened"), ids)
+            }
+        }
+    }
+
     private companion object {
         const val DB = "migration-test"
         const val DB3 = "migration-test-3"
@@ -432,5 +452,6 @@ class MigrationTest {
         const val DB21 = "migration-test-21"
         const val DB23 = "migration-test-23"
         const val DB24 = "migration-test-24"
+        const val DB25 = "migration-test-25"
     }
 }

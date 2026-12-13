@@ -54,7 +54,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         PlaySongFoundEntity::class,
         PlayArtistFoundEntity::class
     ],
-    version = 24,
+    version = 25,
     exportSchema = true,
     autoMigrations = [
         // 2: the play queue (new tables only).
@@ -105,7 +105,10 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         // 23: artist pages' popular songs from Deezer, and those found on Spotify (new tables only).
         AutoMigration(from = 22, to = 23),
         // 24: what Spotify told about songs and artists met only in plays (new tables only).
-        AutoMigration(from = 23, to = 24)
+        AutoMigration(from = 23, to = 24),
+        // 25: the Spotify artists 1.3.0 kept from a search by name for the statistics, which
+        // may be namesakes (no change to the tables).
+        AutoMigration(from = 24, to = 25, spec = LibraryDatabase.ForgetNamesakes::class)
     ]
 )
 @TypeConverters(Converters::class)
@@ -134,6 +137,21 @@ abstract class LibraryDatabase : RoomDatabase() {
             db.execSQL("UPDATE track SET lastModified = -1 WHERE isrc IS NOT NULL")
             db.execSQL("DELETE FROM mb_isrc")
             db.execSQL("DELETE FROM mb_release")
+        }
+    }
+
+    /**
+     * 24 → 25: 1.3.0 kept Spotify's first artist of a name met in plays, who may be a namesake,
+     * and *Go to Artist*, the statistics' picture and *Follow* took them for the song's artist.
+     * Those can't be told from artists opened before, so every artist neither followed nor with
+     * releases kept goes: opened again, they're asked about again (one request).
+     */
+    class ForgetNamesakes : AutoMigrationSpec {
+        override fun onPostMigrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                "DELETE FROM spotify_artist WHERE followedPosition IS NULL " +
+                    "AND id NOT IN (SELECT artistId FROM spotify_artist_release)"
+            )
         }
     }
 

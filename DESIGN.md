@@ -136,7 +136,7 @@ The answers are saved, because the job plans anew and Android may start it again
 How the pull runs (`Puller`):
 
 - It starts only if there is room for everything plus 1 GB.
-- Each file is written to a hidden part file beside its place, checked against its size, then renamed over the old copy. A part of the same version is resumed. The part's date is saved before the rename, so the next plan knows the file as the pull's when the app ended before the record was saved.
+- Each file is written to a hidden part file beside its place, checked against its size, then renamed over the old copy. A part of the same version is resumed, and a whole one is renamed without downloading it again. The part's date is saved before the rename, so the next plan knows the file as the pull's when the app ended before the record was saved.
 - It runs as a user-initiated data transfer job, on an unmetered network only. It goes on in the background and resumes when Android stopped it.
 - `SafPullTarget` remembers each folder's listing during a pull. Without that, each step of each file lists all folders above it again.
 
@@ -383,7 +383,7 @@ As Jewelcase's (CONCEPT.md §6.3). A play counts after half the song or 30 secon
 
 **Plays and their songs.** A file that went and came back gets a new track ID. After each scan and sync, `StatsDao.relinkPlays` points plays without a song at the song of the same title and artist, on the same album first.
 
-**Pictures** come from the song, then from the library's album of that name, then from any Spotify image the phone keeps for it. The sync files carry no images, so `PlayPictures` asks Spotify for what is still missing on screen: one request per song or artist. Artists are searched by name only with *Online* on. The answers, also that there is no picture (for 30 days), have tables of their own: they go with Spotify's other data, the plays stay. An artist found this way isn't kept as a known one, because it may be a namesake, whom *Go to Artist* and *Follow* would then offer. A tap on such an artist opens their Spotify page, found through the links of a song of theirs that was played (`SongLinks.artistNamed`), for the same reason.
+**Pictures** come from the song, then from the library's album of that name, then from any Spotify image the phone keeps for it. The sync files carry no images, so `PlayPictures` asks Spotify for what is still missing on screen: one request per song or artist. Artists are searched by name only with *Online* on. The answers, also that there is no picture (for 30 days), have tables of their own: they go with Spotify's other data, the plays stay. An artist found this way isn't kept as a known one, because it may be a namesake, whom *Go to Artist* and *Follow* would then offer. A tap on such an artist opens their Spotify page, found through the links of a song that was played and credits them by their whole name (`SongLinks.artistNamed`), for the same reason. Without one, only a followed artist of the name, or the only one the phone knows, is taken. Version 1.3.0 kept those found by name; database 25 removes the Spotify artists neither followed nor with releases kept.
 
 ### 10.2 Playlists on the phone
 

@@ -198,6 +198,28 @@ class PullerTest {
         assertTrue("its own copy isn't asked about", plan.differ.isEmpty())
     }
 
+    /** Ended between deleting the old copy and the rename: the whole part is put in place. */
+    @Test
+    fun aWholePartIsRenamedWithoutDownloadingItAgain() = runBlocking {
+        onNas("A/a.flac", "first")
+        puller.run(puller.plan())
+        onNas("A/a.flac", "second", modified = 1_700_000_100_000)
+        target.endsBeforeRename = true
+        try {
+            puller.run(puller.plan())
+            fail("not ended")
+        } catch (_: IllegalStateException) {
+            // As if Android had ended the app inside the rename.
+        }
+        target.endsBeforeRename = false
+        assertFalse(File(phone, "A/a.flac").exists())
+        val result = puller.run(puller.plan())
+        assertEquals(1, result.downloaded)
+        assertEquals("second", phoneText("A/a.flac"))
+        assertEquals("not downloaded a third time", listOf(0, 0), server.starts)
+        assertEquals(1, puller.plan().upToDate)
+    }
+
     @Test
     fun aFilePutThereDuringThePullStays() = runBlocking {
         onNas("A/a.flac", "the NAS's")
@@ -317,6 +339,7 @@ class PullerTest {
     class FolderTarget(private val root: File) : PullTarget {
         var free = Long.MAX_VALUE
         var endsAfterCommit = false
+        var endsBeforeRename = false
 
         override fun files(): Map<String, LocalFile> = root.walk()
             .filter {
@@ -344,6 +367,7 @@ class PullerTest {
         override fun commit(path: String) {
             val file = File(root, path)
             file.delete()
+            if (endsBeforeRename) error("the app was ended")
             if (!partFile(path).renameTo(file)) throw IOException("rename failed")
             if (endsAfterCommit) error("the app was ended")
         }

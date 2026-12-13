@@ -2,6 +2,7 @@ package io.github.sobakah.jewelcase.mobile.ui.stats
 
 import android.app.Application
 import android.content.res.Resources
+import android.widget.Toast
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -38,7 +39,10 @@ import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.layout
@@ -67,6 +71,7 @@ import io.github.sobakah.jewelcase.mobile.core.PlayEntry
 import io.github.sobakah.jewelcase.mobile.core.Ranked
 import io.github.sobakah.jewelcase.mobile.core.Summary
 import io.github.sobakah.jewelcase.mobile.core.Trend
+import io.github.sobakah.jewelcase.mobile.core.creditsNaming
 import io.github.sobakah.jewelcase.mobile.core.listeningSummary
 import io.github.sobakah.jewelcase.mobile.library.db.AlbumPicture
 import io.github.sobakah.jewelcase.mobile.library.db.PlayLogEntity
@@ -175,8 +180,8 @@ class StatisticsViewModel(application: Application) : AndroidViewModel(applicati
         val current = stats.plays(from, to)
         // The period before, as long (none for All Time: nothing to compare with).
         val previous = if (period == StatsPeriod.All) emptyList() else stats.plays(from - (to - from), from)
-        val known = stats.artistNames().map { it.lowercase(Locale.ROOT) }
-        val summary = listeningSummary(current.map(::entry), previous.map(::entry), known)
+        val knownNames = stats.artistNames().map { it.lowercase(Locale.ROOT) }
+        val summary = listeningSummary(current.map(::entry), previous.map(::entry), knownNames)
         val timeline = buckets.map { bucket ->
             bucket to current.filter { it.played >= bucket.start && it.played < bucket.end }.sumOf { it.msPlayed }
         }
@@ -194,7 +199,7 @@ class StatisticsViewModel(application: Application) : AndroidViewModel(applicati
                     if (known ==
                         null
                     ) {
-                        songsOf(ranked.name, current)
+                        songsCreditedTo(ranked.name, current, knownNames)
                     } else {
                         emptyList()
                     }
@@ -228,14 +233,6 @@ class StatisticsViewModel(application: Application) : AndroidViewModel(applicati
         )
     }
 
-    /** The Spotify songs credited to [name] among [plays], most played first. */
-    private fun songsOf(name: String, plays: List<PlayLogEntity>): List<String> = plays
-        .filter { row ->
-            row.spotifyUri?.startsWith("spotify:track:") == true &&
-                listOfNotNull(row.artist, row.albumArtist).any { it.contains(name, ignoreCase = true) }
-        }
-        .groupingBy { it.spotifyUri!! }.eachCount().entries.sortedByDescending { it.value }.map { it.key }
-
     private fun entry(row: PlayLogEntity) = PlayEntry(
         played = row.played,
         msPlayed = row.msPlayed.coerceAtLeast(0).toULong(),
@@ -246,6 +243,18 @@ class StatisticsViewModel(application: Application) : AndroidViewModel(applicati
         albumArtist = row.albumArtist,
         genre = row.genre
     )
+}
+
+/**
+ * The Spotify songs among [plays] whose credit names [name] as the statistics count it (whole
+ * names, [known] staying whole: "IU" isn't in "Julius"), most played first.
+ */
+internal fun songsCreditedTo(name: String, plays: List<PlayLogEntity>, known: List<String>): List<String> {
+    val spotify = plays.filter { it.spotifyUri?.startsWith("spotify:track:") == true }
+    val credits = spotify.mapNotNull { it.artist ?: it.albumArtist }.distinct()
+    val naming = credits.zip(creditsNaming(name, credits, known)).filter { it.second }.mapTo(HashSet()) { it.first }
+    return spotify.filter { (it.artist ?: it.albumArtist) in naming }
+        .groupingBy { it.spotifyUri!! }.eachCount().entries.sortedByDescending { it.value }.map { it.key }
 }
 
 /**
@@ -263,6 +272,10 @@ fun StatisticsScreen(open: (PageKey) -> Unit, back: () -> Unit) {
     val actions = LocalSongActions.current
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    val resources = LocalResources.current
+
+    /** A Spotify artist being looked for: taps meanwhile ask nothing more. */
+    var looking by remember { mutableStateOf<String?>(null) }
 
     /** The library's artist, else the Spotify artist found through their songs; null: nowhere to go. */
     fun openArtist(artist: StatsArtist): (() -> Unit)? = when {
@@ -274,13 +287,27 @@ fun StatisticsScreen(open: (PageKey) -> Unit, back: () -> Unit) {
 
         else -> {
             {
-                scope.launch {
-                    try {
-                        actions.links.artistNamed(artist.name, artist.songs)?.let(open)
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (_: Exception) {
-                        unansweredToast(context)
+                if (looking == null) {
+                    looking = artist.name
+                    scope.launch {
+                        try {
+                            val page = actions.links.artistNamed(artist.name, artist.songs)
+                            if (page != null) {
+                                open(page)
+                            } else {
+                                Toast.makeText(
+                                    context,
+                                    resources.getString(R.string.stats_artist_not_found, artist.name),
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            }
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (_: Exception) {
+                            unansweredToast(context)
+                        } finally {
+                            looking = null
+                        }
                     }
                 }
             }
