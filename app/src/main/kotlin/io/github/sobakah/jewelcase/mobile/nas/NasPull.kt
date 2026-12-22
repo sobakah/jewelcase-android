@@ -21,10 +21,12 @@ import java.io.IOException
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -99,9 +101,8 @@ class NasPull(
         context.checkSelfPermission(Manifest.permission.ACCESS_LOCAL_NETWORK) == PackageManager.PERMISSION_GRANTED
 
     /** The music folder with the permission to write it (chosen again since the pull exists). */
-    suspend fun canWriteFolder(): Boolean {
-        val folder = settings.musicFolder.first()?.toUri() ?: return false
-        return context.contentResolver.persistedUriPermissions.any { it.uri == folder && it.isWritePermission }
+    fun canWriteFolder(): Flow<Boolean> = settings.musicFolder.map { folder ->
+        context.contentResolver.persistedUriPermissions.any { it.uri == folder?.toUri() && it.isWritePermission }
     }
 
     private suspend fun puller(): Puller {
@@ -109,7 +110,7 @@ class NasPull(
             ?: throw WordedException(R.string.nas_error_not_set_up, message = "No NAS is set up")
         val folder = settings.musicFolder.first()?.toUri()
             ?: throw WordedException(R.string.nas_error_no_folder, message = "No music folder is chosen")
-        if (!canWriteFolder()) {
+        if (!canWriteFolder().first()) {
             throw WordedException(R.string.settings_nas_folder_write_body, message = "The music folder isn't writable")
         }
         val free = folderOnVolume(

@@ -24,7 +24,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -81,8 +80,7 @@ fun NasSection(folderChosen: Boolean, onChooseMusicFolder: () -> Unit) {
         onPauseOrDispose { }
     }
     val localNetwork = remember(checks) { pull.hasLocalNetwork() }
-    var canWrite by remember { mutableStateOf(true) }
-    LaunchedEffect(checks, folderChosen) { canWrite = pull.canWriteFolder() }
+    val canWrite by remember(checks) { pull.canWriteFolder() }.collectAsStateWithLifecycle(true)
     val askLocalNetwork = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         checks++
     }

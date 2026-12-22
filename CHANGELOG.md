@@ -106,6 +106,8 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
 - *Keep a copy* stays off when the phone is turned while the dialog to remove a playlist from
   Spotify is open.
 - *Clear* and *Clear Older Data* finish when you leave Settings meanwhile.
+- The note in Settings → NAS that the music folder has to be chosen again goes as soon as you've
+  chosen another folder.
 
 ## [1.4.1] — 2026-12-13
 
