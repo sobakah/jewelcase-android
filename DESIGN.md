@@ -106,7 +106,7 @@ You choose one folder with the system's picker. The app keeps the permission and
 
 ### 4.3 Data model (Room)
 
-The entities in `library/db/` describe the tables, and `app/schemas/` holds every version. What isn't obvious there:
+The entities in `library/db/` describe the tables, and `app/schemas/` holds every version from 18 on, the first release's; older databases can't be opened. What isn't obvious there:
 
 - **Liked Songs is a row among the Spotify playlists**, with the ID `liked`, so one code path serves both.
 - **Where a Spotify song plays from isn't stored** as a state. `matching/Source` works it out when the song is shown: your choice first, then the best match.
