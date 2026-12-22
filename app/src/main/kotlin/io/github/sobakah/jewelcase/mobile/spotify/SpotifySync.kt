@@ -112,8 +112,7 @@ class SpotifySync(
                         else -> throw e
                     }
                 }
-                // Changed here meanwhile: those changes win (read again after they went out).
-                if (playlist.id in store.pendingChanges()) continue
+                if (changedHere(playlist.id, known[playlist.id])) continue
                 val items = entries.toItems(playlist.id)
                 store.replaceItems(
                     playlist.copy(readSnapshotId = playlist.snapshotId, itemsHidden = false, total = entries.size),
@@ -150,15 +149,21 @@ class SpotifySync(
             position = -1
         )
         if (liked.readSnapshotId == snapshot) {
-            store.savePlaylists(listOf(liked))
+            if (!changedHere(LIKED_SONGS, before)) store.savePlaylists(listOf(liked))
             return false
         }
         val entries = first.items + api.likedRest(first)
-        // Changed here meanwhile: that wins (read again after it went out).
-        if (LIKED_SONGS in store.pendingChanges()) return false
+        if (changedHere(LIKED_SONGS, before)) return false
         store.replaceItems(liked.copy(readSnapshotId = snapshot), entries.toItems(LIKED_SONGS))
         return true
     }
+
+    /**
+     * Whether playlist [id] was changed here while it was being read ([before]: as it was then).
+     * That wins: a change waiting is followed by a read-back, one sent already had its own.
+     */
+    private suspend fun changedHere(id: String, before: SpotifyPlaylistEntity?) = id in store.pendingChanges() ||
+        store.playlists().firstOrNull { it.id == id }?.readSnapshotId != before?.readSnapshotId
 
     companion object {
         const val REMOVED_GRACE_MS = 10 * 60 * 1000L

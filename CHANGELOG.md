@@ -128,6 +128,8 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
 - A song's ⋮ menu that is taller than the screen stays in place when a flick through it reaches the
   top.
 - Choosing a very long, thin photo as an artist's picture no longer closes the app.
+- A song added to or removed from a Spotify playlist while the sync reads that playlist no longer
+  goes back to how it was until the next sync.
 
 ## [1.4.1] — 2026-12-13
 

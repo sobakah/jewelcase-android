@@ -249,4 +249,26 @@ class SpotifySyncTest {
         assertTrue(sync.sync("me").likedRead)
         assertEquals(2, store.items[LIKED_SONGS]?.size)
     }
+
+    /** A change made and sent while the sync reads: nothing waits any more, but what was read is older. */
+    @Test
+    fun aChangeSentWhileItsPlaylistIsReadWins() = runBlocking {
+        spotify.playlists += FakeSpotify.playlist("a", "a1")
+        spotify.items["a"] = listOf(FakeSpotify.song("1"))
+        repeat(3) { spotify.liked += FakeSpotify.song("l$it") }
+        sync.sync("me")
+        spotify.playlists[0] = FakeSpotify.playlist("a", "a2")
+        spotify.liked.removeAt(0)
+        var asked = 0
+        val sent = object : SpotifyStore by store {
+            // The first is the sync's own look at the start; then the read-backs have been stored.
+            override suspend fun playlists() = store.playlists().map {
+                if (asked == 0) it else it.copy(readSnapshotId = "sent")
+            }.also { asked++ }
+        }
+        store.items["a"] = emptyList()
+        assertFalse(SpotifySync(api, sent).sync("me").likedRead)
+        assertEquals(0, store.items["a"]?.size)
+        assertEquals(3, store.items[LIKED_SONGS]?.size)
+    }
 }
