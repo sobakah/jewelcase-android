@@ -21,9 +21,9 @@ import kotlinx.coroutines.sync.withLock
 
 /**
  * The Playlists tab's data (DESIGN.md §5.3, §5.4): reads Spotify at start (at most hourly) and
- * on pull-to-refresh, then looks up missing ISRCs on MusicBrainz (with *Online* on) and
- * matches every song against the library. A library scan that changed something matches
- * again. One job at a time.
+ * on pull-to-refresh, then matches every song against the library, looks up missing ISRCs on
+ * MusicBrainz (with *Online* on) and matches again when it found some. A library scan that
+ * changed something does the same without reading Spotify.
  */
 class SpotifyPlaylists(
     private val scope: CoroutineScope,
@@ -58,7 +58,10 @@ class SpotifyPlaylists(
     private val _state = MutableStateFlow<State>(State.Idle)
     val state: StateFlow<State> = _state.asStateFlow()
 
-    private val work = Mutex()
+    private val syncing = Mutex()
+
+    /** Apart from the sync: one release a second takes minutes, and a refresh must not wait for it. */
+    private val lookingUp = Mutex()
 
     init {
         account.onConnected = { refresh() }
@@ -91,8 +94,9 @@ class SpotifyPlaylists(
     /** A scan changed the library: ISRCs for new albums, then match again. */
     fun libraryChanged() {
         scope.launch {
-            work.withLock { lookUpAndMatch() }
+            match()
             shelves.markInLibrary()
+            lookUp()
         }
     }
 
@@ -124,7 +128,7 @@ class SpotifyPlaylists(
             if (state !is SpotifyAccount.State.Connected) return
         }
         val user = account.state.value as? SpotifyAccount.State.Connected ?: return
-        work.withLock {
+        syncing.withLock {
             api.clientId = settings.spotifyClientId.first()
             _state.value = State.Syncing
             val started = System.currentTimeMillis()
@@ -167,9 +171,10 @@ class SpotifyPlaylists(
                 log(Log.WARN, "sync: unexpected answer: ${e.message}")
                 _state.value = State.Failed(Problem.Other(words(e)))
             }
-            lookUpAndMatch()
+            match()
             afterSync()
         }
+        lookUp()
     }
 
     /** Told after each sync (linked playlists take Spotify's newer versions in). */
@@ -180,17 +185,21 @@ class SpotifyPlaylists(
         scope.launch { matcher.run() }
     }
 
-    private suspend fun lookUpAndMatch() {
-        if (settings.onlineLookups.first() == true) {
-            val found = isrcs.run()
-            if (found.releases > 0 || found.stopped != null) {
-                log(
-                    Log.INFO,
-                    "MusicBrainz: ${found.releases} releases, ${found.isrcs} ISRCs" +
-                        (found.stopped?.let { "; stopped: $it" } ?: "")
-                )
-            }
+    /** ISRCs for albums without them, and the matches they make. */
+    private suspend fun lookUp() = lookingUp.withLock {
+        if (settings.onlineLookups.first() != true) return@withLock
+        val found = isrcs.run()
+        if (found.releases > 0 || found.stopped != null) {
+            log(
+                Log.INFO,
+                "MusicBrainz: ${found.releases} releases, ${found.isrcs} ISRCs" +
+                    (found.stopped?.let { "; stopped: $it" } ?: "")
+            )
         }
+        if (found.isrcs > 0) match()
+    }
+
+    private suspend fun match() {
         val started = System.currentTimeMillis()
         val matched = matcher.run()
         log(

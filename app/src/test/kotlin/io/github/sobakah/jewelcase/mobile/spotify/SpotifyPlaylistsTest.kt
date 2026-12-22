@@ -126,4 +126,21 @@ class SpotifyPlaylistsTest {
         assertEquals(listOf("s1"), shelfDao.saved().map { it.id })
         assertTrue(settings.spotifyLastSync.first() > 0)
     }
+
+    @Test
+    fun aRefreshDoesntWaitForMusicBrainz() = runBlocking {
+        settings.setOnlineLookups(true)
+        val lookingUp = CompletableDeferred<Unit>()
+        val slow = object : IsrcStore by NoReleases {
+            override suspend fun releasesToLookUp(since: Long): List<String> {
+                lookingUp.complete(Unit)
+                CompletableDeferred<Unit>().await()
+                return emptyList()
+            }
+        }
+        val playlists = playlists(account(), slow)
+        playlists.refreshed()
+        withTimeout(10_000) { lookingUp.await() }
+        playlists.refreshed()
+    }
 }
