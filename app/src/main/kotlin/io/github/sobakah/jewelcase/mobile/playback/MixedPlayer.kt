@@ -305,40 +305,44 @@ class MixedPlayer(
         queue.prepare()
     }
 
-    /** Queue items with their entry's identity and part (Next Up) in their extras, made once each. */
-    private val taggedItems = HashMap<Long, MediaItem>()
+    /**
+     * The queue's entries as the session has them, their identity and part (Next Up) in their
+     * extras. Made once each: the state is asked for at every change, for the whole queue.
+     */
+    private val entryData = HashMap<Long, MediaItemData>()
 
-    private fun tagged(entry: MixedQueue.Entry<MediaItem>): MediaItem {
-        if (taggedItems.size > queue.items.size * 2 + 64) {
+    private fun data(entry: MixedQueue.Entry<MediaItem>): MediaItemData {
+        if (entryData.size > queue.items.size * 2 + 64) {
             val live = queue.items.mapTo(HashSet()) { it.uid }
-            taggedItems.keys.retainAll(live)
+            entryData.keys.retainAll(live)
         }
-        return taggedItems.getOrPut(entry.uid) {
+        return entryData.getOrPut(entry.uid) {
             val metadata = entry.item.mediaMetadata
             val extras = Bundle(metadata.extras ?: Bundle.EMPTY).apply {
                 putLong(Extras.QUEUE_UID, entry.uid)
                 putBoolean(Extras.NEXT_UP, entry.user)
             }
-            entry.item.buildUpon().setMediaMetadata(metadata.buildUpon().setExtras(extras).build()).build()
+            val item = entry.item.buildUpon().setMediaMetadata(metadata.buildUpon().setExtras(extras).build()).build()
+            MediaItemData.Builder(entry.uid)
+                .setMediaItem(item)
+                .setMediaMetadata(metadata)
+                .setDurationUs(Util.msToUs(metadata.durationMs ?: 0).takeIf { it > 0 } ?: C.TIME_UNSET)
+                .setIsSeekable(true)
+                .build()
         }
     }
 
     override fun getState(): State {
         val playlist = queue.items.mapIndexed { i, entry ->
-            val item = entry.item
-            val metadata = if (i == queue.index && !queue.currentIsStream &&
-                local.active.currentMediaItem?.mediaId == item.mediaId
+            val data = data(entry)
+            // The file's own tags and picture, once they are read.
+            if (i == queue.index && !queue.currentIsStream &&
+                local.active.currentMediaItem?.mediaId == entry.item.mediaId
             ) {
-                local.active.mediaMetadata
+                data.buildUpon().setMediaMetadata(local.active.mediaMetadata).build()
             } else {
-                item.mediaMetadata
+                data
             }
-            MediaItemData.Builder(entry.uid)
-                .setMediaItem(tagged(entry))
-                .setMediaMetadata(metadata)
-                .setDurationUs(Util.msToUs(item.mediaMetadata.durationMs ?: 0).takeIf { it > 0 } ?: C.TIME_UNSET)
-                .setIsSeekable(true)
-                .build()
         }
         val state = State.Builder()
             .setAvailableCommands(COMMANDS)
