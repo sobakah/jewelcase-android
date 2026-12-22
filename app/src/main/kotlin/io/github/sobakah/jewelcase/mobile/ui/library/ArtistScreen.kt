@@ -291,8 +291,7 @@ fun ArtistScreen(key: String, open: (PageKey) -> Unit, back: () -> Unit) {
     val connected by viewModel.connected.collectAsStateWithLifecycle()
     val following by viewModel.following.busy.collectAsStateWithLifecycle()
     val credit by viewModel.pictureCredit.collectAsStateWithLifecycle()
-    val popularPlayed by viewModel.popular.played.collectAsStateWithLifecycle()
-    val popularDeezer by viewModel.popular.deezer.collectAsStateWithLifecycle()
+    val popular by viewModel.popular.lists.collectAsStateWithLifecycle()
     var choosing by rememberSaveable { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
     var aboutOpen by rememberSaveable { mutableStateOf(false) }
@@ -382,14 +381,13 @@ fun ArtistScreen(key: String, open: (PageKey) -> Unit, back: () -> Unit) {
                         }
                     }
                     // Above the albums, as on the desktop.
-                    popularSection(popularPlayed, popularDeezer, connected, "artist:$key", viewModel.popular::find)
+                    popularSection(popular, connected, "artist:$key", viewModel.popular)
                     albumSection(
                         R.string.artist_albums,
                         own,
                         open,
                         showHeader =
-                            joint.isNotEmpty() || appearsOn.isNotEmpty() ||
-                                popularPlayed.isNotEmpty() || popularDeezer.isNotEmpty()
+                            joint.isNotEmpty() || appearsOn.isNotEmpty() || !popular.isEmpty
                     )
                     albumSection(R.string.artist_collaborations, joint, open)
                     if (appearsOn.isNotEmpty()) {

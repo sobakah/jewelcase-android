@@ -3,12 +3,16 @@ package io.github.sobakah.jewelcase.mobile
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.isNotDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
@@ -16,6 +20,9 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.sobakah.jewelcase.mobile.library.DeezerSong
 import io.github.sobakah.jewelcase.mobile.library.db.MostPlayedRow
+import io.github.sobakah.jewelcase.mobile.playback.QueueSong
+import io.github.sobakah.jewelcase.mobile.ui.library.PopularActions
+import io.github.sobakah.jewelcase.mobile.ui.library.PopularLists
 import io.github.sobakah.jewelcase.mobile.ui.library.PopularState
 import io.github.sobakah.jewelcase.mobile.ui.library.popularSection
 import io.github.sobakah.jewelcase.mobile.ui.player.LocalPlayer
@@ -25,6 +32,18 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+
+/** The Popular section's rows without a page: songs are found at once, [expanded] is what was last asked for. */
+class NoPopularActions : PopularActions {
+    var expanded by mutableStateOf(false)
+    override fun expand(on: Boolean) {
+        expanded = on
+    }
+
+    override fun find(entry: PopularState.DeezerEntry, then: (QueueSong) -> Unit) {
+        entry.known?.let(then)
+    }
+}
 
 /**
  * An artist page's Popular section (the owner, 2026-12-11): with both lists, *Your Most Played*
@@ -50,12 +69,15 @@ class PopularSectionTest {
         )
     }
 
+    private val actions = NoPopularActions()
+
     private fun show(played: List<MostPlayedRow>, deezer: List<PopularState.DeezerEntry>) {
         compose.setContent {
             JewelcaseTheme {
                 CompositionLocalProvider(LocalPlayer provides app.container.player) {
                     LazyVerticalGrid(GridCells.Fixed(1)) {
-                        popularSection(played, deezer, connected = false, origin = "test", onFind = { _, _ -> })
+                        val lists = PopularLists(played, deezer, actions.expanded)
+                        popularSection(lists, connected = false, origin = "test", actions)
                     }
                 }
             }
@@ -96,5 +118,33 @@ class PopularSectionTest {
         assertTrue(shown("Played 3"))
         assertFalse(shown("Popular on Deezer"))
         assertTrue(compose.onNodeWithTag("popular-pages").isNotDisplayed())
+    }
+
+    @Test
+    fun aLongListShowsFiveSongsUntilAskedForMore() {
+        show(played(2), deezer(12))
+        // The short list has nothing more to show.
+        assertFalse(shown("Show More"))
+        compose.onNodeWithText("Popular on Deezer").performClick()
+        compose.waitForIdle()
+        assertTrue(shown("Deezer 5"))
+        compose.onNodeWithText("Deezer 6").assertDoesNotExist()
+        compose.onNodeWithText("Show More").performClick()
+        compose.waitForIdle()
+        assertTrue(shown("Deezer 6"))
+        compose.onNodeWithText("Deezer 12").assertExists()
+        compose.onNodeWithText("Show Less").performScrollTo().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Deezer 6").assertDoesNotExist()
+    }
+
+    @Test
+    fun oneLongListAloneShowsMoreToo() {
+        show(played(7), emptyList())
+        compose.onNodeWithText("Played 6").assertDoesNotExist()
+        compose.onNodeWithText("Show More").performClick()
+        compose.waitForIdle()
+        assertTrue(shown("Played 7"))
+        assertTrue(shown("Show Less"))
     }
 }

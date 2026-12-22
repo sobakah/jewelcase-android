@@ -127,6 +127,8 @@ class PopularSongsTest {
         val artist = adele.copy(key = "spotifyId", upcs = listOf("1", "2", "2"))
         assertEquals(listOf("Hello"), popular.deezerTop(artist).map { it.title })
         assertEquals(listOf("upc 1", "upc 2", "top 9"), deezer.requests)
+        // As many as *Show More* shows, in the one request.
+        assertEquals(PopularSongs.MOST, deezer.asked)
         assertEquals(9L, store.artists["spotifyId"]?.deezerId)
     }
 
@@ -224,6 +226,9 @@ class PopularSongsTest {
         val requests = mutableListOf<String>()
         var refuse = false
 
+        /** How many songs the last top list was asked for. */
+        var asked = 0
+
         private fun answer(request: String, json: () -> String): JSONObject {
             requests += request
             if (refuse) throw Deezer.Refused("Quota limit exceeded")
@@ -234,7 +239,10 @@ class PopularSongsTest {
 
         override fun artistAlbums(id: Long) = answer("albums $id") { albums[id] ?: """{"data": []}""" }
 
-        override fun artistTop(id: Long, limit: Int) = answer("top $id") { tops[id] ?: """{"data": []}""" }
+        override fun artistTop(id: Long, limit: Int) = answer("top $id") {
+            asked = limit
+            tops[id] ?: """{"data": []}"""
+        }
 
         override fun track(id: Long) = answer("track $id") { JSONObject().put("isrc", isrcs[id]).toString() }
 

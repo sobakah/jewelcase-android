@@ -63,7 +63,7 @@ class PopularSongs(
         val kept = store.top(id)
         if (kept != null && clock() - kept.readAt < TOP_KEPT_MS) return@withLock DeezerTop.fromJson(kept.songs)
         try {
-            val songs = DeezerTop.parse(request { artistTop(id, SHOWN) })
+            val songs = DeezerTop.parse(request { artistTop(id, MOST) })
             store.saveTop(DeezerPopularEntity(id, DeezerTop.toJson(songs), clock()))
             songs
         } catch (e: IOException) {
@@ -187,6 +187,9 @@ class PopularSongs(
     companion object {
         /** Songs in each part of the section (Jewelcase's `SHOWN`, `POPULAR_SONGS`). */
         const val SHOWN = 5
+
+        /** … after *Show More*. */
+        const val MOST = 20
 
         /** Between Deezer requests (Jewelcase's `DEEZER_INTERVAL`; Deezer allows 50 in 5 seconds). */
         const val INTERVAL_MS = 250L

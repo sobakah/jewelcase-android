@@ -10,6 +10,8 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
 
 - **Liked Songs in *Add to Playlist…***: they come right after the playlists that already have the
   song, above all others. A song that is in them already can be taken out there.
+- ***Show More* under popular songs** on artist pages: up to 20 of each list instead of five. A
+  Deezer list the phone has kept already still has five, for a day at most.
 
 ### Fixed
 

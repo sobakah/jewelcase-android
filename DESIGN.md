@@ -305,7 +305,7 @@ Pages slide along a fixed curve and not a spring: the back gesture can't hold a 
 
 **Artist pictures** (`ArtistPictures`): your own choice first, then a followed Spotify artist of the same name, then Deezer. Of several Deezer artists with the name, the one whose albums match the library's is taken. If that doesn't decide it, one must have ten times the fans of the next.
 
-**The Popular section** (off by default; `PopularSongs`) shows the artist's songs you played most and, if chosen, Deezer's most popular ones. A Deezer song that isn't in the library is looked up on Spotify only when it's played or added somewhere.
+**The Popular section** (off by default; `PopularSongs`) shows the artist's songs you played most and, if chosen, Deezer's most popular ones. A Deezer song that isn't in the library is looked up on Spotify only when it's played or added somewhere. *Show More* goes from five songs to twenty; Deezer sends them all in its one answer.
 
 **The player** has three pages to swipe: details, cover, lyrics. Below the controls is the top of the queue's sheet with the next song.
 

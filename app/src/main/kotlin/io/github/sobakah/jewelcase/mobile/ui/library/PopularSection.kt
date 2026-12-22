@@ -4,6 +4,7 @@ import android.util.Log
 import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -19,6 +20,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -32,7 +34,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.util.lerp
+import androidx.compose.ui.unit.lerp
 import io.github.sobakah.jewelcase.mobile.JewelcaseApplication
 import io.github.sobakah.jewelcase.mobile.R
 import io.github.sobakah.jewelcase.mobile.library.DeezerSong
@@ -57,14 +59,12 @@ import io.github.sobakah.jewelcase.mobile.ui.covers.Cover
 import io.github.sobakah.jewelcase.mobile.ui.player.LocalPlayer
 import io.github.sobakah.jewelcase.mobile.words
 import java.io.IOException
-import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -72,6 +72,7 @@ import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -90,7 +91,7 @@ class PopularState(
     libraryKey: String?,
     /** The page's artist, read when the section needs it. */
     private val artist: suspend () -> PopularSongs.Artist
-) {
+) : PopularActions {
     /** A Deezer song: the library's copy if it surely has it, else (once found) its Spotify song. */
     data class DeezerEntry(
         val song: DeezerSong,
@@ -105,23 +106,30 @@ class PopularState(
     private val container = app.container
     private val mode = container.settings.popularSongs.distinctUntilChanged()
 
-    val played: StateFlow<List<MostPlayedRow>> = mode
+    private val played: StateFlow<List<MostPlayedRow>> = mode
         .flatMapLatest { mode ->
             if (mode == PopularMode.Off) {
                 flowOf(emptyList())
             } else {
-                flow { emitAll(container.statsDao.artistMostPlayed(libraryKey, artist().name, PopularSongs.SHOWN)) }
+                flow { emitAll(container.statsDao.artistMostPlayed(libraryKey, artist().name, PopularSongs.MOST)) }
             }
         }
         .stateIn(scope, SharingStarted.Eagerly, emptyList())
 
-    private val _deezer = MutableStateFlow<List<DeezerEntry>>(emptyList())
-    val deezer: StateFlow<List<DeezerEntry>> = _deezer.asStateFlow()
+    private val deezer = MutableStateFlow<List<DeezerEntry>>(emptyList())
+    private val expanded = MutableStateFlow(false)
+
+    val lists: StateFlow<PopularLists> = combine(played, deezer, expanded, ::PopularLists)
+        .stateIn(scope, SharingStarted.Eagerly, PopularLists())
+
+    override fun expand(on: Boolean) {
+        expanded.value = on
+    }
 
     init {
         // Songs played on another device come without an image: found, the list shows it.
         scope.launch {
-            played.collect { rows ->
+            lists.map { it.playedShown }.distinctUntilChanged().collect { rows ->
                 container.playPictures.songs(
                     rows.filter { it.coverKey == null && it.imageUrl == null }.mapNotNull { it.spotifyUri }
                 )
@@ -133,7 +141,7 @@ class PopularState(
                     online == true
             }
                 .distinctUntilChanged()
-                .collectLatest { on -> _deezer.value = if (on) readDeezer() else emptyList() }
+                .collectLatest { on -> deezer.value = if (on) readDeezer() else emptyList() }
         }
     }
 
@@ -157,13 +165,12 @@ class PopularState(
     /** Being looked for on Spotify, by Deezer's ID: another tap meanwhile asks nothing more. */
     private val looking = HashSet<Long>()
 
-    /** [entry]'s song, found on Spotify first if need be (a toast when it isn't), then [then]. */
-    fun find(entry: DeezerEntry, then: (QueueSong) -> Unit) {
+    override fun find(entry: DeezerEntry, then: (QueueSong) -> Unit) {
         entry.known?.let { return then(it) }
         if (!looking.add(entry.song.id)) return
         scope.launch {
             val stream = try {
-                container.scope.async { container.popularSongs.findOnSpotify(entry.song) }.await()
+                findKept(entry)
             } catch (e: IOException) {
                 toast(app.getString(R.string.popular_find_failed, e.words(app)))
                 return@launch
@@ -172,12 +179,39 @@ class PopularState(
                 toast(app.getString(R.string.popular_not_found, entry.song.title))
                 return@launch
             }
-            _deezer.value = _deezer.value.map { if (it.song.id == entry.song.id) it.copy(stream = stream) else it }
             then(stream)
         }.invokeOnCompletion { looking -= entry.song.id }
     }
 
+    /** [entry] on Spotify; found, the list has it. In the app's scope: it's kept even when the page closes first. */
+    private suspend fun findKept(entry: DeezerEntry): QueueSong.Stream? {
+        val stream = container.scope.async { container.popularSongs.findOnSpotify(entry.song) }.await() ?: return null
+        deezer.value = deezer.value.map { if (it.song.id == entry.song.id) it.copy(stream = stream) else it }
+        return stream
+    }
+
     private fun toast(text: String) = Toast.makeText(app, text, Toast.LENGTH_SHORT).show()
+}
+
+/** The section's two lists, and whether they're shown whole (*Show More*). */
+data class PopularLists(
+    val played: List<MostPlayedRow> = emptyList(),
+    val deezer: List<PopularState.DeezerEntry> = emptyList(),
+    val expanded: Boolean = false
+) {
+    val isEmpty get() = played.isEmpty() && deezer.isEmpty()
+    val playedShown get() = shown(played)
+    val deezerShown get() = shown(deezer)
+
+    private fun <T> shown(list: List<T>) = if (expanded) list else list.take(PopularSongs.SHOWN)
+}
+
+/** What the section's rows do ([PopularState]). */
+interface PopularActions {
+    fun expand(on: Boolean)
+
+    /** [entry]'s song, found on Spotify first if need be (a toast when it isn't), then [then]. */
+    fun find(entry: PopularState.DeezerEntry, then: (QueueSong) -> Unit)
 }
 
 /** A song from the play log, to play again. */
@@ -200,25 +234,21 @@ private fun MostPlayedRow.queueSong(): QueueSong? = when {
  * The section, after the page's head: nothing when both lists are empty. With both, the two
  * side by side as pages (the owner, 2026-12-11): *Your Most Played* first, a flick or the
  * buttons above for *Popular on Deezer* and back, in compact rows (no swipe to the queue there:
- * a sideways swipe turns the page). One list alone shows as before, without buttons. A tap on
- * a song played most plays them from there; on a Deezer song, that song (found on Spotify
- * first if need be). [connected]: Spotify is connected (Deezer's songs not in the library
- * can't play without).
+ * a sideways swipe turns the page). One list alone shows as before, without buttons. Each list
+ * shows five songs until *Show More*. A tap on a song played most plays the list
+ * shown from there; on a Deezer song, that song. [connected]: Spotify is connected
+ * (Deezer's songs not in the library can't play without).
  */
-fun LazyGridScope.popularSection(
-    played: List<MostPlayedRow>,
-    deezer: List<PopularState.DeezerEntry>,
-    connected: Boolean,
-    origin: String,
-    onFind: (PopularState.DeezerEntry, (QueueSong) -> Unit) -> Unit
-) {
-    if (played.isEmpty() && deezer.isEmpty()) return
+fun LazyGridScope.popularSection(lists: PopularLists, connected: Boolean, origin: String, actions: PopularActions) {
+    if (lists.isEmpty) return
+    val played = lists.playedShown
+    val deezer = lists.deezerShown
     item(key = "popular", span = { GridItemSpan(maxLineSpan) }) {
         PageHeading(R.string.popular_title)
     }
     if (played.isNotEmpty() && deezer.isNotEmpty()) {
         item(key = "popular-pages", span = { GridItemSpan(maxLineSpan) }) {
-            PopularPages(played, deezer, connected, origin, onFind)
+            PopularPages(lists, connected, origin, actions)
         }
         return
     }
@@ -228,33 +258,44 @@ fun LazyGridScope.popularSection(
             played,
             key = { _, row -> "popular-played:${row.trackId ?: row.spotifyUri}" },
             span = { _, _ -> GridItemSpan(maxLineSpan) }
-        ) { i, row -> PlayedRow(played, i, origin, swipe = true) }
+        ) { i, _ -> PlayedRow(played, i, origin, actions, swipe = true) }
     } else {
         subheading("popular-deezer", R.string.popular_deezer)
         itemsIndexed(
             deezer,
             key = { _, entry -> "popular-deezer:${entry.song.id}" },
             span = { _, _ -> GridItemSpan(maxLineSpan) }
-        ) { _, entry -> DeezerRow(entry, connected, origin, onFind, swipe = true) }
+        ) { i, _ -> DeezerRow(deezer, i, connected, origin, actions, swipe = true) }
+    }
+    if (maxOf(lists.played.size, lists.deezer.size) > PopularSongs.SHOWN) {
+        item(key = "popular-more", span = { GridItemSpan(maxLineSpan) }) { ShowMore(lists.expanded, actions::expand) }
     }
 }
+
+/** Under a list with more songs than shown. */
+@Composable
+private fun ShowMore(expanded: Boolean, onExpand: (Boolean) -> Unit) = Box(Modifier.height(ShowMoreHeight)) {
+    TextButton(onClick = { onExpand(!expanded) }) {
+        Text(stringResource(if (expanded) R.string.popular_show_less else R.string.popular_show_more))
+    }
+}
+
+private val ShowMoreHeight = 48.dp
 
 /**
  * Both lists as two pages under a connected button group. The pages are as high as the
  * current page's list, changing with the flick, so a short list leaves no gap below it.
  */
 @Composable
-private fun PopularPages(
-    played: List<MostPlayedRow>,
-    deezer: List<PopularState.DeezerEntry>,
-    connected: Boolean,
-    origin: String,
-    onFind: (PopularState.DeezerEntry, (QueueSong) -> Unit) -> Unit
-) {
+private fun PopularPages(lists: PopularLists, connected: Boolean, origin: String, actions: PopularActions) {
+    val played = lists.playedShown
+    val deezer = lists.deezerShown
     val pager = rememberPagerState { 2 }
     val scope = rememberCoroutineScope()
-    val rows = listOf(played.size, deezer.size)
+    val more = listOf(lists.played.size, lists.deezer.size).map { it > PopularSongs.SHOWN }
     val rowHeight = popularRowHeight()
+    val heights = listOf(played.size, deezer.size)
+        .mapIndexed { page, rows -> rowHeight * rows + if (more[page]) ShowMoreHeight else 0.dp }
     Column(Modifier.testTag("popular-pages")) {
         ConnectedChoice(
             listOf(R.string.popular_played, R.string.popular_deezer),
@@ -268,19 +309,20 @@ private fun PopularPages(
             key = { it },
             modifier = Modifier.clipToBounds().layout { measurable, constraints ->
                 // Measured as high as the longer list, shown as high as where the flick is.
-                val full = rows.max() * rowHeight.roundToPx()
+                val full = heights.max().roundToPx()
                 val placeable = measurable.measure(constraints.copy(minHeight = full, maxHeight = full))
                 val position = (pager.currentPage + pager.currentPageOffsetFraction).coerceIn(0f, 1f)
-                val height = lerp(rows[0].toFloat(), rows[1].toFloat(), position) * rowHeight.toPx()
-                layout(placeable.width, height.roundToInt()) { placeable.place(0, 0) }
+                val height = lerp(heights[0], heights[1], position)
+                layout(placeable.width, height.roundToPx()) { placeable.place(0, 0) }
             }
         ) { page ->
             Column {
                 if (page == 0) {
-                    played.indices.forEach { i -> PlayedRow(played, i, origin, swipe = false) }
+                    played.indices.forEach { i -> PlayedRow(played, i, origin, actions, swipe = false) }
                 } else {
-                    deezer.forEach { entry -> DeezerRow(entry, connected, origin, onFind, swipe = false) }
+                    deezer.indices.forEach { i -> DeezerRow(deezer, i, connected, origin, actions, swipe = false) }
                 }
+                if (more[page]) ShowMore(lists.expanded, actions::expand)
             }
         }
     }
@@ -288,7 +330,7 @@ private fun PopularPages(
 
 /** [played]'s song [i]; a tap plays them from there. */
 @Composable
-private fun PlayedRow(played: List<MostPlayedRow>, i: Int, origin: String, swipe: Boolean) {
+private fun PlayedRow(played: List<MostPlayedRow>, i: Int, origin: String, actions: PopularActions, swipe: Boolean) {
     val row = played[i]
     val player = LocalPlayer.current
     val song = row.queueSong()
@@ -300,7 +342,9 @@ private fun PlayedRow(played: List<MostPlayedRow>, i: Int, origin: String, swipe
             imageUrl = row.imageUrl,
             stream = row.trackId == null,
             end = pluralStringResource(R.plurals.popular_plays, row.plays, row.plays),
-            onClick = { player.playSongs(played.mapNotNull { it.queueSong() }, i, origin) }
+            onClick = song?.let {
+                { player.playSongs(played.mapNotNull { it.queueSong() }, i, origin) }
+            }
         ) {
             SongMenu(
                 SongRef(row.title, trackId = row.trackId, spotifyUri = row.spotifyUri, artist = row.artist),
@@ -315,22 +359,25 @@ private fun PlayedRow(played: List<MostPlayedRow>, i: Int, origin: String, swipe
     }
 }
 
-/** A Deezer song; a tap plays it, found on Spotify first if need be. */
+/** [entries]' song [i]; a tap plays it, found on Spotify first if need be. */
 @Composable
 private fun DeezerRow(
-    entry: PopularState.DeezerEntry,
+    entries: List<PopularState.DeezerEntry>,
+    i: Int,
     connected: Boolean,
     origin: String,
-    onFind: (PopularState.DeezerEntry, (QueueSong) -> Unit) -> Unit,
+    actions: PopularActions,
     swipe: Boolean
 ) {
+    val entry = entries[i]
     val player = LocalPlayer.current
-    val actions = LocalSongActions.current
+    val songActions = LocalSongActions.current
     val song = entry.song
-    val playable = entry.libraryTrackId != null || entry.stream != null || connected
+    fun playable(entry: PopularState.DeezerEntry) = entry.known != null || connected
+    val playable = playable(entry)
     SwipeToQueue(
         if (playable && swipe) {
-            { onFind(entry) { player.addSongsToQueue(listOf(it), origin) } }
+            { actions.find(entry) { player.addSongsToQueue(listOf(it), origin) } }
         } else {
             null
         }
@@ -343,7 +390,7 @@ private fun DeezerRow(
             stream = entry.libraryTrackId == null && playable,
             end = formatDuration(song.durationMs),
             onClick = if (playable) {
-                { onFind(entry) { player.playSongs(listOf(it), origin = origin) } }
+                { actions.find(entry) { player.playSongs(listOf(it), origin = origin) } }
             } else {
                 null
             }
@@ -367,9 +414,9 @@ private fun DeezerRow(
 
                 // Not found on Spotify yet: what finds it first (Jewelcase's).
                 playable -> ItemMenu(
-                    onPlayNext = { onFind(entry) { player.playNextSongs(listOf(it), origin) } },
-                    onAddToQueue = { onFind(entry) { player.addSongsToQueue(listOf(it), origin) } },
-                    onAddToPlaylist = actions?.let { a -> { onFind(entry) { a.addToPlaylist(listOf(it)) } } }
+                    onPlayNext = { actions.find(entry) { player.playNextSongs(listOf(it), origin) } },
+                    onAddToQueue = { actions.find(entry) { player.addSongsToQueue(listOf(it), origin) } },
+                    onAddToPlaylist = songActions?.let { a -> { actions.find(entry) { a.addToPlaylist(listOf(it)) } } }
                 )
             }
         }

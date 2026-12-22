@@ -412,6 +412,8 @@
         <item quantity="one">%1$d Wiedergabe</item>
         <item quantity="other">%1$d Wiedergaben</item>
     </plurals>
+    <string name="popular_show_more">Mehr anzeigen</string>
+    <string name="popular_show_less">Weniger anzeigen</string>
     <string name="popular_not_playable">Nicht in deiner Bibliothek; verbinde Spotify, um den Titel wiederzugeben</string>
     <string name="popular_not_found">„%1$s“ wurde nicht auf Spotify gefunden</string>
     <string name="popular_find_failed">Spotify konnte nicht gefragt werden: %1$s</string>

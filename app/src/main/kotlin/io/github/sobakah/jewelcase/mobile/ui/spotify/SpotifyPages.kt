@@ -485,8 +485,7 @@ fun SpotifyArtistScreen(artistId: String, open: (PageKey) -> Unit, back: () -> U
     val asked by viewModel.asked.collectAsStateWithLifecycle()
     val connected by viewModel.connected.collectAsStateWithLifecycle()
     val following by viewModel.following.busy.collectAsStateWithLifecycle()
-    val popularPlayed by viewModel.popular.played.collectAsStateWithLifecycle()
-    val popularDeezer by viewModel.popular.deezer.collectAsStateWithLifecycle()
+    val popular by viewModel.popular.lists.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
     var aboutOpen by rememberSaveable { mutableStateOf(false) }
@@ -557,13 +556,7 @@ fun SpotifyArtistScreen(artistId: String, open: (PageKey) -> Unit, back: () -> U
                             }
                         }
                     }
-                    popularSection(
-                        popularPlayed,
-                        popularDeezer,
-                        connected,
-                        "spotify-artist:$artistId",
-                        viewModel.popular::find
-                    )
+                    popularSection(popular, connected, "spotify-artist:$artistId", viewModel.popular)
                     spotifyReleases(releases, artist, asked, open, onShowAll = { viewModel.read(all = true) }) {
                         viewModel.read(force = true)
                     }

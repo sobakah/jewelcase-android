@@ -430,6 +430,8 @@
         <item quantity="one">%1$d play</item>
         <item quantity="other">%1$d plays</item>
     </plurals>
+    <string name="popular_show_more">Show More</string>
+    <string name="popular_show_less">Show Less</string>
     <string name="popular_not_playable">Not in your library; connect Spotify to play it</string>
     <string name="popular_not_found">“%1$s” wasn\'t found on Spotify</string>
     <string name="popular_find_failed">Spotify couldn\'t be asked: %1$s</string>

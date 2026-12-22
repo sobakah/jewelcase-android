@@ -28,6 +28,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.sobakah.jewelcase.mobile.library.db.MostPlayedRow
 import io.github.sobakah.jewelcase.mobile.ui.QuickAction
 import io.github.sobakah.jewelcase.mobile.ui.components.EmptyState
+import io.github.sobakah.jewelcase.mobile.ui.library.PopularLists
 import io.github.sobakah.jewelcase.mobile.ui.library.popularSection
 import io.github.sobakah.jewelcase.mobile.ui.player.LocalPlayer
 import io.github.sobakah.jewelcase.mobile.ui.playlists.RemoveFromSpotifyDialog
@@ -95,7 +96,7 @@ class LargeTextTest {
         show {
             CompositionLocalProvider(LocalPlayer provides app.container.player) {
                 LazyVerticalGrid(GridCells.Fixed(1)) {
-                    popularSection(listOf(row), emptyList(), connected = false, origin = "test") { _, _ -> }
+                    popularSection(PopularLists(listOf(row)), connected = false, origin = "test", NoPopularActions())
                 }
             }
         }
