@@ -90,6 +90,8 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
   change is being sent at that moment.
 - Tapping a song a playlist on the phone has twice starts at the place you tapped.
 - A search no longer closes the app when Spotify lists the same song, album or artist twice.
+- *More From Spotify* no longer replaces the results of a search you started meanwhile, and the
+  keyboard's Search key tries a failed search again.
 
 ## [1.4.1] — 2026-12-13
 

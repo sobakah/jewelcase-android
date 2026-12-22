@@ -78,21 +78,16 @@ import io.github.sobakah.jewelcase.mobile.ui.library.AlbumTile
 import io.github.sobakah.jewelcase.mobile.ui.library.ArtistItem
 import io.github.sobakah.jewelcase.mobile.ui.player.LocalPlayer
 import io.github.sobakah.jewelcase.mobile.words
-import java.io.IOException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.launch
 
 /** What kind of results a search shows (the first chips under the field): all, or one kind. */
@@ -176,66 +171,26 @@ class SearchViewModel(application: Application) : AndroidViewModel(application) 
         .flatMapLatest { if (it.isEmpty()) flowOf(emptyList()) else dao.searchArtists(it) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
-    /**
-     * Spotify is asked 450 ms after typing stops (Jewelcase's rule), each query once while the
-     * app runs, and not while only the library is shown: every kind in one request, or only the
-     * kind chosen before searching (the owner, 2026-11-25). A chip chosen afterwards narrows what
-     * is there without asking again (`SpotifySearch`).
-     */
-    private val _spotify = MutableStateFlow<SpotifyResults>(SpotifyResults.Idle)
-    val spotify: StateFlow<SpotifyResults> = _spotify.asStateFlow()
+    private val asking = SpotifySearchState(
+        viewModelScope,
+        combine(trimmed, container.spotifyAccount.state, source, kind) { q, account, source, kind ->
+            SpotifySearchState.Ask(q, account is SpotifyAccount.State.Connected, source.spotify, kind.spotify)
+        },
+        container.spotifySearch::search,
+        container.spotifySearch::more,
+        words = { it.words(application) }
+    )
+    val spotify: StateFlow<SpotifyResults> = asking.results
 
-    init {
-        var lastQuery = ""
-        viewModelScope.launch {
-            combine(trimmed, container.spotifyAccount.state, source, kind) { q, account, source, kind ->
-                SpotifyAsk(q, account is SpotifyAccount.State.Connected, source.spotify, kind.spotify)
-            }
-                .distinctUntilChanged()
-                .collectLatest { ask ->
-                    when {
-                        ask.query.isEmpty() || !ask.wanted -> _spotify.value = SpotifyResults.Idle
-
-                        !ask.connected -> _spotify.value = SpotifyResults.NotConnected
-
-                        else -> {
-                            // Only typing waits; a chip changed keeps what's shown until the answer.
-                            val typed = ask.query != lastQuery
-                            if (typed) delay(TYPING_PAUSE_MS)
-                            lastQuery = ask.query
-                            if (typed || _spotify.value !is SpotifyResults.Done) _spotify.value = SpotifyResults.Loading
-                            _spotify.value = try {
-                                SpotifyResults.Done(container.spotifySearch.search(ask.query, ask.kind))
-                            } catch (e: IOException) {
-                                SpotifyResults.Failed(e.words(getApplication()))
-                            }
-                        }
-                    }
-                }
-        }
+    /** *More From Spotify*, of the kind chosen. */
+    fun more() {
+        asking.more(query.value.trim(), kind.value.spotify ?: return)
     }
 
-    private data class SpotifyAsk(
-        val query: String,
-        val connected: Boolean,
-        val wanted: Boolean,
-        val kind: SpotifyKind?
-    )
-
-    /** *More From Spotify*: the next 10 of the kind chosen (one request). */
-    fun more() {
-        val shown = _spotify.value as? SpotifyResults.Done ?: return
-        val kind = kind.value.spotify ?: return
-        if (shown.readingMore) return
-        val q = query.value.trim()
-        _spotify.value = shown.copy(readingMore = true, moreFailed = null)
-        viewModelScope.launch {
-            _spotify.value = try {
-                SpotifyResults.Done(container.spotifySearch.more(q, kind))
-            } catch (e: IOException) {
-                shown.copy(moreFailed = e.words(getApplication()))
-            }
-        }
+    /** The keyboard's Search key. */
+    fun searchPressed() {
+        used()
+        asking.askAgain()
     }
 
     /** A Spotify artist found: kept as a known one, then its page opens (asking nothing more). */
@@ -244,10 +199,6 @@ class SearchViewModel(application: Application) : AndroidViewModel(application) 
             container.shelves.remember(artist)
             open()
         }
-    }
-
-    private companion object {
-        const val TYPING_PAUSE_MS = 450L
     }
 }
 
@@ -285,7 +236,7 @@ fun SearchScreen(open: (PageKey) -> Unit) {
                 onQueryChange = { viewModel.query.value = it },
                 onSearch = {
                     focus.clearFocus()
-                    viewModel.used()
+                    viewModel.searchPressed()
                 },
                 expanded = false,
                 onExpandedChange = {},
