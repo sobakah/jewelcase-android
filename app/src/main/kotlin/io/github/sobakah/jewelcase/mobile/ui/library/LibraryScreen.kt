@@ -237,21 +237,22 @@ private fun GridOrListButton(asList: Boolean, onClick: () -> Unit) {
     }
 }
 
-/** The library's albums as a cover grid, or a list ([asList]: one column of rows). */
+/**
+ * The library's albums or artists as tiles or a list, and what follows them ([after]). None at
+ * all: [none] in place of the grid; none for a search: [emptyText] in it.
+ */
 @Composable
-fun AlbumGrid(
-    albums: List<AlbumEntity>?,
-    open: (PageKey) -> Unit,
-    modifier: Modifier = Modifier,
-    asList: Boolean = false,
-    /** Instead of "No albums" (a search found nothing). */
-    emptyText: String? = null,
-    /** What follows the library's albums (Spotify's saved albums, CONCEPT.md §9.8). */
-    after: LazyGridScope.() -> Unit = {}
+private fun <T : Any> LibraryGrid(
+    rows: List<T>,
+    key: (T) -> Any,
+    asList: Boolean,
+    emptyText: String?,
+    none: Int,
+    after: LazyGridScope.() -> Unit,
+    row: @Composable (T) -> Unit
 ) {
-    if (albums == null) return
-    if (albums.isEmpty() && emptyText == null) {
-        EmptyHint(stringResource(R.string.library_no_albums))
+    if (rows.isEmpty() && emptyText == null) {
+        EmptyHint(stringResource(none))
         return
     }
     LazyVerticalGrid(
@@ -259,26 +260,41 @@ fun AlbumGrid(
         contentPadding = if (asList) PaddingValues(vertical = 8.dp) else PaddingValues(16.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalArrangement = Arrangement.spacedBy(if (asList) 0.dp else 16.dp),
-        modifier = modifier.fillMaxSize()
+        modifier = Modifier.fillMaxSize()
     ) {
-        if (albums.isEmpty() && emptyText != null) {
+        if (rows.isEmpty() && emptyText != null) {
             item(span = { GridItemSpan(maxLineSpan) }) { EmptyHint(emptyText) }
         }
-        items(albums, key = { it.key }) { album ->
-            if (asList) {
-                AlbumRow(
-                    album.coverKey,
-                    null,
-                    album.title,
-                    listOfNotNull(album.artistCredit, album.year?.toString()).joinToString(" · ")
-                ) {
-                    open(PageKey.AlbumPage(album.key))
-                }
-            } else {
-                AlbumTile(album, open)
-            }
-        }
+        items(rows, key = key) { row(it) }
         after()
+    }
+}
+
+/** The library's albums as a cover grid, or a list ([asList]: one column of rows). */
+@Composable
+fun AlbumGrid(
+    albums: List<AlbumEntity>?,
+    open: (PageKey) -> Unit,
+    asList: Boolean = false,
+    /** Instead of "No albums" (a search found nothing). */
+    emptyText: String? = null,
+    /** What follows the library's albums (Spotify's saved albums, CONCEPT.md §9.8). */
+    after: LazyGridScope.() -> Unit = {}
+) {
+    if (albums == null) return
+    LibraryGrid(albums, { it.key }, asList, emptyText, R.string.library_no_albums, after) { album ->
+        if (asList) {
+            AlbumRow(
+                album.coverKey,
+                null,
+                album.title,
+                listOfNotNull(album.artistCredit, album.year?.toString()).joinToString(" · ")
+            ) {
+                open(PageKey.AlbumPage(album.key))
+            }
+        } else {
+            AlbumTile(album, open)
+        }
     }
 }
 
@@ -337,27 +353,11 @@ private fun ArtistGrid(
     after: LazyGridScope.() -> Unit = {}
 ) {
     if (artists == null) return
-    if (artists.isEmpty() && emptyText == null) {
-        EmptyHint(stringResource(R.string.library_no_artists))
-        return
-    }
     // Their pictures from Deezer, once while the app runs (with Online on; ArtistPictures).
     val pictures = (LocalContext.current.applicationContext as JewelcaseApplication).container.artistPictures
     LaunchedEffect(pictures) { pictures.lookUpAll() }
-    LazyVerticalGrid(
-        columns = if (asList) GridCells.Fixed(1) else GridCells.Adaptive(minSize = 156.dp),
-        contentPadding = if (asList) PaddingValues(vertical = 8.dp) else PaddingValues(16.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalArrangement = Arrangement.spacedBy(if (asList) 0.dp else 16.dp),
-        modifier = Modifier.fillMaxSize()
-    ) {
-        if (artists.isEmpty() && emptyText != null) {
-            item(span = { GridItemSpan(maxLineSpan) }) { EmptyHint(emptyText) }
-        }
-        items(artists, key = { it.key }) { artist ->
-            if (asList) ArtistItem(artist, open) else ArtistTile(artist, open)
-        }
-        after()
+    LibraryGrid(artists, { it.key }, asList, emptyText, R.string.library_no_artists, after) { artist ->
+        if (asList) ArtistItem(artist, open) else ArtistTile(artist, open)
     }
 }
 

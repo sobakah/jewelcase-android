@@ -83,6 +83,7 @@ import io.github.sobakah.jewelcase.mobile.spotify.SpotifyAuth
 import io.github.sobakah.jewelcase.mobile.sync.DesktopSync
 import io.github.sobakah.jewelcase.mobile.sync.SyncController
 import io.github.sobakah.jewelcase.mobile.ui.components.ConfirmDialog
+import io.github.sobakah.jewelcase.mobile.ui.components.syncSaid
 import io.github.sobakah.jewelcase.mobile.ui.library.musicFolderUri
 import io.github.sobakah.jewelcase.mobile.ui.playlists.LocalPlaylistSongSortChoices
 import io.github.sobakah.jewelcase.mobile.ui.playlists.PlaylistSongSortChoices
@@ -754,28 +755,21 @@ private fun DeviceRow(device: DesktopSync.Device, named: Boolean, onChange: (Boo
 
 /** How the last sync went, as Settings → Sync says it. */
 @Composable
-private fun syncStatus(state: SyncController.State, lastSync: Long?): String {
-    val last = lastSync?.let {
-        android.text.format.DateUtils.getRelativeTimeSpanString(it, System.currentTimeMillis(), 60_000L).toString()
+private fun syncStatus(state: SyncController.State, lastSync: Long?): String = when (state) {
+    SyncController.State.Syncing -> stringResource(R.string.settings_sync_syncing)
+
+    is SyncController.State.Failed -> syncSaid(LocalResources.current, state)
+
+    is SyncController.State.Done -> {
+        val skipped = state.skipped.size
+        syncSaid(LocalResources.current, state) +
+            if (skipped > 0) " " + pluralStringResource(R.plurals.settings_sync_skipped, skipped, skipped) else ""
     }
-    return when (state) {
-        SyncController.State.Syncing -> stringResource(R.string.settings_sync_syncing)
 
-        is SyncController.State.Failed -> stringResource(R.string.settings_sync_failed, state.reason)
-
-        is SyncController.State.Done -> when {
-            state.devices.isEmpty() -> stringResource(R.string.settings_sync_alone)
-            state.synced.isEmpty() -> stringResource(R.string.settings_sync_all_off)
-            else -> stringResource(R.string.settings_sync_done, state.synced.joinToString(", "))
-        } +
-            if (state.skipped.isEmpty()) {
-                ""
-            } else {
-                " " +
-                    pluralStringResource(R.plurals.settings_sync_skipped, state.skipped.size, state.skipped.size)
-            }
-
-        SyncController.State.Idle -> last?.let { stringResource(R.string.settings_sync_last, it) }
-            ?: stringResource(R.string.settings_sync_never)
-    }
+    SyncController.State.Idle -> lastSync?.let {
+        stringResource(
+            R.string.settings_sync_last,
+            android.text.format.DateUtils.getRelativeTimeSpanString(it, System.currentTimeMillis(), 60_000L).toString()
+        )
+    } ?: stringResource(R.string.settings_sync_never)
 }

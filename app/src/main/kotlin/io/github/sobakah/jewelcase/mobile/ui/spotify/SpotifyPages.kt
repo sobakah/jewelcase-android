@@ -57,7 +57,6 @@ import io.github.sobakah.jewelcase.mobile.library.db.SpotifyArtistEntity
 import io.github.sobakah.jewelcase.mobile.matching.Source
 import io.github.sobakah.jewelcase.mobile.matching.toRemote
 import io.github.sobakah.jewelcase.mobile.playback.QueueSong
-import io.github.sobakah.jewelcase.mobile.spotify.SpotifyAccount
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifyAlbumSong
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifyUris
 import io.github.sobakah.jewelcase.mobile.ui.ChosenMark
@@ -139,8 +138,7 @@ class SpotifyAlbumViewModel(application: Application, private val albumId: Strin
     val songs: StateFlow<List<AlbumSongRow>> = _songs.asStateFlow()
     private val _asked = MutableStateFlow<Asked>(Asked.Asking)
     val asked: StateFlow<Asked> = _asked.asStateFlow()
-    val connected: StateFlow<Boolean> = container.spotifyAccount.state
-        .map { it is SpotifyAccount.State.Connected }
+    val connected: StateFlow<Boolean> = container.spotifyAccount.connected
         .stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
     /** *Save* (Jewelcase's): on Spotify, then here at once. */
@@ -421,8 +419,7 @@ class SpotifyArtistViewModel(application: Application, private val artistId: Str
         AboutQuery(key = "spotify:$artistId", name = name, spotifyId = artistId)
     }
 
-    val connected: StateFlow<Boolean> = container.spotifyAccount.state
-        .map { it is SpotifyAccount.State.Connected }
+    val connected: StateFlow<Boolean> = container.spotifyAccount.connected
         .stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
     /** *Follow* (Jewelcase's): on Spotify, then here at once. */

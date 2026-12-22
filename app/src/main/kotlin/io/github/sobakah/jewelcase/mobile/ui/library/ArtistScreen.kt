@@ -55,7 +55,6 @@ import io.github.sobakah.jewelcase.mobile.library.db.ArtistPictureEntity
 import io.github.sobakah.jewelcase.mobile.library.db.SpotifyAlbumEntity
 import io.github.sobakah.jewelcase.mobile.library.db.SpotifyArtistEntity
 import io.github.sobakah.jewelcase.mobile.library.db.TrackRow
-import io.github.sobakah.jewelcase.mobile.spotify.SpotifyAccount
 import io.github.sobakah.jewelcase.mobile.ui.PageKey
 import io.github.sobakah.jewelcase.mobile.ui.SongMenu
 import io.github.sobakah.jewelcase.mobile.ui.SongRef
@@ -121,8 +120,7 @@ class ArtistViewModel(application: Application, private val key: String) : Andro
             }
         }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
-    val connected: StateFlow<Boolean> = container.spotifyAccount.state
-        .map { it is SpotifyAccount.State.Connected }
+    val connected: StateFlow<Boolean> = container.spotifyAccount.connected
         .stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
     /** *Follow* (Jewelcase's, for library artists whose Spotify artist is known). */

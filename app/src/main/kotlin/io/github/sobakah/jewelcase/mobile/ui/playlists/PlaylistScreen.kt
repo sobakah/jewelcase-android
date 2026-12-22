@@ -375,7 +375,7 @@ fun PlaylistScreen(playlistId: String, open: (PageKey) -> Unit, back: () -> Unit
                             }) {
                                 Icon(
                                     painterResource(R.drawable.ic_close),
-                                    stringResource(R.string.playlist_search_close)
+                                    stringResource(R.string.search_close)
                                 )
                             }
                         } else {

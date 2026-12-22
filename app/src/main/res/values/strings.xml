@@ -364,7 +364,6 @@
     <!-- The Library's own search: Albums or Artists only. -->
     <string name="library_search_albums">Search Albums</string>
     <string name="library_search_artists">Search Artists</string>
-    <string name="library_search_close">Close Search</string>
     <string name="library_no_matches">Nothing matches.</string>
     <string name="library_show_list">Show as List</string>
     <string name="library_show_grid">Show as Grid</string>
@@ -462,7 +461,7 @@
     <string name="sort_length">Length</string>
     <string name="playlist_search">Search in Playlist</string>
     <string name="playlist_search_hint">Search in This Playlist</string>
-    <string name="playlist_search_close">Close Search</string>
+    <string name="search_close">Close Search</string>
     <string name="playlist_search_nothing">No song in this playlist matches.</string>
     <string name="shelf_fold">Fold</string>
     <string name="shelf_unfold">Unfold</string>
@@ -526,9 +525,6 @@
     <string name="search_hint_spotify">on Spotify</string>
     <string name="search_clear">Clear Search</string>
     <!-- The Search tab's filter chips. -->
-    <string name="search_filter_songs">Songs</string>
-    <string name="search_filter_albums">Albums</string>
-    <string name="search_filter_artists">Artists</string>
     <string name="search_filter_library">Library</string>
     <string name="search_filter_spotify">Spotify</string>
     <string name="search_filter_kind">What to Show</string>

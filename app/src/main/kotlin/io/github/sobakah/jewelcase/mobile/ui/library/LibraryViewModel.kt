@@ -17,7 +17,6 @@ import io.github.sobakah.jewelcase.mobile.library.db.SpotifyAlbumEntity
 import io.github.sobakah.jewelcase.mobile.library.db.SpotifyArtistEntity
 import io.github.sobakah.jewelcase.mobile.library.sortedAlbums
 import io.github.sobakah.jewelcase.mobile.library.sortedArtists
-import io.github.sobakah.jewelcase.mobile.spotify.SpotifyAccount
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifyAuth
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
@@ -77,7 +76,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         viewModelScope.launch { settings.setArtistSort(sort) }
     }
 
-    private val connected = container.spotifyAccount.state.map { it is SpotifyAccount.State.Connected }
+    private val connected = container.spotifyAccount.connected
 
     /** Spotify's saved albums that aren't in the library (CONCEPT.md §9.8), sorted as the library's. */
     val savedAlbums: StateFlow<List<SpotifyAlbumEntity>> =

@@ -87,7 +87,7 @@ fun TabTopBar(
         navigationIcon = {
             if (query != null) {
                 IconButton(onClick = { onQuery(null) }) {
-                    Icon(painterResource(R.drawable.ic_arrow_back), stringResource(R.string.library_search_close))
+                    Icon(painterResource(R.drawable.ic_arrow_back), stringResource(R.string.search_close))
                 }
             }
         },
@@ -142,8 +142,8 @@ private fun rememberDesktopSync(): (() -> Unit)? {
     }
 }
 
-/** How a sync from the menu went, as a toast says it (Settings' words). */
-private fun syncSaid(resources: android.content.res.Resources, state: SyncController.State): String = when (state) {
+/** How a sync went (Done, Failed): the Library's menu and Settings say the same. */
+internal fun syncSaid(resources: android.content.res.Resources, state: SyncController.State): String = when (state) {
     is SyncController.State.Done -> when {
         state.devices.isEmpty() -> resources.getString(R.string.settings_sync_alone)
         state.synced.isEmpty() -> resources.getString(R.string.settings_sync_all_off)

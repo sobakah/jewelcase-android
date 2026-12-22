@@ -7,10 +7,12 @@ import io.github.sobakah.jewelcase.mobile.settings.Settings
 import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -46,6 +48,7 @@ class SpotifyAccount(
 
     private val _state = MutableStateFlow<State>(State.Starting)
     val state: StateFlow<State> = _state.asStateFlow()
+    val connected: Flow<Boolean> = _state.map { it is State.Connected }
 
     /** Called once a login finished, to read the playlists. */
     var onConnected: () -> Unit = {}

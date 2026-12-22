@@ -103,7 +103,6 @@ import io.github.sobakah.jewelcase.mobile.library.sortedSongs
 import io.github.sobakah.jewelcase.mobile.matching.Source
 import io.github.sobakah.jewelcase.mobile.playback.QueueSong
 import io.github.sobakah.jewelcase.mobile.spotify.LinkedPlaylists
-import io.github.sobakah.jewelcase.mobile.spotify.SpotifyAccount
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifyEdits
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifyRemoval
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifyUris
@@ -826,7 +825,7 @@ class LocalPlaylistViewModel(application: Application, private val id: Long) : A
     // Linked with a Spotify playlist (DESIGN.md §5.5) ----------------------------------------
 
     private val container = (application as JewelcaseApplication).container
-    val connected: StateFlow<Boolean> = container.spotifyAccount.state.map { it is SpotifyAccount.State.Connected }
+    val connected: StateFlow<Boolean> = container.spotifyAccount.connected
         .stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
     /** Changes to its Spotify playlist waiting, and whether they go out now. */

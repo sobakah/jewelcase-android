@@ -345,7 +345,6 @@
     <!-- The Library's own search: Albums or Artists only. -->
     <string name="library_search_albums">Alben suchen</string>
     <string name="library_search_artists">Künstler suchen</string>
-    <string name="library_search_close">Suche schließen</string>
     <string name="library_no_matches">Nichts Passendes.</string>
     <string name="library_show_list">Als Liste anzeigen</string>
     <string name="library_show_grid">Als Raster anzeigen</string>
@@ -444,7 +443,7 @@
     <string name="sort_length">Länge</string>
     <string name="playlist_search">In der Playlist suchen</string>
     <string name="playlist_search_hint">In dieser Playlist suchen</string>
-    <string name="playlist_search_close">Suche schließen</string>
+    <string name="search_close">Suche schließen</string>
     <string name="playlist_search_nothing">Keine passenden Titel in dieser Playlist.</string>
     <string name="shelf_fold">Einklappen</string>
     <string name="shelf_unfold">Ausklappen</string>
@@ -508,9 +507,6 @@
     <string name="search_hint_spotify">auf Spotify</string>
     <string name="search_clear">Suche leeren</string>
     <!-- The Search tab's filter chips. -->
-    <string name="search_filter_songs">Titel</string>
-    <string name="search_filter_albums">Alben</string>
-    <string name="search_filter_artists">Künstler</string>
     <string name="search_filter_library">Bibliothek</string>
     <string name="search_filter_spotify">Spotify</string>
     <string name="search_filter_kind">Was angezeigt wird</string>

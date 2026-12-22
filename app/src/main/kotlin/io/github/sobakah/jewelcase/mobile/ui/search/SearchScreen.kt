@@ -94,9 +94,9 @@ import kotlinx.coroutines.launch
 /** What kind of results a search shows (the first chips under the field): all, or one kind. */
 enum class SearchKind(@androidx.annotation.StringRes val label: Int?) {
     All(null),
-    Songs(R.string.search_filter_songs),
-    Albums(R.string.search_filter_albums),
-    Artists(R.string.search_filter_artists);
+    Songs(R.string.search_songs),
+    Albums(R.string.search_albums),
+    Artists(R.string.search_artists);
 
     val songs get() = this == All || this == Songs
     val albums get() = this == All || this == Albums
