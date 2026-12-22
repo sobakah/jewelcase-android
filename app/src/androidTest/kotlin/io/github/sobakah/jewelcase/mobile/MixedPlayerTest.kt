@@ -176,6 +176,20 @@ class MixedPlayerTest {
         assertFalse(player.playWhenReady)
     }
 
+    @Test
+    fun aNewQueuesFirstFadeFollowsItsOwnRules() = onMain {
+        made(fading = true)
+        val seen = mutableListOf<Boolean>()
+        player.local.crossfadeFor = { _, _ ->
+            seen += player.albumInOrder
+            0
+        }
+        player.setMediaItems(listOf(song("song.flac", "playlist:1"), song("song.mp3", "playlist:1")))
+        player.prepare()
+        player.setMediaItems(listOf(song("song.flac", "album:a"), song("song.mp3", "album:a")))
+        assertEquals(listOf(false, true), seen)
+    }
+
     private companion object {
         const val STREAM_MS = 3_000L
 

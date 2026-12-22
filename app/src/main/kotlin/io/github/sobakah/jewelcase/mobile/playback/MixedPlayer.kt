@@ -283,6 +283,16 @@ class MixedPlayer(
             local.volume = value
         }
 
+    /**
+     * Whether the queue is one album in its order. Asked of the queue itself: while a new one is
+     * being set, Media3's own list is still the old one.
+     */
+    val albumInOrder: Boolean
+        get() = MediaIds.albumInOrder(
+            queue.items.map { MediaIds.parse(it.item.mediaId)?.origin },
+            queue.shuffled
+        )
+
     /** The saved queue at start, in its order, paused. */
     fun restore(items: List<MediaItem>, index: Int, positionMs: Long, shuffle: Boolean, repeatMode: Int) {
         queue.restore(items, index, positionMs, shuffle, repeatMode)

@@ -34,6 +34,8 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
   longer opens a page twice.
 - *Sync* is in ⋮ also when the sync goes through the NAS and no folder on the phone was chosen.
 - Pause works while a Spotify song is still starting.
+- The first change of songs in a new queue follows that queue's crossfade rules: an album started
+  while a playlist played no longer fades its first two songs into each other.
 
 ## [1.4.1] — 2026-12-13
 

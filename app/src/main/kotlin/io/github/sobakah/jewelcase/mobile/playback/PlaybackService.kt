@@ -259,25 +259,21 @@ class PlaybackService : MediaSessionService() {
     }
 
     /** How long the change from [current] to [next] fades (Jewelcase's rules, [Crossfade]). */
-    private fun crossfade(current: MediaItem, next: MediaItem): Long {
-        val origins = (0 until player.mediaItemCount).map { MediaIds.parse(player.getMediaItemAt(it).mediaId)?.origin }
-        return Crossfade.fadeMs(
-            crossfadeSeconds,
-            current.mediaMetadata.durationMs ?: 0,
-            next.mediaMetadata.durationMs ?: 0,
-            sameSong = current.mediaId == next.mediaId,
-            albumInOrder = MediaIds.albumInOrder(origins, player.shuffleModeEnabled),
-            withinAlbums = crossfadeAlbums
-        )
-    }
+    private fun crossfade(current: MediaItem, next: MediaItem): Long = Crossfade.fadeMs(
+        crossfadeSeconds,
+        current.mediaMetadata.durationMs ?: 0,
+        next.mediaMetadata.durationMs ?: 0,
+        sameSong = current.mediaId == next.mediaId,
+        albumInOrder = player.albumInOrder,
+        withinAlbums = crossfadeAlbums
+    )
 
     /** Jewelcase's ReplayGain rules, as ExoPlayer's volume for the current library song. */
     private fun applyReplayGain() {
         val item = player.currentMediaItem ?: return
         if (MediaIds.streamUri(item.mediaId) != null) return
         val (track, album) = item.mediaMetadata.gains()
-        val origins = (0 until player.mediaItemCount).map { MediaIds.parse(player.getMediaItemAt(it).mediaId)?.origin }
-        val inOrder = MediaIds.albumInOrder(origins, player.shuffleModeEnabled)
+        val inOrder = player.albumInOrder
         val gain = ReplayGain.gainDb(replayGainMode, inOrder, track, album)
         player.localVolume = ReplayGain.volume(gain)
         Log.d(
