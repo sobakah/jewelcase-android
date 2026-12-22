@@ -572,6 +572,61 @@ class MixedQueueTest {
         assertEquals("spotify seek 42000", calls.last())
     }
 
+    private fun songs() = queue.items.map { it.item }
+
+    @Test
+    fun aSongInTheCurrentOnesPlaceKeepsTheRestOfTheQueue() {
+        val left = mutableListOf<Pair<String, Long>>()
+        queue.onLeft = { song, played -> left += song to played }
+        start("a", "b", "c", at = 1)
+        queue.add(2, listOf("next"))
+        local.positionMs = 40_000
+        calls.clear()
+        queue.replaceCurrent("spotify:track:x")
+        assertEquals(listOf("a", "spotify:track:x", "next", "c"), songs())
+        assertEquals(1, queue.index)
+        assertEquals(listOf("local stop", "spotify play spotify:track:x"), calls)
+        assertEquals(listOf("b" to 40_000L), left)
+
+        // Back to a file, and the queue goes on after it.
+        now += 200
+        queue.spotifyState(state("spotify:track:x", 0))
+        calls.clear()
+        queue.replaceCurrent("y")
+        assertEquals(listOf("spotify pause", "local load y at 0 playing, next next"), calls)
+        queue.localAdvanced()
+        assertEquals("next", queue.current?.item)
+    }
+
+    @Test
+    fun aSongInTheCurrentOnesPlaceTakesItsPlaceInTheOrderToo() {
+        start("a", "b", "c", "d", at = 2)
+        queue.setShuffle(true)
+        queue.replaceCurrent("x")
+        queue.setShuffle(false)
+        assertEquals(listOf("a", "b", "x", "d"), songs())
+        assertEquals(2, queue.index)
+    }
+
+    @Test
+    fun aSongInPlaceOfTheLastOnePlaysAfterTheEnd() {
+        start("a")
+        queue.localEnded()
+        assertEquals(MixedQueue.Phase.Ended, queue.phase)
+        calls.clear()
+        queue.replaceCurrent("x")
+        assertEquals(listOf("local load x at 0 playing, next null"), calls)
+        assertEquals(MixedQueue.Phase.Ready, queue.phase)
+    }
+
+    @Test
+    fun songsThatContinueTheQueueAreNotNextUp() {
+        start("a")
+        queue.add(1, listOf("b"), user = false)
+        queue.add(1, listOf("n"))
+        assertEquals(listOf("a" to false, "n" to true, "b" to false), queue.items.map { it.item to it.user })
+    }
+
     private companion object {
         const val DURATION = 200_000L
     }

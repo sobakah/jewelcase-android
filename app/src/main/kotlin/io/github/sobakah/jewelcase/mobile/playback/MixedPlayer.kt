@@ -398,7 +398,19 @@ class MixedPlayer(
         )
     }
 
-    override fun handleAddMediaItems(index: Int, mediaItems: List<MediaItem>) = done { queue.add(index, mediaItems) }
+    override fun handleAddMediaItems(index: Int, mediaItems: List<MediaItem>) = done {
+        queue.add(index, mediaItems, user = mediaItems.none { it.continues })
+    }
+
+    override fun handleReplaceMediaItems(
+        fromIndex: Int,
+        toIndex: Int,
+        mediaItems: List<MediaItem>
+    ): ListenableFuture<*> {
+        val current = fromIndex == queue.index && toIndex == fromIndex + 1
+        if (!current || mediaItems.size != 1) return super.handleReplaceMediaItems(fromIndex, toIndex, mediaItems)
+        return done { queue.replaceCurrent(mediaItems.single()) }
+    }
 
     override fun handleRemoveMediaItems(fromIndex: Int, toIndex: Int) = done { queue.remove(fromIndex, toIndex) }
 

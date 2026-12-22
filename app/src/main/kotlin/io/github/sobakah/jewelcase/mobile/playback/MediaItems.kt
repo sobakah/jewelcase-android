@@ -25,7 +25,18 @@ object Extras {
 
     /** Added with Play Next or Add to Queue: the Next Up block. */
     const val NEXT_UP = "nextUp"
+
+    /** Sent with songs that continue the queue at its end, outside the Next Up block. */
+    const val CONTINUES = "continues"
 }
+
+/** Marked as a song that continues the queue ([Extras.CONTINUES]). */
+fun MediaItem.continuing(): MediaItem {
+    val extras = Bundle(mediaMetadata.extras ?: Bundle.EMPTY).apply { putBoolean(Extras.CONTINUES, true) }
+    return buildUpon().setMediaMetadata(mediaMetadata.buildUpon().setExtras(extras).build()).build()
+}
+
+val MediaItem.continues: Boolean get() = mediaMetadata.extras?.getBoolean(Extras.CONTINUES) == true
 
 /** A library song as the player plays it (the file through its document URI). */
 fun TrackEntity.toMediaItem(origin: String?): MediaItem {

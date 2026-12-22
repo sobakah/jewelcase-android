@@ -337,9 +337,21 @@ class MixedQueue<T>(
         startCurrent(position)
     }
 
-    fun add(at: Int, items: List<T>) {
+    /** [item] in the current song's place, from its start; the rest of the queue stays as it is. */
+    fun replaceCurrent(item: T) {
+        val gone = current ?: return add(0, listOf(item))
+        leftHere()
+        val new = Entry(nextUid++, item, gone.user)
+        entries[index] = new
+        original?.replaceAll { if (it == gone.uid) new.uid else it }
+        ended = false
+        startCurrent(0)
+    }
+
+    /** [user]: into the Next Up block; else as the queue's own songs. */
+    fun add(at: Int, items: List<T>, user: Boolean = true) {
         if (items.isEmpty()) return
-        val new = items.map { Entry(nextUid++, it, user = true) }
+        val new = items.map { Entry(nextUid++, it, user) }
         val position = at.coerceIn(0, entries.size)
         val wasEmpty = entries.isEmpty()
         val currentUid = current?.uid

@@ -14,6 +14,7 @@ import io.github.sobakah.jewelcase.mobile.ui.components.FrameGrid
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -100,8 +101,13 @@ class PlayerConnection(
     private var connecting: ListenableFuture<MediaController>? = null
     private var ticker: Job? = null
 
+    /** Adds songs to the queue as they are found ([playSongs]); [letGoLater]: then [disconnect]. */
+    private var continuing: Job? = null
+    private var letGoLater = false
+
     /** While the app is visible (MainActivity's onStart). Starts the service, which restores the queue. */
     fun connect() {
+        letGoLater = false
         if (controller != null || connecting != null) return
         val token = SessionToken(context, ComponentName(context, PlaybackService::class.java))
         val future = MediaController.Builder(context, token).buildAsync()
@@ -123,6 +129,11 @@ class PlayerConnection(
 
     /** MainActivity's onStop: let go, so the service can stop when nothing plays. */
     fun disconnect() {
+        // Songs are still being found for the queue: once they're in it.
+        if (continuing?.isActive == true) {
+            letGoLater = true
+            return
+        }
         ticker?.cancel()
         // Not connected yet: it would connect in the background, and stay.
         connecting?.let(MediaController::releaseFuture)
@@ -136,12 +147,43 @@ class PlayerConnection(
     fun play(trackIds: List<Long>, start: Int = 0, origin: String?, shuffle: Boolean = false) =
         playSongs(trackIds.map(QueueSong::Library), start, origin, shuffle)
 
-    /** Plays [songs], library and Spotify songs mixed, from [start] (a random one when shuffling). */
-    fun playSongs(songs: List<QueueSong>, start: Int = 0, origin: String?, shuffle: Boolean = false) {
+    /**
+     * Plays [songs], library and Spotify songs mixed, from [start] (a random one when shuffling).
+     * [more] follow at the end as they come (songs that have to be found first), until another
+     * queue is started or the songs up next are cleared.
+     */
+    fun playSongs(
+        songs: List<QueueSong>,
+        start: Int = 0,
+        origin: String?,
+        shuffle: Boolean = false,
+        more: Flow<QueueSong>? = null
+    ) {
         val c = controller ?: return
         if (songs.isEmpty()) return
+        continuing?.cancel()
         val first = if (shuffle) songs.indices.random() else start.coerceIn(songs.indices)
         c.startQueue(items(songs, origin), first, shuffle)
+        c.prepare()
+        c.play()
+        if (more == null) return
+        continuing = scope.launch {
+            more.collect { song ->
+                // Not into a queue the user emptied meanwhile.
+                controller?.takeIf { it.mediaItemCount > 0 }?.let { c ->
+                    c.addMediaItems(c.mediaItemCount, items(listOf(song), origin).map { it.continuing() })
+                }
+            }
+        }.also { job ->
+            job.invokeOnCompletion { scope.launch { if (letGoLater && continuing === job) disconnect() } }
+        }
+    }
+
+    /** Plays [song] in the current one's place; the rest of the queue stays. Without a queue it is the queue. */
+    fun playInstead(song: QueueSong, origin: String?) {
+        val c = controller ?: return
+        if (c.mediaItemCount == 0) return playSongs(listOf(song), origin = origin)
+        c.replaceMediaItem(c.currentMediaItemIndex, items(listOf(song), origin).single())
         c.prepare()
         c.play()
     }
@@ -216,6 +258,7 @@ class PlayerConnection(
     /** Everything after the current song. */
     fun clearUpNext() {
         val c = controller ?: return
+        continuing?.cancel()
         val after = c.currentMediaItemIndex + 1
         if (after < c.mediaItemCount) c.removeMediaItems(after, c.mediaItemCount)
         if (c.currentMediaItemIndex > 0) c.removeMediaItems(0, c.currentMediaItemIndex)
