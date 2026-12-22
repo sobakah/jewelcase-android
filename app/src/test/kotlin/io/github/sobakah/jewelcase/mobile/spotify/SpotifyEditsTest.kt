@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -329,5 +330,16 @@ class SpotifyEditsTest {
         edits.flush()
         assertEquals("AQID", spotify.covers["p"])
         assertEquals(listOf("a", "x"), theirs())
+    }
+
+    @Test
+    fun aSongAddedHereGetsWhatSpotifyKnowsOfIt() = runBlocking {
+        playlist("a")
+        spotify.tracks["x"] = FakeSpotify.song("x").getJSONObject("item")
+            .put("external_ids", JSONObject().put("isrc", "KRA382000001"))
+        edits.add("p", listOf(song("x")))
+        edits.flush()
+        assertEquals(listOf("a", "x"), mine())
+        assertEquals("KRA382000001", store.items("p").last().isrc)
     }
 }

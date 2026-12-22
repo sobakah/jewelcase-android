@@ -491,14 +491,13 @@ class SpotifyEdits(
         val fresh = snapshot ?: runCatching { api.playlistSnapshot(id) }.getOrDefault(playlist.snapshotId)
         val mine = store.items(id).map { it.position to it.uri }
         val theirs = entries.filter { it.song != null }.map { it.position to it.song!!.uri }
-        if (mine == theirs) {
-            store.replaceItems(playlist.copy(snapshotId = fresh, readSnapshotId = fresh), store.items(id))
-        } else {
+        // Spotify's rows also when the songs are the same: they have the ISRC of one added here.
+        store.replaceItems(
+            playlist.copy(snapshotId = fresh, readSnapshotId = fresh, total = entries.size),
+            entries.toItems(id)
+        )
+        if (mine != theirs) {
             log("$id: changed elsewhere; Spotify's version taken")
-            store.replaceItems(
-                playlist.copy(snapshotId = fresh, readSnapshotId = fresh, total = entries.size),
-                entries.toItems(id)
-            )
             _messages.tryEmit(Message.Merged(playlist.name))
         }
     }

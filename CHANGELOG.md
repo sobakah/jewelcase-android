@@ -58,6 +58,8 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
   something that has gone, and the Spotify versions found for your songs.
 - An answer that isn't MusicBrainz's, such as a Wi-Fi's login page, no longer stops the sync with
   Spotify.
+- A song added to a Spotify playlist on the phone gets its recording's code (ISRC) at once, so your
+  file is found for it.
 
 ## [1.4.1] — 2026-12-13
 
