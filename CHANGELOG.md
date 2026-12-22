@@ -88,6 +88,7 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
 - The pull's notification no longer comes back after the pull was stopped.
 - Removing several chosen songs from a Spotify playlist is one change: all of them go, also when a
   change is being sent at that moment.
+- Tapping a song a playlist on the phone has twice starts at the place you tapped.
 
 ## [1.4.1] — 2026-12-13
 

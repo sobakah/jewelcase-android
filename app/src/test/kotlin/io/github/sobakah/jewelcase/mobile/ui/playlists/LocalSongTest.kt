@@ -110,4 +110,13 @@ class LocalSongTest {
         assertEquals(listOf(1L, 2L), withoutSongs(own, setOf(3L)))
         assertEquals(listOf(2L), withoutSongs(own, setOf(1L, 3L)))
     }
+
+    @Test
+    fun aSongThePlaylistHasTwicePlaysFromThePlaceTapped() {
+        val song = LocalSong.of(row(trackId = 5, fileThere = true))
+        val gone = LocalSong.of(row(trackId = 6))
+        val other = LocalSong.of(row(uri = "spotify:track:x"))
+        val list = listOf(song, gone, other, song)
+        assertEquals(listOf(0, null, 1, 2), list.indices.map(list::playPlace))
+    }
 }

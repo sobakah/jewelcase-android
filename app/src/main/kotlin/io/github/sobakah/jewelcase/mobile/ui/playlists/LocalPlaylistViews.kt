@@ -668,6 +668,13 @@ fun AddToPlaylistSheet(songs: List<QueueSong>, onDismiss: () -> Unit) {
     }
 }
 
+/**
+ * Where the song at [index] is among those that can play, `null` when it can't. Counted, not
+ * looked for: a song the playlist has twice is the same one to a search.
+ */
+internal fun List<LocalSong>.playPlace(index: Int): Int? =
+    if (this[index].queueSong == null) null else take(index).count { it.queueSong != null }
+
 // A local playlist's page ----------------------------------------------------------------------
 
 /** A local playlist's song and where it plays from (the file, or Spotify as its match says). */
@@ -1179,8 +1186,8 @@ fun LocalPlaylistScreen(playlistId: Long, back: () -> Unit) {
                             selection = selection,
                             dragHandle = if (arranged) with(reorder) { Modifier.dragHandle(song.row.id) } else null,
                             onPlay = {
-                                val start = playable.indexOf(song.queueSong)
-                                if (start >= 0) player.playSongs(playable, start = start, origin = origin)
+                                val start = list.playPlace(index)
+                                if (start != null) player.playSongs(playable, start = start, origin = origin)
                             },
                             onMoveUp = moveTarget(sort, index, -1, list.lastIndex)?.let { to ->
                                 { viewModel.reorder(moved(to)) }
