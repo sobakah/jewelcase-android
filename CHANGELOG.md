@@ -29,6 +29,9 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
 - The player no longer opens by itself with the next song after the queue was emptied in it.
 - Settings goes on from where the finger let go when you close it with the back gesture; it jumped
   back first.
+- When you go on to another page while a playlist is being removed from Spotify, that page stays
+  open and the removed playlist's page closes, not the other way round. A quick second tap no
+  longer opens a page twice.
 
 ## [1.4.1] — 2026-12-13
 

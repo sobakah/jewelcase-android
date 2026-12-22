@@ -126,12 +126,26 @@ fun TabPages(
     // unless it is already the page on top.
     LaunchedEffect(pageAsked) {
         val page = pageAsked ?: return@LaunchedEffect
-        if (backStack.lastOrNull() != page) backStack.add(page)
+        backStack.open(page)
         onPageOpened()
     }
     key(current) {
         PageNav(entries, onBack = { if (backStack.size > 1) backStack.removeAt(backStack.lastIndex) }, modifier)
     }
+}
+
+/** Opens [page], unless it is on top already (a second tap before the page came). */
+internal fun MutableList<PageKey>.open(page: PageKey) {
+    if (lastOrNull() != page) add(page)
+}
+
+/**
+ * Closes [page], which may come late (an answer from Spotify closes a removed playlist's page):
+ * the page itself goes and none opened since; when it's closed already, nothing.
+ */
+internal fun MutableList<PageKey>.close(page: PageKey) {
+    val at = lastIndexOf(page)
+    if (at > 0) removeAt(at)
 }
 
 /** A tab's back stack, and its pages as Navigation shows them. */
@@ -150,9 +164,7 @@ private fun rememberTab(tab: Destination, openSettings: () -> Unit): Tab {
             // Named with the tab: the same album open on two tabs is two pages.
             NavEntry(page, contentKey = "${tab.name}/$page") {
                 Page {
-                    PageContent(it, open = { next ->
-                        backStack.add(next)
-                    }, { backStack.removeLastOrNull() }, openSettings)
+                    PageContent(it, open = backStack::open, back = { backStack.close(it) }, openSettings)
                 }
             }
         }
