@@ -5,6 +5,8 @@ import android.net.Uri
 import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
 import androidx.core.net.toUri
+import io.github.sobakah.jewelcase.mobile.R
+import io.github.sobakah.jewelcase.mobile.WordedException
 import io.github.sobakah.jewelcase.mobile.core.TagException
 import io.github.sobakah.jewelcase.mobile.core.Tags
 import io.github.sobakah.jewelcase.mobile.core.readCover
@@ -44,7 +46,11 @@ class MusicFolder(private val resolver: ContentResolver, private val treeUri: Ur
                     FileKinds.isImage(name) -> images += ImageDocument(uri, path)
                 }
             }
-        }
+        } ?: throw WordedException(
+            // No listing isn't an empty folder: the scan would take every song for deleted.
+            R.string.nas_error_folder_unread,
+            message = "The music folder can't be read: no listing of \"$folderPath\""
+        )
         return FolderListing(audio, images, folders)
     }
 

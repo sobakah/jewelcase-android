@@ -100,6 +100,7 @@ You choose one folder with the system's picker. The app keeps the permission and
 ### 4.2 Scanning
 
 - A scan runs at start and when the app comes to the foreground after five minutes. It compares path, date and size, and reads only new and changed files.
+- A folder that gives no listing (its card is out, it was renamed) fails the scan. Taken for an empty one, it deleted every song and the choices for them.
 - A level's folders are listed four at a time; listing was most of the time of a scan that finds nothing.
 - Albums and artists are grouped by Jewelcase's rules (CONCEPT.md §3.3, §3.4) when anything changed.
 - Covers are the embedded picture, else `cover`, `folder` or `front` as an image in the album's folder. Lists use small copies of embedded covers in the cache.

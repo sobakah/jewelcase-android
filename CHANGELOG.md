@@ -8,6 +8,9 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
 
 ### Fixed
 
+- **The library no longer empties when the music folder can't be read** (its memory card is out,
+  or the folder was renamed): the scan says so, and songs and your *Use Library File…* choices
+  stay.
 - **A NAS pull no longer makes a new copy of the same songs each time** when a name has a
   character Android can't store ("Album: Live"), or two folders differ only in upper and lower
   case. Files with such a name, or a very long one, no longer fail. Copies made before

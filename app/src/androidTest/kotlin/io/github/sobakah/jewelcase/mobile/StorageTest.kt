@@ -6,6 +6,7 @@ import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import io.github.sobakah.jewelcase.mobile.library.MusicFolder
 import io.github.sobakah.jewelcase.mobile.nas.PulledFiles
 import io.github.sobakah.jewelcase.mobile.nas.Puller
 import io.github.sobakah.jewelcase.mobile.nas.RemoteFile
@@ -16,13 +17,15 @@ import java.util.UUID
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
  * The music folder through Android's own storage provider, in a folder of the test's own below
- * Download: a fake can't show which names Android changes.
+ * Download: a fake can't show which names Android changes, or what it answers for a folder
+ * that's gone.
  */
 @RunWith(AndroidJUnit4::class)
 class StorageTest {
@@ -95,6 +98,15 @@ class StorageTest {
         assertEquals(setOf("Twice/a.flac"), SafPullTarget(resolver, music, context.filesDir).files().keys)
         val again = puller(nas).plan()
         assertEquals(0, again.download.size)
+    }
+
+    /** The scan takes the songs missing from a listing for deleted: no listing must not look like an empty one. */
+    @Test
+    fun aFolderThatIsGoneIsAFailureNotAnEmptyOne() {
+        assertEquals(0, MusicFolder(resolver, music).walk().audio.size)
+        for (gone in listOf("primary:Download/$folderName/gone", "1234-ABCD:Music")) {
+            assertThrows(gone, WordedException::class.java) { MusicFolder(resolver, tree(gone)).walk() }
+        }
     }
 
     private companion object {
