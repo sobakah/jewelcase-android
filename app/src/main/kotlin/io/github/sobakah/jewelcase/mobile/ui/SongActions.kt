@@ -6,20 +6,16 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
@@ -42,10 +38,8 @@ import io.github.sobakah.jewelcase.mobile.library.db.SpotifyPlaylistEntity
 import io.github.sobakah.jewelcase.mobile.library.db.TrackEntity
 import io.github.sobakah.jewelcase.mobile.lyrics.SidecarFiles
 import io.github.sobakah.jewelcase.mobile.playback.QueueSong
-import io.github.sobakah.jewelcase.mobile.ui.components.ItemMenu
+import io.github.sobakah.jewelcase.mobile.ui.components.ScrollingSheet
 import io.github.sobakah.jewelcase.mobile.ui.components.formatDuration
-import io.github.sobakah.jewelcase.mobile.ui.components.rememberSheetScroll
-import io.github.sobakah.jewelcase.mobile.ui.components.sheetScroll
 import io.github.sobakah.jewelcase.mobile.ui.playlists.playlistName
 import java.util.Locale
 import kotlin.coroutines.cancellation.CancellationException
@@ -186,26 +180,9 @@ fun SongDetailsSheet(song: SongRef, onDismiss: () -> Unit) {
     // Shown once the details are read, at its full height (no half-open state, so Back closes
     // it and it doesn't jump from empty to long); the column scrolls when longer than the screen.
     val shown = rememberSongDetails(song) ?: return
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    ) {
-        val scroll = rememberScrollState()
-        val atTop = { scroll.value == 0 }
-        Column(
-            Modifier
-                .sheetScroll(rememberSheetScroll(atTop), atTop)
-                .verticalScroll(scroll)
-                .navigationBarsPadding()
-                .padding(bottom = 16.dp)
-        ) {
-            Text(
-                shown.title,
-                style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.padding(horizontal = 24.dp)
-            )
-            DetailRows(shown, Modifier.padding(top = 8.dp), horizontalPadding = 24.dp)
-        }
+    ScrollingSheet(onDismiss) {
+        Text(shown.title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 24.dp))
+        DetailRows(shown, Modifier.padding(top = 8.dp), horizontalPadding = 24.dp)
     }
 }
 

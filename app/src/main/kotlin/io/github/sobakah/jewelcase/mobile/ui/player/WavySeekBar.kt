@@ -1,6 +1,5 @@
 package io.github.sobakah.jewelcase.mobile.ui.player
 
-import android.provider.Settings
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -22,8 +21,8 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import io.github.sobakah.jewelcase.mobile.ui.components.animationsOff
 import io.github.sobakah.jewelcase.mobile.ui.components.steadyFrameRate
 import io.github.sobakah.jewelcase.mobile.ui.components.steadyFrames
 import kotlin.math.PI
@@ -44,10 +43,7 @@ fun WavySeekBar(
     onValueChangeFinished: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val context = LocalContext.current
-    val animationsOff = remember {
-        Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
-    }
+    val animationsOff = animationsOff()
     val amplitude by animateFloatAsState(
         if (playing) 1f else 0f,
         MaterialTheme.motionScheme.slowEffectsSpec(),

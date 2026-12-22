@@ -4,28 +4,11 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -33,16 +16,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.sobakah.jewelcase.mobile.JewelcaseApplication
@@ -50,7 +27,6 @@ import io.github.sobakah.jewelcase.mobile.R
 import io.github.sobakah.jewelcase.mobile.library.ArtistPictures
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifyAccount
 import io.github.sobakah.jewelcase.mobile.ui.components.AutomaticChoice
-import io.github.sobakah.jewelcase.mobile.ui.components.DelayedLoadingIndicator
 import io.github.sobakah.jewelcase.mobile.ui.components.OwnPictureButton
 import io.github.sobakah.jewelcase.mobile.ui.components.PictureAsking
 import io.github.sobakah.jewelcase.mobile.ui.components.PictureChoice
@@ -58,8 +34,6 @@ import io.github.sobakah.jewelcase.mobile.ui.components.PictureChoices
 import io.github.sobakah.jewelcase.mobile.ui.components.PictureNote
 import io.github.sobakah.jewelcase.mobile.ui.components.PictureSection
 import io.github.sobakah.jewelcase.mobile.ui.components.PictureSheet
-import io.github.sobakah.jewelcase.mobile.ui.components.rememberSheetScroll
-import io.github.sobakah.jewelcase.mobile.ui.components.sheetScroll
 import io.github.sobakah.jewelcase.mobile.words
 import java.io.IOException
 import kotlinx.coroutines.launch
@@ -73,10 +47,8 @@ private sealed interface Offer {
     data class Failed(val reason: String) : Offer
 
     /** [searched]: Spotify was asked (else these are the artists already known). */
-    data class Pictures(val choices: List<Choice>, val searched: Boolean = true) : Offer
+    data class Pictures(val choices: List<PictureChoice>, val searched: Boolean = true) : Offer
 }
-
-private data class Choice(val url: String, val label: String?)
 
 /**
  * Choosing a library artist's picture (the owner's wish): *Automatic* (a followed Spotify
@@ -95,13 +67,15 @@ fun ArtistPictureSheet(viewModel: ArtistViewModel, onDismiss: () -> Unit) {
     var spotify by remember { mutableStateOf<Offer>(Offer.Asking) }
     var deezer by remember { mutableStateOf<Offer>(Offer.Asking) }
     LaunchedEffect(Unit) {
-        spotify = Offer.Pictures(viewModel.knownSpotify().map { Choice(it.imageUrl!!, null) }, searched = false)
+        spotify =
+            Offer.Pictures(viewModel.knownSpotify().map { PictureChoice(it.imageUrl!!, it.imageUrl) }, searched = false)
     }
-    val fans = @Composable { count: Long -> pluralStringResource(R.plurals.artist_picture_fans, count.toInt(), count) }
+    val resources = LocalResources.current
+    val fans = { count: Long -> resources.getQuantityString(R.plurals.artist_picture_fans, count.toInt(), count) }
     LaunchedEffect(Unit) {
         deezer = try {
             viewModel.deezerCandidates()?.let { list ->
-                Offer.Pictures(list.map { Choice(it.picture, it.fans.toString()) })
+                Offer.Pictures(list.map { PictureChoice(it.picture, it.picture, label = fans(it.fans)) })
             }
                 ?: Offer.Off
         } catch (e: IOException) {
@@ -122,7 +96,6 @@ fun ArtistPictureSheet(viewModel: ArtistViewModel, onDismiss: () -> Unit) {
     }
 
     val round = CircleShape
-    val choices = { list: List<Choice> -> list.map { PictureChoice(it.url, url = it.url, label = it.label) } }
     PictureSheet(stringResource(R.string.artist_picture_title), onDismiss) {
         AutomaticChoice(
             stringResource(R.string.artist_picture_automatic),
@@ -137,7 +110,7 @@ fun ArtistPictureSheet(viewModel: ArtistViewModel, onDismiss: () -> Unit) {
         when (val offer = spotify) {
             is Offer.Pictures -> {
                 if (offer.choices.isNotEmpty()) {
-                    PictureChoices(choices(offer.choices), chosen?.url, round, R.drawable.ic_person) {
+                    PictureChoices(offer.choices, chosen?.url, round, R.drawable.ic_person) {
                         choose(it.id, ArtistPictures.SPOTIFY)
                     }
                 } else if (account !is SpotifyAccount.State.Connected) {
@@ -151,7 +124,11 @@ fun ArtistPictureSheet(viewModel: ArtistViewModel, onDismiss: () -> Unit) {
                             spotify = Offer.Asking
                             scope.launch {
                                 spotify = try {
-                                    Offer.Pictures(viewModel.findOnSpotify().map { Choice(it.imageUrl!!, null) })
+                                    Offer.Pictures(
+                                        viewModel.findOnSpotify().map {
+                                            PictureChoice(it.imageUrl!!, it.imageUrl)
+                                        }
+                                    )
                                 } catch (e: IOException) {
                                     Offer.Failed(e.words(context))
                                 }
@@ -175,7 +152,7 @@ fun ArtistPictureSheet(viewModel: ArtistViewModel, onDismiss: () -> Unit) {
                 PictureNote(stringResource(R.string.artist_picture_deezer_none))
             } else {
                 PictureChoices(
-                    choices(offer.choices.map { it.copy(label = it.label?.toLongOrNull()?.let { n -> fans(n) }) }),
+                    offer.choices,
                     chosen?.url,
                     round,
                     R.drawable.ic_person

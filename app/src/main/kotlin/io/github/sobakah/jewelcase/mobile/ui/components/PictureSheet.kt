@@ -7,21 +7,16 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -39,24 +34,11 @@ import io.github.sobakah.jewelcase.mobile.ui.covers.Cover
  * (`PlaylistCoverSheet`), the same for both (the owner, 2026-11-25): a title, *Automatic* as a
  * radio row, sections of pictures in rows, and a photo of one's own last.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PictureSheet(title: String, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    ) {
-        val scroll = rememberScrollState()
-        val atTop = { scroll.value == 0 }
-        Column(
-            Modifier.sheetScroll(rememberSheetScroll(atTop), atTop)
-                .verticalScroll(scroll)
-                .navigationBarsPadding()
-                .padding(bottom = 16.dp)
-        ) {
-            Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 24.dp))
-            content()
-        }
+    ScrollingSheet(onDismiss) {
+        Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 24.dp))
+        content()
     }
 }
 

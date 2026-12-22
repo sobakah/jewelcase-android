@@ -1,8 +1,12 @@
 package io.github.sobakah.jewelcase.mobile.ui.components
 
 import android.os.SystemClock
+import android.provider.Settings
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.preferredFrameRate
 import kotlinx.coroutines.delay
 
@@ -45,5 +49,14 @@ object FrameGrid {
         // A time up to EARLY_MS before a step counts as that step's, so it aims at the one after.
         val next = ((now + EARLY_MS) / every + 1) * every
         return (next - now - EARLY_MS).coerceAtLeast(0)
+    }
+}
+
+/** *Remove animations* (or the developer options) switched the phone's animations off. */
+@Composable
+fun animationsOff(): Boolean {
+    val context = LocalContext.current
+    return remember {
+        Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
     }
 }

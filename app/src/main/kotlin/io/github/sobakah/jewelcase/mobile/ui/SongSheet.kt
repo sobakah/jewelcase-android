@@ -16,13 +16,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -31,7 +28,6 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemColors
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
@@ -39,7 +35,6 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
@@ -68,6 +63,7 @@ import androidx.compose.ui.unit.dp
 import io.github.sobakah.jewelcase.mobile.R
 import io.github.sobakah.jewelcase.mobile.matching.Source
 import io.github.sobakah.jewelcase.mobile.playback.QueueSong
+import io.github.sobakah.jewelcase.mobile.ui.components.ScrollingSheet
 import io.github.sobakah.jewelcase.mobile.ui.components.SourceBadge
 import io.github.sobakah.jewelcase.mobile.ui.covers.Cover
 import kotlinx.coroutines.launch
@@ -106,104 +102,98 @@ fun SongMenu(
     if (!open) return
     val actions = LocalSongActions.current
     val copy = rememberCopy()
-    val close = { open = false }
     fun run(action: () -> Unit): () -> Unit = {
         open = false
         action()
     }
-    ModalBottomSheet(
-        onDismissRequest = close,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    ) {
-        Column(Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 8.dp)) {
-            // The song.
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 4.dp)
-            ) {
-                Cover(
-                    coverKey,
-                    RoundedCornerShape(12.dp),
-                    Modifier.size(56.dp),
-                    imageUrl = imageUrl,
-                    placeholder = R.drawable.ic_album
+    ScrollingSheet({ open = false }, bottom = 8.dp) {
+        // The song.
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 4.dp)
+        ) {
+            Cover(
+                coverKey,
+                RoundedCornerShape(12.dp),
+                Modifier.size(56.dp),
+                imageUrl = imageUrl,
+                placeholder = R.drawable.ic_album
+            )
+            Column(Modifier.weight(1f).padding(horizontal = 16.dp)) {
+                Text(
+                    song.title,
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
                 )
-                Column(Modifier.weight(1f).padding(horizontal = 16.dp)) {
+                val line = listOfNotNull(song.artist, song.album).joinToString(" · ")
+                if (line.isNotEmpty()) {
                     Text(
-                        song.title,
-                        style = MaterialTheme.typography.titleMedium,
-                        maxLines = 2,
+                        line,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                    val line = listOfNotNull(song.artist, song.album).joinToString(" · ")
-                    if (line.isNotEmpty()) {
-                        Text(
-                            line,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-                source?.let { SourceBadge(it) }
-            }
-            // The three a song is most often given to.
-            // The owner's order: Add to Playlist, Add to Queue, Play Next.
-            val quick = listOfNotNull(
-                addSongs?.let { songs ->
-                    actions?.let { act ->
-                        Triple(R.drawable.ic_playlist_add, R.string.menu_add_to_playlist, { act.addToPlaylist(songs) })
-                    }
-                },
-                onAddToQueue?.let { Triple(R.drawable.ic_add_to_queue, R.string.menu_add_to_queue, it) },
-                onPlayNext?.let { Triple(R.drawable.ic_queue_play_next, R.string.menu_play_next, it) }
-            )
-            if (quick.isNotEmpty()) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)
-                        .height(IntrinsicSize.Min)
-                ) {
-                    quick.forEach { (icon, label, action) ->
-                        QuickAction(icon, stringResource(label), Modifier.weight(1f), run(action))
-                    }
                 }
             }
-            val goTo = listOfNotNull(
-                actions?.takeIf { showAlbum && it.links.hasAlbum(song) }?.let {
-                    Triple(R.drawable.ic_album, R.string.menu_show_album) { it.goToAlbum(song) }
-                },
-                actions?.takeIf { it.links.hasArtist(song) }?.let {
-                    Triple(R.drawable.ic_person, R.string.menu_go_to_artist) { it.goToArtist(song) }
-                },
-                (
-                    onDetails
-                        ?: actions?.takeIf {
-                            song.trackId != null || song.spotifyUri != null
-                        }?.let { { it.showDetails(song) } }
-                    )
-                    ?.let { Triple(R.drawable.ic_info, R.string.menu_details, it) },
-                Triple(R.drawable.ic_content_copy, R.string.menu_copy_title) { copy(song.title) }
-            )
-            Group(goTo.map { (icon, label, action) -> Entry(icon, label, run(action)) })
-            // Where it plays from (Spotify songs).
-            val from = listOfNotNull(
-                onUseLibraryFile?.let { Entry(R.drawable.ic_library_music, R.string.menu_use_library_file, run(it)) },
-                onAlwaysStream?.let {
-                    Entry(R.drawable.ic_spotify, R.string.menu_always_stream, run(it), checked = alwaysStream)
-                },
-                onOpenInSpotify?.let { Entry(R.drawable.ic_open_in_new, R.string.menu_open_in_spotify, run(it)) }
-            )
-            Group(from)
-            Group(
-                listOfNotNull(
-                    onRemoveFromPlaylist?.let {
-                        Entry(R.drawable.ic_playlist_remove, R.string.menu_remove_from_playlist, run(it))
-                    }
-                )
-            )
+            source?.let { SourceBadge(it) }
         }
+        // The three a song is most often given to.
+        // The owner's order: Add to Playlist, Add to Queue, Play Next.
+        val quick = listOfNotNull(
+            addSongs?.let { songs ->
+                actions?.let { act ->
+                    Triple(R.drawable.ic_playlist_add, R.string.menu_add_to_playlist, { act.addToPlaylist(songs) })
+                }
+            },
+            onAddToQueue?.let { Triple(R.drawable.ic_add_to_queue, R.string.menu_add_to_queue, it) },
+            onPlayNext?.let { Triple(R.drawable.ic_queue_play_next, R.string.menu_play_next, it) }
+        )
+        if (quick.isNotEmpty()) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)
+                    .height(IntrinsicSize.Min)
+            ) {
+                quick.forEach { (icon, label, action) ->
+                    QuickAction(icon, stringResource(label), Modifier.weight(1f), run(action))
+                }
+            }
+        }
+        val goTo = listOfNotNull(
+            actions?.takeIf { showAlbum && it.links.hasAlbum(song) }?.let {
+                Triple(R.drawable.ic_album, R.string.menu_show_album) { it.goToAlbum(song) }
+            },
+            actions?.takeIf { it.links.hasArtist(song) }?.let {
+                Triple(R.drawable.ic_person, R.string.menu_go_to_artist) { it.goToArtist(song) }
+            },
+            (
+                onDetails
+                    ?: actions?.takeIf {
+                        song.trackId != null || song.spotifyUri != null
+                    }?.let { { it.showDetails(song) } }
+                )
+                ?.let { Triple(R.drawable.ic_info, R.string.menu_details, it) },
+            Triple(R.drawable.ic_content_copy, R.string.menu_copy_title) { copy(song.title) }
+        )
+        Group(goTo.map { (icon, label, action) -> Entry(icon, label, run(action)) })
+        // Where it plays from (Spotify songs).
+        val from = listOfNotNull(
+            onUseLibraryFile?.let { Entry(R.drawable.ic_library_music, R.string.menu_use_library_file, run(it)) },
+            onAlwaysStream?.let {
+                Entry(R.drawable.ic_spotify, R.string.menu_always_stream, run(it), checked = alwaysStream)
+            },
+            onOpenInSpotify?.let { Entry(R.drawable.ic_open_in_new, R.string.menu_open_in_spotify, run(it)) }
+        )
+        Group(from)
+        Group(
+            listOfNotNull(
+                onRemoveFromPlaylist?.let {
+                    Entry(R.drawable.ic_playlist_remove, R.string.menu_remove_from_playlist, run(it))
+                }
+            )
+        )
     }
 }
 

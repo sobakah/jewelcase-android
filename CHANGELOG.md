@@ -113,6 +113,8 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
   it**; the cover was cut off and the title missing.
 - Opening the app is quicker when artists' other names came from the desktop's sync: the library
   was sorted into albums again at every start.
+- A song's ⋮ menu that is taller than the screen stays in place when a flick through it reaches the
+  top.
 
 ## [1.4.1] — 2026-12-13
 

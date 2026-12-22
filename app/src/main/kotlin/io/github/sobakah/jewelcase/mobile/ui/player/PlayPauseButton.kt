@@ -1,6 +1,5 @@
 package io.github.sobakah.jewelcase.mobile.ui.player
 
-import android.provider.Settings
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
@@ -30,7 +29,6 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -38,6 +36,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
 import androidx.graphics.shapes.Morph
 import io.github.sobakah.jewelcase.mobile.R
+import io.github.sobakah.jewelcase.mobile.ui.components.animationsOff
 import io.github.sobakah.jewelcase.mobile.ui.components.steadyFrameRate
 import io.github.sobakah.jewelcase.mobile.ui.components.steadyFrames
 
@@ -52,10 +51,7 @@ import io.github.sobakah.jewelcase.mobile.ui.components.steadyFrames
 fun PlayPauseButton(showsPause: Boolean, onClick: () -> Unit, size: Dp, iconSize: Dp) {
     val container = MaterialTheme.colorScheme.primary
     val content = MaterialTheme.colorScheme.onPrimary
-    val context = LocalContext.current
-    val animationsOff = remember {
-        Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
-    }
+    val animationsOff = animationsOff()
     val morph = remember { Morph(MaterialShapes.Circle, MaterialShapes.Cookie9Sided) }
     val progress by animateFloatAsState(
         if (showsPause) 1f else 0f,
