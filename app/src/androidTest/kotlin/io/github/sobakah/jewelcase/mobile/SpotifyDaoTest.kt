@@ -14,6 +14,7 @@ import io.github.sobakah.jewelcase.mobile.library.db.MbIsrcEntity
 import io.github.sobakah.jewelcase.mobile.library.db.MbReleaseEntity
 import io.github.sobakah.jewelcase.mobile.library.db.PlaylistItemEntity
 import io.github.sobakah.jewelcase.mobile.library.db.SpotifyMatchEntity
+import io.github.sobakah.jewelcase.mobile.library.db.SpotifyOutboxEntity
 import io.github.sobakah.jewelcase.mobile.library.db.SpotifyPlaylistEntity
 import io.github.sobakah.jewelcase.mobile.library.db.libraryTrack
 import io.github.sobakah.jewelcase.mobile.matching.Source
@@ -213,7 +214,9 @@ class SpotifyDaoTest {
         assertEquals(Source.Spotify(pinned = false), Source.of(dao.items("p").first()[4]))
         assertEquals(1, dao.playlistRows().first()[1].librarySongs) // s2 only: no matches now
 
+        dao.queueOp(SpotifyOutboxEntity(playlistId = SpotifyPlaylistEntity.LIKED_SONGS, op = "{}", created = 1))
         dao.forgetAccount()
+        assertEquals(emptyList<String>(), dao.pendingPlaylists())
         assertEquals(emptyList<Any>(), dao.playlistRows().first())
     }
 

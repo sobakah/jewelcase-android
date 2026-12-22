@@ -243,7 +243,12 @@ interface SpotifyDao :
         clearPlaylists()
         clearMatches()
         clearVersions()
+        clearOutbox()
     }
+
+    /** Changes not sent yet are for playlists that are gone with the account. */
+    @Query("DELETE FROM spotify_outbox")
+    suspend fun clearOutbox()
 
     @Query("DELETE FROM spotify_version")
     suspend fun clearVersions()
