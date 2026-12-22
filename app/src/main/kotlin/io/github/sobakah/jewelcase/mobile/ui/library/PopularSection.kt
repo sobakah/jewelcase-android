@@ -35,13 +35,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import io.github.sobakah.jewelcase.mobile.JewelcaseApplication
 import io.github.sobakah.jewelcase.mobile.R
-import io.github.sobakah.jewelcase.mobile.core.MatchConfidence
-import io.github.sobakah.jewelcase.mobile.core.RemoteSong
 import io.github.sobakah.jewelcase.mobile.library.DeezerSong
 import io.github.sobakah.jewelcase.mobile.library.PopularSongs
 import io.github.sobakah.jewelcase.mobile.library.db.MostPlayedRow
 import io.github.sobakah.jewelcase.mobile.library.db.loggedArtists
 import io.github.sobakah.jewelcase.mobile.matching.Source
+import io.github.sobakah.jewelcase.mobile.matching.remoteSong
 import io.github.sobakah.jewelcase.mobile.playback.QueueSong
 import io.github.sobakah.jewelcase.mobile.settings.PopularMode
 import io.github.sobakah.jewelcase.mobile.ui.LocalSongActions
@@ -146,13 +145,10 @@ class PopularState(
             Log.i("JcPopular", "Deezer's popular songs couldn't be read: ${e.message}")
             return emptyList()
         }
-        val library = container.matcher.find(
-            songs.map {
-                RemoteSong(it.title, listOf(it.artist), it.album, it.durationMs.coerceAtLeast(0).toULong(), null)
-            }
+        val ids = container.matcher.findSure(
+            songs.map { remoteSong(it.title, listOf(it.artist), it.album, it.durationMs, null) }
         )
         val found = container.popularSongs.foundBefore(songs)
-        val ids = library.map { match -> match?.takeIf { it.confidence == MatchConfidence.SURE }?.trackId }
         val covers = container.library.dao.tracksById(ids.filterNotNull()).associate { it.id to it.coverKey }
         return songs.zip(ids) { song, id -> DeezerEntry(song, id, found[song.id], id?.let(covers::get)) }
     }

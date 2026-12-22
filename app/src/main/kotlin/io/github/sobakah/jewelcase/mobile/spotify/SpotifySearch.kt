@@ -1,8 +1,7 @@
 package io.github.sobakah.jewelcase.mobile.spotify
 
-import io.github.sobakah.jewelcase.mobile.core.MatchConfidence
-import io.github.sobakah.jewelcase.mobile.core.RemoteSong
 import io.github.sobakah.jewelcase.mobile.matching.Matcher
+import io.github.sobakah.jewelcase.mobile.matching.toRemote
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -107,14 +106,8 @@ class SpotifySearch(
     )
 
     private suspend fun withLibrary(found: SpotifyFound): Found {
-        val matches = matcher.find(
-            found.songs.map {
-                RemoteSong(it.title, it.artists, it.album, it.durationMs.coerceAtLeast(0).toULong(), it.isrc)
-            }
-        )
-        val songs = found.songs.zip(matches) { song, match ->
-            Result(song, match?.takeIf { it.confidence == MatchConfidence.SURE }?.trackId)
-        }
+        val matches = matcher.findSure(found.songs.map { it.toRemote() })
+        val songs = found.songs.zip(matches, ::Result)
         val albums = found.albums.zip(libraryAlbums(found.albums), ::AlbumResult)
         val artists = found.artists.map { ArtistResult(it, libraryArtist(it.name)) }
         return Found(songs, albums, artists, found.more)

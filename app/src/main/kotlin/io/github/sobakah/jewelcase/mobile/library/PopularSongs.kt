@@ -9,6 +9,7 @@ import io.github.sobakah.jewelcase.mobile.library.db.DeezerPopularEntity
 import io.github.sobakah.jewelcase.mobile.library.db.DeezerSpotifyMatchEntity
 import io.github.sobakah.jewelcase.mobile.library.db.PopularDao
 import io.github.sobakah.jewelcase.mobile.library.db.SpotifyAlbumEntity
+import io.github.sobakah.jewelcase.mobile.matching.toRemote
 import io.github.sobakah.jewelcase.mobile.playback.QueueSong
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifySong
 import java.io.IOException
@@ -132,12 +133,7 @@ class PopularSongs(
         for ((i, query) in queries.withIndex()) {
             if (i > 0) sleep(SEARCH_PAUSE_MS)
             val found = withContext(Dispatchers.IO) { searchSpotify(query) }.filter { !it.isLocal && it.isPlayable }
-            val confidences = compare(
-                wanted,
-                found.map {
-                    RemoteSong(it.title, it.artists, it.album, it.durationMs.coerceAtLeast(0).toULong(), it.isrc)
-                }
-            )
+            val confidences = compare(wanted, found.map { it.toRemote() })
             found.zip(confidences).forEach { (result, confidence) -> confidence?.let { results += result to it } }
             if (confidences.any { it == MatchConfidence.SURE }) break
         }

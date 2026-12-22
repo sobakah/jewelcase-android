@@ -1,7 +1,6 @@
 package io.github.sobakah.jewelcase.mobile.ui.spotify
 
 import android.app.Application
-import android.content.Context
 import android.text.format.DateUtils
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -22,9 +21,7 @@ import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -62,17 +59,15 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.sobakah.jewelcase.mobile.JewelcaseApplication
 import io.github.sobakah.jewelcase.mobile.R
-import io.github.sobakah.jewelcase.mobile.core.MatchConfidence
-import io.github.sobakah.jewelcase.mobile.core.RemoteSong
 import io.github.sobakah.jewelcase.mobile.library.AboutQuery
 import io.github.sobakah.jewelcase.mobile.library.PopularSongs
 import io.github.sobakah.jewelcase.mobile.library.db.SpotifyAlbumEntity
 import io.github.sobakah.jewelcase.mobile.library.db.SpotifyArtistEntity
 import io.github.sobakah.jewelcase.mobile.matching.Source
+import io.github.sobakah.jewelcase.mobile.matching.toRemote
 import io.github.sobakah.jewelcase.mobile.playback.QueueSong
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifyAccount
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifyAlbumSong
-import io.github.sobakah.jewelcase.mobile.spotify.SpotifyException
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifyUris
 import io.github.sobakah.jewelcase.mobile.ui.ChosenMark
 import io.github.sobakah.jewelcase.mobile.ui.LocalSongActions
@@ -92,7 +87,6 @@ import io.github.sobakah.jewelcase.mobile.ui.components.TitleWithDot
 import io.github.sobakah.jewelcase.mobile.ui.components.formatDuration
 import io.github.sobakah.jewelcase.mobile.ui.components.sheenBarColors
 import io.github.sobakah.jewelcase.mobile.ui.covers.Cover
-import io.github.sobakah.jewelcase.mobile.ui.library.AboutAsk
 import io.github.sobakah.jewelcase.mobile.ui.library.AlbumTile
 import io.github.sobakah.jewelcase.mobile.ui.library.ArtistAbout
 import io.github.sobakah.jewelcase.mobile.ui.library.ArtistAboutState
@@ -169,20 +163,8 @@ class SpotifyAlbumViewModel(application: Application, private val albumId: Strin
                 val list = container.shelves.albumSongs(albumId)
                 // Saved in the Spotify app since the last sync? Asked once while the app runs.
                 launch { container.shelves.checkSaved(albumId) }
-                val matches = container.matcher.find(
-                    list.map {
-                        RemoteSong(
-                            it.song.title,
-                            it.song.artists,
-                            it.song.album,
-                            it.song.durationMs.coerceAtLeast(0).toULong(),
-                            it.song.isrc
-                        )
-                    }
-                )
-                _songs.value = list.zip(matches) { song, match ->
-                    AlbumSongRow(song, match?.takeIf { it.confidence == MatchConfidence.SURE }?.trackId)
-                }
+                val matches = container.matcher.findSure(list.map { it.song.toRemote() })
+                _songs.value = list.zip(matches, ::AlbumSongRow)
                 _asked.value = Asked.Done
             } catch (e: IOException) {
                 _asked.value = Asked.Failed(e.words(getApplication()))

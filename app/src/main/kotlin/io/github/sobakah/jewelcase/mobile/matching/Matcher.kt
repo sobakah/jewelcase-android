@@ -8,10 +8,17 @@ import io.github.sobakah.jewelcase.mobile.core.SongMatch
 import io.github.sobakah.jewelcase.mobile.library.db.MatchSongRow
 import io.github.sobakah.jewelcase.mobile.library.db.RemoteSongRow
 import io.github.sobakah.jewelcase.mobile.library.db.SpotifyMatchEntity
+import io.github.sobakah.jewelcase.mobile.spotify.SpotifySong
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+
+/** A song from elsewhere as the library's matching takes it. */
+fun remoteSong(title: String, artists: List<String>, album: String?, durationMs: Long, isrc: String?) =
+    RemoteSong(title, artists, album, durationMs.coerceAtLeast(0).toULong(), isrc)
+
+fun SpotifySong.toRemote() = remoteSong(title, artists, album, durationMs, isrc)
 
 /** What the matcher reads and writes (Room in the app). */
 interface MatchStore {
@@ -46,11 +53,7 @@ class Matcher(
             emptyList()
         } else {
             val found = LibraryIndex(localSongs(), aliases()).use { index ->
-                index.findAll(
-                    remotes.map {
-                        RemoteSong(it.title, it.artists, it.album, it.durationMs.coerceAtLeast(0).toULong(), it.isrc)
-                    }
-                )
+                index.findAll(remotes.map { remoteSong(it.title, it.artists, it.album, it.durationMs, it.isrc) })
             }
             remotes.zip(found).mapNotNull { (remote, match) ->
                 match?.let { SpotifyMatchEntity(remote.uri, it.trackId, it.confidence == MatchConfidence.SURE) }
@@ -59,6 +62,10 @@ class Matcher(
         store.replaceMatches(matches)
         Result(remotes.size, matches.count { it.sure }, matches.count { !it.sure })
     }
+
+    /** The song in the library that each of [songs] surely is, if any. */
+    suspend fun findSure(songs: List<RemoteSong>): List<Long?> =
+        find(songs).map { match -> match?.takeIf { it.confidence == MatchConfidence.SURE }?.trackId }
 
     /** The library copy of each of [songs] (Spotify search results), sure or likely; nothing is kept. */
     suspend fun find(songs: List<RemoteSong>): List<SongMatch?> = withContext(Dispatchers.Default) {

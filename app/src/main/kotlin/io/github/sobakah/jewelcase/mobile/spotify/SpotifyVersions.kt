@@ -1,13 +1,13 @@
 package io.github.sobakah.jewelcase.mobile.spotify
 
 import io.github.sobakah.jewelcase.mobile.core.MatchConfidence
-import io.github.sobakah.jewelcase.mobile.core.RemoteSong
 import io.github.sobakah.jewelcase.mobile.core.spotifySearchQueries
 import io.github.sobakah.jewelcase.mobile.library.db.MatchSongRow
 import io.github.sobakah.jewelcase.mobile.library.db.PlaylistItemEntity
 import io.github.sobakah.jewelcase.mobile.library.db.SpotifyDao
 import io.github.sobakah.jewelcase.mobile.library.db.SpotifyVersionEntity
 import io.github.sobakah.jewelcase.mobile.matching.Matcher
+import io.github.sobakah.jewelcase.mobile.matching.toRemote
 import io.github.sobakah.jewelcase.mobile.playback.QueueSong
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
@@ -95,11 +95,7 @@ class SpotifyVersions(
             pause()
             val results = api.searchSongs(query).filter { !it.isLocal && it.isPlayable }
             if (results.isEmpty()) continue
-            val matches = matcher.find(
-                results.map {
-                    RemoteSong(it.title, it.artists, it.album, it.durationMs.coerceAtLeast(0).toULong(), it.isrc)
-                }
-            )
+            val matches = matcher.find(results.map { it.toRemote() })
             val mine = results.zip(matches).filter { (_, match) -> match?.trackId == song.id }
                 .map { (result, match) -> result to (match!!.confidence == MatchConfidence.SURE) }
                 .sortedWith(compareBy({ !it.second }, { kotlin.math.abs(it.first.durationMs - song.durationMs) }))
