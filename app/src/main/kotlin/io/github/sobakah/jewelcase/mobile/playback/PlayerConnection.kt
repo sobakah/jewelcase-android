@@ -254,13 +254,12 @@ class PlayerConnection(
                 nextUp = metadata.extras?.getBoolean(Extras.NEXT_UP) == true
             )
         }
-        val order = playOrder(c)
+        // The queue is in play order, shuffled or not (MixedQueue).
         val currentIndex = c.currentMediaItemIndex
-        val after = order.dropWhile { it != currentIndex }.drop(1)
         _state.value = State(
-            queue = order.mapNotNull(songs::getOrNull),
+            queue = songs,
             current = songs.getOrNull(currentIndex),
-            upNext = after.mapNotNull(songs::getOrNull),
+            upNext = songs.drop(currentIndex + 1),
             isPlaying = c.isPlaying,
             playWhenReady = c.playWhenReady,
             showsPause = PlayButton.showsPause(c.playWhenReady, c.playbackState),
@@ -282,19 +281,6 @@ class PlayerConnection(
                 }
             }
         }
-    }
-
-    /** The queue's indices in the order they play (the shuffle order when shuffled). */
-    private fun playOrder(c: MediaController): List<Int> {
-        val timeline = c.currentTimeline
-        if (timeline.isEmpty) return emptyList()
-        val order = mutableListOf<Int>()
-        var index = timeline.getFirstWindowIndex(c.shuffleModeEnabled)
-        while (index != C.INDEX_UNSET && order.size < timeline.windowCount) {
-            order += index
-            index = timeline.getNextWindowIndex(index, Player.REPEAT_MODE_OFF, c.shuffleModeEnabled)
-        }
-        return order
     }
 }
 
