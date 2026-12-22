@@ -189,16 +189,12 @@ class PopularState(
         }.invokeOnCompletion { looking -= entry.song.id }
     }
 
-    override fun findEach(entries: List<DeezerEntry>): Flow<QueueSong> = flow {
-        for (entry in entries) {
-            // Spotify can't be asked now: at least those that need no asking.
-            val song = entry.known ?: try {
-                findKept(entry)
-            } catch (e: IOException) {
-                Log.i("JcPopular", "a popular song couldn't be looked for on Spotify: ${e.message}")
-                null
-            }
-            song?.let { emit(it) }
+    override fun findEach(entries: List<DeezerEntry>): Flow<QueueSong> = found(entries) { entry ->
+        try {
+            findKept(entry)
+        } catch (e: IOException) {
+            Log.i("JcPopular", "popular songs can't be looked for on Spotify now: ${e.message}")
+            throw e
         }
     }
 
@@ -237,6 +233,26 @@ interface PopularActions {
 
     /** The songs of [entries] one after another, each found when it's asked for; those not found are left out. */
     fun findEach(entries: List<PopularState.DeezerEntry>): Flow<QueueSong>
+}
+
+/**
+ * The songs of [entries] one after another, those not known looked for with [find]. Once Spotify
+ * can't be asked (offline, a wait), only those known follow: the others would ask in vain.
+ */
+internal fun found(
+    entries: List<PopularState.DeezerEntry>,
+    find: suspend (PopularState.DeezerEntry) -> QueueSong?
+): Flow<QueueSong> = flow {
+    var asks = true
+    for (entry in entries) {
+        val song = entry.known ?: try {
+            if (asks) find(entry) else null
+        } catch (_: IOException) {
+            asks = false
+            null
+        }
+        song?.let { emit(it) }
+    }
 }
 
 /** A song from the play log, to play again. */
