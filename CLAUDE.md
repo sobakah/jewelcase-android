@@ -116,8 +116,9 @@ Terms used in all seven:
 ```
 app/        the Android app; Kotlin in src/main/kotlin/io/github/sobakah/jewelcase/mobile/:
   ui/         screens by tab (library/, playlists/, search/, spotify/, stats/, settings/), player/,
-              components/ (shared pieces), covers/ (Coil), theme/; PageNav (all tabs' pages),
-              SongSheet (every song's ⋮, selecting), SongLinks (Go to Album / Artist)
+              components/ (shared pieces: CoverPageParts, Dialogs, sheets, menus), covers/ (Coil),
+              theme/; PageNav (all tabs' pages), SongSheet (every song's ⋮, selecting), SongLinks
+              (Go to Album / Artist)
   playback/   PlaybackService, MixedPlayer + MixedQueue (the queue and changing over), Crossfade,
               ReplayGain, SpreadShuffle, PlayLog, PlayerConnection (the UI's side)
   spotify/    login, SpotifyApi, SpotifySync, SpotifyEdits (the outbox), LinkedPlaylists,
@@ -127,7 +128,7 @@ app/        the Android app; Kotlin in src/main/kotlin/io/github/sobakah/jewelca
   lyrics/     SongLyrics, Lrclib, AutoRomanization
   nas/        the pull from a NAS; sync/: the sync with Jewelcase; settings/: DataStore, AppIcons,
               AppLanguage; updates/: the app's own new releases;
-              Failures.kt: errors in the app's language
+              Failures.kt: errors in the app's language; Http.kt: asking services without a login
 app/src/sharedTest/  what the JVM's and the device's tests both use
 app/src/debug/    debug builds: stand-in servers, the name Jewelcase Dev, icons with a badge
 app/schemas/      Room's exported schemas
