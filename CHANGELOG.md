@@ -48,6 +48,8 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
   is gone; it went on with a later song.
 - Turning shuffle off after a restart brings the queue's order back, and songs added with *Play
   Next* or *Add to Queue* stay the next ones.
+- One file that can't be opened no longer makes the whole library scan fail; it is skipped and read
+  with the next scan.
 
 ## [1.4.1] — 2026-12-13
 

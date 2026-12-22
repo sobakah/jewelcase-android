@@ -7,6 +7,7 @@ import io.github.sobakah.jewelcase.mobile.core.Tags
 import io.github.sobakah.jewelcase.mobile.core.albumFolder
 import io.github.sobakah.jewelcase.mobile.core.buildLibrary
 import java.util.concurrent.atomic.AtomicInteger
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -73,8 +74,14 @@ class Scanner(
                     permits.withPermit {
                         val tags = try {
                             source.readTags(doc)
+                        } catch (e: CancellationException) {
+                            throw e
                         } catch (e: TagException) {
                             synchronized(unreadable) { unreadable += e.message ?: doc.relativePath }
+                            null
+                        } catch (e: Exception) {
+                            // Moved since the listing, say. One file never keeps the others out.
+                            synchronized(unreadable) { unreadable += "${doc.relativePath}: $e" }
                             null
                         }
                         progress(done.incrementAndGet(), changed.size)

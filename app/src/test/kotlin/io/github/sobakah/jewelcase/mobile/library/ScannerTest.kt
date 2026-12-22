@@ -37,6 +37,9 @@ class ScannerTest {
         val images = mutableListOf<ImageDocument>()
         val reads = mutableListOf<String>()
 
+        /** Files that can't be opened, with what the provider throws. */
+        val unopenable = mutableMapOf<String, Exception>()
+
         fun add(path: String, tags: Tags?, modified: Long = 1) {
             audio[path] = AudioDocument("doc:$path", path, size = 100, lastModified = modified) to tags
         }
@@ -45,6 +48,7 @@ class ScannerTest {
 
         override fun readTags(document: AudioDocument): Tags {
             synchronized(reads) { reads += document.relativePath }
+            unopenable[document.relativePath]?.let { throw it }
             return audio.getValue(document.relativePath).second
                 ?: throw TagException.Unreadable(document.relativePath, "broken")
         }
@@ -196,5 +200,18 @@ class ScannerTest {
         assertEquals(1, result.songs)
         assertEquals(1, result.unreadable.size)
         assertEquals(1, store.tracks.size)
+    }
+
+    @Test
+    fun aFileThatCantBeOpenedDoesntKeepTheOthersOut() {
+        source.add("A/Album/01 a.flac", tags("a"))
+        source.add("A/Album/02 b.flac", tags("b"))
+        source.unopenable["A/Album/02 b.flac"] = java.io.FileNotFoundException("moved")
+        val result = scan()
+        assertEquals(1, result.read)
+        assertEquals(listOf("A/Album/02 b.flac: java.io.FileNotFoundException: moved"), result.unreadable)
+        // Openable again, it's read with the next scan.
+        source.unopenable.clear()
+        assertEquals(1, scan().read)
     }
 }
