@@ -92,6 +92,8 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
 - A search no longer closes the app when Spotify lists the same song, album or artist twice.
 - *More From Spotify* no longer replaces the results of a search you started meanwhile, and the
   keyboard's Search key tries a failed search again.
+- Pulling down an artist's page no longer shows a loading sign for good when the artist isn't
+  followed on Spotify, or when Spotify can't be reached.
 
 ## [1.4.1] — 2026-12-13
 

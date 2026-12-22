@@ -34,6 +34,7 @@ import io.github.sobakah.jewelcase.mobile.library.AboutQuery
 import io.github.sobakah.jewelcase.mobile.library.db.ArtistAboutEntity
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifyUris
 import io.github.sobakah.jewelcase.mobile.ui.components.DelayedLoadingIndicator
+import io.github.sobakah.jewelcase.mobile.ui.spotify.Asked
 import io.github.sobakah.jewelcase.mobile.words
 import java.io.IOException
 import java.util.Locale
@@ -56,6 +57,13 @@ sealed interface AboutAsk {
 
     data class Failed(val reason: String) : AboutAsk
 }
+
+/**
+ * Whether what a page pulled down asked for is still under way: [releases] counts only where the
+ * page asks for them ([asksReleases]; not for an artist who isn't followed), or it'd never end.
+ */
+fun stillAsking(releases: Asked, about: AboutAsk, asksReleases: Boolean = true): Boolean =
+    (asksReleases && releases is Asked.Asking) || about == AboutAsk.Asking
 
 /**
  * An artist page's *About* (the owner, 2026-11-25: a short text and links, as on the desktop,

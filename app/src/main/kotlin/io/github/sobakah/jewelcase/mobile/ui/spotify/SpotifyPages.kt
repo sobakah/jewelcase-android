@@ -99,6 +99,7 @@ import io.github.sobakah.jewelcase.mobile.ui.library.ArtistAboutState
 import io.github.sobakah.jewelcase.mobile.ui.library.ArtistHeader
 import io.github.sobakah.jewelcase.mobile.ui.library.PopularState
 import io.github.sobakah.jewelcase.mobile.ui.library.popularSection
+import io.github.sobakah.jewelcase.mobile.ui.library.stillAsking
 import io.github.sobakah.jewelcase.mobile.ui.player.LocalPlayer
 import io.github.sobakah.jewelcase.mobile.ui.rememberCopy
 import io.github.sobakah.jewelcase.mobile.ui.rememberSongSelection
@@ -475,7 +476,9 @@ class SpotifyArtistViewModel(application: Application, private val artistId: Str
 
     /** *About* under the name: found through Wikidata by the Spotify ID. */
     val about = ArtistAboutState(viewModelScope, application as JewelcaseApplication, "spotify:$artistId") {
-        AboutQuery(key = "spotify:$artistId", name = artist.filterNotNull().first().name, spotifyId = artistId)
+        // Asked for, not waited for: an artist not known yet may not come (offline).
+        val name = container.shelves.artist(artistId).name
+        AboutQuery(key = "spotify:$artistId", name = name, spotifyId = artistId)
     }
 
     val connected: StateFlow<Boolean> = container.spotifyAccount.state
@@ -553,7 +556,8 @@ fun SpotifyArtistScreen(artistId: String, open: (PageKey) -> Unit, back: () -> U
     val about by viewModel.about.about.collectAsStateWithLifecycle()
     val aboutAsk by viewModel.about.ask.collectAsStateWithLifecycle()
     var pulled by remember { mutableStateOf(false) }
-    LaunchedEffect(asked, aboutAsk) { if (asked !is Asked.Asking && aboutAsk != AboutAsk.Asking) pulled = false }
+    val asking = stillAsking(asked, aboutAsk)
+    LaunchedEffect(asking) { if (!asking) pulled = false }
 
     val gridState = rememberLazyGridState()
     CoverPage(null, artist?.imageUrl) { sheen ->
@@ -576,7 +580,7 @@ fun SpotifyArtistScreen(artistId: String, open: (PageKey) -> Unit, back: () -> U
             )
         }) { top ->
             // Pulling the page down asks Spotify again, as *Ask Spotify Again* does.
-            val refreshing = pulled && (asked is Asked.Asking || aboutAsk == AboutAsk.Asking)
+            val refreshing = pulled && asking
             val pull = rememberPullToRefreshState()
             PullToRefreshBox(
                 isRefreshing = refreshing,

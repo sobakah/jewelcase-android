@@ -311,7 +311,8 @@ fun ArtistScreen(key: String, open: (PageKey) -> Unit, back: () -> Unit) {
     // Pulling the page down asks Spotify again (the owner), as *Ask Spotify Again* does, and
     // looks them up again when *About* is open.
     var pulled by remember { mutableStateOf(false) }
-    LaunchedEffect(asked, aboutAsk) { if (asked !is Asked.Asking && aboutAsk != AboutAsk.Asking) pulled = false }
+    val asking = stillAsking(asked, aboutAsk, asksReleases = followed != null)
+    LaunchedEffect(asking) { if (!asking) pulled = false }
 
     val gridState = rememberLazyGridState()
     CoverPage(null, picture) { sheen ->
@@ -343,7 +344,7 @@ fun ArtistScreen(key: String, open: (PageKey) -> Unit, back: () -> Unit) {
             )
         }) { top ->
             if (choosing) ArtistPictureSheet(viewModel, onDismiss = { choosing = false })
-            val refreshing = pulled && (asked is Asked.Asking || aboutAsk == AboutAsk.Asking)
+            val refreshing = pulled && asking
             val pull = rememberPullToRefreshState()
             PullToRefreshBox(
                 isRefreshing = refreshing,
