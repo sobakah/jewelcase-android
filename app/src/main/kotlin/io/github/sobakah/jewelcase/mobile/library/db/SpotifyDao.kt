@@ -214,7 +214,11 @@ interface SpotifyDao {
         clearItems()
         clearPlaylists()
         clearMatches()
+        clearVersions()
     }
+
+    @Query("DELETE FROM spotify_version")
+    suspend fun clearVersions()
 
     @Query("DELETE FROM playlist_item")
     suspend fun clearItems()

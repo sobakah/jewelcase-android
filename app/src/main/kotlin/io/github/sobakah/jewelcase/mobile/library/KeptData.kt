@@ -93,7 +93,8 @@ class KeptData(
 
             KeptKind.Spotify ->
                 dao.albumSongs(before).amount() + dao.trackLinks(before).amount() + dao.releases(before).amount() +
-                    dao.popularMatches(before).amount() + dao.playPictures(before).amount()
+                    dao.popularMatches(before).amount() + dao.playPictures(before).amount() +
+                    dao.versions(before).amount()
 
             KeptKind.Lyrics -> dao.lyrics(before).amount()
 

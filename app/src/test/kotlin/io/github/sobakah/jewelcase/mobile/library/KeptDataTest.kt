@@ -76,6 +76,16 @@ class KeptDataTest {
             cleared += "artists found" to before
         }
 
+        override suspend fun versions(before: Long) = one
+
+        override suspend fun deleteVersions(before: Long) {
+            cleared += "versions" to before
+        }
+
+        override suspend fun deleteUnusedAlbums() = Unit
+
+        override suspend fun deleteUnusedArtists() = Unit
+
         override suspend fun popular(before: Long) = one
 
         override suspend fun deletePopular(before: Long) {
@@ -116,8 +126,8 @@ class KeptDataTest {
         file(thumbnails, "t", 1)
         file(images, "i.0", 1)
         file(images, "i.1", 1)
-        // Spotify's five kinds of rows, lyrics, romanized, about, pictures, popular: 10 rows; a copy; an image.
-        assertEquals(KeptAmount(12, 1000 + 10 + 20), kept.total())
+        // Spotify's six kinds of rows, lyrics, romanized, about, pictures, popular: 11 rows; a copy; an image.
+        assertEquals(KeptAmount(13, 1100 + 10 + 20), kept.total())
     }
 
     @Test
@@ -132,7 +142,7 @@ class KeptDataTest {
         assertEquals(
             listOf(
                 "popular matches", "songs found", "artists found", "album songs", "track links", "releases",
-                "lyrics", "romanized", "about", "pictures", "popular", "deezer artists"
+                "versions", "lyrics", "romanized", "about", "pictures", "popular", "deezer artists"
             ),
             dao.cleared.map { it.first }
         )
@@ -157,8 +167,8 @@ class KeptDataTest {
         file(images, "old.0", 40)
         file(images, "new.0", 2)
         file(thumbnails, "old", 40)
-        // Spotify's five kinds (one entry each in the fake) and the old picture.
-        assertEquals(6, kept.expireSpotify(SpotifyKeep.Month))
+        // Spotify's six kinds (one entry each in the fake) and the old picture.
+        assertEquals(7, kept.expireSpotify(SpotifyKeep.Month))
 
         val monthAgo = now - 30L * 24 * 3600 * 1000
         assertEquals(
@@ -168,7 +178,8 @@ class KeptDataTest {
                 "artists found" to monthAgo,
                 "album songs" to monthAgo,
                 "track links" to monthAgo,
-                "releases" to monthAgo
+                "releases" to monthAgo,
+                "versions" to monthAgo
             ),
             dao.cleared
         )

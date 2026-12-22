@@ -18,6 +18,7 @@ import io.github.sobakah.jewelcase.mobile.library.db.SpotifyAlbumSongsEntity
 import io.github.sobakah.jewelcase.mobile.library.db.SpotifyArtistEntity
 import io.github.sobakah.jewelcase.mobile.library.db.SpotifyArtistReleaseEntity
 import io.github.sobakah.jewelcase.mobile.library.db.SpotifyTrackLinksEntity
+import io.github.sobakah.jewelcase.mobile.library.db.SpotifyVersionEntity
 import io.github.sobakah.jewelcase.mobile.ui.covers.shrinkPicture
 import java.io.ByteArrayOutputStream
 import kotlinx.coroutines.flow.first
@@ -188,5 +189,40 @@ class KeptDaoTest {
         val tiny = png(32, 32)
         assertSame(tiny, shrinkPicture(tiny, 600))
         assertNull(shrinkPicture(byteArrayOf(1, 2, 3), 600))
+    }
+
+    @Test
+    fun albumsAndArtistsNothingLeadsToGoWithWhatTheyWereKeptFor() = runBlocking {
+        shelf.replaceSaved(listOf(album("saved", 0)))
+        shelf.upsertAlbums(listOf(album("release", null), album("opened", null), album("old", null)))
+        shelf.replaceFollowed(listOf(SpotifyArtistEntity("followed", "F", null, emptyList(), 0)))
+        shelf.upsertArtists(
+            listOf(
+                SpotifyArtistEntity("n", "New", null, emptyList(), null, releasesReadAt = 100, releasesTotal = 1),
+                SpotifyArtistEntity("o", "Old", null, emptyList(), null, releasesReadAt = 10, releasesTotal = 1)
+            )
+        )
+        shelf.insertReleases(
+            listOf(SpotifyArtistReleaseEntity("n", 0, "release"), SpotifyArtistReleaseEntity("o", 0, "old"))
+        )
+        shelf.saveAlbumSongs(SpotifyAlbumSongsEntity("opened", "[]", 100))
+        kept.clearSpotify(50)
+        assertEquals(
+            listOf("opened", "release", "saved"),
+            listOf("saved", "release", "opened", "old").filter { shelf.albumNow(it) != null }.sorted()
+        )
+        assertEquals(listOf("followed", "n"), listOf("followed", "n", "o").filter { shelf.artistNow(it) != null })
+    }
+
+    @Test
+    fun songsSpotifyVersionsAreClearedByAge() = runBlocking {
+        val spotify = db.spotifyDao()
+        fun version(id: Long, at: Long) =
+            SpotifyVersionEntity(id, "spotify:track:$id", true, "t", listOf("a"), null, 1000, null, at)
+        spotify.saveVersion(version(1, 10))
+        spotify.saveVersion(version(2, 100))
+        assertEquals(1, kept.versions(50).count)
+        kept.clearSpotify(50)
+        assertEquals(listOf(2L), listOf(1L, 2L).filter { spotify.version(it) != null })
     }
 }

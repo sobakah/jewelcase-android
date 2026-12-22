@@ -92,9 +92,43 @@ interface KeptDao {
     @Query("DELETE FROM play_artist_found WHERE keptAt < :before")
     suspend fun deleteArtistsFound(before: Long)
 
+    /** Library songs' Spotify versions, found for adding them to a Spotify playlist. */
+    @Query(
+        """
+        SELECT COUNT(*) AS count, IFNULL(SUM(8 + IFNULL(LENGTH(uri), 0) + IFNULL(LENGTH(CAST(title AS BLOB)), 0)
+               + LENGTH(CAST(artists AS BLOB)) + IFNULL(LENGTH(CAST(album AS BLOB)), 0)
+               + IFNULL(LENGTH(imageUrl), 0)), 0) AS bytes
+        FROM spotify_version WHERE checked < :before
+        """
+    )
+    suspend fun versions(before: Long): KeptRows
+
+    @Query("DELETE FROM spotify_version WHERE checked < :before")
+    suspend fun deleteVersions(before: Long)
+
+    /** Albums neither saved nor among an artist's releases, and without their songs: nothing leads to them. */
+    @Query(
+        """
+        DELETE FROM spotify_album WHERE savedPosition IS NULL
+          AND id NOT IN (SELECT albumId FROM spotify_artist_release)
+          AND id NOT IN (SELECT albumId FROM spotify_album_songs)
+        """
+    )
+    suspend fun deleteUnusedAlbums()
+
+    /** Artists neither followed nor with releases kept. */
+    @Query(
+        """
+        DELETE FROM spotify_artist WHERE followedPosition IS NULL
+          AND id NOT IN (SELECT artistId FROM spotify_artist_release)
+        """
+    )
+    suspend fun deleteUnusedArtists()
+
     /**
-     * Albums' songs, songs' links, artists' releases, songs found for Deezer's and pictures found
-     * for plays; saved albums, followed artists and the plays themselves stay.
+     * Albums' songs, songs' links and versions, artists' releases, songs found for Deezer's and
+     * pictures found for plays, then the albums and artists only those needed (they have no time
+     * of their own); saved albums, followed artists and the plays themselves stay.
      */
     @Transaction
     suspend fun clearSpotify(before: Long) {
@@ -105,6 +139,9 @@ interface KeptDao {
         deleteTrackLinks(before)
         deleteReleases(before)
         forgetReleasesRead(before)
+        deleteVersions(before)
+        deleteUnusedAlbums()
+        deleteUnusedArtists()
     }
 
     @Query(

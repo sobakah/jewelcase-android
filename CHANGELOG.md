@@ -54,6 +54,8 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
   library until something else changes.
 - Searching the library ignores upper and lower case in every alphabet ("ärger" finds "ÄRGER"), and
   finds "%" and "_" as they're written.
+- *Keep Spotify's Data* and *Clear Older Data* also clear albums and artists kept only for
+  something that has gone, and the Spotify versions found for your songs.
 
 ## [1.4.1] — 2026-12-13
 
