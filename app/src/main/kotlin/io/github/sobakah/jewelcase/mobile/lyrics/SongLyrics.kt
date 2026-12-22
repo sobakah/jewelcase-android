@@ -118,7 +118,8 @@ data class LyricsRequest(
 
 /**
  * The lyrics of the song that plays (DESIGN.md §8): a library song's from its file and sidecars,
- * a Spotify song's from LRCLIB. The last few are kept in memory.
+ * a Spotify song's from LRCLIB. The last few of LRCLIB's are kept in memory; a file is read each
+ * time, since its sidecars can come or change while the app runs.
  */
 class LyricsFinder(
     private val folder: suspend () -> LyricsFolder?,
@@ -178,28 +179,25 @@ class LyricsFinder(
     }
 
     private suspend fun lyrics(request: LyricsRequest): LyricsResult? {
-        synchronized(recent) { recent[request.mediaId] }?.let { return it }
-        // Shown as no lyrics, but not kept: the file or the permission may come back.
-        var unread = false
-        val found = MediaIds.streamUri(request.mediaId)?.let { uri ->
-            spotify.lyrics(uri, request.title, request.artist.orEmpty(), request.album, request.durationMs)
-        } ?: MediaIds.parse(request.mediaId)?.let { parsed ->
-            val entity = track(parsed.trackId) ?: return null
-            val source = folder() ?: return null
-            withContext(Dispatchers.IO) {
-                val read = readOrNull {
-                    libraryLyrics(source, entity.relativePath, entity.documentUri, entity.title)
-                }
-                when (read) {
-                    // Cantopop reads as Cantonese (Jyutping).
-                    is LyricsResult.Lyrics -> LyricsResult.Lyrics(lyricsWithGenres(read.lyrics, entity.genres))
+        val uri = MediaIds.streamUri(request.mediaId) ?: return fileLyrics(request)
+        synchronized(recent) { recent[uri] }?.let { return it }
+        return spotify.lyrics(uri, request.title, request.artist.orEmpty(), request.album, request.durationMs)
+            ?.also { synchronized(recent) { recent[uri] = it } }
+    }
 
-                    else -> read.also { unread = it == null }
-                }
+    private suspend fun fileLyrics(request: LyricsRequest): LyricsResult? {
+        val parsed = MediaIds.parse(request.mediaId) ?: return null
+        val entity = track(parsed.trackId) ?: return null
+        val source = folder() ?: return null
+        return withContext(Dispatchers.IO) {
+            val read = readOrNull { libraryLyrics(source, entity.relativePath, entity.documentUri, entity.title) }
+            when (read) {
+                // Cantopop reads as Cantonese (Jyutping).
+                is LyricsResult.Lyrics -> LyricsResult.Lyrics(lyricsWithGenres(read.lyrics, entity.genres))
+
+                else -> read ?: LyricsResult.NoLyrics
             }
-        } ?: return LyricsResult.NoLyrics.takeIf { unread }
-        synchronized(recent) { recent[request.mediaId] = found }
-        return found
+        }
     }
 
     /**

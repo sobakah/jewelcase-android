@@ -62,6 +62,8 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
   file is found for it.
 - Lyrics files that begin with a byte order mark, as some Windows programs write them, show their
   first line.
+- A lyrics file added next to a song shows the next time the song plays; before, the app had to be
+  restarted.
 
 ## [1.4.1] — 2026-12-13
 

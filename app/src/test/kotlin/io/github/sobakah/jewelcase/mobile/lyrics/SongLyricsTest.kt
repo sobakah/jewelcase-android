@@ -143,6 +143,19 @@ class SongLyricsTest {
     }
 
     @Test
+    fun aSidecarAddedWhileTheAppRunsShowsAtOnce() = runBlocking {
+        val files = mutableListOf("Song.mp3")
+        val folder = Folder(mapOf("" to files))
+        val finder = LyricsFinder({ folder }, { song }, noSpotify, { _, _ -> null })
+        val request = LyricsRequest(MediaIds.track(1, "album:x"), "Song", null, null, 1_000)
+        finder.find(request, false)
+        assertNull(folder.got?.get(2))
+        files += "Song.lrc"
+        finder.find(request, false)
+        assertEquals("text of Song.lrc", folder.got?.get(2))
+    }
+
+    @Test
     fun aByteOrderMarkIsntPartOfTheLyrics() {
         val names = Folder(mapOf("" to listOf("Song.mp3", "Song.lrc")))
         val folder = object : LyricsFolder by names {
