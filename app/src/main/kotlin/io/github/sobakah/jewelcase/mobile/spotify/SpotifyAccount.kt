@@ -4,6 +4,7 @@ import io.github.sobakah.jewelcase.mobile.R
 import io.github.sobakah.jewelcase.mobile.WordedException
 import io.github.sobakah.jewelcase.mobile.plainMessage
 import io.github.sobakah.jewelcase.mobile.settings.Settings
+import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -59,10 +60,16 @@ class SpotifyAccount(
 
     init {
         scope.launch {
-            val stored = withContext(Dispatchers.IO) { tokens.load() }
+            val stored = withContext(Dispatchers.IO) {
+                try {
+                    tokens.load() != null
+                } catch (_: IOException) {
+                    // There, but not readable right now: the next request reads them again.
+                    true
+                }
+            }
             val user = settings.spotifyUser.first()
-            _state.value =
-                if (stored != null && user != null) State.Connected(user.first, user.second) else State.Disconnected
+            _state.value = if (stored && user != null) State.Connected(user.first, user.second) else State.Disconnected
         }
     }
 

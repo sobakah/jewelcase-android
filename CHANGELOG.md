@@ -75,6 +75,8 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
 - Pulling down to refresh your playlists no longer waits until the lookups at MusicBrainz are done.
 - Giving up *Connect Again*, or a failure in it, no longer disconnects you from Spotify; Settings
   says why it failed.
+- A Keystore that's busy for a moment no longer disconnects you from Spotify or forgets the NAS's
+  password.
 
 ## [1.4.1] — 2026-12-13
 

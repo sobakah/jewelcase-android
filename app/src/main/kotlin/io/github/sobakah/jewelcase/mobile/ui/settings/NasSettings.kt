@@ -200,7 +200,7 @@ fun NasSection(folderChosen: Boolean, onChooseMusicFolder: () -> Unit) {
     if (editing) {
         NasDialog(
             current = nas,
-            hasPassword = remember { pull.password.load() != null },
+            hasPassword = remember { pull.password.saved },
             test = pull::test,
             onSave = { saved, password ->
                 scope.launch {

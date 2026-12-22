@@ -837,6 +837,7 @@
     <!-- Failures of several services (Failures.kt): %1$s is a service's name, %2$s its answer. -->
     <string name="error_no_connection">Keine Verbindung; prüfe das Netzwerk</string>
     <string name="error_timeout">Die Antwort hat zu lange gedauert</string>
+    <string name="error_secret_unread">Die gespeicherten Zugangsdaten lassen sich gerade nicht lesen. Versuch es später noch einmal.</string>
     <string name="error_answered">%1$s hat geantwortet: %2$s</string>
     <string name="error_unreadable">Die Antwort von %1$s war nicht lesbar</string>
     <string name="error_busy">%1$s ist ausgelastet; versuche es später noch einmal</string>
