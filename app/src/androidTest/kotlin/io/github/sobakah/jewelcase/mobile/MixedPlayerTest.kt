@@ -309,6 +309,17 @@ class MixedPlayerTest {
         assertEquals(1, player.currentMediaItemIndex)
     }
 
+    /** Its file is gone, so nothing says that it was to play instead, and the queue moved on. */
+    @Test
+    fun aSongThatIsGoneTakesNoPlaceInTheQueue() = onMain {
+        exo = ExoPlayer.Builder(instrumentation.targetContext).build()
+        player = MixedPlayer(exo, spotify) {}
+        player.setMediaItems(listOf("a", "b", "c").map(::stream), 1, 0)
+        player.replaceMediaItems(0, 1, emptyList())
+        assertEquals(listOf("a", "b", "c"), player.queue.items.map { it.item.mediaMetadata.title.toString() })
+        assertEquals(1, player.currentMediaItemIndex)
+    }
+
     private companion object {
         const val STREAM_MS = 3_000L
 

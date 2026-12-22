@@ -414,12 +414,11 @@ class MixedPlayer(
     ): ListenableFuture<*> {
         // Looking the song up takes a moment, in which the queue may have moved on.
         val instead = mediaItems.singleOrNull()?.takeIf { it.isMarked(Extras.INSTEAD) }
-        val current = fromIndex == queue.index && toIndex == fromIndex + 1
         return when {
             instead != null -> done { queue.replaceCurrent(instead) }
 
-            // The song's file is gone: the current one stays.
-            current && mediaItems.isEmpty() -> done { }
+            // The song's file is gone: nothing goes for it, wherever the queue is by now.
+            mediaItems.isEmpty() -> done { }
 
             else -> super.handleReplaceMediaItems(fromIndex, toIndex, mediaItems)
         }
