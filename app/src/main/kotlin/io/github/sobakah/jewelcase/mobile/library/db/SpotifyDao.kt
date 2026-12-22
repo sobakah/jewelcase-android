@@ -85,6 +85,20 @@ data class SongChoiceRow(
 private const val LOCAL_TRACK =
     "CASE WHEN d.decision = 'library' THEN d.trackId WHEN d.decision IS NULL THEN m.trackId END"
 
+/** Library songs as the matching compares them, with their ISRCs (the file's, else MusicBrainz's). */
+private const val MATCH_SONGS = """
+    SELECT t.id, t.title, t.artist, t.albumArtist, t.album, t.durationMs,
+           COALESCE(
+               NULLIF(t.isrcs, ''),
+               t.isrc,
+               (SELECT group_concat(mi.isrc, char(31)) FROM mb_isrc mi
+                WHERE mi.releaseId = t.mbAlbumId AND mi.disc = COALESCE(t.disc, 1) AND mi.number = t.number),
+               ''
+           ) AS isrcs,
+           t.format
+    FROM track t
+    """
+
 @Dao
 interface SpotifyDao {
     // Playlists ---------------------------------------------------------------------------
@@ -265,21 +279,12 @@ interface SpotifyDao {
 
     // Matching ----------------------------------------------------------------------------
 
-    @Query(
-        """
-        SELECT t.id, t.title, t.artist, t.albumArtist, t.album, t.durationMs,
-               COALESCE(
-                   NULLIF(t.isrcs, ''),
-                   t.isrc,
-                   (SELECT group_concat(mi.isrc, char(31)) FROM mb_isrc mi
-                    WHERE mi.releaseId = t.mbAlbumId AND mi.disc = COALESCE(t.disc, 1) AND mi.number = t.number),
-                   ''
-               ) AS isrcs,
-               t.format
-        FROM track t
-        """
-    )
+    @Query(MATCH_SONGS)
     suspend fun matchSongs(): List<MatchSongRow>
+
+    /** One of [matchSongs]. */
+    @Query("$MATCH_SONGS WHERE t.id = :trackId")
+    suspend fun matchSong(trackId: Long): MatchSongRow?
 
     /**
      * Every Spotify song to find a file for, once: those in Spotify's playlists, and those in the

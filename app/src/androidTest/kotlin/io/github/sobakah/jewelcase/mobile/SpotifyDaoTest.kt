@@ -243,7 +243,9 @@ class SpotifyDaoTest {
                 MbIsrcEntity(release, 1, 3, "MBZ000000003")
             )
         )
-        val isrcs = dao.matchSongs().associate { it.id to it.isrcs.sorted() }
+        val songs = dao.matchSongs()
+        assertEquals("one song as among all", songs, songs.map { dao.matchSong(it.id) })
+        val isrcs = songs.associate { it.id to it.isrcs.sorted() }
         // The file's own win, all of them; else all of MusicBrainz'; a missing disc number counts as disc 1.
         assertEquals(
             mapOf(

@@ -390,6 +390,7 @@ class SpotifyApi(
      * Jewelcase's rule, one page when a page opens (CONCEPT.md §9.8).
      */
     fun artistReleases(id: String, offset: Int): Page<SpotifyAlbum> {
+        if (offset > 0) sleep(PAGE_PAUSE_MS)
         val json = get("$apiBase/v1/artists/${encode(id)}/albums?include_groups=album,single&limit=10&offset=$offset")
         val items = json.optJSONArray("items").objects().mapNotNull(::parseAlbum)
         return Page(

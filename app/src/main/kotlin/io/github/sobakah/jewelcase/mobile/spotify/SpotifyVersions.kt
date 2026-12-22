@@ -27,7 +27,7 @@ class RoomVersionStore(private val dao: SpotifyDao) : VersionStore {
     override suspend fun saveVersion(version: SpotifyVersionEntity) = dao.saveVersion(version)
     override suspend fun knownUri(trackId: Long) = dao.knownUri(trackId)
     override suspend fun itemWithUri(uri: String) = dao.itemWithUri(uri)
-    override suspend fun song(trackId: Long) = dao.matchSongs().firstOrNull { it.id == trackId }
+    override suspend fun song(trackId: Long) = dao.matchSong(trackId)
 }
 
 /**
@@ -76,14 +76,23 @@ class SpotifyVersions(
         found?.let { (spotify, sure) -> Version(spotify.item(), sure) }
     }
 
+    private var lastSearch = 0L
+
+    /** [PAUSE_MS] between two searches, also of two songs: many are looked for in a row. */
+    private fun pause() {
+        val wait = lastSearch + PAUSE_MS - clock()
+        if (wait in 1..PAUSE_MS) sleep(wait)
+        lastSearch = clock()
+    }
+
     private suspend fun search(song: MatchSongRow): Pair<SpotifySong, Boolean>? {
         val title = song.title ?: return null
         // Jewelcase's queries (`search_queries`), the ISRC's first.
         val queries = listOfNotNull(song.isrcs.firstOrNull()?.let { "isrc:$it" }) +
             spotifySearchQueries(title, song.artist, song.albumArtist)
         var best: Pair<SpotifySong, Boolean>? = null
-        for ((i, query) in queries.withIndex()) {
-            if (i > 0) sleep(PAUSE_MS)
+        for (query in queries) {
+            pause()
             val results = api.searchSongs(query).filter { !it.isLocal && it.isPlayable }
             if (results.isEmpty()) continue
             val matches = matcher.find(

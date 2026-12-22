@@ -9,6 +9,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** A library song's Spotify version (DESIGN.md §5.5), with the real matching. */
@@ -35,7 +36,8 @@ class SpotifyVersionsTest {
         override suspend fun song(trackId: Long) = library.firstOrNull { it.id == trackId }
     }
     private var now = 1_000_000L
-    private val versions = SpotifyVersions(api, matcher, store, clock = { now }, sleep = {})
+    private val slept = mutableListOf<Long>()
+    private val versions = SpotifyVersions(api, matcher, store, clock = { now }, sleep = { slept += it })
 
     @After
     fun stop() = spotify.close()
@@ -94,5 +96,15 @@ class SpotifyVersionsTest {
         )
         spotify.found += FakeSpotify.song("y", "Yun", "RM", 200_000)
         assertEquals("spotify:track:y", versions.find(7)?.item?.uri)
+    }
+
+    /** Many songs looked for in a row: Spotify blocks bursts of searches for a long time. */
+    @Test
+    fun aSecondSongsSearchWaitsToo() = runBlocking {
+        versions.find(8)
+        val first = searches()
+        versions.find(7)
+        assertTrue(searches() > first)
+        assertEquals(List(searches() - 1) { SpotifyVersions.PAUSE_MS }, slept)
     }
 }
