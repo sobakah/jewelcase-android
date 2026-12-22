@@ -277,8 +277,28 @@ interface SpotifyDao {
     )
     suspend fun matchSongs(): List<MatchSongRow>
 
-    @Query("SELECT uri, title, artists, album, durationMs, isrc FROM playlist_item GROUP BY uri")
+    /**
+     * Every Spotify song to find a file for, once: those in Spotify's playlists, and those in the
+     * phone's ([localStreams]). `MAX` takes the row that has an ISRC, if one has.
+     */
+    @Query(
+        """
+        SELECT uri, title, artists, album, durationMs, MAX(isrc) AS isrc FROM (
+            SELECT uri, title, artists, album, durationMs, isrc FROM playlist_item
+            UNION ALL
+            SELECT spotifyUri AS uri, title, artists, album, durationMs, isrc FROM local_playlist_item
+            WHERE spotifyUri IS NOT NULL AND trackId IS NULL
+        ) GROUP BY uri
+        """
+    )
     suspend fun remoteSongs(): List<RemoteSongRow>
+
+    /** The Spotify songs in the phone's playlists that have no file of their own there. */
+    @Query(
+        "SELECT DISTINCT spotifyUri FROM local_playlist_item WHERE spotifyUri IS NOT NULL AND trackId IS NULL " +
+            "ORDER BY spotifyUri"
+    )
+    fun localStreams(): Flow<List<String>>
 
     @Query("DELETE FROM spotify_match")
     suspend fun clearMatches()

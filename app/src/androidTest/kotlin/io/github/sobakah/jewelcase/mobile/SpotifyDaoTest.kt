@@ -3,6 +3,7 @@ package io.github.sobakah.jewelcase.mobile
 import androidx.room.Room
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import io.github.sobakah.jewelcase.mobile.library.LocalPlaylists
 import io.github.sobakah.jewelcase.mobile.library.db.AlbumEntity
 import io.github.sobakah.jewelcase.mobile.library.db.AlbumTrackEntity
 import io.github.sobakah.jewelcase.mobile.library.db.LibraryDatabase
@@ -16,6 +17,7 @@ import io.github.sobakah.jewelcase.mobile.library.db.SpotifyMatchEntity
 import io.github.sobakah.jewelcase.mobile.library.db.SpotifyPlaylistEntity
 import io.github.sobakah.jewelcase.mobile.library.db.TrackEntity
 import io.github.sobakah.jewelcase.mobile.matching.Source
+import io.github.sobakah.jewelcase.mobile.playback.QueueSong
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -320,4 +322,29 @@ class SpotifyDaoTest {
             dao.songsInPlaylists(uris).first().toSet()
         )
     }
+
+    /** A Spotify song only in one of the phone's playlists finds its file as one in Spotify's does. */
+    @Test
+    fun songsInThePhonesPlaylistsAreMatchedToo() = runBlocking {
+        db.dao().upsertTracks(listOf(track(1, "Mine", isrc = "I1")))
+        dao.replaceItems(playlist("p", 0), listOf(item("p", 0, "both")))
+        val local = db.localPlaylistDao()
+        val playlists = LocalPlaylists(local, db.dao())
+        val id = playlists.create("Local", listOf("both", "only").map(::stream) + QueueSong.Library(1))
+        fun entry(isrc: String?) = LocalPlaylistItemEntity(
+            playlistId = id, position = 0, trackId = null, spotifyUri = "spotify:track:both", title = "Both",
+            artists = listOf("A"), album = null, durationMs = 1000, imageUrl = null, added = 1, isrc = isrc
+        )
+        local.append(id, listOf(entry("I2")), 2)
+
+        val asked = dao.remoteSongs().associate { it.uri to it.isrc }
+        assertEquals(mapOf("spotify:track:both" to "I2", "spotify:track:only" to null), asked)
+        assertEquals(listOf("spotify:track:both", "spotify:track:only"), dao.localStreams().first())
+
+        dao.replaceMatches(listOf(SpotifyMatchEntity("spotify:track:only", 1, sure = true)))
+        val song = local.songs(id).first().first { it.spotifyUri == "spotify:track:only" }
+        assertEquals(1L, song.matchTrackId)
+    }
+
+    private fun stream(id: String) = QueueSong.Stream("spotify:track:$id", "Song $id", listOf("A"), "X", 1_000, null)
 }

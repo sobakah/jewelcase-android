@@ -10,6 +10,8 @@ import io.github.sobakah.jewelcase.mobile.library.db.RemoteSongRow
 import io.github.sobakah.jewelcase.mobile.library.db.SpotifyDao
 import io.github.sobakah.jewelcase.mobile.library.db.SpotifyMatchEntity
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /** What the matcher reads and writes (Room in the app). */
@@ -42,7 +44,12 @@ class Matcher(
 ) {
     data class Result(val songs: Int, val sure: Int, val likely: Int)
 
-    suspend fun run(): Result = withContext(Dispatchers.Default) {
+    /** One run at a time: an older one finishing last would drop the matches of songs just added. */
+    private val running = Mutex()
+
+    suspend fun run(): Result = running.withLock { matchAll() }
+
+    private suspend fun matchAll(): Result = withContext(Dispatchers.Default) {
         val remotes = store.remoteSongs()
         val matches = if (remotes.isEmpty()) {
             emptyList()

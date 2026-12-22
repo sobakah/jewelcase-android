@@ -200,7 +200,7 @@ So requests are few by design: nothing is polled, unchanged playlists aren't rea
 3. *Likely* matches are offered in a banner on the playlist's page and play from Spotify until you confirm them.
 4. Your choice for a song (*Use Library File…*, *Always Stream From Spotify*) comes before any match.
 
-All Spotify songs are matched again when the library, the playlists or the known ISRCs change.
+All Spotify songs, those in the phone's playlists too, are matched again when the library, the playlists or the known ISRCs change.
 
 **ISRCs from MusicBrainz:** few files carry an ISRC. With *Online* on, albums with a MusicBrainz ID are looked up, one request per album and at most one per second. The answers stay in the database and never go into the files. An album is asked again after half a year.
 

@@ -12,6 +12,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -63,6 +65,13 @@ class SpotifyPlaylists(
         account.onForget = {
             dao.forgetAccount()
             shelves.forget()
+            // The matches went too; the phone's playlists still need theirs.
+            matcher.run()
+        }
+        // However a Spotify song came into one of the phone's playlists (added, imported, synced,
+        // kept from a Spotify playlist): its file is looked for.
+        scope.launch {
+            dao.localStreams().distinctUntilChanged().conflate().collect { if (it.isNotEmpty()) matcher.run() }
         }
     }
 

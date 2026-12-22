@@ -18,6 +18,8 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
 - Lyrics and *Details* no longer close the app when the song's file is gone or the folder's
   permission is lost, nor lyrics when LRCLIB's answer can't be read.
 - *Review* no longer closes the app when a playlist has the same *Likely* song twice.
+- A Spotify song in a playlist on the phone now plays from your file also when none of your
+  Spotify playlists has it.
 
 ## [1.4.1] — 2026-12-13
 
