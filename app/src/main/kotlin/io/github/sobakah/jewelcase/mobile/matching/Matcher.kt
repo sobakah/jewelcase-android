@@ -7,7 +7,6 @@ import io.github.sobakah.jewelcase.mobile.core.RemoteSong
 import io.github.sobakah.jewelcase.mobile.core.SongMatch
 import io.github.sobakah.jewelcase.mobile.library.db.MatchSongRow
 import io.github.sobakah.jewelcase.mobile.library.db.RemoteSongRow
-import io.github.sobakah.jewelcase.mobile.library.db.SpotifyDao
 import io.github.sobakah.jewelcase.mobile.library.db.SpotifyMatchEntity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -21,14 +20,6 @@ interface MatchStore {
     suspend fun remoteSongs(): List<RemoteSongRow>
 
     suspend fun replaceMatches(matches: List<SpotifyMatchEntity>)
-}
-
-class RoomMatchStore(private val dao: SpotifyDao) : MatchStore {
-    override suspend fun matchSongs() = dao.matchSongs()
-
-    override suspend fun remoteSongs() = dao.remoteSongs()
-
-    override suspend fun replaceMatches(matches: List<SpotifyMatchEntity>) = dao.replaceMatches(matches)
 }
 
 /**

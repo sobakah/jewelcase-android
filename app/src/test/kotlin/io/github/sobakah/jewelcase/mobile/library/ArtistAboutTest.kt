@@ -177,9 +177,9 @@ class ArtistAboutTest {
     private class Memory : AboutStore {
         val kept = ConcurrentHashMap<String, ArtistAboutEntity>()
 
-        override suspend fun about(key: String) = kept[key]
+        override suspend fun aboutNow(key: String) = kept[key]
 
-        override suspend fun save(about: ArtistAboutEntity) {
+        override suspend fun saveAbout(about: ArtistAboutEntity) {
             // As Room's: a cancelled coroutine doesn't get to write.
             yield()
             kept[about.key] = about

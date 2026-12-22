@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Upsert
+import io.github.sobakah.jewelcase.mobile.lyrics.RomanizationStore
 
 /** How many entries of a kind, and about how many bytes their text takes. */
 data class KeptRows(val count: Int, val bytes: Long)
@@ -15,7 +16,7 @@ data class KeptRows(val count: Int, val bytes: Long)
  * hand, playlists. The bytes are the text's (`LENGTH(CAST(… AS BLOB))`), not the file's pages.
  */
 @Dao
-interface KeptDao {
+interface KeptDao : RomanizationStore {
     @Query(
         """
         SELECT COUNT(*) AS count, IFNULL(SUM(LENGTH(albumId) + LENGTH(CAST(songs AS BLOB))), 0) AS bytes
@@ -217,8 +218,8 @@ interface KeptDao {
     }
 
     @Query("SELECT * FROM auto_romanized WHERE `key` = :key")
-    suspend fun romanized(key: String): AutoRomanizedEntity?
+    override suspend fun romanized(key: String): AutoRomanizedEntity?
 
     @Upsert
-    suspend fun saveRomanized(romanized: AutoRomanizedEntity)
+    override suspend fun saveRomanized(romanized: AutoRomanizedEntity)
 }

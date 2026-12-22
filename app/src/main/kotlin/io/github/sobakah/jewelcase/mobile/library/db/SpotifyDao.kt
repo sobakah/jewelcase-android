@@ -7,6 +7,9 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Upsert
+import io.github.sobakah.jewelcase.mobile.lyrics.OnlineLyricsStore
+import io.github.sobakah.jewelcase.mobile.matching.IsrcStore
+import io.github.sobakah.jewelcase.mobile.matching.MatchStore
 import kotlinx.coroutines.flow.Flow
 
 /** A playlist on the Playlists tab: how many of its songs play from the library. */
@@ -100,7 +103,10 @@ private const val MATCH_SONGS = """
     """
 
 @Dao
-interface SpotifyDao {
+interface SpotifyDao :
+    MatchStore,
+    IsrcStore,
+    OnlineLyricsStore {
     // Playlists ---------------------------------------------------------------------------
 
     /**
@@ -280,7 +286,7 @@ interface SpotifyDao {
     // Matching ----------------------------------------------------------------------------
 
     @Query(MATCH_SONGS)
-    suspend fun matchSongs(): List<MatchSongRow>
+    override suspend fun matchSongs(): List<MatchSongRow>
 
     /** One of [matchSongs]. */
     @Query("$MATCH_SONGS WHERE t.id = :trackId")
@@ -300,7 +306,7 @@ interface SpotifyDao {
         ) GROUP BY uri
         """
     )
-    suspend fun remoteSongs(): List<RemoteSongRow>
+    override suspend fun remoteSongs(): List<RemoteSongRow>
 
     /** The Spotify songs in the phone's playlists that have no file of their own there. */
     @Query(
@@ -332,7 +338,7 @@ interface SpotifyDao {
      * table; as Jewelcase's rematch, 8a891fb).
      */
     @Transaction
-    suspend fun replaceMatches(matches: List<SpotifyMatchEntity>) {
+    override suspend fun replaceMatches(matches: List<SpotifyMatchEntity>) {
         dropDanglingDecisions()
         val kept = allMatches().associateBy { it.uri }
         val wanted = matches.associateBy { it.uri }
@@ -389,10 +395,10 @@ interface SpotifyDao {
     // LRCLIB (DESIGN.md §8) ------------------------------------------------------------------
 
     @Query("SELECT * FROM online_lyrics WHERE uri = :uri")
-    suspend fun onlineLyrics(uri: String): OnlineLyricsEntity?
+    override suspend fun onlineLyrics(uri: String): OnlineLyricsEntity?
 
     @Upsert
-    suspend fun saveOnlineLyrics(lyrics: OnlineLyricsEntity)
+    override suspend fun saveOnlineLyrics(lyrics: OnlineLyricsEntity)
 
     // MusicBrainz ISRCs (DESIGN.md §5.4) --------------------------------------------------
 
@@ -405,7 +411,7 @@ interface SpotifyDao {
         ORDER BY t.mbAlbumId
         """
     )
-    suspend fun releasesToLookUp(since: Long): List<String>
+    override suspend fun releasesToLookUp(since: Long): List<String>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertIsrcs(isrcs: List<MbIsrcEntity>)
@@ -426,7 +432,7 @@ interface SpotifyDao {
     suspend fun allOnlineLyrics(): List<OnlineLyricsEntity>
 
     @Transaction
-    suspend fun saveRelease(release: MbReleaseEntity, isrcs: List<MbIsrcEntity>) {
+    override suspend fun saveRelease(release: MbReleaseEntity, isrcs: List<MbIsrcEntity>) {
         deleteIsrcsOf(release.releaseId)
         insertIsrcs(isrcs)
         upsertRelease(release)

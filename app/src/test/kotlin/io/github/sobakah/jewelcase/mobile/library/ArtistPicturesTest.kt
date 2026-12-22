@@ -87,16 +87,16 @@ class ArtistPicturesTest {
         val spotify = mutableSetOf<String>()
         val titles = mutableMapOf<String, List<String>>()
 
-        override suspend fun entry(artistKey: String) = entries[artistKey]
+        override suspend fun pictureEntryNow(key: String) = entries[key]
 
-        override suspend fun save(picture: ArtistPictureEntity) {
+        override suspend fun savePicture(picture: ArtistPictureEntity) {
             entries[picture.artistKey] = picture
         }
 
         override suspend fun hasSpotifyPicture(name: String) = name in spotify
 
-        override suspend fun delete(artistKey: String) {
-            entries.remove(artistKey)
+        override suspend fun deletePicture(key: String) {
+            entries.remove(key)
         }
 
         override suspend fun artistsWithoutPicture(foundBefore: Long, missedBefore: Long) = artists.filter { a ->
@@ -107,7 +107,7 @@ class ArtistPicturesTest {
                 }
         }
 
-        override suspend fun albumTitles(artistKey: String) = titles[artistKey].orEmpty()
+        override suspend fun artistAlbumTitles(key: String) = titles[key].orEmpty()
     }
 
     private fun artist(name: String) = ArtistEntity("name:${name.lowercase()}", name, name.lowercase())

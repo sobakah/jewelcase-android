@@ -39,9 +39,9 @@ class SongLyricsTest {
     private val noSpotify = SpotifyLyrics(
         Lrclib("test", "http://127.0.0.1:1"),
         object : OnlineLyricsStore {
-            override suspend fun get(uri: String) = null
+            override suspend fun onlineLyrics(uri: String) = null
 
-            override suspend fun put(lyrics: OnlineLyricsEntity) = Unit
+            override suspend fun saveOnlineLyrics(lyrics: OnlineLyricsEntity) = Unit
         },
         enabled = { false }
     )

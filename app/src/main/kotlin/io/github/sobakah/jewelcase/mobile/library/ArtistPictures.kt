@@ -2,7 +2,6 @@ package io.github.sobakah.jewelcase.mobile.library
 
 import io.github.sobakah.jewelcase.mobile.library.db.ArtistEntity
 import io.github.sobakah.jewelcase.mobile.library.db.ArtistPictureEntity
-import io.github.sobakah.jewelcase.mobile.library.db.LibraryDao
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -11,32 +10,17 @@ import kotlinx.coroutines.withContext
 
 /** What the picture lookup reads and keeps (Room in the app). */
 interface ArtistPictureStore {
-    suspend fun entry(artistKey: String): ArtistPictureEntity?
+    suspend fun pictureEntryNow(key: String): ArtistPictureEntity?
 
-    suspend fun save(picture: ArtistPictureEntity)
+    suspend fun savePicture(picture: ArtistPictureEntity)
 
-    suspend fun delete(artistKey: String)
+    suspend fun deletePicture(key: String)
 
     suspend fun hasSpotifyPicture(name: String): Boolean
 
     suspend fun artistsWithoutPicture(foundBefore: Long, missedBefore: Long): List<ArtistEntity>
 
-    suspend fun albumTitles(artistKey: String): List<String>
-}
-
-class RoomArtistPictureStore(private val dao: LibraryDao) : ArtistPictureStore {
-    override suspend fun entry(artistKey: String) = dao.pictureEntryNow(artistKey)
-
-    override suspend fun save(picture: ArtistPictureEntity) = dao.savePicture(picture)
-
-    override suspend fun delete(artistKey: String) = dao.deletePicture(artistKey)
-
-    override suspend fun hasSpotifyPicture(name: String) = dao.hasSpotifyPicture(name)
-
-    override suspend fun artistsWithoutPicture(foundBefore: Long, missedBefore: Long) =
-        dao.artistsWithoutPicture(foundBefore, missedBefore)
-
-    override suspend fun albumTitles(artistKey: String) = dao.artistAlbumTitles(artistKey)
+    suspend fun artistAlbumTitles(key: String): List<String>
 }
 
 /**
@@ -71,7 +55,7 @@ class ArtistPictures(
     suspend fun lookUp(artist: ArtistEntity) {
         if (!online()) return
         asking.withLock {
-            val entry = store.entry(artist.key)
+            val entry = store.pictureEntryNow(artist.key)
             if (entry?.pinned == true || store.hasSpotifyPicture(artist.name) || !due(entry)) return
             try {
                 ask(artist)
@@ -96,7 +80,7 @@ class ArtistPictures(
                 if (!online()) return
                 asking.withLock {
                     // A page may have looked it up (or a picture been chosen) in between.
-                    val entry = store.entry(artist.key)
+                    val entry = store.pictureEntryNow(artist.key)
                     if (entry?.pinned != true && due(entry)) ask(artist)
                 }
             }
@@ -128,11 +112,11 @@ class ArtistPictures(
 
     /** A picture chosen by hand ([source]: "spotify", "deezer" or "own"). */
     suspend fun pin(artistKey: String, url: String, source: String) =
-        store.save(ArtistPictureEntity(artistKey, url, source, clock(), pinned = true))
+        store.savePicture(ArtistPictureEntity(artistKey, url, source, clock(), pinned = true))
 
     /** Back to the automatic picture: the choice forgotten, and looked up again. */
     suspend fun reset(artist: ArtistEntity) {
-        store.delete(artist.key)
+        store.deletePicture(artist.key)
         lookUp(artist)
     }
 
@@ -146,7 +130,7 @@ class ArtistPictures(
     private suspend fun ask(artist: ArtistEntity) {
         if (clock() < pausedUntil) throw Deezer.Refused("paused")
         val found = DeezerPick.withPictures(request { searchArtists(artist.name) }, artist.name)
-        val wanted = if (found.size > 1) store.albumTitles(artist.key).map(DeezerPick::albumKey) else emptyList()
+        val wanted = if (found.size > 1) store.artistAlbumTitles(artist.key).map(DeezerPick::albumKey) else emptyList()
         val ranked = found.take(DeezerPick.COMPARED).map { candidate ->
             // One of that name, or nothing to compare: no need to ask for albums.
             val overlap = if (found.size == 1 || wanted.isEmpty()) {
@@ -157,7 +141,7 @@ class ArtistPictures(
             overlap to candidate
         }
         val picture = DeezerPick.pick(ranked)?.picture
-        store.save(ArtistPictureEntity(artist.key, picture, if (picture != null) SOURCE else null, clock()))
+        store.savePicture(ArtistPictureEntity(artist.key, picture, if (picture != null) SOURCE else null, clock()))
     }
 
     private suspend fun <T> request(call: DeezerSource.() -> T): T {

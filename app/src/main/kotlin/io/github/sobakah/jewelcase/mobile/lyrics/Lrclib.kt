@@ -6,7 +6,6 @@ import io.github.sobakah.jewelcase.mobile.core.onlineLyricsRomanized
 import io.github.sobakah.jewelcase.mobile.core.onlineNeedsRomanization
 import io.github.sobakah.jewelcase.mobile.core.pickRomanization
 import io.github.sobakah.jewelcase.mobile.library.db.OnlineLyricsEntity
-import io.github.sobakah.jewelcase.mobile.library.db.SpotifyDao
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
@@ -93,15 +92,9 @@ class Lrclib(private val userAgent: String, @Volatile var base: String = BASE) {
 
 /** Where LRCLIB's answers are kept (Room in the app). */
 interface OnlineLyricsStore {
-    suspend fun get(uri: String): OnlineLyricsEntity?
+    suspend fun onlineLyrics(uri: String): OnlineLyricsEntity?
 
-    suspend fun put(lyrics: OnlineLyricsEntity)
-}
-
-class RoomOnlineLyricsStore(private val dao: SpotifyDao) : OnlineLyricsStore {
-    override suspend fun get(uri: String) = dao.onlineLyrics(uri)
-
-    override suspend fun put(lyrics: OnlineLyricsEntity) = dao.saveOnlineLyrics(lyrics)
+    suspend fun saveOnlineLyrics(lyrics: OnlineLyricsEntity)
 }
 
 /**
@@ -134,10 +127,10 @@ class SpotifyLyrics(
     /** The lyrics, [LyricsResult.NoLyrics] when LRCLIB has none; `null` when it wasn't asked. */
     suspend fun lyrics(uri: String, title: String, artist: String, album: String?, durationMs: Long): LyricsResult? {
         if (!enabled()) return null
-        store.get(uri)?.let { row -> if (holds(row) && !romanizationDue(row)) return result(row) }
+        store.onlineLyrics(uri)?.let { row -> if (holds(row) && !romanizationDue(row)) return result(row) }
         return asking.withLock {
             // The request before may have been for this song.
-            var row = store.get(uri)?.takeIf(::holds)
+            var row = store.onlineLyrics(uri)?.takeIf(::holds)
             if (row == null) {
                 if (clock() < pausedUntil) return@withLock null
                 row = withContext(NonCancellable) { ask(uri, title, artist, album, durationMs) } ?: return@withLock null
@@ -169,7 +162,7 @@ class SpotifyLyrics(
             synced = answer.value?.synced,
             plain = answer.value?.plain,
             instrumental = answer.value?.instrumental == true
-        ).also { store.put(it) }
+        ).also { store.saveOnlineLyrics(it) }
     }
 
     /** A kept answer holds: lyrics for good, "not found" for 30 days. */
@@ -207,7 +200,7 @@ class SpotifyLyrics(
             picked?.let { "a romanization from LRCLIB's other versions" }
                 ?: "no romanization among ${records.size} versions"
         )
-        return row.copy(romanized = picked, romanizationChecked = clock()).also { store.put(it) }
+        return row.copy(romanized = picked, romanizationChecked = clock()).also { store.saveOnlineLyrics(it) }
     }
 
     /** A request's answer in a box (it may be `null`); `null` when LRCLIB couldn't be asked. */

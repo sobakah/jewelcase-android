@@ -5,6 +5,8 @@ import androidx.room.Insert
 import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Upsert
+import io.github.sobakah.jewelcase.mobile.library.AboutStore
+import io.github.sobakah.jewelcase.mobile.library.ArtistPictureStore
 import io.github.sobakah.jewelcase.mobile.library.SongFinder
 import kotlinx.coroutines.flow.Flow
 
@@ -66,7 +68,10 @@ data class TrackRow(
 data class ArtistMbids(val albumArtists: List<String>, val mbAlbumArtistIds: List<String>, val mbAlbumId: String?)
 
 @Dao
-interface LibraryDao : SongFinder {
+interface LibraryDao :
+    SongFinder,
+    ArtistPictureStore,
+    AboutStore {
     /** The reading chosen for a song's Chinese lyrics ([SongLanguageEntity]). */
     @Query("SELECT language FROM song_language WHERE song = :song")
     fun songLanguage(song: String): Flow<String?>
@@ -247,10 +252,10 @@ interface LibraryDao : SongFinder {
     fun about(key: String): Flow<ArtistAboutEntity?>
 
     @Query("SELECT * FROM artist_about WHERE `key` = :key")
-    suspend fun aboutNow(key: String): ArtistAboutEntity?
+    override suspend fun aboutNow(key: String): ArtistAboutEntity?
 
     @Upsert
-    suspend fun saveAbout(about: ArtistAboutEntity)
+    override suspend fun saveAbout(about: ArtistAboutEntity)
 
     /** A library artist's MusicBrainz IDs from the tags (album artists by position) and their releases. */
     @Query(
@@ -266,20 +271,20 @@ interface LibraryDao : SongFinder {
     fun pictureEntry(key: String): Flow<ArtistPictureEntity?>
 
     @Query("SELECT * FROM artist_picture WHERE artistKey = :key")
-    suspend fun pictureEntryNow(key: String): ArtistPictureEntity?
+    override suspend fun pictureEntryNow(key: String): ArtistPictureEntity?
 
     @Upsert
-    suspend fun savePicture(picture: ArtistPictureEntity)
+    override suspend fun savePicture(picture: ArtistPictureEntity)
 
     @Query("DELETE FROM artist_picture WHERE artistKey = :key")
-    suspend fun deletePicture(key: String)
+    override suspend fun deletePicture(key: String)
 
     /** Whether a followed Spotify artist of this name has a picture (no need to ask Deezer). */
     @Query(
         "SELECT EXISTS(SELECT 1 FROM spotify_artist WHERE followedPosition IS NOT NULL " +
             "AND lower(name) = lower(:name) AND imageUrl IS NOT NULL)"
     )
-    suspend fun hasSpotifyPicture(name: String): Boolean
+    override suspend fun hasSpotifyPicture(name: String): Boolean
 
     /**
      * Album artists whose picture to look up: none from Spotify, and no entry, or a found one
@@ -297,13 +302,13 @@ interface LibraryDao : SongFinder {
         ORDER BY ar.sortName
         """
     )
-    suspend fun artistsWithoutPicture(foundBefore: Long, missedBefore: Long): List<ArtistEntity>
+    override suspend fun artistsWithoutPicture(foundBefore: Long, missedBefore: Long): List<ArtistEntity>
 
     /** The titles of an artist's albums (to tell artists of the same name apart on Deezer). */
     @Query(
         "SELECT DISTINCT al.title FROM artist_album aa JOIN album al ON al.key = aa.albumKey WHERE aa.artistKey = :key"
     )
-    suspend fun artistAlbumTitles(key: String): List<String>
+    override suspend fun artistAlbumTitles(key: String): List<String>
 
     /** The artist an album page links to: its first credited album artist. */
     @Query(

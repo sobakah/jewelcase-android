@@ -16,7 +16,6 @@ import androidx.lifecycle.ProcessLifecycleOwner
 import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
-import io.github.sobakah.jewelcase.mobile.library.AboutStore
 import io.github.sobakah.jewelcase.mobile.library.ArtistAboutLookup
 import io.github.sobakah.jewelcase.mobile.library.ArtistPictures
 import io.github.sobakah.jewelcase.mobile.library.Deezer
@@ -29,26 +28,19 @@ import io.github.sobakah.jewelcase.mobile.library.OwnArtistPictures
 import io.github.sobakah.jewelcase.mobile.library.PlayPictures
 import io.github.sobakah.jewelcase.mobile.library.PlaylistCovers
 import io.github.sobakah.jewelcase.mobile.library.PopularSongs
-import io.github.sobakah.jewelcase.mobile.library.RoomArtistPictureStore
 import io.github.sobakah.jewelcase.mobile.library.RoomPlayPictureStore
 import io.github.sobakah.jewelcase.mobile.library.SpotifyKeep
 import io.github.sobakah.jewelcase.mobile.library.Wikimedia
-import io.github.sobakah.jewelcase.mobile.library.db.ArtistAboutEntity
-import io.github.sobakah.jewelcase.mobile.library.db.AutoRomanizedEntity
 import io.github.sobakah.jewelcase.mobile.library.db.LibraryDatabase
 import io.github.sobakah.jewelcase.mobile.lyrics.AndroidRomanizer
 import io.github.sobakah.jewelcase.mobile.lyrics.KeptRomanizations
 import io.github.sobakah.jewelcase.mobile.lyrics.Lrclib
 import io.github.sobakah.jewelcase.mobile.lyrics.LyricsFinder
-import io.github.sobakah.jewelcase.mobile.lyrics.RomanizationStore
-import io.github.sobakah.jewelcase.mobile.lyrics.RoomOnlineLyricsStore
 import io.github.sobakah.jewelcase.mobile.lyrics.SafLyricsFolder
 import io.github.sobakah.jewelcase.mobile.lyrics.SpotifyLyrics
 import io.github.sobakah.jewelcase.mobile.matching.IsrcLookup
 import io.github.sobakah.jewelcase.mobile.matching.Matcher
 import io.github.sobakah.jewelcase.mobile.matching.MusicBrainz
-import io.github.sobakah.jewelcase.mobile.matching.RoomIsrcStore
-import io.github.sobakah.jewelcase.mobile.matching.RoomMatchStore
 import io.github.sobakah.jewelcase.mobile.nas.NasPassword
 import io.github.sobakah.jewelcase.mobile.nas.NasPull
 import io.github.sobakah.jewelcase.mobile.nas.NasSyncFolder
@@ -209,11 +201,7 @@ class AppContainer(private val application: Application) {
 
     /** Artists' text and links (*About* on their pages), with Online on. */
     val artistAbout = ArtistAboutLookup(
-        object : AboutStore {
-            override suspend fun about(key: String) = library.dao.aboutNow(key)
-
-            override suspend fun save(about: ArtistAboutEntity) = library.dao.saveAbout(about)
-        },
+        library.dao,
         musicBrainz,
         wikimedia,
         scope
@@ -259,7 +247,7 @@ class AppContainer(private val application: Application) {
     )
     val artistPictures = ArtistPictures(
         deezer,
-        RoomArtistPictureStore(library.dao),
+        library.dao,
         online = { settings.onlineLookups.first() == true }
     )
 
@@ -277,18 +265,12 @@ class AppContainer(private val application: Application) {
         track = { library.dao.tracksById(listOf(it)).firstOrNull() },
         spotify = SpotifyLyrics(
             lrclib,
-            RoomOnlineLyricsStore(spotifyDao),
+            spotifyDao,
             enabled = { settings.onlineLookups.first() == true && settings.lyricsLrclib.first() },
             log = { Log.i("JcLyrics", it) }
         ),
         romanize = AndroidRomanizer()::romanize,
-        kept = KeptRomanizations(
-            object : RomanizationStore {
-                override suspend fun entry(key: String) = keptDao.romanized(key)
-
-                override suspend fun save(entry: AutoRomanizedEntity) = keptDao.saveRomanized(entry)
-            }
-        ),
+        kept = KeptRomanizations(keptDao),
         log = { Log.w("JcLyrics", it) }
     )
 
@@ -335,7 +317,7 @@ class AppContainer(private val application: Application) {
         scope.launch { settings.spotifyKeep.drop(1).collect { expireSpotify(it) } }
     }
 
-    val matcher = Matcher(RoomMatchStore(spotifyDao)) { settings.artistAliases.first() }
+    val matcher = Matcher(spotifyDao) { settings.artistAliases.first() }
 
     /** Artist pages' Popular section: Deezer's top lists, and their songs found on Spotify when played. */
     val popularSongs = PopularSongs(
@@ -360,7 +342,7 @@ class AppContainer(private val application: Application) {
         spotifyApi,
         spotifyDao,
         spotifySync,
-        IsrcLookup(RoomIsrcStore(spotifyDao), musicBrainz),
+        IsrcLookup(spotifyDao, musicBrainz),
         matcher,
         shelves,
         words = { it.words(application) }

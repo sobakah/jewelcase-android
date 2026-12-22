@@ -89,9 +89,9 @@ const val ROMANIZER_VERSION = 2
 
 /** Where [KeptRomanizations] keeps its lines (Room's `auto_romanized` in the app). */
 interface RomanizationStore {
-    suspend fun entry(key: String): AutoRomanizedEntity?
+    suspend fun romanized(key: String): AutoRomanizedEntity?
 
-    suspend fun save(entry: AutoRomanizedEntity)
+    suspend fun saveRomanized(romanized: AutoRomanizedEntity)
 }
 
 /**
@@ -112,12 +112,12 @@ class KeptRomanizations(
     suspend fun romanized(lyrics: SongLyrics, chosen: String? = null, make: (SongLyrics) -> SongLyrics?): SongLyrics? {
         if (lyrics.dual) return null
         val key = key(lyrics, chosen)
-        store.entry(key)?.let { kept ->
+        store.romanized(key)?.let { kept ->
             val lines = kept.lines ?: return null
             apply(lyrics, lines)?.let { return it }
         }
         val made = make(lyrics)
-        store.save(AutoRomanizedEntity(key, made?.let(::encode), clock()))
+        store.saveRomanized(AutoRomanizedEntity(key, made?.let(::encode), clock()))
         return made
     }
 

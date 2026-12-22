@@ -4,7 +4,6 @@ import io.github.sobakah.jewelcase.mobile.R
 import io.github.sobakah.jewelcase.mobile.WordedException
 import io.github.sobakah.jewelcase.mobile.library.db.MbIsrcEntity
 import io.github.sobakah.jewelcase.mobile.library.db.MbReleaseEntity
-import io.github.sobakah.jewelcase.mobile.library.db.SpotifyDao
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
@@ -125,13 +124,6 @@ interface IsrcStore {
     suspend fun releasesToLookUp(since: Long): List<String>
 
     suspend fun saveRelease(release: MbReleaseEntity, isrcs: List<MbIsrcEntity>)
-}
-
-class RoomIsrcStore(private val dao: SpotifyDao) : IsrcStore {
-    override suspend fun releasesToLookUp(since: Long) = dao.releasesToLookUp(since)
-
-    override suspend fun saveRelease(release: MbReleaseEntity, isrcs: List<MbIsrcEntity>) =
-        dao.saveRelease(release, isrcs)
 }
 
 /**

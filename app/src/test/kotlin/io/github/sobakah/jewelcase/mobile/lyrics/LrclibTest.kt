@@ -64,9 +64,9 @@ class LrclibTest {
 
     private val stored = mutableMapOf<String, OnlineLyricsEntity>()
     private val store = object : OnlineLyricsStore {
-        override suspend fun get(uri: String) = stored[uri]
+        override suspend fun onlineLyrics(uri: String) = stored[uri]
 
-        override suspend fun put(lyrics: OnlineLyricsEntity) {
+        override suspend fun saveOnlineLyrics(lyrics: OnlineLyricsEntity) {
             stored[lyrics.uri] = lyrics
         }
     }

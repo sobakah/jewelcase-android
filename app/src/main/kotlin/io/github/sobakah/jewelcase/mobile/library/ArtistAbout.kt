@@ -219,9 +219,9 @@ class Wikimedia(
 
 /** Where [ArtistAboutLookup] keeps what it found (Room in the app). */
 interface AboutStore {
-    suspend fun about(key: String): ArtistAboutEntity?
+    suspend fun aboutNow(key: String): ArtistAboutEntity?
 
-    suspend fun save(about: ArtistAboutEntity)
+    suspend fun saveAbout(about: ArtistAboutEntity)
 }
 
 /**
@@ -261,12 +261,12 @@ class ArtistAboutLookup(
     }
 
     private suspend fun keptOrLookUp(query: AboutQuery, language: String, force: Boolean): ArtistAboutEntity {
-        val kept = store.about(query.key)
+        val kept = store.aboutNow(query.key)
         val age = kept?.let { clock() - it.checkedAt }
         val fresh = kept != null && kept.language == language &&
             age!! < if (kept.mbid != null || kept.wikidataId != null) FOUND_MS else MISSED_MS
         if (fresh && !force) return kept!!
-        return lookUp(query, language).also { store.save(it) }
+        return lookUp(query, language).also { store.saveAbout(it) }
     }
 
     private fun lookUp(query: AboutQuery, language: String): ArtistAboutEntity {

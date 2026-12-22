@@ -90,10 +90,10 @@ class AutoRomanizationTest {
     private class MemoryRomanizations : RomanizationStore {
         val entries = mutableMapOf<String, AutoRomanizedEntity>()
 
-        override suspend fun entry(key: String) = entries[key]
+        override suspend fun romanized(key: String) = entries[key]
 
-        override suspend fun save(entry: AutoRomanizedEntity) {
-            entries[entry.key] = entry
+        override suspend fun saveRomanized(romanized: AutoRomanizedEntity) {
+            entries[romanized.key] = romanized
         }
     }
 
