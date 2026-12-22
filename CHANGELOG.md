@@ -44,6 +44,8 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
   or go to the artist.
 - The statistics no longer split the names of Spotify artists you follow or have opened
   ("(G)I-DLE").
+- After a restart the queue goes on with the song it was at, also when the file of an earlier one
+  is gone; it went on with a later song.
 
 ## [1.4.1] — 2026-12-13
 

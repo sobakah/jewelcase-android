@@ -189,12 +189,8 @@ class PlaybackService : MediaSessionService() {
             controller: MediaSession.ControllerInfo,
             isForPlayback: Boolean
         ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> = scope.future {
-            val (items, state) = loadQueue()
-            MediaSession.MediaItemsWithStartPosition(
-                items,
-                state?.currentIndex?.coerceIn(0, (items.size - 1).coerceAtLeast(0)) ?: 0,
-                state?.positionMs ?: 0
-            )
+            val kept = loadQueue()
+            MediaSession.MediaItemsWithStartPosition(kept.items, kept.index, kept.positionMs)
         }
     }
 
@@ -328,10 +324,10 @@ class PlaybackService : MediaSessionService() {
         )
     }
 
-    private suspend fun loadQueue(): Pair<List<MediaItem>, QueueStateEntity?> {
+    private suspend fun loadQueue(): KeptQueue<MediaItem> {
         val entries = dao.queueEntries()
         val tracks = dao.tracksById(entries.mapNotNull { it.localTrackId }.distinct()).associateBy { it.id }
-        val items = entries.mapNotNull { entry ->
+        val items = entries.map { entry ->
             when (entry.kind) {
                 "local" -> entry.localTrackId?.let(tracks::get)?.toMediaItem(entry.origin)
 
@@ -350,22 +346,22 @@ class PlaybackService : MediaSessionService() {
                 else -> null
             }
         }
-        return items to dao.queueState()
+        val state = dao.queueState()
+        return KeptQueue.of(
+            items,
+            state?.currentIndex ?: 0,
+            state?.positionMs ?: 0,
+            shuffle = state?.shuffle ?: false,
+            repeatMode = state?.repeatMode ?: Player.REPEAT_MODE_OFF
+        )
     }
 
     /** At start: the last queue, paused where it was (Jewelcase's `restore-queue`). */
     private suspend fun restoreQueue() {
         if (!container.settings.restoreQueue.first() || player.mediaItemCount > 0) return
-        val (items, state) = loadQueue()
-        if (items.isEmpty() || player.mediaItemCount > 0) return
-        val index = (state?.currentIndex ?: 0).coerceIn(0, items.size - 1)
-        player.restore(
-            items,
-            index,
-            state?.positionMs ?: 0,
-            shuffle = state?.shuffle ?: false,
-            repeatMode = state?.repeatMode ?: Player.REPEAT_MODE_OFF
-        )
+        val kept = loadQueue()
+        if (kept.items.isEmpty() || player.mediaItemCount > 0) return
+        player.restore(kept.items, kept.index, kept.positionMs, kept.shuffle, kept.repeatMode)
     }
 }
 
