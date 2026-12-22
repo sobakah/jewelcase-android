@@ -7,6 +7,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
@@ -185,5 +186,24 @@ class WebDavTest {
         assertEquals("https://nas.local:8447/dav/", WebDav.normalize(" https://nas.local:8447/dav ").toString())
         assertEquals(null, WebDav.normalize(""))
         assertEquals(null, WebDav.normalize("ftp://nas"))
+    }
+
+    /** A proxy that rewrites paths: the answer names files outside the folder asked for. */
+    @Test
+    fun anAnswerAboutAnotherFolderIsRefused() {
+        val server = com.sun.net.httpserver.HttpServer.create(java.net.InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/") { exchange ->
+            val body = """<D:multistatus xmlns:D="DAV:"><D:response><D:href>/Music/a.flac</D:href></D:response>""" +
+                "</D:multistatus>"
+            exchange.sendResponseHeaders(207, body.length.toLong())
+            exchange.responseBody.use { it.write(body.toByteArray()) }
+        }
+        server.start()
+        try {
+            val dav = WebDav("http://127.0.0.1:${server.address.port}/dav", "phone", "secret")
+            assertThrows(DavException::class.java) { dav.list("Music") }
+        } finally {
+            server.stop(0)
+        }
     }
 }

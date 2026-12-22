@@ -77,6 +77,8 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
   says why it failed.
 - A Keystore that's busy for a moment no longer disconnects you from Spotify or forgets the NAS's
   password.
+- An answer of the NAS about another folder, from a proxy that rewrites paths for example, is
+  refused; the pull took your copies for files gone from the NAS.
 
 ## [1.4.1] — 2026-12-13
 

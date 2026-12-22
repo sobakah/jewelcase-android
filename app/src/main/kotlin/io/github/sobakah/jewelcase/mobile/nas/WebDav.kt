@@ -125,10 +125,18 @@ class WebDav(
         val body = PROPFIND_BODY.toRequestBody(XML)
         call(Request.Builder().url(url).method("PROPFIND", body).header("Depth", depth)).use { response ->
             val xml = response.body?.byteStream() ?: throw unreadable("it was empty")
-            val prefix = url.encodedPath
+            val asked = decode(url.encodedPath).trimEnd('/')
             return parseMultistatus(xml).mapNotNull { (href, entry) ->
-                val path = decode(hrefPath(href)).removePrefix(decode(prefix)).trim('/')
-                if (path.isEmpty()) null else entry.copy(path = path)
+                val path = decode(hrefPath(href)).trimEnd('/')
+                when {
+                    path == asked -> null
+
+                    path.startsWith("$asked/") -> entry.copy(path = path.removePrefix("$asked/"))
+
+                    // Behind a proxy that rewrites paths, say: every file would get a wrong path
+                    // and the copies here would count as gone.
+                    else -> throw unreadable("it names $path, outside $asked")
+                }
             }
         }
     }
