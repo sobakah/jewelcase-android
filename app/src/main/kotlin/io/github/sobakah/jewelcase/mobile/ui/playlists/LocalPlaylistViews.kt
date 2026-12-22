@@ -135,6 +135,7 @@ import io.github.sobakah.jewelcase.mobile.ui.rememberSongSelection
 import io.github.sobakah.jewelcase.mobile.ui.songClicks
 import io.github.sobakah.jewelcase.mobile.ui.songRowColors
 import java.io.IOException
+import javax.xml.parsers.ParserConfigurationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -144,6 +145,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.xml.sax.SAXException
 
 // The Playlists tab's part --------------------------------------------------------------------
 
@@ -285,13 +287,8 @@ class LocalPlaylistsViewModel(application: Application) : AndroidViewModel(appli
                 }
                 val (id, matched) = playlists.import(name, entries)
                 Triple(id, matched, entries.size)
-            } catch (e: IOException) {
-                Log.w("JcPlaylists", "not imported: $e")
-                null
-            } catch (e: org.xml.sax.SAXException) {
-                Log.w("JcPlaylists", "not imported: $e")
-                null
-            } catch (e: javax.xml.parsers.ParserConfigurationException) {
+            } catch (e: Exception) {
+                if (e !is IOException && e !is SAXException && e !is ParserConfigurationException) throw e
                 Log.w("JcPlaylists", "not imported: $e")
                 null
             }
@@ -1136,7 +1133,6 @@ fun LocalPlaylistScreen(playlistId: Long, back: () -> Unit) {
                     ) {
                         LocalSongRow(
                             song,
-                            modifier = Modifier,
                             selection = selection,
                             dragHandle = if (arranged) with(reorder) { Modifier.dragHandle(song.row.id) } else null,
                             onPlay = {
@@ -1295,7 +1291,6 @@ fun LocalPlaylistScreen(playlistId: Long, back: () -> Unit) {
 @Composable
 private fun LocalSongRow(
     song: LocalSong,
-    modifier: Modifier,
     selection: SongSelection<Long>,
     /** `null`: not dragged (the playlist is sorted otherwise). */
     dragHandle: Modifier?,
@@ -1352,7 +1347,7 @@ private fun LocalSongRow(
                 }
             }
         },
-        modifier = modifier
+        modifier = Modifier
             .songClicks(selection, song.row.id, enabled = !unavailable, onClick = onPlay)
             .semantics {
                 customActions = listOfNotNull(
