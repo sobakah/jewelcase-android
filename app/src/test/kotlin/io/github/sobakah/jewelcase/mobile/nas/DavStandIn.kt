@@ -154,15 +154,16 @@ class DavStandIn(
         val body = bytes.copyOfRange(from, bytes.size)
         if (from > 0) exchange.responseHeaders.add("Content-Range", "bytes $from-${bytes.size - 1}/${bytes.size}")
         exchange.sendResponseHeaders(if (from > 0) 206 else 200, body.size.toLong())
-        exchange.responseBody.use { out ->
-            val cut = cutAfter
-            if (cut != null && cut < body.size) {
-                out.write(body, 0, cut.toInt())
-                out.flush()
-                throw IllegalStateException("cut off") // the exchange closes with the body short
-            }
-            out.write(body)
+        val out = exchange.responseBody
+        val cut = cutAfter
+        if (cut != null && cut < body.size) {
+            out.write(body, 0, cut.toInt())
+            out.flush()
+            // The exchange closes with the body short. Not `out.use`: closed first, the body would
+            // keep the connection open, and the client would wait out its time limit.
+            throw IllegalStateException("cut off")
         }
+        out.use { it.write(body) }
     }
 
     companion object {
