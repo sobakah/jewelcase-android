@@ -85,6 +85,7 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
   own.
 - An unexpected failure of the folder's storage during the pull or the sync is shown in Settings
   and no longer closes the app, and so is an address or password of the NAS the sync can't use.
+- The pull's notification no longer comes back after the pull was stopped.
 
 ## [1.4.1] — 2026-12-13
 

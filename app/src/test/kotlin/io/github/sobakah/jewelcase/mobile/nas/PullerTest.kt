@@ -443,4 +443,21 @@ class PullerTest {
         assertEquals(own, NasPull.folderOnVolume("primary:Music", listOf(own, card)))
         assertEquals(own, NasPull.folderOnVolume("5E6F-7A8B:Music", listOf(own, card)))
     }
+
+    @Test
+    fun aStoppedPullShowsNoMoreProgress() {
+        var now = 0L
+        val shown = mutableListOf<Long>()
+        val notice = PullNotice({ now }) { shown += it.doneBytes }
+        fun at(ms: Long, bytes: Long) {
+            now = ms
+            notice.update(Puller.Progress(bytes, 100, 0, 1, null))
+        }
+        at(0, 1)
+        at(500, 2)
+        at(1000, 3)
+        notice.stop()
+        at(3000, 4)
+        assertEquals(listOf(1L, 3L), shown)
+    }
 }

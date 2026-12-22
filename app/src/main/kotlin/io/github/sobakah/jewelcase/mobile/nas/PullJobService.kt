@@ -23,7 +23,7 @@ import kotlinx.coroutines.launch
  */
 class PullJobService : JobService() {
     private var work: Job? = null
-    private var lastUpdate = 0L
+    private var notice: PullNotice? = null
 
     override fun onStartJob(params: JobParameters): Boolean {
         stopRequested = false
@@ -33,21 +33,19 @@ class PullJobService : JobService() {
         )
         setNotification(params, NOTIFICATION_ID, notification(null), JOB_END_NOTIFICATION_POLICY_REMOVE)
         val container = (application as JewelcaseApplication).container
+        val notice = PullNotice(SystemClock::elapsedRealtime) { progress ->
+            manager.notify(NOTIFICATION_ID, notification(progress))
+            updateTransferredNetworkBytes(params, progress.doneBytes, 0)
+        }.also { notice = it }
         work = container.scope.launch {
-            container.nasPull.runInJob { progress ->
-                val now = SystemClock.elapsedRealtime()
-                if (now - lastUpdate >= UPDATE_MS) {
-                    lastUpdate = now
-                    manager.notify(NOTIFICATION_ID, notification(progress))
-                    updateTransferredNetworkBytes(params, progress.doneBytes, 0)
-                }
-            }
+            container.nasPull.runInJob(notice::update)
             jobFinished(params, false)
         }
         return true
     }
 
     override fun onStopJob(params: JobParameters): Boolean {
+        notice?.stop()
         work?.cancel()
         (application as JewelcaseApplication).container.nasPull.stopped()
         // Stopped by Android: again later. Stopped by the user: not.
@@ -89,7 +87,6 @@ class PullJobService : JobService() {
     companion object {
         private const val CHANNEL = "nas_pull"
         private const val NOTIFICATION_ID = 4701
-        private const val UPDATE_MS = 1000L
 
         /** Stop in Settings, not Android: the job isn't started again. */
         @Volatile
