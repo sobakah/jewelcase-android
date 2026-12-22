@@ -157,9 +157,13 @@ class PopularState(
         return songs.zip(ids) { song, id -> DeezerEntry(song, id, found[song.id], id?.let(covers::get)) }
     }
 
+    /** Being looked for on Spotify, by Deezer's ID: another tap meanwhile asks nothing more. */
+    private val looking = HashSet<Long>()
+
     /** [entry]'s song, found on Spotify first if need be (a toast when it isn't), then [then]. */
     fun find(entry: DeezerEntry, then: (QueueSong) -> Unit) {
         entry.known?.let { return then(it) }
+        if (!looking.add(entry.song.id)) return
         scope.launch {
             val stream = try {
                 container.scope.async { container.popularSongs.findOnSpotify(entry.song) }.await()
@@ -173,7 +177,7 @@ class PopularState(
             }
             _deezer.value = _deezer.value.map { if (it.song.id == entry.song.id) it.copy(stream = stream) else it }
             then(stream)
-        }
+        }.invokeOnCompletion { looking -= entry.song.id }
     }
 
     private fun toast(text: String) = Toast.makeText(app, text, Toast.LENGTH_SHORT).show()
