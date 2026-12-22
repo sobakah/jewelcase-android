@@ -284,7 +284,8 @@ class AppContainer(private val application: Application) {
 
                 override suspend fun save(entry: AutoRomanizedEntity) = keptDao.saveRomanized(entry)
             }
-        )
+        ),
+        log = { Log.w("JcLyrics", it) }
     )
 
     /** Settings → *Kept on This Phone*. */

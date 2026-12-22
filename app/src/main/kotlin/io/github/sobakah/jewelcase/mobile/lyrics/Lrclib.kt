@@ -17,6 +17,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
+import org.json.JSONException
 import org.json.JSONObject
 
 /**
@@ -197,9 +198,16 @@ class SpotifyLyrics(
         pausedUntil = clock() + maxOf(e.waitSeconds * 1000, BUSY_PAUSE_MS)
         null
     } catch (e: IOException) {
+        notAsked(e)
+    } catch (e: JSONException) {
+        // A login page of a Wi-Fi, say, instead of LRCLIB's answer.
+        notAsked(e)
+    }
+
+    private fun notAsked(e: Exception): Nothing? {
         log("cannot ask LRCLIB: ${e.message}")
         pausedUntil = clock() + OFFLINE_PAUSE_MS
-        null
+        return null
     }
 
     private class Asked<T>(val value: T)

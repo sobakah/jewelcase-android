@@ -2,7 +2,13 @@ package io.github.sobakah.jewelcase.mobile.lyrics
 
 import io.github.sobakah.jewelcase.mobile.core.LyricLine
 import io.github.sobakah.jewelcase.mobile.core.LyricsResult
+import io.github.sobakah.jewelcase.mobile.library.db.OnlineLyricsEntity
+import io.github.sobakah.jewelcase.mobile.library.db.TrackEntity
+import io.github.sobakah.jewelcase.mobile.playback.MediaIds
+import java.io.FileNotFoundException
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class SongLyricsTest {
@@ -26,6 +32,26 @@ class SongLyricsTest {
             return LyricsResult.NoLyrics
         }
     }
+
+    private val song = TrackEntity(
+        id = 1, relativePath = "Song.mp3", documentUri = "doc:/Song.mp3", lastModified = 1, size = 1, added = 1,
+        coverKey = null, title = "Song", artist = null, album = null, albumArtist = null, albumArtists = emptyList(),
+        albumArtistSort = null, disc = null, number = null, year = null, genres = emptyList(), mbAlbumId = null,
+        mbReleaseGroupId = null, mbAlbumArtistIds = emptyList(), releaseComment = null, releaseType = null,
+        compilation = false, isrc = null, barcode = null, gainTrackDb = null, gainAlbumDb = null, peakTrack = null,
+        peakAlbum = null, hasLyrics = false, lyricsSynced = false, hasCover = false, durationMs = 1_000,
+        format = "MP3", bitrate = null, sampleRate = null, bitDepth = null, channels = null
+    )
+
+    private val noSpotify = SpotifyLyrics(
+        Lrclib("test", "http://127.0.0.1:1"),
+        object : OnlineLyricsStore {
+            override suspend fun get(uri: String) = null
+
+            override suspend fun put(lyrics: OnlineLyricsEntity) = Unit
+        },
+        enabled = { false }
+    )
 
     @Test
     fun theSongsOwnSidecarsFromItsFolder() {
@@ -91,5 +117,28 @@ class SongLyricsTest {
         assertEquals(false, crossesLine(times, 3_000, 7_999))
         assertEquals(false, crossesLine(times, 3_000, 3_000))
         assertEquals(emptyList<Long>(), lineTimes(listOf(LyricLine(null, "plain", null))))
+    }
+
+    /** The song's file was deleted since the scan, or the folder's permission is gone. */
+    @Test
+    fun aFileThatCantBeReadShowsNoLyricsAndIsTriedAgain() = runBlocking {
+        val readable = Folder(mapOf("" to listOf("Song.mp3", "Song.lrc")))
+        var failure: Exception? = FileNotFoundException("gone")
+        val folder = object : LyricsFolder by readable {
+            override fun list(folderPath: String) = failure?.let { throw it } ?: readable.list(folderPath)
+        }
+        val finder = LyricsFinder({ folder }, { song }, noSpotify, { _, _ -> null })
+        val request = LyricsRequest(MediaIds.track(1, "album:x"), "Song", null, null, 1_000)
+
+        assertEquals(LyricsResult.NoLyrics, finder.find(request, false)?.result)
+        assertNull(finder.sidecars(song))
+        failure = SecurityException("no permission")
+        assertEquals(LyricsResult.NoLyrics, finder.find(request, false)?.result)
+        assertNull("nothing read yet", readable.got)
+
+        failure = null
+        finder.find(request, false)
+        assertEquals("read again once it can be", "text of Song.lrc", readable.got?.get(2))
+        assertEquals(SidecarFiles(lrc = true, txt = false), finder.sidecars(song))
     }
 }

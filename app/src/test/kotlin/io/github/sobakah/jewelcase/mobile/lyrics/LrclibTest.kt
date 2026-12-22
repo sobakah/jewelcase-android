@@ -112,6 +112,17 @@ class LrclibTest {
         assertEquals(4, asked.size)
     }
 
+    /** A Wi-Fi's login page, say: as good as offline. */
+    @Test
+    fun anAnswerThatIsntJsonIsNoAnswer() {
+        known["Wildflower|Indigo"] = "<html>Please log in</html>"
+        assertNull(ask())
+        known["Wildflower|Indigo"] = """{"syncedLyrics":null,"plainLyrics":"Hello","instrumental":false}"""
+        assertNull("not asked again at once", ask())
+        now += SpotifyLyrics.OFFLINE_PAUSE_MS + 1
+        assertTrue(ask() is LyricsResult.Lyrics)
+    }
+
     @Test
     fun busyWaitsAnHourOrRetryAfter() {
         busy = 429 to "7200"

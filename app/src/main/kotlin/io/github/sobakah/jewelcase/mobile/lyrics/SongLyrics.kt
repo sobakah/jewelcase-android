@@ -126,7 +126,8 @@ class LyricsFinder(
     /** The romanization for lyrics without one ([autoRomanized]): a line, and how its Han reads. */
     private val romanize: (String, HanReading) -> String?,
     /** Romanizations made before; `null`: made each time. */
-    private val kept: KeptRomanizations? = null
+    private val kept: KeptRomanizations? = null,
+    private val log: (String) -> Unit = {}
 ) {
     /**
      * Lyrics to show, whether their romanization is Android's ([autoRomanized]), and how their
@@ -169,30 +170,46 @@ class LyricsFinder(
     /** Settings cleared what's kept: the lyrics held in memory go too. */
     fun forgetKept() = synchronized(recent) { recent.clear() }
 
-    /** A library song's sidecars; `null` without the folder. */
+    /** A library song's sidecars; `null` without the folder, or when it can't be read. */
     suspend fun sidecars(entity: TrackEntity): SidecarFiles? {
         val source = folder() ?: return null
-        return withContext(Dispatchers.IO) { sidecarFiles(source, entity.relativePath) }
+        return withContext(Dispatchers.IO) { readOrNull { sidecarFiles(source, entity.relativePath) } }
     }
 
     private suspend fun lyrics(request: LyricsRequest): LyricsResult? {
         synchronized(recent) { recent[request.mediaId] }?.let { return it }
+        // Shown as no lyrics, but not kept: the file or the permission may come back.
+        var unread = false
         val found = MediaIds.streamUri(request.mediaId)?.let { uri ->
             spotify.lyrics(uri, request.title, request.artist.orEmpty(), request.album, request.durationMs)
         } ?: MediaIds.parse(request.mediaId)?.let { parsed ->
             val entity = track(parsed.trackId) ?: return null
             val source = folder() ?: return null
             withContext(Dispatchers.IO) {
-                when (val read = libraryLyrics(source, entity.relativePath, entity.documentUri, entity.title)) {
+                val read = readOrNull {
+                    libraryLyrics(source, entity.relativePath, entity.documentUri, entity.title)
+                }
+                when (read) {
                     // Cantopop reads as Cantonese (Jyutping).
                     is LyricsResult.Lyrics -> LyricsResult.Lyrics(lyricsWithGenres(read.lyrics, entity.genres))
 
-                    else -> read
+                    else -> read.also { unread = it == null }
                 }
             }
-        } ?: return null
+        } ?: return LyricsResult.NoLyrics.takeIf { unread }
         synchronized(recent) { recent[request.mediaId] = found }
         return found
+    }
+
+    /**
+     * What [read] gives; `null` when the song's folder or file can't be read: deleted since the
+     * scan, or without the folder's permission. What a provider throws then isn't only IOExceptions.
+     */
+    private fun <T> readOrNull(read: () -> T): T? = try {
+        read()
+    } catch (e: Exception) {
+        log("lyrics can't be read: $e")
+        null
     }
 
     private companion object {
