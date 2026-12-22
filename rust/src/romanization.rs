@@ -84,20 +84,23 @@ fn sounds_alike(lyrics: &Lyrics) -> bool {
 }
 
 /// The best romanization among `records` for `lyrics` (the text to pass to
-/// [`with_romanization`] later), or `None`.
+/// [`with_romanization`] later), or `None`. A synced one before a plain one as good: it can also
+/// be paired by time.
 pub fn pick(lyrics: &Lyrics, duration_s: f64, records: &[Record]) -> Option<String> {
     records
         .iter()
         .filter(|r| !r.instrumental)
         .filter(|r| duration_s <= 0.0 || (r.duration_s - duration_s).abs() <= DURATION_TOLERANCE_S)
         .flat_map(|r| {
-            [r.synced.as_deref(), r.plain.as_deref()]
-                .into_iter()
-                .flatten()
+            let synced = r.synced.as_deref().map(|text| (text, true));
+            let plain = r.plain.as_deref().map(|text| (text, false));
+            [synced, plain].into_iter().flatten()
         })
-        .filter_map(|text| with_romanization(lyrics, text).map(|l| (romanized_lines(&l), text)))
-        .max_by_key(|(count, _)| *count)
-        .map(|(_, text)| text.to_owned())
+        .filter_map(|(text, synced)| {
+            with_romanization(lyrics, text).map(|l| (romanized_lines(&l), synced, text))
+        })
+        .max_by_key(|&(count, synced, _)| (count, synced))
+        .map(|(_, _, text)| text.to_owned())
 }
 
 /// A two-line version, if it holds the same original lines (most of ours among its own).
@@ -301,6 +304,21 @@ mod tests {
         assert_eq!(pick(&ours, 200.0, &records).as_deref(), Some(full));
         assert_eq!(pick(&ours, 200.0, &records[..2]).as_deref(), Some(partial));
         assert_eq!(pick(&ours, 200.0, &records[..1]), None);
+    }
+
+    #[test]
+    fn a_synced_version_before_a_plain_one_as_good() {
+        let ours = online(Some(KOREAN), None);
+        let synced = "[00:01.00]bamhaneurui byeol\n[00:04.00]jageun norae\n[00:08.00]Only English here\n[00:12.00]dasi mannayo\n";
+        let plain = "bamhaneurui byeol\njageun norae\nOnly English here\ndasi mannayo\n";
+        let record = |synced: Option<&str>| Record {
+            synced: synced.map(Into::into),
+            plain: Some(plain.into()),
+            duration_s: 200.0,
+            instrumental: false,
+        };
+        let records = [record(Some(synced)), record(None)];
+        assert_eq!(pick(&ours, 200.0, &records).as_deref(), Some(synced));
     }
 
     #[test]
