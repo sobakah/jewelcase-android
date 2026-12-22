@@ -175,6 +175,7 @@ class SpotifyEdits(
     private var covered = false
     private var timer: Job? = null
     private var retry: Job? = null
+    private var retryAt = 0L
 
     // Edits ------------------------------------------------------------------------------------
 
@@ -187,7 +188,9 @@ class SpotifyEdits(
         if (id == LIKED_SONGS) {
             val new = songs.distinctBy { it.uri }.filter { song -> slots.none { it?.uri == song.uri } }
             slots.addAll(0, new.map { it.copy(playlistId = id, addedAt = now) })
-            return@editAll new.chunked(SpotifyApi.MAX_LIBRARY).map { chunk -> Op.Add(chunk.map { it.uri }, null, null) }
+            // The last go out first: what's liked last is on top.
+            return@editAll new.chunked(SpotifyApi.MAX_LIBRARY).reversed()
+                .map { chunk -> Op.Add(chunk.map { it.uri }, null, null) }
         }
         songs.chunked(SpotifyApi.MAX_ITEMS).map { chunk ->
             val after = slots.lastOrNull { it != null }?.uri
@@ -360,9 +363,15 @@ class SpotifyEdits(
     /** Sends every playlist's waiting changes (but those held), one playlist at a time. */
     suspend fun flush() {
         sendingLock.withLock {
+            // Spotify blocks a kind of request: Liked Songs are another kind than playlists.
+            val blocked = mutableSetOf<Boolean>()
             for (id in store.pending()) {
-                if (synchronized(held) { id in held }) continue
-                if (!sendChanges(id)) break
+                if (synchronized(held) { id in held } || (id == LIKED_SONGS) in blocked) continue
+                when (sendChanges(id)) {
+                    Sent.GoOn -> Unit
+                    Sent.Wait -> blocked += id == LIKED_SONGS
+                    Sent.Stop -> break
+                }
             }
         }
         afterSend()
@@ -372,14 +381,16 @@ class SpotifyEdits(
         }
     }
 
-    /** False: stop for now (offline, a wait, logged out); the outbox stays. */
-    private suspend fun sendChanges(id: String): Boolean = withContext(Dispatchers.IO) {
+    /** Whether the other playlists' changes go out too: not while Spotify asks to wait, offline or logged out. */
+    private enum class Sent { GoOn, Wait, Stop }
+
+    private suspend fun sendChanges(id: String): Sent = withContext(Dispatchers.IO) {
         val rows = store.ops(id)
-        if (rows.isEmpty()) return@withContext true
+        if (rows.isEmpty()) return@withContext Sent.GoOn
         val playlist = store.playlist(id)
         if (playlist == null) {
             store.deleteOps(rows.map { it.id })
-            return@withContext true
+            return@withContext Sent.GoOn
         }
         _sending.value = id
         try {
@@ -389,9 +400,9 @@ class SpotifyEdits(
         }
     }
 
-    private suspend fun send(playlist: SpotifyPlaylistEntity, rows: List<SpotifyOutboxEntity>): Boolean {
+    private suspend fun send(playlist: SpotifyPlaylistEntity, rows: List<SpotifyOutboxEntity>): Sent {
         val id = playlist.id
-        val ops = merged(rows, mostOf(id))
+        val ops = merged(rows, liked = id == LIKED_SONGS)
         val lost = ops.any { (it.second as? Op.Add)?.sent == true }
         var snapshot: String? = playlist.snapshotId
         var remote: MutableList<String?>? = null
@@ -435,29 +446,29 @@ class SpotifyEdits(
             }
             log("$id: no answer (${e.cause}); trying again later")
             retryLater(RETRY_MS)
-            return false
+            return Sent.Stop
         } catch (e: SpotifyException.RateLimited) {
             log("$id: Spotify asks to wait ${e.waitSeconds} s")
             retryLater((e.waitSeconds * 1000).coerceIn(RETRY_MS, MAX_RETRY_MS))
-            return false
+            return Sent.Wait
         } catch (e: SpotifyException.LoggedOut) {
             log("$id: logged out; the changes wait")
-            return false
+            return Sent.Stop
         } catch (e: SpotifyException.Status) {
             if (e.status == 404) {
                 // Gone from Spotify (deleted elsewhere): its changes with it; the next sync drops it.
                 log("$id: gone from Spotify; its changes dropped")
                 store.deleteOps(rows.map { it.id })
-                return true
+                return Sent.GoOn
             }
             // The snapshot or songs couldn't be read: later, and the other playlists go on.
             log("$id: ${e.status} ${e.message}; trying again later")
             retryLater(RETRY_MS)
-            return true
+            return Sent.GoOn
         } catch (e: IOException) {
             log("$id: offline ($e); trying again later")
             retryLater(RETRY_MS)
-            return false
+            return Sent.Stop
         }
         if (refused.isNotEmpty()) {
             if (id != LIKED_SONGS) reapply(id, refused)
@@ -465,11 +476,11 @@ class SpotifyEdits(
         }
         if (id == LIKED_SONGS) {
             compareLiked()
-            return true
+            return Sent.GoOn
         }
         // A rename's answer has no snapshot, though the playlist got a new one: asked for.
         compare(id, snapshot.takeIf { ops.none { it.second is Op.Rename || it.second is Op.Cover } })
-        return true
+        return Sent.GoOn
     }
 
     /** A refused change once more by its songs alone (Jewelcase's `reapply_by_uri`): additions at the end, removals without places. */
@@ -518,8 +529,8 @@ class SpotifyEdits(
     }
 
     /**
-     * Liked Songs read back: the first page, and the rest only when that isn't what's here.
-     * Spotify's version is taken without a word: it alone orders songs liked together.
+     * Liked Songs read back: the first page, and the rest only when that has other songs than
+     * here. Spotify's order is taken without a word: it alone orders songs liked together.
      */
     private suspend fun compareLiked() {
         if (store.ops(LIKED_SONGS).isNotEmpty()) return
@@ -529,8 +540,7 @@ class SpotifyEdits(
             val mine = store.items(LIKED_SONGS)
             val (top, rest) = mine.partition { it.position < first.items.size }
             val same = slotsOf(mine).size == first.total &&
-                top.map { it.position to it.uri } ==
-                first.items.mapNotNull { e -> e.song?.let { e.position to it.uri } }
+                top.map { it.uri }.toSet() == first.items.mapNotNull { it.song?.uri }.toSet()
             val snapshot = SpotifySync.likedSnapshot(first)
             store.replaceItems(
                 playlist.copy(snapshotId = snapshot, readSnapshotId = snapshot, total = first.total),
@@ -545,8 +555,12 @@ class SpotifyEdits(
         }
     }
 
+    /** Sends once more in [delayMs], or sooner when another playlist's changes are due before. */
     private fun retryLater(delayMs: Long) {
         synchronized(this) {
+            val now = clock()
+            if (retry?.isActive == true && retryAt in now + 1..now + delayMs) return
+            retryAt = now + delayMs
             retry?.cancel()
             retry = scope.launch {
                 delay(delayMs)
@@ -620,9 +634,12 @@ class SpotifyEdits(
 
         /**
          * Additions that follow each other joined (Jewelcase's `merge_adds`): both at the end, or
-         * the second just after the first; at most [most] songs. The outbox rows each stands for.
+         * the second just after the first; at most as many songs as a request takes. Of Liked
+         * Songs ([liked]) the later ones come first, as they are on top. The outbox rows each
+         * stands for.
          */
-        fun merged(rows: List<SpotifyOutboxEntity>, most: Int = SpotifyApi.MAX_ITEMS): List<Pair<List<Long>, Op>> {
+        fun merged(rows: List<SpotifyOutboxEntity>, liked: Boolean = false): List<Pair<List<Long>, Op>> {
+            val most = if (liked) SpotifyApi.MAX_LIBRARY else SpotifyApi.MAX_ITEMS
             val out = mutableListOf<Pair<List<Long>, Op>>()
             for (row in rows) {
                 val op = Op.of(row.op) ?: continue
@@ -635,7 +652,8 @@ class SpotifyEdits(
                             (previous.position != null && op.position == previous.position + previous.uris.size)
                         )
                 ) {
-                    out[out.lastIndex] = (last.first + row.id) to previous.copy(uris = previous.uris + op.uris)
+                    out[out.lastIndex] = (last.first + row.id) to
+                        previous.copy(uris = if (liked) op.uris + previous.uris else previous.uris + op.uris)
                 } else {
                     out += listOf(row.id) to op
                 }

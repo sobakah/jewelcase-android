@@ -397,6 +397,8 @@ class SpotifyEditsTest {
         edits.add(LIKED_SONGS, songs.drop(30))
         edits.flush()
         assertEquals(91, spotify.liked.size)
+        // The songs added last on top, each time in the order they were chosen.
+        assertEquals((31..90).map { "s$it" } + (1..30).map { "s$it" } + "a", likedThere())
         assertEquals(likedThere(), likedHere())
     }
 
@@ -423,5 +425,37 @@ class SpotifyEditsTest {
         edits.flush()
         assertEquals(listOf("x", "a"), likedThere())
         assertTrue(store.outbox.isEmpty())
+    }
+
+    @Test
+    fun songsLikedOneAfterAnotherCostNoFullRead() = runBlocking {
+        liked("a", "b", "c", "d")
+        edits.add(LIKED_SONGS, listOf(song("x")))
+        edits.add(LIKED_SONGS, listOf(song("y")))
+        spotify.requests.clear()
+        edits.flush()
+        assertEquals(listOf("y", "x", "a", "b", "c", "d"), likedThere())
+        assertEquals(likedThere(), likedHere())
+        assertEquals(listOf("PUT /v1/me/library", "GET /v1/me/tracks"), spotify.apiRequests())
+
+        // Spotify orders songs liked together its own way: taken from the first page alone.
+        edits.add(LIKED_SONGS, listOf(song("v"), song("w")))
+        spotify.hold = { if (it == "PUT /v1/me/library") spotify.likesReversed = true }
+        spotify.requests.clear()
+        edits.flush()
+        assertEquals(listOf("w", "v", "y", "x", "a", "b", "c", "d"), likedHere())
+        assertEquals(listOf("PUT /v1/me/library", "GET /v1/me/tracks"), spotify.apiRequests())
+    }
+
+    @Test
+    fun aWaitForLikesLetsPlaylistsGoOn() = runBlocking {
+        playlist("a")
+        liked("l")
+        spotify.interruptsFor["/v1/me/library"] = 429 to 3600L
+        edits.add(LIKED_SONGS, listOf(song("x")))
+        edits.add("p", listOf(song("y")))
+        edits.flush()
+        assertEquals(listOf("a", "y"), theirs())
+        assertEquals(listOf(LIKED_SONGS), store.pending())
     }
 }

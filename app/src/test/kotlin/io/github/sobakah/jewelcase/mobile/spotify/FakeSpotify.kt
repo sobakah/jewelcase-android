@@ -65,6 +65,10 @@ class FakeSpotify(
     /** Changes asked for: "POST /v1/playlists/p/items" and the body. */
     val changes = mutableListOf<Pair<String, JSONObject>>()
 
+    /** Songs liked together land in the other order (Spotify promises none). */
+    @Volatile
+    var likesReversed = false
+
     /** Covers uploaded: playlist to the base64 JPEG. */
     val covers = mutableMapOf<String, String>()
 
@@ -314,7 +318,8 @@ class FakeSpotify(
                     uri.startsWith("spotify:track:") -> {
                         val here = liked.map { it.getJSONObject("item").getString("uri") }
                         if (on) {
-                            liked.addAll(0, uris.filter { it !in here }.map(::songOf))
+                            val new = uris.filter { it !in here }.map(::songOf)
+                            liked.addAll(0, if (likesReversed) new.reversed() else new)
                         } else {
                             liked.removeAll { it.getJSONObject("item").getString("uri") in uris }
                         }
