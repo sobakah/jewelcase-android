@@ -52,6 +52,8 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
   with the next scan.
 - A scan that's interrupted while it sorts songs into albums no longer leaves new songs out of the
   library until something else changes.
+- Searching the library ignores upper and lower case in every alphabet ("ärger" finds "ÄRGER"), and
+  finds "%" and "_" as they're written.
 
 ## [1.4.1] — 2026-12-13
 

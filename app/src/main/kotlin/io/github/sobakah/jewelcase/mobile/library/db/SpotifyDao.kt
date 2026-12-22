@@ -370,8 +370,8 @@ interface SpotifyDao {
         """
         SELECT t.id, t.title, t.artist, a.title AS albumTitle, t.durationMs, t.coverKey, t.format
         FROM track t LEFT JOIN album_track at ON at.trackId = t.id LEFT JOIN album a ON a.key = at.albumKey
-        WHERE t.title LIKE '%' || :query || '%' OR t.artist LIKE '%' || :query || '%'
-           OR t.album LIKE '%' || :query || '%'
+        WHERE instr(lower(t.title), lower(:query)) > 0 OR instr(lower(t.artist), lower(:query)) > 0
+           OR instr(lower(t.album), lower(:query)) > 0
         GROUP BY t.id ORDER BY t.title LIMIT 50
         """
     )

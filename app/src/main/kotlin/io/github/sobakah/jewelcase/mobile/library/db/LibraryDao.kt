@@ -185,13 +185,14 @@ interface LibraryDao : SongFinder {
     )
     fun artists(): Flow<List<ArtistRow>>
 
-    // Search (DESIGN.md §7.2): words anywhere, case aside (SQLite's LIKE ignores ASCII case).
+    // Search (DESIGN.md §7.2): words anywhere, case aside. Not LIKE: "%" and "_" would
+    // stand for any letters.
 
     @Query(
         """
         SELECT t.id, t.title, t.artist, a.title AS albumTitle, t.durationMs, t.coverKey, t.format
         FROM track t LEFT JOIN album_track at ON at.trackId = t.id LEFT JOIN album a ON a.key = at.albumKey
-        WHERE t.title LIKE '%' || :query || '%' OR t.artist LIKE '%' || :query || '%'
+        WHERE instr(lower(t.title), lower(:query)) > 0 OR instr(lower(t.artist), lower(:query)) > 0
         GROUP BY t.id ORDER BY t.title LIMIT 30
         """
     )
@@ -200,7 +201,7 @@ interface LibraryDao : SongFinder {
     @Query(
         """
         SELECT * FROM album WHERE key = groupKey
-          AND (title LIKE '%' || :query || '%' OR artistCredit LIKE '%' || :query || '%')
+          AND (instr(lower(title), lower(:query)) > 0 OR instr(lower(artistCredit), lower(:query)) > 0)
         ORDER BY artistSort, sortTitle LIMIT 30
         """
     )
@@ -211,7 +212,7 @@ interface LibraryDao : SongFinder {
         SELECT ar.key, ar.name, COUNT(DISTINCT al.groupKey) AS albumCount, ar.sortName, MIN(al.added) AS added,
                $ARTIST_PICTURE AS imageUrl
         FROM artist ar JOIN artist_album aa ON aa.artistKey = ar.key JOIN album al ON al.key = aa.albumKey
-        WHERE ar.name LIKE '%' || :query || '%'
+        WHERE instr(lower(ar.name), lower(:query)) > 0
         GROUP BY ar.key ORDER BY ar.sortName LIMIT 30
         """
     )
@@ -228,7 +229,7 @@ interface LibraryDao : SongFinder {
     @Query("SELECT * FROM track WHERE isrc = :isrc")
     override suspend fun tracksByIsrc(isrc: String): List<TrackEntity>
 
-    @Query("SELECT * FROM track WHERE title = :title COLLATE NOCASE AND artist = :artist COLLATE NOCASE")
+    @Query("SELECT * FROM track WHERE lower(title) = lower(:title) AND lower(artist) = lower(:artist)")
     override suspend fun tracksNamed(title: String, artist: String): List<TrackEntity>
 
     /** Every file's path below the music folder (a playlist file's locations end with one). */

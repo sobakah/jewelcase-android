@@ -151,6 +151,20 @@ class LibraryDaoTest {
     }
 
     @Test
+    fun searchingIgnoresCaseInEveryAlphabetAndTakesSignsAsTheyAre() = runBlocking {
+        dao.upsertTracks(listOf(track(1, "ÄRGER"), track(2, "100% Love"), track(3, "snake_case"), track(4, "Plain")))
+        assertEquals(listOf("ÄRGER"), dao.searchTracks("ärger").first().map { it.title })
+        assertEquals(listOf("100% Love"), dao.searchTracks("%").first().map { it.title })
+        assertEquals(listOf("snake_case"), db.spotifyDao().searchSongs("_").first().map { it.title })
+    }
+
+    @Test
+    fun aSongIsFoundByItsNameInAnyCase() = runBlocking {
+        dao.upsertTracks(listOf(track(1, "ÉTÉ")))
+        assertEquals(listOf(1L), dao.tracksNamed("été", "a").map { it.id })
+    }
+
+    @Test
     fun aScanThatFailsWhileGroupingStoresNothing() = runBlocking {
         val store = RoomLibraryStore(db)
         dao.upsertTracks(listOf(track(1, "stays")))
