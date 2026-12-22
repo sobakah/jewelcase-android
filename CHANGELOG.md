@@ -81,6 +81,8 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
   refused; the pull took your copies for files gone from the NAS.
 - The pull from the NAS ends when the NAS no longer answers or takes the login, instead of trying
   each remaining file; a single file the phone refuses no longer ends it.
+- With the music folder on an SD card, the pull looks at the card's free space, not the phone's
+  own.
 
 ## [1.4.1] — 2026-12-13
 

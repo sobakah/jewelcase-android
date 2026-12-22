@@ -434,4 +434,13 @@ class PullerTest {
         val refused = failing { IllegalStateException("the provider's") }
         assertEquals(20, refused.pull().getOrThrow().failed.size)
     }
+
+    @Test
+    fun freeSpaceIsTheMusicFoldersStorages() {
+        val own = File("/storage/emulated/0/Android/data/app/files")
+        val card = File("/storage/1A2B-3C4D/Android/data/app/files")
+        assertEquals(card, NasPull.folderOnVolume("1A2B-3C4D:Music", listOf(own, card)))
+        assertEquals(own, NasPull.folderOnVolume("primary:Music", listOf(own, card)))
+        assertEquals(own, NasPull.folderOnVolume("5E6F-7A8B:Music", listOf(own, card)))
+    }
 }

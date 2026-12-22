@@ -7,6 +7,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
+import android.provider.DocumentsContract
 import android.util.Log
 import androidx.core.net.toUri
 import io.github.sobakah.jewelcase.mobile.R
@@ -15,6 +16,7 @@ import io.github.sobakah.jewelcase.mobile.library.Library
 import io.github.sobakah.jewelcase.mobile.settings.NasSettings
 import io.github.sobakah.jewelcase.mobile.settings.Settings
 import io.github.sobakah.jewelcase.mobile.words
+import java.io.File
 import java.io.IOException
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -53,7 +55,7 @@ class NasPull(
     private val status = PullStatus()
     val state: StateFlow<State> = status.state
     private val running = Mutex()
-    private val record = PulledFiles(java.io.File(context.filesDir, "nas-pulled.json"))
+    private val record = PulledFiles(File(context.filesDir, "nas-pulled.json"))
 
     /** Files the pull wrote and the NAS no longer has (from the last check or pull). */
     private val _gone = MutableStateFlow<List<String>>(emptyList())
@@ -94,7 +96,10 @@ class NasPull(
         if (!canWriteFolder()) {
             throw WordedException(R.string.settings_nas_folder_write_body, message = "The music folder isn't writable")
         }
-        val free = context.getExternalFilesDir(null) ?: context.filesDir
+        val free = folderOnVolume(
+            DocumentsContract.getTreeDocumentId(folder),
+            context.getExternalFilesDirs(null).filterNotNull()
+        ) ?: context.filesDir
         return Puller(
             NasLibrary(dav(nas), nas.musicFolder),
             SafPullTarget(context.contentResolver, folder, free),
@@ -234,6 +239,16 @@ class NasPull(
     companion object {
         private const val TAG = "JcNasPull"
         const val JOB_ID = 4701
+
+        /**
+         * Which of the app's own folders ([ours], one on each storage, the phone's own first) is on
+         * the storage of the folder with this tree document ID ("primary:Music", "1A2B-3C4D:Music"
+         * on an SD card); the phone's own when it can't be told.
+         */
+        fun folderOnVolume(treeId: String, ours: List<File>): File? {
+            val volume = treeId.substringBefore(':')
+            return ours.firstOrNull { it.path.startsWith("/storage/$volume/") } ?: ours.firstOrNull()
+        }
 
         /** Android 17: below it the permission doesn't exist, and the app has the network anyway. */
         const val LOCAL_NETWORK_SDK = 37
