@@ -329,4 +329,13 @@ class SpotifyShelvesTest {
         shelves.checkSaved("x")
         assertNotNull(dao.albums.getValue("x").savedPosition)
     }
+
+    @Test
+    fun songsWithoutTheirAlbumAreReadAgain() = runBlocking {
+        spotify.albums["x"] = FakeSpotify.album("x", tracks = 1) to listOf(FakeSpotify.albumTrack("t1", "One", 1))
+        shelves.albumSongs("x")
+        dao.albums.remove("x")
+        assertEquals(listOf("One"), shelves.albumSongs("x").map { it.song.title })
+        assertTrue("x" in dao.albums)
+    }
 }

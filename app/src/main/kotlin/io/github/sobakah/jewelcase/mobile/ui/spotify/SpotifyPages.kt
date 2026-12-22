@@ -152,6 +152,11 @@ class SpotifyAlbumViewModel(application: Application, private val albumId: Strin
     }
 
     init {
+        read()
+    }
+
+    fun read() {
+        _asked.value = Asked.Asking
         viewModelScope.launch {
             try {
                 val list = container.shelves.albumSongs(albumId)
@@ -180,6 +185,7 @@ fun SpotifyAlbumScreen(albumId: String, open: (PageKey) -> Unit, back: () -> Uni
     val album by viewModel.album.collectAsStateWithLifecycle()
     val songs by viewModel.songs.collectAsStateWithLifecycle()
     val asked by viewModel.asked.collectAsStateWithLifecycle()
+    ReadAgainWhenCleared(album == null, asked) { viewModel.read() }
     val connected by viewModel.connected.collectAsStateWithLifecycle()
     val saving by viewModel.saving.busy.collectAsStateWithLifecycle()
     val player = LocalPlayer.current
@@ -483,6 +489,7 @@ fun SpotifyArtistScreen(artistId: String, open: (PageKey) -> Unit, back: () -> U
     val artist by viewModel.artist.collectAsStateWithLifecycle()
     val releases by viewModel.releases.collectAsStateWithLifecycle()
     val asked by viewModel.asked.collectAsStateWithLifecycle()
+    ReadAgainWhenCleared(artist == null, asked) { viewModel.read() }
     val connected by viewModel.connected.collectAsStateWithLifecycle()
     val following by viewModel.following.busy.collectAsStateWithLifecycle()
     val popular by viewModel.popular.lists.collectAsStateWithLifecycle()
@@ -648,6 +655,11 @@ private fun LazyGridScope.section(title: Int, albums: List<SpotifyAlbumEntity>, 
         }
     }
 }
+
+/** Spotify's data was cleared while the page was open: [read] again, once, when the page shows. */
+@Composable
+private fun ReadAgainWhenCleared(gone: Boolean, asked: Asked, read: () -> Unit) =
+    LaunchedEffect(gone) { if (gone && asked is Asked.Done) read() }
 
 /** What asking Spotify for the page came to: still asking, or why it failed. */
 @Composable
