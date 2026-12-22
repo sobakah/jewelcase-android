@@ -36,7 +36,8 @@ class SpotifyPlaylists(
     private val matcher: Matcher,
     private val shelves: SpotifyShelves,
     /** A failure as the user reads it. */
-    private val words: (Throwable) -> String = ::plainMessage
+    private val words: (Throwable) -> String = ::plainMessage,
+    private val log: (priority: Int, String) -> Unit = { priority, text -> Log.println(priority, TAG, text) }
 ) {
     sealed interface State {
         data object Idle : State
@@ -128,11 +129,17 @@ class SpotifyPlaylists(
             _state.value = State.Syncing
             val started = System.currentTimeMillis()
             try {
-                val result = sync.sync(user.userId)
+                val result = try {
+                    sync.sync(user.userId)
+                } catch (e: SpotifyException.RateLimited) {
+                    // The wait is for one kind of request: the saved albums and artists are others.
+                    shelves.sync()
+                    throw e
+                }
                 val shelf = shelves.sync()
                 settings.setSpotifyLastSync(System.currentTimeMillis())
-                Log.i(
-                    TAG,
+                log(
+                    Log.INFO,
                     "sync: ${result.playlists} playlists, ${result.read} read, ${result.hidden} hidden, " +
                         "Liked Songs ${if (result.likedRead) "read" else "unchanged"}, " +
                         "${shelf.savedAlbums} saved albums ${if (shelf.albumsRead) "read" else "unchanged"}, " +
@@ -141,20 +148,23 @@ class SpotifyPlaylists(
                 )
                 _state.value = State.Idle
             } catch (e: SpotifyException.LoggedOut) {
-                Log.w(TAG, "sync: logged out")
+                log(Log.WARN, "sync: logged out")
                 account.loggedOut()
                 _state.value = State.Idle
             } catch (e: SpotifyException.RateLimited) {
-                Log.w(TAG, "sync: ${e.message}; requests: ${api.takeRequestCounts()}")
+                log(Log.WARN, "sync: ${e.message}; requests: ${api.takeRequestCounts()}")
+                // Counts as read, or every return to the app would ask for the rest again.
+                settings.setSpotifyLastSync(System.currentTimeMillis())
                 _state.value = State.Failed(Problem.RateLimited(System.currentTimeMillis() + e.waitSeconds * 1000))
             } catch (e: SpotifyException) {
-                Log.w(TAG, "sync: ${e.message}")
+                log(Log.WARN, "sync: ${e.message}")
+                settings.setSpotifyLastSync(System.currentTimeMillis())
                 _state.value = State.Failed(Problem.Other(words(e)))
             } catch (e: IOException) {
-                Log.w(TAG, "sync: offline? ${e.message}")
+                log(Log.WARN, "sync: offline? ${e.message}")
                 _state.value = State.Failed(Problem.Offline)
             } catch (e: org.json.JSONException) {
-                Log.w(TAG, "sync: unexpected answer: ${e.message}")
+                log(Log.WARN, "sync: unexpected answer: ${e.message}")
                 _state.value = State.Failed(Problem.Other(words(e)))
             }
             lookUpAndMatch()
@@ -174,8 +184,8 @@ class SpotifyPlaylists(
         if (settings.onlineLookups.first() == true) {
             val found = isrcs.run()
             if (found.releases > 0 || found.stopped != null) {
-                Log.i(
-                    TAG,
+                log(
+                    Log.INFO,
                     "MusicBrainz: ${found.releases} releases, ${found.isrcs} ISRCs" +
                         (found.stopped?.let { "; stopped: $it" } ?: "")
                 )
@@ -183,8 +193,8 @@ class SpotifyPlaylists(
         }
         val started = System.currentTimeMillis()
         val matched = matcher.run()
-        Log.i(
-            TAG,
+        log(
+            Log.INFO,
             "match: ${matched.songs} Spotify songs, ${matched.sure} sure, ${matched.likely} likely " +
                 "in ${System.currentTimeMillis() - started} ms"
         )

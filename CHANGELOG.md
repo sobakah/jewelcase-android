@@ -70,6 +70,8 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
   "failed to parse file".
 - A wait Spotify asked for holds from the first request after the app starts, also before the first
   sync.
+- While Spotify asks to wait with your playlists, saved albums and followed artists are still read,
+  and the rest isn't asked for again each time you open the app.
 
 ## [1.4.1] — 2026-12-13
 
