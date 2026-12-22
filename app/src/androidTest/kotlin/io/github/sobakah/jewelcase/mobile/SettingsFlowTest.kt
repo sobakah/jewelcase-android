@@ -1,8 +1,6 @@
 package io.github.sobakah.jewelcase.mobile
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
-import androidx.datastore.preferences.core.edit
-import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.sobakah.jewelcase.mobile.settings.NasSettings
@@ -42,12 +40,11 @@ class SettingsFlowTest {
         assertEquals(true, changed.await())
     }
 
-    /** Settings on a fresh store of their own (not the app's), with [before] already in it. */
-    private fun freshSettings(before: Set<String>? = null): Settings {
+    /** Settings on a fresh store of their own (not the app's). */
+    private fun freshSettings(): Settings {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val file = File(context.cacheDir, "settings-test-${System.nanoTime()}.preferences_pb")
         val store = PreferenceDataStoreFactory.create(produceFile = { file })
-        before?.let { off -> runBlocking { store.edit { it[stringSetPreferencesKey("sync_off_devices")] = off } } }
         return Settings(store)
     }
 
@@ -66,25 +63,13 @@ class SettingsFlowTest {
     }
 
     @Test
-    fun theDevicesSyncedBeforeOptInStayOnAndALaterOneStartsOff() = runBlocking {
-        // Before the opt-in, every device but those switched off ("dev") was synced with.
-        val settings = freshSettings(before = setOf("dev"))
-        settings.startSyncOptIn(known = setOf("desk", "dev"))
-        assertEquals(setOf("desk"), settings.syncOn.first())
-        // Begun once, a device that turns up later starts off.
-        settings.startSyncOptIn(known = setOf("desk", "dev", "new"))
-        assertEquals(setOf("desk"), settings.syncOn.first())
-        settings.setSyncOn("new", true, known = setOf("desk", "dev", "new"))
+    fun aDeviceIsSyncedOnceItIsSwitchedOn() = runBlocking {
+        val settings = freshSettings()
+        assertEquals(emptySet<String>(), settings.syncOn.first())
+        settings.setSyncOn("desk", true)
+        settings.setSyncOn("new", true)
         assertEquals(setOf("desk", "new"), settings.syncOn.first())
-        settings.setSyncOn("new", false, known = emptySet())
+        settings.setSyncOn("new", false)
         assertEquals(setOf("desk"), settings.syncOn.first())
-    }
-
-    @Test
-    fun switchingADeviceOnBeforeOptInBeganKeepsTheDevicesSyncedBefore() = runBlocking {
-        // Settings switched before the app's start had begun opt-in (the review's race).
-        val settings = freshSettings(before = emptySet())
-        settings.setSyncOn("new", true, known = setOf("desk"))
-        assertEquals(setOf("desk", "new"), settings.syncOn.first())
     }
 }

@@ -2,7 +2,6 @@ package io.github.sobakah.jewelcase.mobile.settings
 
 import android.content.Context
 import androidx.datastore.core.DataStore
-import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
@@ -411,40 +410,18 @@ class Settings(private val store: DataStore<Preferences>) {
     /** The other devices found at the last sync (SyncController's JSON). */
     val syncDevices: Flow<String?> = setting { it[SYNC_DEVICES] }
 
-    /**
-     * The devices synced with (IDs): a device is read only once switched on (the owner,
-     * 2026-11-26). Null until [startSyncOptIn] has run once.
-     */
-    val syncOn: Flow<Set<String>?> = setting { it[SYNC_ON] }
+    /** The devices synced with (IDs): a device is read only once switched on (the owner, 2026-11-26). */
+    val syncOn: Flow<Set<String>> = setting { it[SYNC_ON].orEmpty() }
 
     suspend fun setSyncDevices(json: String) {
         store.edit { it[SYNC_DEVICES] = json }
     }
 
-    /** [known]: the devices found at the last sync, for the switch to opt-in if it hasn't run yet. */
-    suspend fun setSyncOn(device: String, on: Boolean, known: Set<String>) {
+    suspend fun setSyncOn(device: String, on: Boolean) {
         store.edit {
-            val synced = it[SYNC_ON] ?: optIn(it, known)
+            val synced = it[SYNC_ON].orEmpty()
             it[SYNC_ON] = if (on) synced + device else synced - device
         }
-    }
-
-    /**
-     * Once, from the days when every device was synced unless switched off: the devices [known]
-     * then and not switched off stay on, so a sync that worked goes on; a device found later
-     * starts off.
-     */
-    suspend fun startSyncOptIn(known: Set<String>) {
-        store.edit {
-            if (it[SYNC_ON] == null) it[SYNC_ON] = optIn(it, known)
-        }
-    }
-
-    /** The devices synced with when opt-in begins: those [known], but those switched off. */
-    private fun optIn(prefs: MutablePreferences, known: Set<String>): Set<String> {
-        val kept = known - prefs[SYNC_OFF].orEmpty()
-        prefs.remove(SYNC_OFF)
-        return kept
     }
 
     /** lyrembed's artist aliases, from the desktop's sync file (docs/SYNC.md); empty: none. */
@@ -552,8 +529,6 @@ class Settings(private val store: DataStore<Preferences>) {
         val SYNC_DEVICES = stringPreferencesKey("sync_devices")
         val SYNC_SEEN = stringPreferencesKey("sync_seen")
 
-        /** Before opt-in: the devices switched off ([startSyncOptIn] reads it once). */
-        val SYNC_OFF = stringSetPreferencesKey("sync_off_devices")
         val SYNC_ON = stringSetPreferencesKey("sync_on_devices")
         val CROSSFADE_ALBUMS = booleanPreferencesKey("crossfade_albums")
         val ARTIST_SORT = stringPreferencesKey("artist_sort")

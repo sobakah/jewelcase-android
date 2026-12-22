@@ -8,7 +8,6 @@ import io.github.sobakah.jewelcase.mobile.R
 import io.github.sobakah.jewelcase.mobile.library.db.LibraryDatabase
 import io.github.sobakah.jewelcase.mobile.settings.Settings
 import io.github.sobakah.jewelcase.mobile.words
-import java.io.IOException
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -58,22 +57,13 @@ class SyncController(
 
     /** The other devices found at the last sync, newest first, each synced once switched on. */
     val devices: Flow<List<DesktopSync.Device>> = combine(settings.syncDevices, settings.syncOn) { json, on ->
-        decode(json).map { it.copy(synced = on != null && it.id in on) }
-    }
-
-    init {
-        scope.launch { startOptIn() }
-    }
-
-    /** The devices known before opt-in stay synced (Settings.startSyncOptIn). */
-    private suspend fun startOptIn() {
-        settings.startSyncOptIn(decode(settings.syncDevices.first()).mapTo(HashSet()) { it.id })
+        decode(json).map { it.copy(synced = it.id in on) }
     }
 
     /** Turns syncing with [device] on (and syncs, to read it now) or off. */
     fun setSynced(device: String, on: Boolean) {
         scope.launch {
-            settings.setSyncOn(device, on, known = decode(settings.syncDevices.first()).mapTo(HashSet()) { it.id })
+            settings.setSyncOn(device, on)
             if (on) syncNow()
         }
     }
@@ -126,8 +116,7 @@ class SyncController(
                     val name = context.getString(R.string.sync_device_name)
                     // The dates before reading: a file written during the sync counts as unread.
                     val seen = runCatching { sync.dates() }.getOrNull()
-                    startOptIn()
-                    val on = settings.syncOn.first().orEmpty()
+                    val on = settings.syncOn.first()
                     val result = DesktopSync(store, device(), name).sync(sync) { it in on }
                     settings.setLastSync(clock())
                     settings.setSyncDevices(encode(result.devices))
