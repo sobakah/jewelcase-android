@@ -130,17 +130,8 @@ class ArtistPictures(
     private suspend fun ask(artist: ArtistEntity) {
         if (clock() < pausedUntil) throw Deezer.Refused("paused")
         val found = DeezerPick.withPictures(request { searchArtists(artist.name) }, artist.name)
-        val wanted = if (found.size > 1) store.artistAlbumTitles(artist.key).map(DeezerPick::albumKey) else emptyList()
-        val ranked = found.take(DeezerPick.COMPARED).map { candidate ->
-            // One of that name, or nothing to compare: no need to ask for albums.
-            val overlap = if (found.size == 1 || wanted.isEmpty()) {
-                0
-            } else {
-                DeezerPick.albumOverlap(request { artistAlbums(candidate.id) }, wanted)
-            }
-            overlap to candidate
-        }
-        val picture = DeezerPick.pick(ranked)?.picture
+        val titles = if (found.size > 1) store.artistAlbumTitles(artist.key) else emptyList()
+        val picture = DeezerPick.choose(found, titles) { request { artistAlbums(it) } }?.picture
         store.savePicture(ArtistPictureEntity(artist.key, picture, if (picture != null) SOURCE else null, clock()))
     }
 

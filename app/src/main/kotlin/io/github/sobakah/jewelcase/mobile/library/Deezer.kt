@@ -127,6 +127,17 @@ object DeezerPick {
         return wanted.count { it in titles }
     }
 
+    /**
+     * The artist to use of [found], those of one name: of several, the first [COMPARED] are
+     * compared by the library's album [titles], with [albums] asked for each ([albumOverlap]);
+     * with nothing to compare, nothing is asked.
+     */
+    suspend fun choose(found: List<Artist>, titles: List<String>, albums: suspend (Long) -> JSONObject): Artist? {
+        val wanted = titles.map(::albumKey).distinct()
+        val ask = found.size > 1 && wanted.isNotEmpty()
+        return pick(found.take(COMPARED).map { (if (ask) albumOverlap(albums(it.id), wanted) else 0) to it })
+    }
+
     /** The artist to use, from (shared albums, artist) pairs. */
     fun pick(ranked: List<Pair<Int, Artist>>): Artist? {
         ranked.singleOrNull()?.let { return it.second }

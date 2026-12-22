@@ -169,16 +169,7 @@ class PopularSongs(
     /** As for pictures: one artist of exactly the name; of several, the one sharing their albums, or one far better known. */
     private suspend fun byName(artist: Artist): Long? {
         val found = DeezerPick.artistsNamed(request { searchArtists(artist.name) }, artist.name)
-        val wanted = if (found.size > 1) artist.titles.map(DeezerPick::albumKey).distinct() else emptyList()
-        val ranked = found.take(DeezerPick.COMPARED).map { candidate ->
-            val overlap = if (found.size == 1 || wanted.isEmpty()) {
-                0
-            } else {
-                DeezerPick.albumOverlap(request { artistAlbums(candidate.id) }, wanted)
-            }
-            overlap to candidate
-        }
-        return DeezerPick.pick(ranked)?.id
+        return DeezerPick.choose(found, artist.titles) { request { artistAlbums(it) } }?.id
     }
 
     private suspend fun <T> request(call: DeezerSource.() -> T): T {
