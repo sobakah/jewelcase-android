@@ -94,6 +94,8 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
   keyboard's Search key tries a failed search again.
 - Pulling down an artist's page no longer shows a loading sign for good when the artist isn't
   followed on Spotify, or when Spotify can't be reached.
+- An album's page says why when Spotify can't be reached and nothing of the album is kept yet; it
+  stayed empty.
 
 ## [1.4.1] — 2026-12-13
 

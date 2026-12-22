@@ -273,7 +273,11 @@ fun SpotifyAlbumScreen(albumId: String, open: (PageKey) -> Unit, back: () -> Uni
                 )
             }
         }) { top ->
-            val a = album ?: return@CoverPageLayout
+            val a = album
+            if (a == null) {
+                Box(Modifier.padding(top = top)) { AskedNote(asked) }
+                return@CoverPageLayout
+            }
             LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(top = top)) {
                 item {
                     SheenHeader(sheen) {
@@ -350,15 +354,7 @@ fun SpotifyAlbumScreen(albumId: String, open: (PageKey) -> Unit, back: () -> Uni
                         }
                     }
                 }
-                when (val s = asked) {
-                    Asked.Asking -> item {
-                        Box(Modifier.fillMaxWidth().padding(24.dp), Alignment.Center) { DelayedLoadingIndicator() }
-                    }
-
-                    is Asked.Failed -> item { Note(stringResource(R.string.spotify_page_failed, s.reason)) }
-
-                    Asked.Done -> Unit
-                }
+                if (asked != Asked.Done) item { AskedNote(asked) }
                 var lastDisc: Int? = null
                 songs.forEachIndexed { index, row ->
                     if (multiDisc && row.song.disc != lastDisc) {
@@ -728,6 +724,14 @@ private fun LazyGridScope.section(title: Int, albums: List<SpotifyAlbumEntity>, 
             open(PageKey.SpotifyAlbumPage(album.id))
         }
     }
+}
+
+/** What asking Spotify for the page came to: still asking, or why it failed. */
+@Composable
+private fun AskedNote(asked: Asked) = when (asked) {
+    Asked.Asking -> Box(Modifier.fillMaxWidth().padding(24.dp), Alignment.Center) { DelayedLoadingIndicator() }
+    is Asked.Failed -> Note(stringResource(R.string.spotify_page_failed, asked.reason))
+    Asked.Done -> Unit
 }
 
 @Composable
