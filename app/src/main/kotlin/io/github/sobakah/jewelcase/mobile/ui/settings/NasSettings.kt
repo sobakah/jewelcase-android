@@ -356,7 +356,7 @@ private fun stayed(files: Int): String =
  * from home the NAS doesn't answer).
  */
 @Composable
-private fun NasDialog(
+internal fun NasDialog(
     current: NasSettings?,
     hasPassword: Boolean,
     test: suspend (NasSettings, String?) -> String?,
@@ -365,7 +365,8 @@ private fun NasDialog(
 ) {
     var address by rememberSaveable { mutableStateOf(current?.address.orEmpty()) }
     var user by rememberSaveable { mutableStateOf(current?.user.orEmpty()) }
-    var password by rememberSaveable { mutableStateOf("") }
+    // Not saved: the saved state goes to the system, and a password isn't for there.
+    var password by remember { mutableStateOf("") }
     var music by rememberSaveable { mutableStateOf(current?.musicFolder ?: NasSettings.MUSIC) }
     var sync by rememberSaveable { mutableStateOf(current?.syncFolder ?: NasSettings.SYNC) }
     var problem by remember { mutableStateOf<String?>(null) }

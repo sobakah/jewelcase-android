@@ -102,6 +102,7 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
   buttons of a song's menu.
 - A link no longer closes the app when the phone has no browser or no Play Store; it says so, and
   Spotify's page in the Play Store opens in the browser instead.
+- The NAS's password being typed is no longer part of the state Android saves for the app.
 
 ## [1.4.1] — 2026-12-13
 
