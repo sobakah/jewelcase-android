@@ -105,6 +105,7 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
 - The NAS's password being typed is no longer part of the state Android saves for the app.
 - *Keep a copy* stays off when the phone is turned while the dialog to remove a playlist from
   Spotify is open.
+- *Clear* and *Clear Older Data* finish when you leave Settings meanwhile.
 
 ## [1.4.1] — 2026-12-13
 

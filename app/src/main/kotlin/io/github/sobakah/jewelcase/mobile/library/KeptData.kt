@@ -3,6 +3,7 @@ package io.github.sobakah.jewelcase.mobile.library
 import io.github.sobakah.jewelcase.mobile.library.db.KeptDao
 import io.github.sobakah.jewelcase.mobile.library.db.KeptRows
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 
 /** What the app keeps to ask online sources less and to be quicker, by kind (Settings → *Kept on This Phone*). */
@@ -73,7 +74,8 @@ data class KeptAmount(val count: Int, val bytes: Long) {
 /**
  * Counts and clears what the app keeps, all of a kind or what was kept before a time (Unix ms);
  * nothing of the user's own (saved albums, followed artists, chosen pictures, playlists, the
- * library's covers). Clearing a kind also forgets what is held of it in memory ([forget]).
+ * library's covers). Clearing a kind also forgets what is held of it in memory ([forget]); once
+ * begun it's finished, also when Settings closes meanwhile.
  */
 class KeptData(
     private val dao: KeptDao,
@@ -115,7 +117,7 @@ class KeptData(
     /** The time [age] ago: what was kept before it is older. */
     fun cutoff(age: KeptAge) = clock() - age.ms
 
-    suspend fun clear(kind: KeptKind, before: Long = Long.MAX_VALUE) = withContext(Dispatchers.IO) {
+    suspend fun clear(kind: KeptKind, before: Long = Long.MAX_VALUE) = withContext(Dispatchers.IO + NonCancellable) {
         when (kind) {
             KeptKind.Pictures -> if (before == Long.MAX_VALUE) clearAllImages() else images.clear(before)
             KeptKind.CoverThumbnails -> thumbnails.clear(before)
@@ -150,7 +152,7 @@ class KeptData(
     }
 
     /** *Clear Older Data*: what was kept more than [age] ago, of every kind. */
-    suspend fun clearOlder(age: KeptAge) {
+    suspend fun clearOlder(age: KeptAge) = withContext(NonCancellable) {
         val before = cutoff(age)
         KeptKind.entries.forEach { clear(it, before) }
     }

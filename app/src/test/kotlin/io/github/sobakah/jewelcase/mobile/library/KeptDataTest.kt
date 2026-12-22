@@ -5,6 +5,9 @@ import io.github.sobakah.jewelcase.mobile.library.db.KeptDao
 import io.github.sobakah.jewelcase.mobile.library.db.KeptRows
 import java.io.File
 import java.nio.file.Files
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -38,7 +41,11 @@ class KeptDataTest {
 
         override suspend fun lyrics(before: Long) = one
 
+        /** Runs while the lyrics are cleared. */
+        var whileClearing: suspend () -> Unit = {}
+
         override suspend fun clearLyrics(before: Long) {
+            whileClearing()
             cleared += "lyrics" to before
         }
 
@@ -203,5 +210,22 @@ class KeptDataTest {
         assertEquals(SpotifyKeep.Month, SpotifyKeep.fromDays(null))
         assertEquals(SpotifyKeep.Month, SpotifyKeep.fromDays(14))
         assertEquals(SpotifyKeep.ForGood, SpotifyKeep.fromDays(200))
+    }
+
+    @Test
+    fun clearingGoesOnWhenSettingsCloses() = runBlocking {
+        val reached = CompletableDeferred<Unit>()
+        val closed = CompletableDeferred<Unit>()
+        dao.whileClearing = {
+            reached.complete(Unit)
+            closed.await()
+        }
+        val clearing = launch(Dispatchers.Default) { kept.clearOlder(KeptAge.Month) }
+        reached.await()
+        clearing.cancel()
+        closed.complete(Unit)
+        clearing.join()
+        assertEquals("deezer artists", dao.cleared.last().first)
+        assertEquals(KeptKind.entries, forgotten)
     }
 }
