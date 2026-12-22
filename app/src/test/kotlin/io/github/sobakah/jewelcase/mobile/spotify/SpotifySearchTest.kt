@@ -119,4 +119,15 @@ class SpotifySearchTest {
         assertEquals(emptyList<Any>(), artists.albums)
         assertEquals(1, searches())
     }
+
+    @Test
+    fun whatSpotifyListsTwiceShowsOnce() = runBlocking {
+        repeat(2) {
+            spotify.found += FakeSpotify.song("x", "Twice", "Someone", 180_000)
+            spotify.foundAlbums += FakeSpotify.album("a", name = "Album", artist = "Someone")
+            spotify.foundArtists += FakeSpotify.artist("s", "Someone")
+        }
+        val found = SpotifySearch(api, matcher, log = {}).search("twice")
+        assertEquals(listOf(1, 1, 1), listOf(found.songs.size, found.albums.size, found.artists.size))
+    }
 }

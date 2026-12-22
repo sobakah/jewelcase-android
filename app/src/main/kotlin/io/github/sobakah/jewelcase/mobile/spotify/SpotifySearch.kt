@@ -89,6 +89,13 @@ class SpotifySearch(
     private suspend fun ask(query: String, kinds: List<SpotifyKind>, offset: Int): SpotifyFound =
         withContext(Dispatchers.IO) { api.search(query, kinds, offset) }.also {
             api.takeRequestCounts()?.let { counts -> log("search: $counts") }
+        }.let { found ->
+            // Spotify lists one twice at times; the lists' rows need a key each.
+            found.copy(
+                songs = found.songs.distinctBy { it.uri },
+                albums = found.albums.distinctBy { it.id },
+                artists = found.artists.distinctBy { it.id }
+            )
         }
 
     /** Only [kind]'s part of an answer. */

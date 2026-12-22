@@ -89,6 +89,7 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
 - Removing several chosen songs from a Spotify playlist is one change: all of them go, also when a
   change is being sent at that moment.
 - Tapping a song a playlist on the phone has twice starts at the place you tapped.
+- A search no longer closes the app when Spotify lists the same song, album or artist twice.
 
 ## [1.4.1] — 2026-12-13
 
