@@ -66,14 +66,30 @@ class NasPull(
         WebDav(nas.address, nas.user, password ?: this.password.load().orEmpty(), nas.certificates)
 
     /** Whether the server answers with these settings: `null`, or why not. */
-    suspend fun test(nas: NasSettings, password: String?): String? = withContext(Dispatchers.IO) {
-        try {
+    suspend fun test(nas: NasSettings, password: String?): String? {
+        val tested = orFailed {
             val dav = dav(nas, password)
             dav.check(nas.musicFolder)
             dav.check(nas.syncFolder)
-            null
-        } catch (e: IOException) {
-            e.words(context)
+            State.Idle
+        }
+        return (tested as? State.Failed)?.reason
+    }
+
+    /**
+     * How [work] ended, or why it failed. Not only IOExceptions: the folder's permission may be
+     * gone, and what a document provider throws can be anything.
+     */
+    private suspend fun orFailed(work: suspend () -> State): State = withContext(Dispatchers.IO) {
+        try {
+            work()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Puller.NoRoom) {
+            State.NoRoom(e.needed, e.free)
+        } catch (e: Exception) {
+            Log.w(TAG, "failed", e)
+            State.Failed(e.words(context))
         }
     }
 
@@ -114,19 +130,13 @@ class NasPull(
             if (running.isLocked) return@launch
             running.withLock {
                 status.set(State.Checking)
-                val checked = withContext(Dispatchers.IO) {
-                    try {
+                status.set(
+                    orFailed {
                         val plan = puller().plan()
                         _gone.value = plan.gone
                         State.Ready(plan)
-                    } catch (e: IOException) {
-                        Log.w(TAG, "check failed", e)
-                        State.Failed(e.words(context))
-                    } catch (e: SecurityException) {
-                        State.Failed(e.words(context))
                     }
-                }
-                status.set(checked)
+                )
             }
         }
     }
@@ -181,26 +191,17 @@ class NasPull(
     /** The job's work: a fresh plan (the NAS may have changed since the check), then the pull. */
     suspend fun runInJob(progress: (Puller.Progress) -> Unit): State = running.withLock {
         val end = try {
-            withContext(Dispatchers.IO) {
-                try {
-                    val puller = puller()
-                    val plan = puller.plan()
-                    status.started(Puller.Progress(0, plan.bytes, 0, plan.download.size, null))
-                    val result = puller.run(plan) { p ->
-                        status.progress(p)
-                        progress(p)
-                    }
-                    _gone.value = plan.gone
-                    settings.setLastPull(System.currentTimeMillis())
-                    State.Done(result, plan)
-                } catch (e: Puller.NoRoom) {
-                    State.NoRoom(e.needed, e.free)
-                } catch (e: IOException) {
-                    Log.w(TAG, "pull failed", e)
-                    State.Failed(e.words(context))
-                } catch (e: SecurityException) {
-                    State.Failed(e.words(context))
+            orFailed {
+                val puller = puller()
+                val plan = puller.plan()
+                status.started(Puller.Progress(0, plan.bytes, 0, plan.download.size, null))
+                val result = puller.run(plan) { p ->
+                    status.progress(p)
+                    progress(p)
                 }
+                _gone.value = plan.gone
+                settings.setLastPull(System.currentTimeMillis())
+                State.Done(result, plan)
             }
         } catch (e: CancellationException) {
             // Stopped: what's pulled so far goes into the library too.
@@ -221,16 +222,12 @@ class NasPull(
         val paths = _gone.value
         scope.launch {
             running.withLock {
-                withContext(Dispatchers.IO) {
-                    try {
-                        puller().deleteGone(paths)
-                        _gone.value = emptyList()
-                    } catch (e: IOException) {
-                        status.set(State.Failed(e.words(context)))
-                    } catch (e: SecurityException) {
-                        status.set(State.Failed(e.words(context)))
-                    }
+                val deleted = orFailed {
+                    puller().deleteGone(paths)
+                    _gone.value = emptyList()
+                    State.Idle
                 }
+                if (deleted is State.Failed) status.set(deleted)
                 library.rescan()
             }
         }
@@ -239,6 +236,9 @@ class NasPull(
     companion object {
         private const val TAG = "JcNasPull"
         const val JOB_ID = 4701
+
+        /** Android 17: below it the permission doesn't exist, and the app has the network anyway. */
+        const val LOCAL_NETWORK_SDK = 37
 
         /**
          * Which of the app's own folders ([ours], one on each storage, the phone's own first) is on
@@ -249,8 +249,5 @@ class NasPull(
             val volume = treeId.substringBefore(':')
             return ours.firstOrNull { it.path.startsWith("/storage/$volume/") } ?: ours.firstOrNull()
         }
-
-        /** Android 17: below it the permission doesn't exist, and the app has the network anyway. */
-        const val LOCAL_NETWORK_SDK = 37
     }
 }

@@ -83,6 +83,8 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
   each remaining file; a single file the phone refuses no longer ends it.
 - With the music folder on an SD card, the pull looks at the card's free space, not the phone's
   own.
+- An unexpected failure of the folder's storage during the pull or the sync is shown in Settings
+  and no longer closes the app, and so is an address or password of the NAS the sync can't use.
 
 ## [1.4.1] — 2026-12-13
 

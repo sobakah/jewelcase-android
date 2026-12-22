@@ -246,8 +246,7 @@ class AppContainer(private val application: Application) {
     /** The pull from the NAS (DESIGN.md §4.4). */
     val nasPull = NasPull(application, scope, settings, NasPassword(application), library)
     val desktopSync = SyncController(application, scope, settings, db, playlistCovers, nasFolder = {
-        // An address that doesn't parse: no folder (Settings says why when it's saved).
-        settings.nas.first()?.let { runCatching { NasSyncFolder(nasPull.dav(it), it.syncFolder) }.getOrNull() }
+        settings.nas.first()?.let { NasSyncFolder(nasPull.dav(it), it.syncFolder) }
     })
     val playLog = PlayLog(
         scope,

@@ -10,6 +10,7 @@ import io.github.sobakah.jewelcase.mobile.settings.Settings
 import io.github.sobakah.jewelcase.mobile.words
 import java.io.IOException
 import java.util.UUID
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -104,13 +105,12 @@ class SyncController(
 
     /** One look at the folder's dates (nothing read): did another device's file change? */
     private suspend fun othersChanged(): Boolean {
-        val folder = folder() ?: return false
         val now = try {
-            folder.dates()
-        } catch (e: IOException) {
-            return false
-        } catch (e: SecurityException) {
-            return false
+            (folder() ?: return false).dates()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            return false // the sync itself says why
         }
         return othersChanged(decodeDates(settings.syncSeen.first()), now, SyncFile.fileName(device()))
     }
@@ -118,11 +118,11 @@ class SyncController(
     /** [done] gets how it went (the Library's menu says so). */
     fun syncNow(done: (State) -> Unit = {}) {
         scope.launch {
-            val sync = folder() ?: return@launch
             running.withLock {
-                lastRun = clock()
-                _state.value = State.Syncing
                 _state.value = try {
+                    val sync = folder() ?: return@launch
+                    lastRun = clock()
+                    _state.value = State.Syncing
                     val name = context.getString(R.string.sync_device_name)
                     // The dates before reading: a file written during the sync counts as unread.
                     val seen = runCatching { sync.dates() }.getOrNull()
@@ -135,10 +135,11 @@ class SyncController(
                     // A playlist the sync deleted leaves its cover.
                     covers?.prune(db.localPlaylistDao().coversInUse())
                     State.Done(result.devices, result.skipped)
-                } catch (e: IOException) {
-                    State.Failed(e.words(context))
-                } catch (e: SecurityException) {
-                    // The folder's permission went (the folder was moved or the permission taken back).
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    // Not only IOExceptions: the folder's permission may be gone, and what a
+                    // document provider throws can be anything.
                     State.Failed(e.words(context))
                 }
                 Log.i("JcSync", "sync: ${_state.value}")
