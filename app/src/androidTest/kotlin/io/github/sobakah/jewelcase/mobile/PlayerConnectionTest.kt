@@ -132,4 +132,19 @@ class PlayerConnectionTest {
         SystemClock.sleep(300)
         assertQueue("a", "a", "b", "c")
     }
+
+    @Test
+    fun songsFoundLaterDontComeIntoAQueueFilledAnew() {
+        connect()
+        val found = Channel<QueueSong>(Channel.UNLIMITED)
+        onMain { connection.playSongs(listOf(stream("a")), 0, "test", more = found.receiveAsFlow()) }
+        assertQueue("a", "a")
+        onMain { connection.remove(0) }
+        val end = SystemClock.elapsedRealtime() + 5_000
+        while (connection.state.value.queue.isNotEmpty() && SystemClock.elapsedRealtime() < end) SystemClock.sleep(20)
+        onMain { connection.addSongsToQueue(listOf(stream("mine")), "test") }
+        found.trySend(stream("b"))
+        SystemClock.sleep(300)
+        assertQueue("mine", "+mine")
+    }
 }

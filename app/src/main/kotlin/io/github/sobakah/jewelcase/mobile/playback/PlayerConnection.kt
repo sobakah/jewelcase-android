@@ -150,7 +150,7 @@ class PlayerConnection(
     /**
      * Plays [songs], library and Spotify songs mixed, from [start] (a random one when shuffling).
      * [more] follow at the end as they come (songs that have to be found first), until another
-     * queue is started or the songs up next are cleared.
+     * queue is started, this one is emptied or the songs up next are cleared.
      */
     fun playSongs(
         songs: List<QueueSong>,
@@ -169,8 +169,7 @@ class PlayerConnection(
         if (more == null) return
         continuing = scope.launch {
             more.collect { song ->
-                // Not into a queue the user emptied meanwhile.
-                controller?.takeIf { it.mediaItemCount > 0 }?.let { c ->
+                controller?.let { c ->
                     c.addMediaItems(c.mediaItemCount, items(listOf(song), origin).map { it.marked(Extras.CONTINUES) })
                 }
             }
@@ -279,6 +278,8 @@ class PlayerConnection(
 
     private fun update() {
         val c = controller ?: return
+        // Emptied by the user: nothing more follows, also when it's filled anew.
+        if (c.mediaItemCount == 0) continuing?.cancel()
         val songs = (0 until c.mediaItemCount).map { index ->
             val item = c.getMediaItemAt(index)
             val metadata = item.mediaMetadata
