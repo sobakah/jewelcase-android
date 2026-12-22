@@ -6,6 +6,8 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.5.0] — 2026-12-23
+
 ### Added
 
 - **Liked Songs in *Add to Playlist…***: they come right after the playlists that already have the
