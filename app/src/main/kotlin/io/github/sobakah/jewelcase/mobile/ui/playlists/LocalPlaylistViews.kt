@@ -582,7 +582,10 @@ fun AddToPlaylistSheet(songs: List<QueueSong>, onDismiss: () -> Unit) {
         .filter { it.owned && !it.itemsHidden && it.id != SpotifyPlaylistEntity.LIKED_SONGS && it.id !in linkedIds }
     val liked = spotifyRows.map { it.playlist }.firstOrNull { it.id == SpotifyPlaylistEntity.LIKED_SONGS }
     val likedName = stringResource(R.string.liked_songs)
-    fun nameOf(playlist: SpotifyPlaylistEntity) = if (playlist == liked) likedName else playlist.name
+
+    // By its ID: the row itself changes when the songs are read again.
+    fun isLiked(playlist: SpotifyPlaylistEntity) = playlist.id == SpotifyPlaylistEntity.LIKED_SONGS
+    fun nameOf(playlist: SpotifyPlaylistEntity) = if (isLiked(playlist)) likedName else playlist.name
 
     /** The Spotify playlist whose songs are being looked for, by its ID. */
     var finding by remember { mutableStateOf<String?>(null) }
@@ -645,7 +648,7 @@ fun AddToPlaylistSheet(songs: List<QueueSong>, onDismiss: () -> Unit) {
         scope.launch {
             val prepared = try {
                 // Liked Songs have a song once: those in them already aren't added again.
-                val wanted = if (playlist == liked) songs.filterNot { container.spotifyDao.likes(it) } else songs
+                val wanted = if (isLiked(playlist)) songs.filterNot { container.spotifyDao.likes(it) } else songs
                 container.spotifyVersions.prepare(wanted)
             } catch (e: IOException) {
                 Log.w("JcPlaylists", "not found on Spotify: $e")
@@ -702,7 +705,7 @@ fun AddToPlaylistSheet(songs: List<QueueSong>, onDismiss: () -> Unit) {
             target.name,
             target.has,
             songs.size,
-            liked = target is AlreadyIn.Spotify && target.playlist == liked,
+            liked = target is AlreadyIn.Spotify && isLiked(target.playlist),
             onRemove = {
                 already = null
                 remove(target)
