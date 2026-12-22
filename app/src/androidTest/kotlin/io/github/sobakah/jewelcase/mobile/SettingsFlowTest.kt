@@ -26,11 +26,9 @@ import org.junit.runner.RunWith
  */
 @RunWith(AndroidJUnit4::class)
 class SettingsFlowTest {
-    private val settings = Settings(InstrumentationRegistry.getInstrumentation().targetContext)
-
     @Test
     fun anotherSettingsWriteDoesntRepeatThisOne() = runBlocking {
-        settings.setShuffleAlbums(false)
+        val settings = freshSettings()
         val again = async { withTimeoutOrNull(2_000) { settings.shuffleAlbums.drop(1).first() } }
         delay(300)
         settings.setLastSync(1L)
@@ -42,7 +40,6 @@ class SettingsFlowTest {
         delay(300)
         settings.setShuffleAlbums(true)
         assertEquals(true, changed.await())
-        settings.setShuffleAlbums(false)
     }
 
     /** Settings on a fresh store of their own (not the app's), with [before] already in it. */

@@ -16,37 +16,37 @@ import org.junit.runner.RunWith
 /** The tokens, encrypted under a Keystore key: kept, unreadable on disk, cleared. Test tokens only. */
 @RunWith(AndroidJUnit4::class)
 class KeystoreTokenStoreTest {
-    private val context = InstrumentationRegistry.getInstrumentation().targetContext
-    private val file = File(context.noBackupFilesDir, "spotify-tokens.bin")
+    /** Not the app's own: a login made on the emulator stays. */
+    private val file = File(InstrumentationRegistry.getInstrumentation().targetContext.cacheDir, "tokens-test.bin")
 
     @Before
     @After
     fun clean() {
-        KeystoreTokenStore(context).clear()
+        file.delete()
     }
 
     @Test
     fun tokensSurviveANewStoreAndAreNotPlainOnDisk() {
         val tokens = StoredTokens("access-for-test", "refresh-for-test", 1234)
-        KeystoreTokenStore(context).save(tokens)
-        assertEquals(tokens, KeystoreTokenStore(context).load())
+        KeystoreTokenStore(file).save(tokens)
+        assertEquals(tokens, KeystoreTokenStore(file).load())
         assertFalse(file.readBytes().decodeToString().contains("refresh-for-test"))
     }
 
     @Test
     fun aDamagedFileCountsAsLoggedOut() {
-        KeystoreTokenStore(context).save(StoredTokens("a", "r", 1))
+        KeystoreTokenStore(file).save(StoredTokens("a", "r", 1))
         file.writeBytes(byteArrayOf(12) + ByteArray(40) { 7 })
-        assertNull(KeystoreTokenStore(context).load())
+        assertNull(KeystoreTokenStore(file).load())
         assertFalse(file.exists())
     }
 
     @Test
     fun clearForgetsThem() {
-        val store = KeystoreTokenStore(context)
+        val store = KeystoreTokenStore(file)
         store.save(StoredTokens("a", "r", 1))
         store.clear()
         assertNull(store.load())
-        assertNull(KeystoreTokenStore(context).load())
+        assertNull(KeystoreTokenStore(file).load())
     }
 }

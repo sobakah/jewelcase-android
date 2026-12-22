@@ -169,7 +169,7 @@ class AppContainer(private val application: Application) {
     val player = PlayerConnection(application, scope, playbackStatus)
 
     private val spotifyAuth = SpotifyAuth()
-    private val tokens = KeystoreTokenStore(application)
+    private val tokens = KeystoreTokenStore(File(application.noBackupFilesDir, "spotify-tokens.bin"))
     private val spotifyApi = SpotifyApi(
         tokens,
         spotifyAuth,

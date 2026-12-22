@@ -1,14 +1,12 @@
 package io.github.sobakah.jewelcase.mobile.spotify
 
-import android.content.Context
 import io.github.sobakah.jewelcase.mobile.SealedFile
 import java.io.File
 import org.json.JSONObject
 
 /** The Spotify tokens in a [SealedFile]. One that no longer decrypts (key gone) counts as logged out. */
-class KeystoreTokenStore(context: Context) : TokenStore {
-    private val file =
-        SealedFile(File(context.noBackupFilesDir, "spotify-tokens.bin"), SealedFile.keystoreKey("spotify-tokens"))
+class KeystoreTokenStore(file: File) : TokenStore {
+    private val file = SealedFile(file, SealedFile.keystoreKey("spotify-tokens"))
 
     @Volatile
     private var cached: StoredTokens? = null
