@@ -128,6 +128,7 @@ app/        the Android app; Kotlin in src/main/kotlin/io/github/sobakah/jewelca
   nas/        the pull from a NAS; sync/: the sync with Jewelcase; settings/: DataStore, AppIcons,
               AppLanguage; updates/: the app's own new releases;
               Failures.kt: errors in the app's language
+app/src/sharedTest/  what the JVM's and the device's tests both use
 app/src/debug/    debug builds: stand-in servers, the name Jewelcase Dev, icons with a badge
 app/schemas/      Room's exported schemas
 app/libs/         Spotify's App Remote (.aar, not on Maven; README.md there)
