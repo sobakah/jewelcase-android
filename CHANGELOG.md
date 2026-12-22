@@ -100,6 +100,8 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
   scroll; buttons and choices could be out of reach.
 - Large text is no longer cut off in *Popular*, at the top of the player's queue and on the large
   buttons of a song's menu.
+- A link no longer closes the app when the phone has no browser or no Play Store; it says so, and
+  Spotify's page in the Play Store opens in the browser instead.
 
 ## [1.4.1] — 2026-12-13
 

@@ -1,9 +1,7 @@
 package io.github.sobakah.jewelcase.mobile.spotify
 
-import android.content.ActivityNotFoundException
 import android.content.Context
-import android.content.Intent
-import androidx.core.net.toUri
+import io.github.sobakah.jewelcase.mobile.openInApp
 
 /** Spotify URIs from what people paste: `spotify:track:…` or an open.spotify.com link. */
 object SpotifyUris {
@@ -38,14 +36,7 @@ object SpotifyUris {
 
     /** Opens [uri] in the Spotify app, or its web page when the app isn't there. */
     fun open(context: Context, uri: String) {
-        val view = { target: String ->
-            Intent(Intent.ACTION_VIEW, target.toUri()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
-        try {
-            context.startActivity(view(uri))
-        } catch (_: ActivityNotFoundException) {
-            webUrl(uri)?.let { context.startActivity(view(it)) }
-        }
+        context.openInApp(uri, orPage = webUrl(uri))
     }
 
     const val SPOTIFY_PACKAGE = "com.spotify.music"

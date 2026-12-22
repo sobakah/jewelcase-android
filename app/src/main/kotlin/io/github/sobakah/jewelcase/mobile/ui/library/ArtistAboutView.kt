@@ -1,7 +1,5 @@
 package io.github.sobakah.jewelcase.mobile.ui.library
 
-import android.content.Context
-import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -27,11 +25,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.core.net.toUri
 import io.github.sobakah.jewelcase.mobile.JewelcaseApplication
 import io.github.sobakah.jewelcase.mobile.R
 import io.github.sobakah.jewelcase.mobile.library.AboutQuery
 import io.github.sobakah.jewelcase.mobile.library.db.ArtistAboutEntity
+import io.github.sobakah.jewelcase.mobile.openPage
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifyUris
 import io.github.sobakah.jewelcase.mobile.ui.components.DelayedLoadingIndicator
 import io.github.sobakah.jewelcase.mobile.ui.spotify.Asked
@@ -170,18 +168,18 @@ fun ArtistAbout(
                         }
                         about.wikipediaUrl?.let { url ->
                             AssistChip(onClick = {
-                                browse(context, url)
+                                context.openPage(url)
                             }, label = { Text(stringResource(R.string.artist_link_wikipedia)) })
                         }
                         about.mbid?.let { mbid ->
                             AssistChip(
-                                onClick = { browse(context, "https://musicbrainz.org/artist/$mbid") },
+                                onClick = { context.openPage("https://musicbrainz.org/artist/$mbid") },
                                 label = { Text(stringResource(R.string.artist_link_musicbrainz)) }
                             )
                         }
                         about.website?.let { url ->
                             AssistChip(onClick = {
-                                browse(context, url)
+                                context.openPage(url)
                             }, label = { Text(stringResource(R.string.artist_link_website)) })
                         }
                     }
@@ -200,5 +198,3 @@ private fun Note(text: String) {
         textAlign = TextAlign.Center
     )
 }
-
-private fun browse(context: Context, url: String) = CustomTabsIntent.Builder().build().launchUrl(context, url.toUri())

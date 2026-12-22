@@ -1,9 +1,7 @@
 package io.github.sobakah.jewelcase.mobile.ui.settings
 
 import android.content.Context
-import android.content.Intent
 import android.content.pm.PackageManager
-import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -30,10 +28,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
-import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import io.github.sobakah.jewelcase.mobile.R
+import io.github.sobakah.jewelcase.mobile.openInApp
+import io.github.sobakah.jewelcase.mobile.openPage
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifyAccount
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifyAuth
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifyUris
@@ -115,9 +114,9 @@ fun SpotifySettings(
             Text(stringResource(if (appInstalled) R.string.spotify_app_installed else R.string.spotify_app_missing))
         },
         modifier = Modifier.clickable(enabled = !appInstalled) {
-            context.startActivity(
-                Intent(Intent.ACTION_VIEW, "market://details?id=${SpotifyUris.SPOTIFY_PACKAGE}".toUri())
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            context.openInApp(
+                "market://details?id=${SpotifyUris.SPOTIFY_PACKAGE}",
+                orPage = "https://play.google.com/store/apps/details?id=${SpotifyUris.SPOTIFY_PACKAGE}"
             )
         }
     ) { Text(stringResource(R.string.spotify_app)) }
@@ -136,11 +135,9 @@ fun ClientIdDialog(current: String?, onSave: (String?) -> Unit, onDismiss: () ->
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(stringResource(R.string.spotify_setup_1))
-                TextButton(
-                    onClick = {
-                        CustomTabsIntent.Builder().build().launchUrl(context, DASHBOARD.toUri())
-                    }
-                ) { Text(stringResource(R.string.spotify_open_dashboard)) }
+                TextButton(onClick = {
+                    context.openPage(DASHBOARD)
+                }) { Text(stringResource(R.string.spotify_open_dashboard)) }
                 Text(stringResource(R.string.spotify_setup_2))
                 SelectionContainer {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {

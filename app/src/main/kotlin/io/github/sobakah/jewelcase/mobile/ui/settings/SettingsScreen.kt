@@ -5,7 +5,6 @@ import android.os.Environment
 import android.provider.DocumentsContract
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -74,6 +73,7 @@ import io.github.sobakah.jewelcase.mobile.R
 import io.github.sobakah.jewelcase.mobile.library.Library
 import io.github.sobakah.jewelcase.mobile.library.PlaylistSongSort
 import io.github.sobakah.jewelcase.mobile.library.SpotifyKeep
+import io.github.sobakah.jewelcase.mobile.openPage
 import io.github.sobakah.jewelcase.mobile.playback.Crossfade
 import io.github.sobakah.jewelcase.mobile.playback.ReplayGainMode
 import io.github.sobakah.jewelcase.mobile.settings.AppIcon
@@ -269,7 +269,7 @@ fun SettingsScreen(onClose: () -> Unit, viewModel: SettingsViewModel = viewModel
                 onEditClientId = { editingClientId = true },
                 onConnect = {
                     clientId?.let { id ->
-                        CustomTabsIntent.Builder().build().launchUrl(context, viewModel.account.begin(id).toUri())
+                        if (!context.openPage(viewModel.account.begin(id))) viewModel.account.cancelIfWaiting()
                     }
                 },
                 onDisconnect = viewModel.account::disconnect
