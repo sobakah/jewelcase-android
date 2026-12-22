@@ -89,13 +89,16 @@ import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.transform
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -133,6 +136,9 @@ data class StatsPage(
  */
 data class StatsArtist(val name: String, val key: String?, val imageUrl: String?, val songs: List<String> = emptyList())
 
+/** The least time between two readings of the page for new pictures. */
+private const val PICTURES_MS = 1_000L
+
 @OptIn(ExperimentalCoroutinesApi::class)
 class StatisticsViewModel(application: Application) : AndroidViewModel(application) {
     private val container = (application as JewelcaseApplication).container
@@ -144,7 +150,11 @@ class StatisticsViewModel(application: Application) : AndroidViewModel(applicati
         combine(
             settings.statisticsPeriod,
             stats.count(),
-            stats.pictures(),
+            // Written one after another as they're found: not the whole page again for each.
+            stats.pictures().conflate().transform {
+                emit(it)
+                delay(PICTURES_MS)
+            },
             settings.listeningStats
         ) { period, _, _, logging ->
             period to logging
