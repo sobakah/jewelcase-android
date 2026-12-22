@@ -20,7 +20,7 @@ class PlaylistCovers(private val dir: File, private val resolver: ContentResolve
 
     /** Makes a cover from [picture] for playlist [id]; its file name. Throws [IOException]. */
     suspend fun make(id: Long, picture: Uri, at: Long): String = withContext(Dispatchers.IO) {
-        save(id, decode(picture), at)
+        save(id, resolver.decodeScaled(picture, MAX_PX), at)
     }
 
     /** Makes a cover from [bitmap] (an album's cover, *Change Cover…*) for playlist [id]; its file name. */
@@ -50,7 +50,8 @@ class PlaylistCovers(private val dir: File, private val resolver: ContentResolve
     suspend fun forSpotify(bitmap: Bitmap): ByteArray = withContext(Dispatchers.IO) { spotifyJpeg(fitted(bitmap)) }
 
     /** [picture] (the photo picker's) as Spotify takes a cover: a JPEG of at most 640 px and [MAX_SPOTIFY_BYTES]. */
-    suspend fun forSpotify(picture: Uri): ByteArray = withContext(Dispatchers.IO) { spotifyJpeg(decode(picture)) }
+    suspend fun forSpotify(picture: Uri): ByteArray =
+        withContext(Dispatchers.IO) { spotifyJpeg(resolver.decodeScaled(picture, MAX_PX)) }
 
     /** This app's cover [name] as Spotify takes it. */
     suspend fun forSpotify(name: String): ByteArray = withContext(Dispatchers.IO) {
@@ -72,19 +73,6 @@ class PlaylistCovers(private val dir: File, private val resolver: ContentResolve
         }
     }
 
-    private fun decode(picture: Uri): Bitmap = ImageDecoder.decodeBitmap(ImageDecoder.createSource(resolver, picture)) {
-            decoder,
-            info,
-            _
-        ->
-        val scale = MAX_PX.toFloat() / maxOf(info.size.width, info.size.height)
-        if (scale < 1f) decoder.setTargetSize(scaled(info.size.width, scale), scaled(info.size.height, scale))
-        decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
-    }
-
-    /** A side scaled, at least a pixel (a picture 3000 × 2 is 640 × 1, not 640 × 0). */
-    private fun scaled(side: Int, scale: Float) = (side * scale).toInt().coerceAtLeast(1)
-
     /**
      * Deletes the cover files not in [inUse] (a playlist deleted here or by the sync, a cover
      * replaced), but those of the last [FRESH_MS]: a cover being made isn't in use yet.
@@ -104,3 +92,17 @@ class PlaylistCovers(private val dir: File, private val resolver: ContentResolve
         private const val MAX_SPOTIFY_BYTES = 190_000
     }
 }
+
+/**
+ * [picture] (the photo picker's), at most [maxPx] on its longer side, for keeping a copy. Throws
+ * [IOException].
+ */
+internal fun ContentResolver.decodeScaled(picture: Uri, maxPx: Int): Bitmap =
+    ImageDecoder.decodeBitmap(ImageDecoder.createSource(this, picture)) { decoder, info, _ ->
+        val scale = maxPx.toFloat() / maxOf(info.size.width, info.size.height)
+        if (scale < 1f) decoder.setTargetSize(scaled(info.size.width, scale), scaled(info.size.height, scale))
+        decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+    }
+
+/** A side scaled, at least a pixel (a picture 3000 × 2 is 640 × 1, not 640 × 0). */
+private fun scaled(side: Int, scale: Float) = (side * scale).toInt().coerceAtLeast(1)

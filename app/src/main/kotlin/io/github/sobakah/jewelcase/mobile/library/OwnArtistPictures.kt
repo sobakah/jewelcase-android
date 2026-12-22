@@ -2,7 +2,6 @@ package io.github.sobakah.jewelcase.mobile.library
 
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.ImageDecoder
 import android.net.Uri
 import java.io.File
 import java.security.MessageDigest
@@ -20,12 +19,7 @@ class OwnArtistPictures(context: Context) {
 
     /** The copy of [photo] for [artistKey], as a `file:` URL; earlier copies go. */
     suspend fun save(artistKey: String, photo: Uri): String = withContext(Dispatchers.IO) {
-        val bitmap = ImageDecoder.decodeBitmap(ImageDecoder.createSource(resolver, photo)) { decoder, info, _ ->
-            val longer = maxOf(info.size.width, info.size.height)
-            if (longer > MAX_PX) {
-                decoder.setTargetSize(info.size.width * MAX_PX / longer, info.size.height * MAX_PX / longer)
-            }
-        }
+        val bitmap = resolver.decodeScaled(photo, MAX_PX)
         folder.mkdirs()
         delete(artistKey)
         // A new name each time, so the image cache never shows the old one.

@@ -1,10 +1,13 @@
 package io.github.sobakah.jewelcase.mobile
 
+import android.content.ContextWrapper
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
+import androidx.core.net.toUri
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import io.github.sobakah.jewelcase.mobile.library.OwnArtistPictures
 import io.github.sobakah.jewelcase.mobile.library.PlaylistCovers
 import java.io.File
 import kotlinx.coroutines.runBlocking
@@ -66,5 +69,19 @@ class PlaylistCoversTest {
         BitmapFactory.decodeFile(File(dir, made).path, size)
         assertEquals(640 to 1, size.outWidth to size.outHeight)
         assertTrue(covers.forSpotify(picture(1, 3000)).isNotEmpty())
+    }
+
+    @Test
+    fun aLongThinPhotoBecomesAnArtistsPicture() = runBlocking {
+        // Its shorter side came out as 0, which Android refuses with a crash.
+        val own = OwnArtistPictures(object : ContextWrapper(context) {
+            override fun getFilesDir() = dir
+        })
+        val kept = own.save("name:x", picture(3000, 2)).toUri()
+        val size = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(kept.path, size)
+        assertEquals(1200 to 1, size.outWidth to size.outHeight)
+        own.delete("name:x")
+        assertFalse(File(kept.path!!).exists())
     }
 }

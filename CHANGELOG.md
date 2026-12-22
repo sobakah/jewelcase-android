@@ -115,6 +115,7 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
   was sorted into albums again at every start.
 - A song's ⋮ menu that is taller than the screen stays in place when a flick through it reaches the
   top.
+- Choosing a very long, thin photo as an artist's picture no longer closes the app.
 
 ## [1.4.1] — 2026-12-13
 
