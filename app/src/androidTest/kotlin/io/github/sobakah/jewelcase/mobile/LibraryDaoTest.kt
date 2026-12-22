@@ -203,13 +203,13 @@ class LibraryDaoTest {
         assertEquals(state, dao.queueState())
     }
 
-    /** What headphones' play button goes on with: nothing without a song, a Spotify song only with its app. */
+    /** What headphones' play button goes on with: nothing without a song, a Spotify song only when Spotify can play. */
     @Test
     fun thePlayButtonGoesOnOnlyWithASongThatPlays() = runBlocking {
-        assertFalse(dao.keptQueue().goesOn(spotifyInstalled = true))
+        assertFalse(dao.keptQueue().goesOn(spotifyReady = true))
         // The file is gone.
         dao.replaceQueue(listOf(QueueEntryEntity(0, "local", 7, null, null)))
-        assertFalse(dao.keptQueue().goesOn(spotifyInstalled = true))
+        assertFalse(dao.keptQueue().goesOn(spotifyReady = true))
 
         val streamed =
             QueueEntryEntity(1, "spotify", null, "spotify:track:s", null, title = "S", nextUp = true, place = 0)
@@ -218,7 +218,7 @@ class LibraryDaoTest {
         val kept = dao.keptQueue()
         assertEquals(listOf(true to 0), kept.items.map { it.user to it.place })
         assertEquals(listOf(0, 5_000L, true, 2), listOf(kept.index, kept.positionMs, kept.shuffle, kept.repeatMode))
-        assertTrue(kept.goesOn(spotifyInstalled = true))
-        assertFalse(kept.goesOn(spotifyInstalled = false))
+        assertTrue(kept.goesOn(spotifyReady = true))
+        assertFalse(kept.goesOn(spotifyReady = false))
     }
 }

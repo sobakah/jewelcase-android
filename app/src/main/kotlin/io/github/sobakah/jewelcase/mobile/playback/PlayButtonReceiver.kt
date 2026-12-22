@@ -25,8 +25,11 @@ class PlayButtonReceiver : MediaButtonReceiver() {
         val pending = goAsync()
         container.scope.launch {
             try {
+                // Without either, SpotifyRemote fails at once.
+                val spotifyReady = SpotifyAppRemote.isSpotifyInstalled(context) &&
+                    container.settings.spotifyClientId.first() != null
                 val goesOn = container.settings.restoreQueue.first() &&
-                    container.library.dao.keptQueue().goesOn(SpotifyAppRemote.isSpotifyInstalled(context))
+                    container.library.dao.keptQueue().goesOn(spotifyReady)
                 if (goesOn) {
                     handleIntentAndMaybeStartTheService(context, intent)
                 } else {
@@ -39,8 +42,8 @@ class PlayButtonReceiver : MediaButtonReceiver() {
     }
 }
 
-/** Whether Play on this queue plays something: it has a song, a Spotify one only with its app. */
-fun KeptQueue<MixedQueue.Kept<MediaItem>>.goesOn(spotifyInstalled: Boolean): Boolean {
+/** Whether Play on this queue plays something: it has a song, a Spotify one only when Spotify can play. */
+fun KeptQueue<MixedQueue.Kept<MediaItem>>.goesOn(spotifyReady: Boolean): Boolean {
     val current = items.getOrNull(index)?.item ?: return false
-    return MediaIds.streamUri(current.mediaId) == null || spotifyInstalled
+    return MediaIds.streamUri(current.mediaId) == null || spotifyReady
 }
