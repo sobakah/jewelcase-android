@@ -20,6 +20,7 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
 - *Review* no longer closes the app when a playlist has the same *Likely* song twice.
 - A Spotify song in a playlist on the phone now plays from your file also when none of your
   Spotify playlists has it.
+- A Spotify song skipped while the Spotify app is still connecting no longer starts to play.
 
 ## [1.4.1] — 2026-12-13
 

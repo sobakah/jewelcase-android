@@ -41,18 +41,14 @@ class SpotifyRemote(private val context: Context, private val clientId: () -> St
     private val retry = ReconnectRule()
     private class Command(val kind: SpotifyCommand, val what: String, val call: (SpotifyAppRemote) -> CallResult<*>)
 
-    private val waiting = mutableListOf<Command>()
+    private val waiting = WaitingCommands<Command> { it.kind }
 
     override fun play(uri: String) = send(SpotifyCommand.Play, "play $uri") { it.playerApi.play(uri) }
 
     override fun pause() {
-        // Nothing to pause when not connected: Spotify isn't playing for us; except while the
-        // connection is made again, when Spotify still plays our song: then it waits.
-        if (remote?.isConnected == true ||
-            retry.reconnecting
-        ) {
-            send(SpotifyCommand.Pause, "pause") { it.playerApi.pause() }
-        }
+        val command = Command(SpotifyCommand.Pause, "pause") { it.playerApi.pause() }
+        val connected = remote?.takeIf { it.isConnected }
+        if (connected != null) run(connected, command) else waiting.pause(command, retry.reconnecting)
     }
 
     override fun resume() = send(SpotifyCommand.Resume, "resume") { it.playerApi.resume() }
@@ -76,7 +72,7 @@ class SpotifyRemote(private val context: Context, private val clientId: () -> St
         val command = Command(kind, what, call)
         val connected = remote?.takeIf { it.isConnected }
         if (connected != null) return run(connected, command)
-        waiting += command
+        waiting.add(command)
         connect()
     }
 
@@ -121,9 +117,7 @@ class SpotifyRemote(private val context: Context, private val clientId: () -> St
                             onMain { onState(s) }
                         }
                         .setErrorCallback { Log.w(TAG, "subscription: ${it.message}") }
-                    val queued = waiting.toList()
-                    waiting.clear()
-                    queued.forEach { run(appRemote, it) }
+                    waiting.take().forEach { run(appRemote, it) }
                 }
 
                 // Also when a connection that worked is lost later (Spotify stopped, say).
@@ -185,6 +179,36 @@ class SpotifyRemote(private val context: Context, private val clientId: () -> St
             atMs = SystemClock.elapsedRealtime()
         )
     }
+}
+
+/** The commands that wait for App Remote's connection, in order. */
+internal class WaitingCommands<C>(private val kindOf: (C) -> SpotifyCommand) {
+    private val waiting = mutableListOf<C>()
+
+    fun add(command: C) {
+        waiting += command
+    }
+
+    /**
+     * The queue left the Spotify song, or paused it: what would play it doesn't wait any longer.
+     * Before the first connection Spotify plays nothing for us, so that's all; while a lost one is
+     * made again ([reconnecting]) it still plays our song, so [command] waits too, after a seek.
+     */
+    fun pause(command: C, reconnecting: Boolean) {
+        waiting.removeAll {
+            when (kindOf(it)) {
+                SpotifyCommand.Play, SpotifyCommand.Resume -> true
+                SpotifyCommand.Seek -> !reconnecting
+                SpotifyCommand.Pause, SpotifyCommand.Other -> false
+            }
+        }
+        if (reconnecting) waiting += command
+    }
+
+    /** All of them; none waits afterwards. */
+    fun take(): List<C> = waiting.toList().also { waiting.clear() }
+
+    fun clear() = waiting.clear()
 }
 
 /**
