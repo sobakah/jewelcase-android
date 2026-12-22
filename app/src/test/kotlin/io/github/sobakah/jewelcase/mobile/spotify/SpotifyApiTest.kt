@@ -175,9 +175,17 @@ class SpotifyApiTest {
 
     @Test
     fun blocksKeptFromBeforeAreRespected() {
-        api.restoreBlocks(mapOf("me/tracks" to now + 60_000, "playlists" to now - 1))
+        val api = SpotifyApi(
+            tokens,
+            SpotifyAuth(),
+            apiBase = spotify.base,
+            clock = { now },
+            keptBlocks = { mapOf("me/tracks" to now + 60_000, "me/playlists" to now - 1) }
+        )
         assertThrows(SpotifyException.RateLimited::class.java) { api.likedFirstPage() }
         assertTrue(spotify.apiRequests().isEmpty())
+        // A block that's over is none.
+        assertTrue(api.playlists().isEmpty())
     }
 
     @Test

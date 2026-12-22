@@ -58,7 +58,6 @@ class SpotifyPlaylists(
     val state: StateFlow<State> = _state.asStateFlow()
 
     private val work = Mutex()
-    private var blocksRestored = false
 
     init {
         account.onConnected = { refresh() }
@@ -125,10 +124,6 @@ class SpotifyPlaylists(
         }
         val user = account.state.value as? SpotifyAccount.State.Connected ?: return
         work.withLock {
-            if (!blocksRestored) {
-                api.restoreBlocks(settings.spotifyBlocks.first())
-                blocksRestored = true
-            }
             api.clientId = settings.spotifyClientId.first()
             _state.value = State.Syncing
             val started = System.currentTimeMillis()

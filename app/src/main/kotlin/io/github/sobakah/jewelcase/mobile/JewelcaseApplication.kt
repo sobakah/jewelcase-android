@@ -99,6 +99,7 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 
 /** Holds the [AppContainer]; no DI framework (DESIGN.md §3.1). */
@@ -170,6 +171,7 @@ class AppContainer(private val application: Application) {
         tokens,
         spotifyAuth,
         onBlock = { kind, until -> scope.launch { settings.addSpotifyBlock(kind, until) } },
+        keptBlocks = { runBlocking { settings.spotifyBlocks.first() } },
         log = { Log.w("JcSpotify", it) }
     )
     val spotifyAccount = SpotifyAccount(spotifyAuth, tokens, settings, scope, words = { it.words(application) })

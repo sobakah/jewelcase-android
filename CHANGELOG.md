@@ -68,6 +68,8 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
 - LRCLIB's romanizations with times are preferred to untimed ones that cover as many lines.
 - Songs a scan can't read are reported with the real cause ("Permission denied"), not only as
   "failed to parse file".
+- A wait Spotify asked for holds from the first request after the app starts, also before the first
+  sync.
 
 ## [1.4.1] — 2026-12-13
 

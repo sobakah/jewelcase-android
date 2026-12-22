@@ -143,6 +143,8 @@ class SpotifyApi(
     private val sleep: (Long) -> Unit = Thread::sleep,
     /** Told about each new long block (kind, until in Unix ms), to keep it across restarts. */
     private val onBlock: (String, Long) -> Unit = { _, _ -> },
+    /** The blocks kept from before (kind → until, Unix ms); read once, before the first request. */
+    private val keptBlocks: () -> Map<String, Long> = { emptyMap() },
     private val log: (String) -> Unit = {}
 ) {
     /** Needed to refresh the token. */
@@ -150,13 +152,9 @@ class SpotifyApi(
     var clientId: String? = null
 
     private val blocked = mutableMapOf<String, Long>()
+    private var keptBlocksRead = false
     private val counts = sortedMapOf<String, Int>()
     private val lock = Any()
-
-    /** Blocks kept from before (kind → until, Unix ms). */
-    fun restoreBlocks(blocks: Map<String, Long>) = synchronized(lock) {
-        blocked.putAll(blocks.filterValues { it > clock() })
-    }
 
     /** The latest end of a block now in force, if any (Unix ms). */
     fun blockedUntil(): Long? = synchronized(lock) { blocked.values.filter { it > clock() }.maxOrNull() }
@@ -479,6 +477,10 @@ class SpotifyApi(
         val kind = if (method == "GET") requestKind(url) else "${requestKind(url)} changes"
         // (The account's library: "me/library changes", playlists' changes: "playlists changes".)
         synchronized(lock) {
+            if (!keptBlocksRead) {
+                keptBlocksRead = true
+                blocked.putAll(keptBlocks())
+            }
             val until = blocked[kind]
             if (until != null && until > clock()) throw SpotifyException.RateLimited((until - clock() + 999) / 1000)
         }
