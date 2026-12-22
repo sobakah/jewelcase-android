@@ -25,7 +25,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -39,7 +38,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.BottomSheetScaffold
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -70,7 +68,6 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -112,6 +109,7 @@ import io.github.sobakah.jewelcase.mobile.spotify.SpotifyUris
 import io.github.sobakah.jewelcase.mobile.ui.DetailRows
 import io.github.sobakah.jewelcase.mobile.ui.LocalSongActions
 import io.github.sobakah.jewelcase.mobile.ui.SongMenu
+import io.github.sobakah.jewelcase.mobile.ui.components.ConfirmDialog
 import io.github.sobakah.jewelcase.mobile.ui.components.SourceBadge
 import io.github.sobakah.jewelcase.mobile.ui.components.formatDuration
 import io.github.sobakah.jewelcase.mobile.ui.components.rowHeight
@@ -764,20 +762,12 @@ private fun TitleAndArtist(song: PlayerConnection.Song) {
         modifier = Modifier.fillMaxWidth().basicMarquee()
     )
     if (askSpotify && ref.spotifyUri != null) {
-        AlertDialog(
-            onDismissRequest = { askSpotify = false },
-            title = { Text(stringResource(R.string.player_open_spotify_title)) },
-            text = { Text(stringResource(R.string.player_open_spotify_body)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    askSpotify = false
-                    SpotifyUris.open(context, ref.spotifyUri)
-                }) { Text(stringResource(R.string.player_open_spotify_open)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { askSpotify = false }) { Text(stringResource(R.string.cancel)) }
-            }
-        )
+        ConfirmDialog(
+            stringResource(R.string.player_open_spotify_title),
+            stringResource(R.string.player_open_spotify_body),
+            R.string.player_open_spotify_open,
+            onDismiss = { askSpotify = false }
+        ) { SpotifyUris.open(context, ref.spotifyUri) }
     }
 }
 

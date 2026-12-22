@@ -6,9 +6,7 @@ import android.provider.OpenableColumns
 import android.util.Log
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -29,14 +27,12 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -121,8 +117,10 @@ import io.github.sobakah.jewelcase.mobile.ui.SongMenu
 import io.github.sobakah.jewelcase.mobile.ui.SongRef
 import io.github.sobakah.jewelcase.mobile.ui.SongSelection
 import io.github.sobakah.jewelcase.mobile.ui.SwipeToQueue
+import io.github.sobakah.jewelcase.mobile.ui.components.ConfirmDialog
 import io.github.sobakah.jewelcase.mobile.ui.components.CoverPage
 import io.github.sobakah.jewelcase.mobile.ui.components.CoverPageLayout
+import io.github.sobakah.jewelcase.mobile.ui.components.LikelySongs
 import io.github.sobakah.jewelcase.mobile.ui.components.PictureChoice
 import io.github.sobakah.jewelcase.mobile.ui.components.SheenHeader
 import io.github.sobakah.jewelcase.mobile.ui.components.SortMenu
@@ -629,15 +627,7 @@ fun AddToPlaylistSheet(songs: List<QueueSong>, onDismiss: () -> Unit) {
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
                     Text(stringResource(R.string.spotify_add_likely_body))
-                    prepared.likely.forEachIndexed { i, item ->
-                        ListItem(
-                            leadingContent = { Checkbox(checked = i in chosen, onCheckedChange = null) },
-                            supportingContent = { Text(item.artists.joinToString(", "), maxLines = 1) },
-                            modifier = Modifier.toggleable(i in chosen, role = Role.Checkbox) { on ->
-                                if (on) chosen += i else chosen -= i
-                            }
-                        ) { Text(item.title, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                    }
+                    LikelySongs(prepared.likely.mapIndexed { i, item -> i to item }, chosen)
                 }
             },
             confirmButton = {
@@ -1282,15 +1272,7 @@ fun LocalPlaylistScreen(playlistId: Long, back: () -> Unit) {
                             style = MaterialTheme.typography.titleSmall,
                             modifier = Modifier.padding(top = 12.dp)
                         )
-                        plan.likely.forEach { found ->
-                            ListItem(
-                                leadingContent = { Checkbox(checked = found.itemId in chosen, onCheckedChange = null) },
-                                supportingContent = { Text(found.item.artists.joinToString(", "), maxLines = 1) },
-                                modifier = Modifier.toggleable(found.itemId in chosen, role = Role.Checkbox) { on ->
-                                    if (on) chosen += found.itemId else chosen -= found.itemId
-                                }
-                            ) { Text(found.item.title, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                        }
+                        LikelySongs(plan.likely.map { it.itemId to it.item }, chosen)
                     }
                     if (plan.missing + plan.likely.size > 0) {
                         Text(
@@ -1320,31 +1302,21 @@ fun LocalPlaylistScreen(playlistId: Long, back: () -> Unit) {
         )
     }
     if (deleting) {
-        AlertDialog(
-            onDismissRequest = { deleting = false },
-            title = { Text(stringResource(R.string.local_playlist_delete_title, playlist?.name.orEmpty())) },
-            text = {
-                Text(
-                    stringResource(
-                        if (playlist?.spotifyId !=
-                            null
-                        ) {
-                            R.string.local_playlist_delete_linked_body
-                        } else {
-                            R.string.local_playlist_delete_body
-                        }
-                    )
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    deleting = false
-                    viewModel.delete()
-                    back()
-                }) { Text(stringResource(R.string.local_playlist_delete_confirm)) }
-            },
-            dismissButton = { TextButton(onClick = { deleting = false }) { Text(stringResource(R.string.cancel)) } }
-        )
+        ConfirmDialog(
+            stringResource(R.string.local_playlist_delete_title, playlist?.name.orEmpty()),
+            stringResource(
+                if (playlist?.spotifyId != null) {
+                    R.string.local_playlist_delete_linked_body
+                } else {
+                    R.string.local_playlist_delete_body
+                }
+            ),
+            R.string.local_playlist_delete_confirm,
+            onDismiss = { deleting = false }
+        ) {
+            viewModel.delete()
+            back()
+        }
     }
 }
 

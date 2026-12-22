@@ -50,6 +50,7 @@ import io.github.sobakah.jewelcase.mobile.library.KeptAge
 import io.github.sobakah.jewelcase.mobile.library.KeptAmount
 import io.github.sobakah.jewelcase.mobile.library.KeptData
 import io.github.sobakah.jewelcase.mobile.library.KeptKind
+import io.github.sobakah.jewelcase.mobile.ui.components.ConfirmDialog
 import kotlinx.coroutines.launch
 
 /**
@@ -127,24 +128,18 @@ fun KeptSection(kept: KeptData) {
     clearing?.let { kind ->
         val title = stringResource(kind.title())
         val cleared = stringResource(R.string.kept_cleared, title)
-        AlertDialog(
-            onDismissRequest = { clearing = null },
-            title = { Text(stringResource(R.string.kept_clear_title, title)) },
-            text = { Text(stringResource(kind.question())) },
-            confirmButton = {
-                TextButton(onClick = {
-                    clearing = null
-                    scope.launch {
-                        kept.clear(kind)
-                        round++
-                        Toast.makeText(context, cleared, Toast.LENGTH_SHORT).show()
-                    }
-                }) { Text(stringResource(R.string.kept_clear)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { clearing = null }) { Text(stringResource(R.string.cancel)) }
+        ConfirmDialog(
+            stringResource(R.string.kept_clear_title, title),
+            stringResource(kind.question()),
+            R.string.kept_clear,
+            onDismiss = { clearing = null }
+        ) {
+            scope.launch {
+                kept.clear(kind)
+                round++
+                Toast.makeText(context, cleared, Toast.LENGTH_SHORT).show()
             }
-        )
+        }
     }
 
     if (clearingOlder) {

@@ -1,7 +1,6 @@
 package io.github.sobakah.jewelcase.mobile.ui.settings
 
 import android.app.Application
-import android.os.Environment
 import android.provider.DocumentsContract
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -30,7 +29,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -84,6 +82,8 @@ import io.github.sobakah.jewelcase.mobile.settings.PopularMode
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifyAuth
 import io.github.sobakah.jewelcase.mobile.sync.DesktopSync
 import io.github.sobakah.jewelcase.mobile.sync.SyncController
+import io.github.sobakah.jewelcase.mobile.ui.components.ConfirmDialog
+import io.github.sobakah.jewelcase.mobile.ui.library.musicFolderUri
 import io.github.sobakah.jewelcase.mobile.ui.playlists.LocalPlaylistSongSortChoices
 import io.github.sobakah.jewelcase.mobile.ui.playlists.PlaylistSongSortChoices
 import kotlin.math.roundToInt
@@ -157,13 +157,8 @@ fun SettingsScreen(onClose: () -> Unit, viewModel: SettingsViewModel = viewModel
     val needsReconnect by viewModel.needsReconnect.collectAsStateWithLifecycle()
     val online by viewModel.online.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
-    var choosingGain by rememberSaveable { mutableStateOf(false) }
-    var choosingLayout by rememberSaveable { mutableStateOf(false) }
-    var choosingSpotifyKeep by rememberSaveable { mutableStateOf(false) }
     val spotifyKeep by viewModel.settings.spotifyKeep.collectAsStateWithLifecycle(SpotifyKeep.Month)
-    var choosingPlaylistSort by rememberSaveable { mutableStateOf(false) }
     val playlistSort by viewModel.settings.playlistSongSortDefault.collectAsStateWithLifecycle(PlaylistSongSort.Custom)
-    var choosingLocalSort by rememberSaveable { mutableStateOf(false) }
     val localSort by viewModel.settings.localPlaylistSongSortDefault.collectAsStateWithLifecycle(
         PlaylistSongSort.Custom
     )
@@ -171,7 +166,6 @@ fun SettingsScreen(onClose: () -> Unit, viewModel: SettingsViewModel = viewModel
     var choosingIcon by rememberSaveable { mutableStateOf(false) }
     val lyricsLayout by viewModel.lyricsLayout.collectAsStateWithLifecycle()
     val popular by viewModel.settings.popularSongs.collectAsStateWithLifecycle(PopularMode.Off)
-    var choosingPopular by rememberSaveable { mutableStateOf(false) }
     val lyricsLrclib by viewModel.lyricsLrclib.collectAsStateWithLifecycle()
     val lyricsRomanize by viewModel.lyricsRomanize.collectAsStateWithLifecycle()
     var editingClientId by rememberSaveable { mutableStateOf(false) }
@@ -194,7 +188,6 @@ fun SettingsScreen(onClose: () -> Unit, viewModel: SettingsViewModel = viewModel
     val appIcons = (context.applicationContext as JewelcaseApplication).container.appIcons
     var appIcon by remember { mutableStateOf(appIcons.current()) }
     val languages = remember(context) { AppLanguages(context) }
-    var choosingLanguage by rememberSaveable { mutableStateOf(false) }
     val version = remember(context) {
         context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
     }
@@ -224,12 +217,7 @@ fun SettingsScreen(onClose: () -> Unit, viewModel: SettingsViewModel = viewModel
                     )
                 },
                 modifier = Modifier.clickable {
-                    chooseFolder.launch(
-                        DocumentsContract.buildDocumentUri(
-                            "com.android.externalstorage.documents",
-                            "primary:${Environment.DIRECTORY_MUSIC}"
-                        )
-                    )
+                    chooseFolder.launch(musicFolderUri)
                 }
             ) { Text(stringResource(R.string.settings_music_folder)) }
             ListItem(
@@ -245,20 +233,18 @@ fun SettingsScreen(onClose: () -> Unit, viewModel: SettingsViewModel = viewModel
                 modifier = Modifier.clickable(enabled = folder != null) { viewModel.library.rescan() }
             ) { Text(stringResource(R.string.library_rescan)) }
             // Jewelcase's *Popular Songs* (Artist Pages); off by default here (the owner).
-            ListItem(
-                supportingContent = { Text(stringResource(popular.label())) },
-                modifier = Modifier.clickable { choosingPopular = true }
-            ) { Text(stringResource(R.string.settings_popular)) }
+            ChoiceRow(
+                R.string.settings_popular,
+                PopularMode.entries,
+                popular,
+                label = { stringResource(it.label()) },
+                description = { it.description() }
+            ) { scope.launch { viewModel.settings.setPopularSongs(it) } }
 
             // The pull from the NAS writes into the music folder (DESIGN.md §4.4).
             Section(R.string.settings_nas)
             NasSection(folderChosen = folder != null) {
-                chooseFolder.launch(
-                    DocumentsContract.buildDocumentUri(
-                        "com.android.externalstorage.documents",
-                        "primary:${Environment.DIRECTORY_MUSIC}"
-                    )
-                )
+                chooseFolder.launch(musicFolderUri)
             }
 
             Section(R.string.settings_spotify)
@@ -283,28 +269,27 @@ fun SettingsScreen(onClose: () -> Unit, viewModel: SettingsViewModel = viewModel
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 16.dp)
             )
-            ListItem(
-                supportingContent = {
-                    Text(stringResource(LocalPlaylistSongSortChoices.first { it.first == localSort }.second))
-                },
-                modifier = Modifier.clickable { choosingLocalSort = true }
-            ) { Text(stringResource(R.string.settings_local_playlist_sort)) }
-            ListItem(
-                supportingContent = {
-                    Text(
-                        stringResource(
-                            PlaylistSongSortChoices.first { it.first == playlistSort }.second
-                        )
-                    )
-                },
-                modifier = Modifier.clickable { choosingPlaylistSort = true }
-            ) { Text(stringResource(R.string.settings_playlist_sort)) }
+            ChoiceRow(
+                R.string.settings_local_playlist_sort,
+                LocalPlaylistSongSortChoices.map { it.first },
+                localSort,
+                label = { sort -> stringResource(LocalPlaylistSongSortChoices.first { it.first == sort }.second) }
+            ) { scope.launch { viewModel.settings.setLocalPlaylistSongSortDefault(it) } }
+            ChoiceRow(
+                R.string.settings_playlist_sort,
+                PlaylistSongSortChoices.map { it.first },
+                playlistSort,
+                label = { sort -> stringResource(PlaylistSongSortChoices.first { it.first == sort }.second) }
+            ) { scope.launch { viewModel.settings.setPlaylistSongSortDefault(it) } }
 
             Section(R.string.settings_playback)
-            ListItem(
-                supportingContent = { Text(stringResource(replayGain.label())) },
-                modifier = Modifier.clickable { choosingGain = true }
-            ) { Text(stringResource(R.string.settings_replay_gain)) }
+            ChoiceRow(
+                R.string.settings_replay_gain,
+                ReplayGainMode.entries,
+                replayGain,
+                label = { stringResource(it.label()) },
+                description = { it.description() }
+            ) { scope.launch { viewModel.settings.setReplayGain(it) } }
             SwitchRow(R.string.settings_restore_queue, R.string.settings_restore_queue_body, restoreQueue) { on ->
                 scope.launch { viewModel.settings.setRestoreQueue(on) }
             }
@@ -347,10 +332,12 @@ fun SettingsScreen(onClose: () -> Unit, viewModel: SettingsViewModel = viewModel
             ) { Text(stringResource(R.string.settings_delete_stats)) }
 
             Section(R.string.settings_lyrics)
-            ListItem(
-                supportingContent = { Text(stringResource(lyricsLayout.label())) },
-                modifier = Modifier.clickable { choosingLayout = true }
-            ) { Text(stringResource(R.string.settings_lyrics_layout)) }
+            ChoiceRow(
+                R.string.settings_lyrics_layout,
+                LyricsLayout.entries,
+                lyricsLayout,
+                label = { stringResource(it.label()) }
+            ) { scope.launch { viewModel.settings.setLyricsLayout(it) } }
             SwitchRow(
                 R.string.settings_lyrics_romanize,
                 R.string.settings_lyrics_romanize_body,
@@ -364,10 +351,13 @@ fun SettingsScreen(onClose: () -> Unit, viewModel: SettingsViewModel = viewModel
 
             Section(R.string.settings_appearance)
             // The phone's settings have the same choice (Apps → Jewelcase → Language).
-            ListItem(
-                supportingContent = { Text(languages.current().title()) },
-                modifier = Modifier.clickable { choosingLanguage = true }
-            ) { Text(stringResource(R.string.settings_language)) }
+            ChoiceRow(
+                R.string.settings_language,
+                AppLanguage.entries,
+                languages.current(),
+                label = { it.title() },
+                onChoose = languages::choose
+            )
             ListItem(
                 leadingContent = { AppIconImage(appIcon, 40.dp) },
                 supportingContent = { Text(stringResource(appIcon.title)) },
@@ -382,12 +372,13 @@ fun SettingsScreen(onClose: () -> Unit, viewModel: SettingsViewModel = viewModel
                 viewModel::setOnline
             )
             // Jewelcase's *Keep Spotify's Data*: Spotify's terms allow keeping it only for a while.
-            ListItem(
-                supportingContent = {
-                    Text(stringResource(R.string.settings_spotify_keep_body, stringResource(spotifyKeep.label())))
-                },
-                modifier = Modifier.clickable { choosingSpotifyKeep = true }
-            ) { Text(stringResource(R.string.settings_spotify_keep)) }
+            ChoiceRow(
+                R.string.settings_spotify_keep,
+                SpotifyKeep.entries,
+                spotifyKeep,
+                label = { stringResource(it.label()) },
+                shown = { stringResource(R.string.settings_spotify_keep_body, stringResource(it.label())) }
+            ) { scope.launch { viewModel.settings.setSpotifyKeep(it) } }
             KeptSection((LocalContext.current.applicationContext as JewelcaseApplication).container.kept)
 
             Section(R.string.settings_sync)
@@ -454,21 +445,6 @@ fun SettingsScreen(onClose: () -> Unit, viewModel: SettingsViewModel = viewModel
         )
     }
 
-    if (choosingGain) {
-        ChoiceDialog(
-            R.string.settings_replay_gain,
-            ReplayGainMode.entries,
-            replayGain,
-            label = { stringResource(it.label()) },
-            description = { it.description() },
-            onChoose = { mode ->
-                scope.launch { viewModel.settings.setReplayGain(mode) }
-                choosingGain = false
-            },
-            onDismiss = { choosingGain = false }
-        )
-    }
-
     if (choosingCrossfade) {
         var seconds by rememberSaveable { mutableFloatStateOf(crossfade.toFloat()) }
         AlertDialog(
@@ -514,21 +490,13 @@ fun SettingsScreen(onClose: () -> Unit, viewModel: SettingsViewModel = viewModel
     }
 
     if (deletingStats) {
-        val stats = (LocalContext.current.applicationContext as JewelcaseApplication).container.statsDao
-        AlertDialog(
-            onDismissRequest = { deletingStats = false },
-            title = { Text(stringResource(R.string.settings_delete_stats_title)) },
-            text = { Text(stringResource(R.string.settings_delete_stats_question)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    deletingStats = false
-                    scope.launch { stats.deleteAll() }
-                }) { Text(stringResource(R.string.settings_delete_stats_confirm)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { deletingStats = false }) { Text(stringResource(R.string.cancel)) }
-            }
-        )
+        val stats = (context.applicationContext as JewelcaseApplication).container.statsDao
+        ConfirmDialog(
+            stringResource(R.string.settings_delete_stats_title),
+            stringResource(R.string.settings_delete_stats_question),
+            R.string.settings_delete_stats_confirm,
+            onDismiss = { deletingStats = false }
+        ) { scope.launch { stats.deleteAll() } }
     }
 
     if (showingLicences) {
@@ -551,20 +519,6 @@ fun SettingsScreen(onClose: () -> Unit, viewModel: SettingsViewModel = viewModel
         )
     }
 
-    if (choosingLanguage) {
-        ChoiceDialog(
-            R.string.settings_language,
-            AppLanguage.entries,
-            languages.current(),
-            label = { it.title() },
-            onChoose = { language ->
-                choosingLanguage = false
-                languages.choose(language)
-            },
-            onDismiss = { choosingLanguage = false }
-        )
-    }
-
     if (choosingIcon) {
         AppIconDialog(
             appIcon,
@@ -576,73 +530,36 @@ fun SettingsScreen(onClose: () -> Unit, viewModel: SettingsViewModel = viewModel
             onDismiss = { choosingIcon = false }
         )
     }
+}
 
-    if (choosingLocalSort) {
+/** A setting with a few choices: the [selected] one under its name ([shown]), all of them in a dialog. */
+@Composable
+private fun <T> ChoiceRow(
+    title: Int,
+    choices: List<T>,
+    selected: T,
+    label: @Composable (T) -> String,
+    shown: @Composable (T) -> String = label,
+    description: ((T) -> Int)? = null,
+    onChoose: (T) -> Unit
+) {
+    var choosing by rememberSaveable { mutableStateOf(false) }
+    ListItem(
+        supportingContent = { Text(shown(selected)) },
+        modifier = Modifier.clickable { choosing = true }
+    ) { Text(stringResource(title)) }
+    if (choosing) {
         ChoiceDialog(
-            R.string.settings_local_playlist_sort,
-            LocalPlaylistSongSortChoices.map { it.first },
-            localSort,
-            label = { sort -> stringResource(LocalPlaylistSongSortChoices.first { it.first == sort }.second) },
-            description = null,
-            onChoose = { sort ->
-                scope.launch { viewModel.settings.setLocalPlaylistSongSortDefault(sort) }
-                choosingLocalSort = false
+            title,
+            choices,
+            selected,
+            label,
+            description,
+            onChoose = {
+                choosing = false
+                onChoose(it)
             },
-            onDismiss = { choosingLocalSort = false }
-        )
-    }
-    if (choosingPlaylistSort) {
-        ChoiceDialog(
-            R.string.settings_playlist_sort,
-            PlaylistSongSortChoices.map { it.first },
-            playlistSort,
-            label = { sort -> stringResource(PlaylistSongSortChoices.first { it.first == sort }.second) },
-            description = null,
-            onChoose = { sort ->
-                scope.launch { viewModel.settings.setPlaylistSongSortDefault(sort) }
-                choosingPlaylistSort = false
-            },
-            onDismiss = { choosingPlaylistSort = false }
-        )
-    }
-    if (choosingSpotifyKeep) {
-        ChoiceDialog(
-            R.string.settings_spotify_keep,
-            SpotifyKeep.entries,
-            spotifyKeep,
-            label = { stringResource(it.label()) },
-            onChoose = { keep ->
-                scope.launch { viewModel.settings.setSpotifyKeep(keep) }
-                choosingSpotifyKeep = false
-            },
-            onDismiss = { choosingSpotifyKeep = false }
-        )
-    }
-    if (choosingPopular) {
-        ChoiceDialog(
-            R.string.settings_popular,
-            PopularMode.entries,
-            popular,
-            label = { stringResource(it.label()) },
-            description = { it.description() },
-            onChoose = { mode ->
-                scope.launch { viewModel.settings.setPopularSongs(mode) }
-                choosingPopular = false
-            },
-            onDismiss = { choosingPopular = false }
-        )
-    }
-    if (choosingLayout) {
-        ChoiceDialog(
-            R.string.settings_lyrics_layout,
-            LyricsLayout.entries,
-            lyricsLayout,
-            label = { stringResource(it.label()) },
-            onChoose = { layout ->
-                scope.launch { viewModel.settings.setLyricsLayout(layout) }
-                choosingLayout = false
-            },
-            onDismiss = { choosingLayout = false }
+            onDismiss = { choosing = false }
         )
     }
 }

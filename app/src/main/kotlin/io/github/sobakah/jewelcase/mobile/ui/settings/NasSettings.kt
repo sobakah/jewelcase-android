@@ -50,6 +50,7 @@ import io.github.sobakah.jewelcase.mobile.nas.PullPlan
 import io.github.sobakah.jewelcase.mobile.nas.PullRow
 import io.github.sobakah.jewelcase.mobile.nas.WebDav
 import io.github.sobakah.jewelcase.mobile.settings.NasSettings
+import io.github.sobakah.jewelcase.mobile.ui.components.ConfirmDialog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -224,17 +225,12 @@ fun NasSection(folderChosen: Boolean, onChooseMusicFolder: () -> Unit) {
     }
 
     if (deleting) {
-        AlertDialog(
-            onDismissRequest = { deleting = false },
-            title = { Text(pluralStringResource(R.plurals.settings_nas_gone_title, gone.size, gone.size)) },
-            text = { Text(stringResource(R.string.settings_nas_gone_text)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    pull.deleteGone()
-                    deleting = false
-                }) { Text(stringResource(R.string.settings_nas_delete)) }
-            },
-            dismissButton = { TextButton(onClick = { deleting = false }) { Text(stringResource(R.string.cancel)) } }
+        ConfirmDialog(
+            pluralStringResource(R.plurals.settings_nas_gone_title, gone.size, gone.size),
+            stringResource(R.string.settings_nas_gone_text),
+            R.string.settings_nas_delete,
+            onDismiss = { deleting = false },
+            onConfirm = pull::deleteGone
         )
     }
 }
