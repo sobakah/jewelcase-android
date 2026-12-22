@@ -146,4 +146,16 @@ class SpotifyPlaylistsTest {
         account.finish("${SpotifyAuth.REDIRECT_URI}?code=old&state=old")
         assertEquals(SpotifyAccount.State.Connected("me", "Me"), account.state.value)
     }
+
+    @Test
+    fun aFailureAtSpotifyIsTriedAgainOnTheNextReturnAndARefusalIsnt() = runBlocking {
+        val playlists = playlists(account())
+        spotify.interruptsFor["/v1/me/playlists"] = 502 to null
+        playlists.refreshed()
+        assertTrue("${playlists.state.value}", playlists.state.value is SpotifyPlaylists.State.Failed)
+        assertEquals(0L, settings.spotifyLastSync.first())
+        spotify.interruptsFor["/v1/me/playlists"] = 403 to null
+        playlists.refreshed()
+        assertTrue(settings.spotifyLastSync.first() > 0)
+    }
 }

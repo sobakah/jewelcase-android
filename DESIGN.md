@@ -183,7 +183,7 @@ So requests are few by design: nothing is polled, unchanged playlists aren't rea
 3. Liked Songs' first page; the rest only if that page changed.
 4. Saved albums, if their first page changed, and followed artists.
 
-**Answers with an error:** an expired login is refreshed once. A short wait is waited out; a longer one blocks that kind of request until it's over, also across restarts. What was already read stays.
+**Answers with an error:** an expired login is refreshed once. A short wait is waited out; a longer one blocks that kind of request until it's over, also across restarts. What was already read stays. A sync that Spotify refuses counts as the hourly one; after a failure on its side (5xx), as offline, the next return to the app tries again.
 
 **Albums and artists** follow Jewelcase (CONCEPT.md §9.8):
 

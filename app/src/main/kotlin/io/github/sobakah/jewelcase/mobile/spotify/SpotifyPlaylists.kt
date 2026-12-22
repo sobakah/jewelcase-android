@@ -162,7 +162,10 @@ class SpotifyPlaylists(
                 _state.value = State.Failed(Problem.RateLimited(System.currentTimeMillis() + e.waitSeconds * 1000))
             } catch (e: SpotifyException) {
                 log(Log.WARN, "sync: ${e.message}")
-                settings.setSpotifyLastSync(System.currentTimeMillis())
+                // Refused (4xx) would be refused again; a failure at Spotify (5xx) may pass soon.
+                if ((e as? SpotifyException.Status)?.status !in 500..599) {
+                    settings.setSpotifyLastSync(System.currentTimeMillis())
+                }
                 _state.value = State.Failed(Problem.Other(words(e)))
             } catch (e: IOException) {
                 log(Log.WARN, "sync: offline? ${e.message}")
