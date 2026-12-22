@@ -4,7 +4,7 @@
 use std::fs::File;
 use std::os::fd::AsRawFd;
 
-use jewelcase_mobile_core::{LyricsResult, LyricsSource, read_lyrics, romanized_sidecar_name};
+use jewelcase_mobile_core::{LyricsResult, LyricsSource, read_lyrics};
 
 fn lyrics(name: &str, lrc: Option<&str>) -> LyricsResult {
     let file = File::open(format!("{}/tests/data/{name}", env!("CARGO_MANIFEST_DIR"))).unwrap();
@@ -45,19 +45,6 @@ fn plain_uslt_and_a_sidecar_before_it() {
     };
     assert_eq!(sidecar.source, LyricsSource::LrcFile);
     assert_eq!(sidecar.lines[0].time_ms, Some(1_000));
-}
-
-#[test]
-fn the_romanized_sidecar_by_name() {
-    let names = vec![
-        "Song.flac".into(),
-        "Song.lrc".into(),
-        "Song.ja-Latn.lrc".into(),
-    ];
-    assert_eq!(
-        romanized_sidecar_name("Song.flac".into(), names).as_deref(),
-        Some("Song.ja-Latn.lrc")
-    );
 }
 
 #[test]

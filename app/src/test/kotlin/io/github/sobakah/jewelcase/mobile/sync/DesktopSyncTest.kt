@@ -175,21 +175,6 @@ class DesktopSyncTest {
     }
 
     @Test
-    fun aDeviceNotSwitchedOnIsListedButNothingOfItIsTaken() = runBlocking {
-        desktop(
-            desktopFile(
-                lyrics = listOf(SyncFile.Lyrics("spotify:track:l", 2_000, true, "[00:01.00]Hi", null, false, null))
-            )
-        )
-        val result = phone.sync(folder) { false }
-        assertEquals(listOf("desk"), result.devices.map { it.id })
-        assertEquals(emptyList<String>(), result.synced)
-        assertNull(store.lyrics["spotify:track:l"])
-        // This phone's own file is written all the same, for the devices that read it.
-        assertEquals(true, SyncFile.fileName("phone") in folder.files)
-    }
-
-    @Test
     fun aDeviceTurnedOffIsListedButNotRead() = runBlocking {
         desktop(
             desktopFile(

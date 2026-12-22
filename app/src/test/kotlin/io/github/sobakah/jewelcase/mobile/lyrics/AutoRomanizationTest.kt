@@ -81,13 +81,8 @@ class AutoRomanizationTest {
         assertEquals(HanReading.CANTONESE, lyricsHanReading(lyricsWithGenres(song, listOf("HK-Pop"))))
     }
 
-    /** The Rust core through its bindings (kakasi, pinyin; `cjk.rs` has the cases). */
     @Test
-    fun theCoreRomanizesKanjiAndHanzi() {
-        assertEquals("yoru ni kakeru", romanizeCjk("夜に駆ける", HanReading.JAPANESE))
-        assertEquals("wǒ ài nǐ", romanizeCjk("我爱你", HanReading.MANDARIN))
-        assertEquals("ngo5 oi3 nei5", romanizeCjk("我愛你", HanReading.CANTONESE))
-        assertNull(romanizeCjk("Hello", HanReading.JAPANESE))
+    fun kanaAndCantoneseCharactersTellTheReading() {
         assertEquals(HanReading.JAPANESE, lyricsHanReading(lyrics("東京" to null, "夜に駆ける" to null)))
         assertEquals(HanReading.CANTONESE, lyricsHanReading(lyrics("我哋一齊" to null, "佢唔知" to null)))
     }
@@ -154,15 +149,7 @@ class AutoRomanizationTest {
 
     @Test
     fun aChosenReadingIsRomanizedAndKeptApart() = runBlocking {
-        val store = object : RomanizationStore {
-            val entries = mutableMapOf<String, AutoRomanizedEntity>()
-
-            override suspend fun entry(key: String) = entries[key]
-
-            override suspend fun save(entry: AutoRomanizedEntity) {
-                entries[entry.key] = entry
-            }
-        }
+        val store = MemoryRomanizations()
         val kept = KeptRomanizations(store, clock = { 1L })
         val chinese = lyrics("我愛你" to null)
         val make = { chosen: String? ->

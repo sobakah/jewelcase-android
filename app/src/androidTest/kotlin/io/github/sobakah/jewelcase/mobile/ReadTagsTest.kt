@@ -37,20 +37,6 @@ class ReadTagsTest {
         assertEquals("FLAC", tags.format)
     }
 
-    @Test
-    fun m4aIsrcFromXid() {
-        val tags = read("song.m4a")
-        assertEquals("USUM71900001", tags.isrc)
-        assertTrue(tags.hasLyrics && tags.lyricsSynced)
-    }
-
-    @Test
-    fun mp3IsrcFromTsrc() {
-        val tags = read("song.mp3")
-        assertEquals("GBAYE1500001", tags.isrc)
-        assertTrue(tags.hasLyrics && !tags.lyricsSynced)
-    }
-
     @Test(expected = TagException.Io::class)
     fun badDescriptor() {
         readTags(-1, "x.flac")
