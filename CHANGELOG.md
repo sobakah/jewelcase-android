@@ -109,6 +109,8 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
 - The note in Settings → NAS that the music folder has to be chosen again goes as soon as you've
   chosen another folder.
 - A song's changed cover shows after the scan; the old one stayed until the app was restarted.
+- **With the phone turned, the player shows the whole cover with the title, and the controls beside
+  it**; the cover was cut off and the title missing.
 
 ## [1.4.1] — 2026-12-13
 

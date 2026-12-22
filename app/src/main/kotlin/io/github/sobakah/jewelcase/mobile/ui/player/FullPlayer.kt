@@ -13,12 +13,14 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -82,6 +84,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -217,17 +220,20 @@ fun FullPlayer(
             ) {
                 Column(Modifier.fillMaxSize().padding(bottom = queuePeek + navigationBar)) {
                     TopRow(song, onClose, onDetails = { goTo(DETAILS) }, Modifier.padding(horizontal = 24.dp))
-                    PlayerPages(
-                        pager,
-                        song,
-                        state,
-                        position,
-                        player,
-                        onLineTimes = { lineTimes = it },
-                        goTo = goTo,
-                        modifier = Modifier.weight(1f).fillMaxWidth()
-                    )
-                    Column(Modifier.padding(horizontal = 24.dp)) {
+                    BesideWhenWide(
+                        pages = { modifier ->
+                            PlayerPages(
+                                pager,
+                                song,
+                                state,
+                                position,
+                                player,
+                                onLineTimes = { lineTimes = it },
+                                goTo = goTo,
+                                modifier = modifier
+                            )
+                        }
+                    ) {
                         PlayerNotes(state, song, onPlayOnThisPhone = player::playOnThisPhone)
                         SeekBar(
                             durationMs = state.durationMs,
@@ -244,6 +250,35 @@ fun FullPlayer(
                 }
             }
         }
+    }
+}
+
+/**
+ * The [pages] with the [controls] below them, or beside them in a window wider than high
+ * (landscape, DESIGN.md §7.8), where both don't fit one above the other.
+ */
+@Composable
+private fun ColumnScope.BesideWhenWide(
+    pages: @Composable (Modifier) -> Unit,
+    controls: @Composable ColumnScope.() -> Unit
+) {
+    val window = LocalWindowInfo.current.containerSize
+    if (window.width > window.height) {
+        Row(Modifier.weight(1f).fillMaxWidth().padding(bottom = 8.dp)) {
+            pages(Modifier.weight(1f).fillMaxHeight())
+            Column(
+                verticalArrangement = Arrangement.Center,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 24.dp),
+                content = controls
+            )
+        }
+    } else {
+        pages(Modifier.weight(1f).fillMaxWidth())
+        Column(Modifier.padding(horizontal = 24.dp), content = controls)
     }
 }
 
@@ -486,60 +521,64 @@ internal fun CoverPage(pager: PagerState, song: PlayerConnection.Song, playing: 
     val detailsLabel = stringResource(R.string.player_show_details)
     val hintLabel = stringResource(R.string.player_show_hints)
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxSize()) {
-        Spacer(Modifier.weight(1f))
+        // Square in what the title leaves: as wide as the page, or as high as the room (landscape).
         Box(
-            Modifier
-                .widthIn(max = 400.dp)
-                .fillMaxWidth()
-                .aspectRatio(1f)
-                .graphicsLayer {
-                    val at = position()
-                    rotationZ = -at * TILT
-                    val scale = size * (1f - abs(at) * SWIPE_SHRINK)
-                    scaleX = scale
-                    scaleY = scale
-                }
-                .clickable(interactionSource = null, indication = null, onClickLabel = hintLabel) { tapped++ }
-                .semantics {
-                    customActions = listOf(
-                        CustomAccessibilityAction(lyricsLabel) {
-                            goTo(LYRICS)
-                            true
-                        },
-                        CustomAccessibilityAction(detailsLabel) {
-                            goTo(DETAILS)
-                            true
-                        }
-                    )
-                }
+            contentAlignment = Alignment.Center,
+            modifier = Modifier.weight(1f).fillMaxWidth().padding(bottom = 8.dp)
         ) {
-            Cover(
-                song.coverKey,
-                RoundedCornerShape(28.dp),
-                Modifier.fillMaxSize(),
-                imageUrl = song.imageUrl,
-                large = true
-            )
-            CoverHint(
-                R.string.menu_details,
-                R.drawable.ic_keyboard_arrow_right,
-                iconFirst = false,
-                shown = { hint },
-                armed = armed < 0,
-                onClick = { goTo(DETAILS) }.takeIf { labelsTappable },
-                modifier = Modifier.align(Alignment.BottomStart).padding(12.dp)
-            )
-            CoverHint(
-                R.string.player_lyrics,
-                R.drawable.ic_keyboard_arrow_left,
-                iconFirst = true,
-                shown = { hint },
-                armed = armed > 0,
-                onClick = { goTo(LYRICS) }.takeIf { labelsTappable },
-                modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp)
-            )
+            Box(
+                Modifier
+                    .widthIn(max = 400.dp)
+                    .aspectRatio(1f)
+                    .testTag("player_cover")
+                    .graphicsLayer {
+                        val at = position()
+                        rotationZ = -at * TILT
+                        val scale = size * (1f - abs(at) * SWIPE_SHRINK)
+                        scaleX = scale
+                        scaleY = scale
+                    }
+                    .clickable(interactionSource = null, indication = null, onClickLabel = hintLabel) { tapped++ }
+                    .semantics {
+                        customActions = listOf(
+                            CustomAccessibilityAction(lyricsLabel) {
+                                goTo(LYRICS)
+                                true
+                            },
+                            CustomAccessibilityAction(detailsLabel) {
+                                goTo(DETAILS)
+                                true
+                            }
+                        )
+                    }
+            ) {
+                Cover(
+                    song.coverKey,
+                    RoundedCornerShape(28.dp),
+                    Modifier.fillMaxSize(),
+                    imageUrl = song.imageUrl,
+                    large = true
+                )
+                CoverHint(
+                    R.string.menu_details,
+                    R.drawable.ic_keyboard_arrow_right,
+                    iconFirst = false,
+                    shown = { hint },
+                    armed = armed < 0,
+                    onClick = { goTo(DETAILS) }.takeIf { labelsTappable },
+                    modifier = Modifier.align(Alignment.BottomStart).padding(12.dp)
+                )
+                CoverHint(
+                    R.string.player_lyrics,
+                    R.drawable.ic_keyboard_arrow_left,
+                    iconFirst = true,
+                    shown = { hint },
+                    armed = armed > 0,
+                    onClick = { goTo(LYRICS) }.takeIf { labelsTappable },
+                    modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp)
+                )
+            }
         }
-        Spacer(Modifier.weight(1f))
         TitleAndArtist(song)
     }
 }
