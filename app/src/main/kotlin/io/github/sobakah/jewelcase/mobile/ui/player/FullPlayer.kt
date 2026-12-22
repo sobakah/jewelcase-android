@@ -111,6 +111,7 @@ import io.github.sobakah.jewelcase.mobile.ui.LocalSongActions
 import io.github.sobakah.jewelcase.mobile.ui.SongMenu
 import io.github.sobakah.jewelcase.mobile.ui.components.SourceBadge
 import io.github.sobakah.jewelcase.mobile.ui.components.formatDuration
+import io.github.sobakah.jewelcase.mobile.ui.components.rowHeight
 import io.github.sobakah.jewelcase.mobile.ui.covers.Cover
 import io.github.sobakah.jewelcase.mobile.ui.rememberSongDetails
 import kotlin.math.abs
@@ -172,7 +173,8 @@ fun FullPlayer(
     BackHandler(enabled = queue.targetValue == SheetValue.Expanded) { scope.launch { queue.partialExpand() } }
     val navigationBar = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     var height by remember { mutableIntStateOf(0) }
-    val peek = with(LocalDensity.current) { QUEUE_PEEK.toPx() + navigationBar.toPx() }
+    val queuePeek = QUEUE_HANDLE + queueTopHeight()
+    val peek = with(LocalDensity.current) { queuePeek.toPx() + navigationBar.toPx() }
     // How far the queue is pulled up: 0 at its top showing, 1 open.
     val opened = {
         val travel = height - peek
@@ -183,7 +185,7 @@ fun FullPlayer(
         Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxSize().testTag("full_player")) {
             BottomSheetScaffold(
                 scaffoldState = scaffold,
-                sheetPeekHeight = QUEUE_PEEK + navigationBar,
+                sheetPeekHeight = queuePeek + navigationBar,
                 sheetContainerColor = QueueSheetColor(),
                 sheetTonalElevation = 0.dp,
                 sheetDragHandle = { QueueHandle() },
@@ -213,7 +215,7 @@ fun FullPlayer(
                     .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
                     .onSizeChanged { height = it.height }
             ) {
-                Column(Modifier.fillMaxSize().padding(bottom = QUEUE_PEEK + navigationBar)) {
+                Column(Modifier.fillMaxSize().padding(bottom = queuePeek + navigationBar)) {
                     TopRow(song, onClose, onDetails = { goTo(DETAILS) }, Modifier.padding(horizontal = 24.dp))
                     PlayerPages(
                         pager,
@@ -624,7 +626,7 @@ private fun QueueTop(next: PlayerConnection.Song?, open: Boolean, onClick: () ->
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         modifier = Modifier
             .fillMaxWidth()
-            .height(QUEUE_TOP)
+            .height(queueTopHeight())
             .clickable(
                 onClickLabel = stringResource(if (open) R.string.player_close_queue else R.string.player_open_queue),
                 onClick = onClick
@@ -856,9 +858,11 @@ private fun ModeToggle(checked: Boolean, onToggle: () -> Unit, icon: Int, descri
     }
 }
 
-/** The queue sheet's top: its handle (16 dp) and the row below it. */
-private val QUEUE_TOP = 64.dp
-private val QUEUE_PEEK = 16.dp + QUEUE_TOP
+/** The queue sheet's top row, below its handle ([QUEUE_HANDLE]). */
+@Composable
+private fun queueTopHeight() =
+    rowHeight(64.dp, MaterialTheme.typography.labelMedium, MaterialTheme.typography.bodyLarge)
+private val QUEUE_HANDLE = 16.dp
 
 /** Degrees the cover leans, and how much it shrinks, swiped a whole page away. */
 private const val TILT = 8f

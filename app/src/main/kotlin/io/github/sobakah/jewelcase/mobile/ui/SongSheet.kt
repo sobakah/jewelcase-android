@@ -9,10 +9,13 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -160,6 +163,7 @@ fun SongMenu(
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)
+                        .height(IntrinsicSize.Min)
                 ) {
                     quick.forEach { (icon, label, action) ->
                         QuickAction(icon, stringResource(label), Modifier.weight(1f), run(action))
@@ -226,18 +230,18 @@ private fun Group(entries: List<Entry>) {
 
 /** One of the sheet's large buttons: a symbol over its name, on the tonal container. */
 @Composable
-private fun QuickAction(icon: Int, label: String, modifier: Modifier, onClick: () -> Unit) {
+internal fun QuickAction(icon: Int, label: String, modifier: Modifier, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.secondaryContainer,
         contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-        modifier = modifier.height(84.dp)
+        modifier = modifier.fillMaxHeight().heightIn(min = 84.dp)
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
-            modifier = Modifier.padding(horizontal = 4.dp)
+            modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp)
         ) {
             Icon(painterResource(icon), contentDescription = null)
             Text(

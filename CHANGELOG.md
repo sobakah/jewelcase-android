@@ -98,6 +98,8 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
   stayed empty.
 - With large text or the phone turned, dialogs with choices and the pages that say what to do first
   scroll; buttons and choices could be out of reach.
+- Large text is no longer cut off in *Popular*, at the top of the player's queue and on the large
+  buttons of a song's menu.
 
 ## [1.4.1] — 2026-12-13
 

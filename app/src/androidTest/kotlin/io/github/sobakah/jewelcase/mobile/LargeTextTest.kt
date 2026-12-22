@@ -1,7 +1,11 @@
 package io.github.sobakah.jewelcase.mobile
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -19,8 +23,13 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.sobakah.jewelcase.mobile.library.db.MostPlayedRow
+import io.github.sobakah.jewelcase.mobile.ui.QuickAction
 import io.github.sobakah.jewelcase.mobile.ui.components.EmptyState
+import io.github.sobakah.jewelcase.mobile.ui.library.popularSection
+import io.github.sobakah.jewelcase.mobile.ui.player.LocalPlayer
 import io.github.sobakah.jewelcase.mobile.ui.playlists.RemoveFromSpotifyDialog
 import io.github.sobakah.jewelcase.mobile.ui.settings.ChoiceDialog
 import io.github.sobakah.jewelcase.mobile.ui.theme.JewelcaseTheme
@@ -77,5 +86,30 @@ class LargeTextTest {
     fun theDialogToRemoveAPlaylistScrolls() {
         show { RemoveFromSpotifyDialog("A playlist", own = true, keepOffered = true, onDismiss = {}) {} }
         compose.onNode(hasScrollAction()).assertExists()
+    }
+
+    @Test
+    fun popularSongsShowBothLines() {
+        val app = ApplicationProvider.getApplicationContext<JewelcaseApplication>()
+        val row = MostPlayedRow(1, null, "Gyeong", "Artist", "Artist", "Judging", 60_000, null, null, 3, 0)
+        show {
+            CompositionLocalProvider(LocalPlayer provides app.container.player) {
+                LazyVerticalGrid(GridCells.Fixed(1)) {
+                    popularSection(listOf(row), emptyList(), connected = false, origin = "test") { _, _ -> }
+                }
+            }
+        }
+        assertWhole("Gyeong")
+        assertWhole("Judging")
+    }
+
+    @Test
+    fun theSongMenusLargeButtonsShowTheirNames() {
+        show {
+            Row(Modifier.width(110.dp)) {
+                QuickAction(R.drawable.ic_playlist_add, "Add to Playlist", Modifier.weight(1f)) {}
+            }
+        }
+        assertWhole("Add to Playlist")
     }
 }

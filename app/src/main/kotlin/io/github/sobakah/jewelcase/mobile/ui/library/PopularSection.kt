@@ -52,6 +52,7 @@ import io.github.sobakah.jewelcase.mobile.ui.components.ConnectedChoice
 import io.github.sobakah.jewelcase.mobile.ui.components.ItemMenu
 import io.github.sobakah.jewelcase.mobile.ui.components.SourceBadge
 import io.github.sobakah.jewelcase.mobile.ui.components.formatDuration
+import io.github.sobakah.jewelcase.mobile.ui.components.rowHeight
 import io.github.sobakah.jewelcase.mobile.ui.covers.Cover
 import io.github.sobakah.jewelcase.mobile.ui.player.LocalPlayer
 import io.github.sobakah.jewelcase.mobile.words
@@ -257,6 +258,7 @@ private fun PopularPages(
     val pager = rememberPagerState { 2 }
     val scope = rememberCoroutineScope()
     val rows = listOf(played.size, deezer.size)
+    val rowHeight = popularRowHeight()
     Column(Modifier.testTag("popular-pages")) {
         ConnectedChoice(
             listOf(R.string.popular_played, R.string.popular_deezer),
@@ -270,10 +272,10 @@ private fun PopularPages(
             key = { it },
             modifier = Modifier.clipToBounds().layout { measurable, constraints ->
                 // Measured as high as the longer list, shown as high as where the flick is.
-                val full = rows.max() * PopularRowHeight.roundToPx()
+                val full = rows.max() * rowHeight.roundToPx()
                 val placeable = measurable.measure(constraints.copy(minHeight = full, maxHeight = full))
                 val position = (pager.currentPage + pager.currentPageOffsetFraction).coerceIn(0f, 1f)
-                val height = lerp(rows[0].toFloat(), rows[1].toFloat(), position) * PopularRowHeight.toPx()
+                val height = lerp(rows[0].toFloat(), rows[1].toFloat(), position) * rowHeight.toPx()
                 layout(placeable.width, height.roundToInt()) { placeable.place(0, 0) }
             }
         ) { page ->
@@ -390,7 +392,9 @@ private fun LazyGridScope.subheading(key: String, title: Int) {
 }
 
 /** A Popular row's height: compact, so five fit where three list items did. */
-private val PopularRowHeight = 56.dp
+@Composable
+private fun popularRowHeight() =
+    rowHeight(56.dp, MaterialTheme.typography.bodyLarge, MaterialTheme.typography.bodySmall)
 
 /** A song: cover, title, its album (or why it can't play), the source badge (Spotify only), [end], ⋮. */
 @Composable
@@ -411,7 +415,7 @@ private fun PopularRow(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             modifier = (if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
                 .fillMaxWidth()
-                .height(PopularRowHeight)
+                .height(popularRowHeight())
                 .padding(start = 16.dp, end = 4.dp)
         ) {
             Cover(coverKey, RoundedCornerShape(6.dp), Modifier.size(40.dp), imageUrl = imageUrl)
