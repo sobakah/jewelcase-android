@@ -573,4 +573,23 @@ class MixedQueueTest {
     private companion object {
         const val DURATION = 200_000L
     }
+
+    /** Saved at the end, or after Spotify went on with a song of the user's, and restored after a restart. */
+    @Test
+    fun aSongCountedBeforeARestartIsNotCountedAgain() {
+        val left = mutableListOf<Pair<String, Long>>()
+        queue.onLeft = { song, ms -> left += song to ms }
+        start("a")
+        queue.localEnded()
+        assertEquals(listOf("a" to DURATION), left)
+        queue.restore(listOf("a"), 0, queue.restartPositionMs, shuffle = false, repeat = MixedQueue.REPEAT_OFF)
+        queue.prepare()
+        queue.setItems(listOf("b"), 0, 0)
+        assertEquals(listOf("a" to DURATION, "a" to 0L), left)
+
+        // Left in the middle, the place stays.
+        queue.setPlayWhenReady(true)
+        local.positionMs = 40_000
+        assertEquals(40_000, queue.restartPositionMs)
+    }
 }

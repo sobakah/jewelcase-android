@@ -21,6 +21,8 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
 - A Spotify song in a playlist on the phone now plays from your file also when none of your
   Spotify playlists has it.
 - A Spotify song skipped while the Spotify app is still connecting no longer starts to play.
+- The last song of a queue that played to its end counts only once in the listening statistics
+  when the app is restarted afterwards.
 
 ## [1.4.1] — 2026-12-13
 

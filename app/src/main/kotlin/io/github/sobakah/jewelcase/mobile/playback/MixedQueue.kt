@@ -173,6 +173,12 @@ class MixedQueue<T>(
             else -> Phase.Ready
         }
 
+    /**
+     * Where the current song goes on after a restart. One that played to its end, or that Spotify
+     * left, is in the listening statistics already: restored where it was, it would count again.
+     */
+    val restartPositionMs: Long get() = if (ended || letGo) 0 else positionMs()
+
     fun positionMs(): Long {
         val entry = current ?: return 0
         if (ended) return durationOf(entry.item)

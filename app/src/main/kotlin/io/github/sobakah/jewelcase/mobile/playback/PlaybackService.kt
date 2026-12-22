@@ -303,7 +303,7 @@ class PlaybackService : MediaSessionService() {
         dao.saveQueueState(
             QueueStateEntity(
                 currentIndex = player.currentMediaItemIndex,
-                positionMs = player.currentPosition,
+                positionMs = player.queue.restartPositionMs,
                 shuffle = player.shuffleModeEnabled,
                 repeatMode = player.repeatMode
             )
