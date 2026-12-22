@@ -162,15 +162,7 @@ class PlayerConnection(
     }
 
     fun playPause() {
-        val c = controller ?: return
-        if (c.isPlaying) {
-            c.pause()
-        } else {
-            if (c.playbackState == Player.STATE_ENDED) c.seekToDefaultPosition()
-            // After an error (Spotify couldn't play): try again.
-            if (c.playbackState == Player.STATE_IDLE) c.prepare()
-            c.play()
-        }
+        controller?.playOrPause()
     }
 
     fun next() = controller?.seekToNext()
@@ -305,6 +297,15 @@ class PlayerConnection(
 internal fun Player.startQueue(items: List<MediaItem>, first: Int, shuffle: Boolean) {
     shuffleModeEnabled = shuffle
     setMediaItems(items, first, 0)
+}
+
+/** What the play/pause button does: what it shows, also while a Spotify song is starting. */
+internal fun Player.playOrPause() {
+    if (PlayButton.showsPause(playWhenReady, playbackState)) return pause()
+    if (playbackState == Player.STATE_ENDED) seekToDefaultPosition()
+    // After an error (Spotify couldn't play): try again.
+    if (playbackState == Player.STATE_IDLE) prepare()
+    play()
 }
 
 /** The play position's ticks, in steps of the frame grid: three, about 100 ms. */

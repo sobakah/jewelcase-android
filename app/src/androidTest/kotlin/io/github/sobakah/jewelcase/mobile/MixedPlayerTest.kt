@@ -12,6 +12,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import io.github.sobakah.jewelcase.mobile.playback.MediaIds
 import io.github.sobakah.jewelcase.mobile.playback.MixedPlayer
 import io.github.sobakah.jewelcase.mobile.playback.SpotifySide
+import io.github.sobakah.jewelcase.mobile.playback.playOrPause
 import io.github.sobakah.jewelcase.mobile.playback.startQueue
 import io.github.sobakah.jewelcase.mobile.playback.streamMediaItem
 import io.github.sobakah.jewelcase.mobile.spotify.EndDetector
@@ -20,6 +21,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -36,6 +38,7 @@ class MixedPlayerTest {
     private val calls = mutableListOf<String>()
     private lateinit var exo: ExoPlayer
     private lateinit var player: MixedPlayer
+    private var fader: ExoPlayer? = null
 
     /** Plays a stream for [STREAM_MS], then ends it as Spotify does. */
     private val spotify = object : SpotifySide {
@@ -64,11 +67,11 @@ class MixedPlayerTest {
 
     private fun onMain(block: () -> Unit) = instrumentation.runOnMainSync(block)
 
-    private fun song(name: String): MediaItem {
+    private fun song(name: String, origin: String? = null): MediaItem {
         val file = File(instrumentation.targetContext.cacheDir, name)
         instrumentation.context.assets.open(name).use { input -> file.outputStream().use { input.copyTo(it) } }
         return MediaItem.Builder()
-            .setMediaId(MediaIds.track(name.hashCode().toLong(), null))
+            .setMediaId(MediaIds.track(name.hashCode().toLong(), origin))
             .setUri(file.toURI().toString())
             .setMediaMetadata(MediaMetadata.Builder().setTitle(name).setDurationMs(1_000).build())
             .build()
@@ -106,6 +109,7 @@ class MixedPlayerTest {
     fun release() = onMain {
         player.release()
         exo.release()
+        fader?.release()
     }
 
     @Test
@@ -151,6 +155,25 @@ class MixedPlayerTest {
         // Spotify → Spotify by `play`, and nothing to pause at the ends.
         assertEquals(listOf("spotify play spotify:track:x", "spotify play spotify:track:y"), calls)
         onMain { assertEquals(3, player.currentMediaItemIndex) }
+    }
+
+    /** The player, playing nothing yet; [fading]: with a second one for crossfades. */
+    private fun made(fading: Boolean = false) {
+        exo = ExoPlayer.Builder(instrumentation.targetContext).build()
+        if (fading) fader = ExoPlayer.Builder(instrumentation.targetContext).build()
+        player = MixedPlayer(exo, spotify, fader) {}
+    }
+
+    @Test
+    fun theButtonPausesASpotifySongThatIsStillStarting() = onMain {
+        made()
+        player.setMediaItems(listOf(stream("x")))
+        player.prepare()
+        player.playOrPause()
+        assertEquals(Player.STATE_BUFFERING, player.playbackState)
+        assertTrue(player.playWhenReady)
+        player.playOrPause()
+        assertFalse(player.playWhenReady)
     }
 
     private companion object {

@@ -33,6 +33,7 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
   open and the removed playlist's page closes, not the other way round. A quick second tap no
   longer opens a page twice.
 - *Sync* is in ⋮ also when the sync goes through the NAS and no folder on the phone was chosen.
+- Pause works while a Spotify song is still starting.
 
 ## [1.4.1] — 2026-12-13
 
