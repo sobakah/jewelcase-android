@@ -24,6 +24,8 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
 - The last song of a queue that played to its end counts only once in the listening statistics
   when the app is restarted afterwards.
 - **Each tab keeps its pages and its search** when you look at another tab and come back.
+- Back closes Settings or the player again after the phone was turned while they were open; it went
+  back on the page below them.
 
 ## [1.4.1] — 2026-12-13
 

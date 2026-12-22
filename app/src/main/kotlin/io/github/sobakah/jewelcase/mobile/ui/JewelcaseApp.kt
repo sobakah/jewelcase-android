@@ -280,6 +280,10 @@ fun JewelcaseApp() {
                         .testTag("screen_${current.name}")
                 )
             }
+            // Not before the pages below are there: the back handler registered last answers first,
+            // and the bars' layout composes the pages late. When the activity was made again
+            // (rotated), Back went to the page under Settings or the player.
+            if (windowHeight == 0) return@Box
             AnimatedVisibility(
                 visible = settingsOpen,
                 enter = slideInHorizontally(MaterialTheme.motionScheme.defaultSpatialSpec()) { it },

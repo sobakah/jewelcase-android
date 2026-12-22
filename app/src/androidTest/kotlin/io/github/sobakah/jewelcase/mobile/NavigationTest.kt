@@ -13,6 +13,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.sobakah.jewelcase.mobile.playback.QueueSong
+import org.junit.After
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -68,5 +70,51 @@ class NavigationTest {
         compose.onNodeWithText("moon").assertIsDisplayed()
     }
 
+    @Test
+    fun backAfterTheActivityIsMadeAgainClosesSettingsNotTheSearchBelow() {
+        tab("Playlists").performClick()
+        compose.onNodeWithContentDescription("Search Playlists").performClick()
+        openFromTheMenu("Settings")
+        compose.activityRule.scenario.recreate()
+        compose.onNodeWithText("Shuffle Whole Albums").assertExists()
+        back()
+        compose.onNodeWithText("Shuffle Whole Albums").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Close Search").assertIsDisplayed()
+    }
+
+    @Test
+    fun backAfterTheActivityIsMadeAgainClosesThePlayerNotThePageBelow() {
+        openFromTheMenu("Listening Statistics")
+        aSongInTheQueue()
+        compose.onNodeWithTag("mini_player").performClick()
+        compose.activityRule.scenario.recreate()
+        compose.onNodeWithTag("full_player").assertIsDisplayed()
+        back()
+        compose.onNodeWithTag("full_player").assertDoesNotExist()
+        compose.onNodeWithText("Listening Statistics").assertIsDisplayed()
+    }
+
     private fun back() = compose.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+
+    private val player get() = (compose.activity.application as JewelcaseApplication).container.player
+
+    /** A Spotify song in the player's queue, not playing. */
+    private fun aSongInTheQueue() {
+        val song = QueueSong.Stream("spotify:track:x", "Song X", listOf("A"), null, 1_000, null)
+        // Until the app is connected to its playback service, nothing is added.
+        compose.waitUntil(5_000) {
+            compose.runOnUiThread {
+                if (player.state.value.queue.isEmpty()) player.addSongsToQueue(listOf(song), null)
+                player.state.value.queue.isNotEmpty()
+            }
+        }
+    }
+
+    @After
+    fun noSongInTheQueue() = compose.waitUntil(5_000) {
+        compose.runOnUiThread {
+            player.remove(0)
+            player.state.value.queue.isEmpty()
+        }
+    }
 }
