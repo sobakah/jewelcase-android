@@ -4,6 +4,8 @@ import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
 import java.net.InetSocketAddress
 import java.security.MessageDigest
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 /**
  * GitHub's releases for the tests (no network): the latest release, its APK behind a redirect to
@@ -23,15 +25,16 @@ class GitHubStandIn : AutoCloseable {
     @Volatile
     var answer: Pair<Int, String>? = null
 
-    /** The storage sends half the APK, then waits for this many milliseconds. */
+    /** The storage sends half the APK, then waits for this many milliseconds, or until [close]. */
     @Volatile
     var stallMs = 0L
+    private val closing = CountDownLatch(1)
 
     private val storage: HttpServer = server { exchange ->
         exchange.sendResponseHeaders(200, apk.size.toLong())
         exchange.responseBody.write(apk, 0, apk.size / 2)
         exchange.responseBody.flush()
-        if (stallMs > 0) Thread.sleep(stallMs)
+        if (stallMs > 0) closing.await(stallMs, TimeUnit.MILLISECONDS)
         exchange.responseBody.write(apk, apk.size / 2, apk.size - apk.size / 2)
     }
     private val api: HttpServer = server { exchange ->
@@ -77,6 +80,7 @@ class GitHubStandIn : AutoCloseable {
         }
 
     override fun close() {
+        closing.countDown()
         api.stop(0)
         storage.stop(0)
     }

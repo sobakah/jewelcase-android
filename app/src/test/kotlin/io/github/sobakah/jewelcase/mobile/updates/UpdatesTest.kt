@@ -14,6 +14,7 @@ import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
@@ -104,7 +105,9 @@ class UpdatesTest {
     private fun Updates.offeredNow() = runBlocking { offered.first() }
 
     /** What was started on the main thread has run, the request included. */
-    private fun settle() = Thread.sleep(300)
+    private fun settle() = runBlocking {
+        withTimeout(10_000) { scope.coroutineContext.job.children.forEach { it.join() } }
+    }
 
     private fun questions() = synchronized(server.asked) { server.asked.count { it.endsWith("/latest") } }
 
@@ -310,7 +313,6 @@ class UpdatesTest {
                 }
             }
         }
-        settle()
         val before = System.nanoTime()
         on(updates::cancel)
         assertNull(updates.await<State.Available>().problem)
@@ -324,7 +326,9 @@ class UpdatesTest {
         now += Updates.CHECK_EVERY_MS
         on(updates::checkIfDue)
         on(updates::check)
-        settle()
+        // The check that was due is answered by then; the download, stalled, isn't over.
+        Thread.sleep(300)
+        assertEquals(2, questions())
         assertTrue(updates.state.value is State.Downloading)
     }
 }
