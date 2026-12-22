@@ -46,7 +46,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -118,16 +117,18 @@ import io.github.sobakah.jewelcase.mobile.ui.SongRef
 import io.github.sobakah.jewelcase.mobile.ui.SongSelection
 import io.github.sobakah.jewelcase.mobile.ui.SwipeToQueue
 import io.github.sobakah.jewelcase.mobile.ui.components.ConfirmDialog
+import io.github.sobakah.jewelcase.mobile.ui.components.CoverHeader
 import io.github.sobakah.jewelcase.mobile.ui.components.CoverPage
+import io.github.sobakah.jewelcase.mobile.ui.components.CoverPageBar
 import io.github.sobakah.jewelcase.mobile.ui.components.CoverPageLayout
 import io.github.sobakah.jewelcase.mobile.ui.components.LikelySongs
 import io.github.sobakah.jewelcase.mobile.ui.components.PictureChoice
+import io.github.sobakah.jewelcase.mobile.ui.components.PlayShuffleButtons
 import io.github.sobakah.jewelcase.mobile.ui.components.SheenHeader
 import io.github.sobakah.jewelcase.mobile.ui.components.SortMenu
 import io.github.sobakah.jewelcase.mobile.ui.components.SourceBadge
 import io.github.sobakah.jewelcase.mobile.ui.components.formatDuration
 import io.github.sobakah.jewelcase.mobile.ui.components.rememberDragReorder
-import io.github.sobakah.jewelcase.mobile.ui.components.sheenBarColors
 import io.github.sobakah.jewelcase.mobile.ui.covers.Cover
 import io.github.sobakah.jewelcase.mobile.ui.covers.coverBitmap
 import io.github.sobakah.jewelcase.mobile.ui.player.LocalPlayer
@@ -954,14 +955,8 @@ fun LocalPlaylistScreen(playlistId: Long, back: () -> Unit) {
                     onRemove = { viewModel.reorder(withoutSongs(songs.orEmpty(), selection.keys.toSet())) }
                 )
             } else {
-                TopAppBar(
-                    colors = sheenBarColors(),
-                    title = {},
-                    navigationIcon = {
-                        IconButton(onClick = back) {
-                            Icon(painterResource(R.drawable.ic_arrow_back), stringResource(R.string.back))
-                        }
-                    },
+                CoverPageBar(
+                    back,
                     actions = {
                         SortMenu(LocalPlaylistSongSortChoices, sort, viewModel::setSort)
                         Box {
@@ -1066,11 +1061,7 @@ fun LocalPlaylistScreen(playlistId: Long, back: () -> Unit) {
             ) {
                 item(key = "header") {
                     SheenHeader(sheen) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(4.dp),
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp)
-                        ) {
+                        CoverHeader {
                             Mosaic(
                                 // Its own first songs, as on the Playlists tab, however the page sorts them.
                                 saved.map {
@@ -1119,27 +1110,9 @@ fun LocalPlaylistScreen(playlistId: Long, back: () -> Unit) {
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                modifier = Modifier.padding(top = 12.dp, bottom = 16.dp)
-                            ) {
-                                Button(onClick = {
-                                    player.playSongs(playable, origin = origin)
-                                }, enabled = playable.isNotEmpty()) {
-                                    Icon(painterResource(R.drawable.ic_play_arrow), contentDescription = null)
-                                    Text(stringResource(R.string.album_play), modifier = Modifier.padding(start = 8.dp))
-                                }
-                                FilledTonalButton(
-                                    onClick = { player.playSongs(playable, origin = origin, shuffle = true) },
-                                    enabled = playable.isNotEmpty()
-                                ) {
-                                    Icon(painterResource(R.drawable.ic_shuffle), contentDescription = null)
-                                    Text(
-                                        stringResource(R.string.album_shuffle),
-                                        modifier = Modifier.padding(start = 8.dp)
-                                    )
-                                }
-                            }
+                            PlayShuffleButtons(playable.isNotEmpty(), {
+                                player.playSongs(playable, origin = origin, shuffle = it)
+                            })
                         }
                     }
                 }

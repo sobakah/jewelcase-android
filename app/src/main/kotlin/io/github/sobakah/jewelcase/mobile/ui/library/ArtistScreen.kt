@@ -4,7 +4,6 @@ import android.app.Application
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -23,9 +22,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
@@ -40,8 +37,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.AndroidViewModel
@@ -66,11 +61,12 @@ import io.github.sobakah.jewelcase.mobile.ui.SongMenu
 import io.github.sobakah.jewelcase.mobile.ui.SongRef
 import io.github.sobakah.jewelcase.mobile.ui.SwipeToQueue
 import io.github.sobakah.jewelcase.mobile.ui.components.CoverPage
+import io.github.sobakah.jewelcase.mobile.ui.components.CoverPageBar
 import io.github.sobakah.jewelcase.mobile.ui.components.CoverPageIndicator
 import io.github.sobakah.jewelcase.mobile.ui.components.CoverPageLayout
+import io.github.sobakah.jewelcase.mobile.ui.components.PageHeading
 import io.github.sobakah.jewelcase.mobile.ui.components.SheenHeader
 import io.github.sobakah.jewelcase.mobile.ui.components.formatDuration
-import io.github.sobakah.jewelcase.mobile.ui.components.sheenBarColors
 import io.github.sobakah.jewelcase.mobile.ui.covers.Cover
 import io.github.sobakah.jewelcase.mobile.ui.player.LocalPlayer
 import io.github.sobakah.jewelcase.mobile.ui.spotify.Asked
@@ -317,14 +313,8 @@ fun ArtistScreen(key: String, open: (PageKey) -> Unit, back: () -> Unit) {
     val gridState = rememberLazyGridState()
     CoverPage(null, picture) { sheen ->
         CoverPageLayout(gridState.canScrollBackward, bar = {
-            TopAppBar(
-                colors = sheenBarColors(),
-                title = {},
-                navigationIcon = {
-                    IconButton(onClick = back) {
-                        Icon(painterResource(R.drawable.ic_arrow_back), stringResource(R.string.back))
-                    }
-                },
+            CoverPageBar(
+                back,
                 actions = {
                     Box {
                         IconButton(onClick = { menu = true }) {
@@ -460,12 +450,7 @@ fun ArtistScreen(key: String, open: (PageKey) -> Unit, back: () -> Unit) {
 
 private fun LazyGridScope.header(title: Int) {
     item(key = "h$title", span = { GridItemSpan(maxLineSpan) }) {
-        Text(
-            stringResource(title),
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.padding(top = 8.dp).semantics { heading() }
-        )
+        PageHeading(title)
     }
 }
 

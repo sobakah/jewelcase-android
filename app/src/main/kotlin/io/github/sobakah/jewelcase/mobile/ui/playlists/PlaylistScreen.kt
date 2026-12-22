@@ -4,13 +4,9 @@ import android.app.Application
 import android.net.Uri
 import android.util.Log
 import android.widget.Toast
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -25,7 +21,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -36,7 +31,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -85,16 +79,18 @@ import io.github.sobakah.jewelcase.mobile.ui.SongMenu
 import io.github.sobakah.jewelcase.mobile.ui.SongRef
 import io.github.sobakah.jewelcase.mobile.ui.SongSelection
 import io.github.sobakah.jewelcase.mobile.ui.SwipeToQueue
+import io.github.sobakah.jewelcase.mobile.ui.components.CoverHeader
 import io.github.sobakah.jewelcase.mobile.ui.components.CoverPage
+import io.github.sobakah.jewelcase.mobile.ui.components.CoverPageBar
 import io.github.sobakah.jewelcase.mobile.ui.components.CoverPageLayout
 import io.github.sobakah.jewelcase.mobile.ui.components.ItemMenu
 import io.github.sobakah.jewelcase.mobile.ui.components.PictureChoice
+import io.github.sobakah.jewelcase.mobile.ui.components.PlayShuffleButtons
 import io.github.sobakah.jewelcase.mobile.ui.components.SheenHeader
 import io.github.sobakah.jewelcase.mobile.ui.components.SortMenu
 import io.github.sobakah.jewelcase.mobile.ui.components.SourceBadge
 import io.github.sobakah.jewelcase.mobile.ui.components.formatDuration
 import io.github.sobakah.jewelcase.mobile.ui.components.rememberDragReorder
-import io.github.sobakah.jewelcase.mobile.ui.components.sheenBarColors
 import io.github.sobakah.jewelcase.mobile.ui.covers.Cover
 import io.github.sobakah.jewelcase.mobile.ui.covers.coverBitmap
 import io.github.sobakah.jewelcase.mobile.ui.player.LocalPlayer
@@ -348,8 +344,8 @@ fun PlaylistScreen(playlistId: String, open: (PageKey) -> Unit, back: () -> Unit
                     onRemove = { viewModel.removeAll(chosen.map { it.row.position }, busy) }.takeIf { editable }
                 )
             } else {
-                TopAppBar(
-                    colors = sheenBarColors(),
+                CoverPageBar(
+                    back,
                     title = {
                         if (searching) {
                             val focus = remember { FocusRequester() }
@@ -367,11 +363,6 @@ fun PlaylistScreen(playlistId: String, open: (PageKey) -> Unit, back: () -> Unit
                                 ),
                                 modifier = Modifier.fillMaxWidth().focusRequester(focus)
                             )
-                        }
-                    },
-                    navigationIcon = {
-                        IconButton(onClick = back) {
-                            Icon(painterResource(R.drawable.ic_arrow_back), stringResource(R.string.back))
                         }
                     },
                     actions = {
@@ -443,8 +434,7 @@ fun PlaylistScreen(playlistId: String, open: (PageKey) -> Unit, back: () -> Unit
                             songs = songs.size,
                             library = fromLibrary.size,
                             playable = playable.size,
-                            onPlay = { player.playSongs(playable, origin = origin) },
-                            onShuffle = { player.playSongs(playable, origin = origin, shuffle = true) },
+                            onPlay = { player.playSongs(playable, origin = origin, shuffle = it) },
                             libraryOnly = libraryOnly.takeIf { fromLibrary.size < songs.size || it },
                             onLibraryOnly = viewModel::setLibraryOnly,
                             coverModifier = Modifier.sheenCover().then(
@@ -634,19 +624,14 @@ private fun Header(
     library: Int,
     /** Songs that can play (from the files or Spotify), as shown. */
     playable: Int,
-    onPlay: () -> Unit,
-    onShuffle: () -> Unit,
+    onPlay: (shuffle: Boolean) -> Unit,
     /** `null`: the chip isn't offered (every song plays from the library). */
     libraryOnly: Boolean?,
     onLibraryOnly: (Boolean) -> Unit,
     coverModifier: Modifier = Modifier
 ) {
     val liked = playlist.id == SpotifyPlaylistEntity.LIKED_SONGS
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp)
-    ) {
+    CoverHeader {
         Cover(
             null,
             RoundedCornerShape(28.dp),
@@ -677,19 +662,7 @@ private fun Header(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.padding(top = 12.dp)
-            ) {
-                Button(onClick = onPlay, enabled = playable > 0) {
-                    Icon(painterResource(R.drawable.ic_play_arrow), contentDescription = null)
-                    Text(stringResource(R.string.album_play), modifier = Modifier.padding(start = 8.dp))
-                }
-                FilledTonalButton(onClick = onShuffle, enabled = playable > 0) {
-                    Icon(painterResource(R.drawable.ic_shuffle), contentDescription = null)
-                    Text(stringResource(R.string.album_shuffle), modifier = Modifier.padding(start = 8.dp))
-                }
-            }
+            PlayShuffleButtons(playable > 0, onPlay, bottom = 0.dp)
             if (libraryOnly != null) {
                 FilterChip(
                     selected = libraryOnly,

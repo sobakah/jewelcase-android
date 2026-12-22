@@ -5,7 +5,6 @@ import android.text.format.DateUtils
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
@@ -23,16 +22,11 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
@@ -45,11 +39,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -76,16 +67,21 @@ import io.github.sobakah.jewelcase.mobile.ui.SelectionBar
 import io.github.sobakah.jewelcase.mobile.ui.SongMenu
 import io.github.sobakah.jewelcase.mobile.ui.SongRef
 import io.github.sobakah.jewelcase.mobile.ui.SwipeToQueue
+import io.github.sobakah.jewelcase.mobile.ui.components.CoverHeader
 import io.github.sobakah.jewelcase.mobile.ui.components.CoverPage
+import io.github.sobakah.jewelcase.mobile.ui.components.CoverPageBar
 import io.github.sobakah.jewelcase.mobile.ui.components.CoverPageIndicator
 import io.github.sobakah.jewelcase.mobile.ui.components.CoverPageLayout
 import io.github.sobakah.jewelcase.mobile.ui.components.DelayedLoadingIndicator
+import io.github.sobakah.jewelcase.mobile.ui.components.DiscHeading
 import io.github.sobakah.jewelcase.mobile.ui.components.ItemMenu
+import io.github.sobakah.jewelcase.mobile.ui.components.Note
+import io.github.sobakah.jewelcase.mobile.ui.components.PageHeading
+import io.github.sobakah.jewelcase.mobile.ui.components.PlayShuffleButtons
 import io.github.sobakah.jewelcase.mobile.ui.components.SheenHeader
 import io.github.sobakah.jewelcase.mobile.ui.components.SourceBadge
 import io.github.sobakah.jewelcase.mobile.ui.components.TitleWithDot
 import io.github.sobakah.jewelcase.mobile.ui.components.formatDuration
-import io.github.sobakah.jewelcase.mobile.ui.components.sheenBarColors
 import io.github.sobakah.jewelcase.mobile.ui.covers.Cover
 import io.github.sobakah.jewelcase.mobile.ui.library.AlbumTile
 import io.github.sobakah.jewelcase.mobile.ui.library.ArtistAbout
@@ -219,14 +215,8 @@ fun SpotifyAlbumScreen(albumId: String, open: (PageKey) -> Unit, back: () -> Uni
                         ?.takeIf { chosenSongs.isNotEmpty() }
                 )
             } else {
-                TopAppBar(
-                    colors = sheenBarColors(),
-                    title = {},
-                    navigationIcon = {
-                        IconButton(onClick = back) {
-                            Icon(painterResource(R.drawable.ic_arrow_back), stringResource(R.string.back))
-                        }
-                    },
+                CoverPageBar(
+                    back,
                     actions = {
                         val actions = LocalSongActions.current
                         val copy = rememberCopy()
@@ -263,11 +253,7 @@ fun SpotifyAlbumScreen(albumId: String, open: (PageKey) -> Unit, back: () -> Uni
             LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(top = top)) {
                 item {
                     SheenHeader(sheen) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(4.dp),
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp)
-                        ) {
+                        CoverHeader {
                             Cover(
                                 null,
                                 RoundedCornerShape(28.dp),
@@ -304,26 +290,9 @@ fun SpotifyAlbumScreen(albumId: String, open: (PageKey) -> Unit, back: () -> Uni
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                modifier = Modifier.padding(top = 12.dp, bottom = 16.dp)
-                            ) {
-                                Button(onClick = {
-                                    player.playSongs(playable, origin = origin)
-                                }, enabled = playable.isNotEmpty()) {
-                                    Icon(painterResource(R.drawable.ic_play_arrow), contentDescription = null)
-                                    Text(stringResource(R.string.album_play), modifier = Modifier.padding(start = 8.dp))
-                                }
-                                FilledTonalButton(
-                                    onClick = { player.playSongs(playable, origin = origin, shuffle = true) },
-                                    enabled = playable.isNotEmpty()
-                                ) {
-                                    Icon(painterResource(R.drawable.ic_shuffle), contentDescription = null)
-                                    Text(
-                                        stringResource(R.string.album_shuffle),
-                                        modifier = Modifier.padding(start = 8.dp)
-                                    )
-                                }
+                            PlayShuffleButtons(playable.isNotEmpty(), {
+                                player.playSongs(playable, origin = origin, shuffle = it)
+                            }) {
                                 if (connected) {
                                     SpotifyLibraryButton(
                                         on = a.savedPosition != null,
@@ -341,14 +310,7 @@ fun SpotifyAlbumScreen(albumId: String, open: (PageKey) -> Unit, back: () -> Uni
                 songs.forEachIndexed { index, row ->
                     if (multiDisc && row.song.disc != lastDisc) {
                         item(key = "disc-${row.song.disc}") {
-                            Text(
-                                stringResource(R.string.album_disc, row.song.disc),
-                                style = MaterialTheme.typography.titleSmall,
-                                color = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 4.dp).semantics {
-                                    heading()
-                                }
-                            )
+                            DiscHeading(row.song.disc)
                         }
                     }
                     lastDisc = row.song.disc
@@ -540,14 +502,8 @@ fun SpotifyArtistScreen(artistId: String, open: (PageKey) -> Unit, back: () -> U
     val gridState = rememberLazyGridState()
     CoverPage(null, artist?.imageUrl) { sheen ->
         CoverPageLayout(gridState.canScrollBackward, bar = {
-            TopAppBar(
-                colors = sheenBarColors(),
-                title = {},
-                navigationIcon = {
-                    IconButton(onClick = back) {
-                        Icon(painterResource(R.drawable.ic_arrow_back), stringResource(R.string.back))
-                    }
-                },
+            CoverPageBar(
+                back,
                 actions = {
                     ItemMenu(
                         onPlayNext = null,
@@ -694,12 +650,7 @@ fun LazyGridScope.spotifyReleases(
 private fun LazyGridScope.section(title: Int, albums: List<SpotifyAlbumEntity>, open: (PageKey) -> Unit) {
     if (albums.isEmpty()) return
     item(span = { GridItemSpan(maxLineSpan) }) {
-        Text(
-            stringResource(title),
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.padding(top = 8.dp).semantics { heading() }
-        )
+        PageHeading(title)
     }
     items(albums, key = { "release:${it.id}" }) { album ->
         AlbumTile(null, album.imageUrl, album.name, album.year?.toString().orEmpty()) {
@@ -714,14 +665,4 @@ private fun AskedNote(asked: Asked) = when (asked) {
     Asked.Asking -> Box(Modifier.fillMaxWidth().padding(24.dp), Alignment.Center) { DelayedLoadingIndicator() }
     is Asked.Failed -> Note(stringResource(R.string.spotify_page_failed, asked.reason))
     Asked.Done -> Unit
-}
-
-@Composable
-private fun Note(text: String) {
-    Text(
-        text,
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-    )
 }

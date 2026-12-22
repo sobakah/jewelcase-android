@@ -49,6 +49,7 @@ import io.github.sobakah.jewelcase.mobile.ui.SongRef
 import io.github.sobakah.jewelcase.mobile.ui.SwipeToQueue
 import io.github.sobakah.jewelcase.mobile.ui.components.ConnectedChoice
 import io.github.sobakah.jewelcase.mobile.ui.components.ItemMenu
+import io.github.sobakah.jewelcase.mobile.ui.components.PageHeading
 import io.github.sobakah.jewelcase.mobile.ui.components.SourceBadge
 import io.github.sobakah.jewelcase.mobile.ui.components.formatDuration
 import io.github.sobakah.jewelcase.mobile.ui.components.rowHeight
@@ -213,12 +214,7 @@ fun LazyGridScope.popularSection(
 ) {
     if (played.isEmpty() && deezer.isEmpty()) return
     item(key = "popular", span = { GridItemSpan(maxLineSpan) }) {
-        Text(
-            stringResource(R.string.popular_title),
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.padding(top = 8.dp).semantics { heading() }
-        )
+        PageHeading(R.string.popular_title)
     }
     if (played.isNotEmpty() && deezer.isNotEmpty()) {
         item(key = "popular-pages", span = { GridItemSpan(maxLineSpan) }) {

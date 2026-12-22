@@ -2,8 +2,6 @@ package io.github.sobakah.jewelcase.mobile.ui.library
 
 import android.app.Application
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
@@ -14,28 +12,20 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -57,13 +47,16 @@ import io.github.sobakah.jewelcase.mobile.ui.SongMenu
 import io.github.sobakah.jewelcase.mobile.ui.SongRef
 import io.github.sobakah.jewelcase.mobile.ui.SongSelection
 import io.github.sobakah.jewelcase.mobile.ui.SwipeToQueue
+import io.github.sobakah.jewelcase.mobile.ui.components.CoverHeader
 import io.github.sobakah.jewelcase.mobile.ui.components.CoverPage
+import io.github.sobakah.jewelcase.mobile.ui.components.CoverPageBar
 import io.github.sobakah.jewelcase.mobile.ui.components.CoverPageLayout
+import io.github.sobakah.jewelcase.mobile.ui.components.DiscHeading
 import io.github.sobakah.jewelcase.mobile.ui.components.ItemMenu
+import io.github.sobakah.jewelcase.mobile.ui.components.PlayShuffleButtons
 import io.github.sobakah.jewelcase.mobile.ui.components.SheenHeader
 import io.github.sobakah.jewelcase.mobile.ui.components.TitleWithDot
 import io.github.sobakah.jewelcase.mobile.ui.components.formatDuration
-import io.github.sobakah.jewelcase.mobile.ui.components.sheenBarColors
 import io.github.sobakah.jewelcase.mobile.ui.covers.Cover
 import io.github.sobakah.jewelcase.mobile.ui.player.LocalPlayer
 import io.github.sobakah.jewelcase.mobile.ui.rememberCopy
@@ -118,14 +111,8 @@ fun AlbumScreen(albumKey: String, open: (PageKey) -> Unit, back: () -> Unit) {
                     onAddToPlaylist = actions?.let { act -> { act.addToPlaylist(chosenIds.map(QueueSong::Library)) } }
                 )
             } else {
-                TopAppBar(
-                    colors = sheenBarColors(),
-                    title = {},
-                    navigationIcon = {
-                        IconButton(onClick = back) {
-                            Icon(painterResource(R.drawable.ic_arrow_back), stringResource(R.string.back))
-                        }
-                    },
+                CoverPageBar(
+                    back,
                     actions = {
                         val copy = rememberCopy()
                         val actions = LocalSongActions.current
@@ -143,11 +130,7 @@ fun AlbumScreen(albumKey: String, open: (PageKey) -> Unit, back: () -> Unit) {
             LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(top = top)) {
                 item {
                     SheenHeader(sheen) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(4.dp),
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp)
-                        ) {
+                        CoverHeader {
                             Cover(
                                 a.coverKey,
                                 RoundedCornerShape(28.dp),
@@ -184,25 +167,7 @@ fun AlbumScreen(albumKey: String, open: (PageKey) -> Unit, back: () -> Unit) {
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                modifier = Modifier.padding(top = 12.dp, bottom = 16.dp)
-                            ) {
-                                Button(onClick = { player.play(ids, origin = origin) }, enabled = ids.isNotEmpty()) {
-                                    Icon(painterResource(R.drawable.ic_play_arrow), contentDescription = null)
-                                    Text(stringResource(R.string.album_play), modifier = Modifier.padding(start = 8.dp))
-                                }
-                                FilledTonalButton(
-                                    onClick = { player.play(ids, origin = origin, shuffle = true) },
-                                    enabled = ids.isNotEmpty()
-                                ) {
-                                    Icon(painterResource(R.drawable.ic_shuffle), contentDescription = null)
-                                    Text(
-                                        stringResource(R.string.album_shuffle),
-                                        modifier = Modifier.padding(start = 8.dp)
-                                    )
-                                }
-                            }
+                            PlayShuffleButtons(ids.isNotEmpty(), { player.play(ids, origin = origin, shuffle = it) })
                         }
                     }
                 }
@@ -211,14 +176,7 @@ fun AlbumScreen(albumKey: String, open: (PageKey) -> Unit, back: () -> Unit) {
                     if (multiDisc && track.disc != lastDisc) {
                         val disc = track.disc ?: 1
                         item(key = "disc-$disc") {
-                            Text(
-                                stringResource(R.string.album_disc, disc),
-                                style = MaterialTheme.typography.titleSmall,
-                                color = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 4.dp).semantics {
-                                    heading()
-                                }
-                            )
+                            DiscHeading(disc)
                         }
                     }
                     lastDisc = track.disc
