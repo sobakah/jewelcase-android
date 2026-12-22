@@ -56,6 +56,8 @@ class PlayerConnection(
         val album: String?,
         val coverKey: String?,
         val durationMs: Long,
+        /** A Spotify song's artists one by one: a name can have a comma ("Tyler, The Creator"). */
+        val artists: List<String> = emptyList(),
         /** A Spotify song's image; library songs have [coverKey]. */
         val imageUrl: String? = null,
         val isStream: Boolean = false,
@@ -245,6 +247,7 @@ class PlayerConnection(
                 album = metadata.albumTitle?.toString(),
                 coverKey = metadata.extras?.getString(Extras.COVER_KEY),
                 durationMs = metadata.durationMs ?: 0,
+                artists = metadata.extras?.getStringArrayList(Extras.ARTISTS).orEmpty(),
                 imageUrl = metadata.extras?.getString(Extras.IMAGE_URL),
                 isStream = MediaIds.streamUri(item.mediaId) != null,
                 uid = metadata.extras?.getLong(Extras.QUEUE_UID, -1L)?.takeIf { it >= 0 } ?: index.toLong(),

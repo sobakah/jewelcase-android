@@ -14,8 +14,11 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.sobakah.jewelcase.mobile.playback.PlayerConnection
+import io.github.sobakah.jewelcase.mobile.playback.QueueSong
 import io.github.sobakah.jewelcase.mobile.ui.player.QueueRow
 import io.github.sobakah.jewelcase.mobile.ui.player.QueueSheetColor
+import io.github.sobakah.jewelcase.mobile.ui.player.queueSong
+import io.github.sobakah.jewelcase.mobile.ui.player.ref
 import io.github.sobakah.jewelcase.mobile.ui.theme.JewelcaseTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -45,5 +48,23 @@ class QueueRowTest {
         // Between the cover and the title, where only the row's background shows.
         val x = (image.width * 0.18f).toInt()
         assertEquals(Integer.toHexString(sheet.toArgb()), Integer.toHexString(image.getPixel(x, 4)))
+    }
+
+    @Test
+    fun aSpotifySongKeepsAnArtistWithACommaWhole() {
+        val artists = listOf("Tyler, The Creator", "Kali Uchis")
+        val song = PlayerConnection.Song(
+            0,
+            "stream:spotify:track:x@0",
+            "See You Again",
+            artists.joinToString(),
+            "Flower Boy",
+            null,
+            180_000,
+            artists = artists,
+            isStream = true
+        )
+        assertEquals(artists, (song.queueSong() as QueueSong.Stream).artists)
+        assertEquals("Tyler, The Creator", song.ref().artist)
     }
 }

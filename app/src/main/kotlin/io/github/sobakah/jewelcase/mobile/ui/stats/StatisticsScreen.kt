@@ -75,6 +75,7 @@ import io.github.sobakah.jewelcase.mobile.core.creditsNaming
 import io.github.sobakah.jewelcase.mobile.core.listeningSummary
 import io.github.sobakah.jewelcase.mobile.library.db.AlbumPicture
 import io.github.sobakah.jewelcase.mobile.library.db.PlayLogEntity
+import io.github.sobakah.jewelcase.mobile.library.db.loggedArtists
 import io.github.sobakah.jewelcase.mobile.playback.QueueSong
 import io.github.sobakah.jewelcase.mobile.ui.LocalSongActions
 import io.github.sobakah.jewelcase.mobile.ui.PageKey
@@ -433,7 +434,7 @@ private fun StatsPage.queueSong(song: Ranked): QueueSong? {
     if (row.trackId in inLibrary) return QueueSong.Library(row.trackId!!)
     val image = row.imageUrl ?: songPictures[song.trackId]?.imageUrl
     return row.spotifyUri?.let {
-        QueueSong.Stream(it, row.title, row.artist?.split(", ").orEmpty(), row.album, row.durationMs, image)
+        QueueSong.Stream(it, row.title, loggedArtists(row.artist, row.albumArtist), row.album, row.durationMs, image)
     }
 }
 

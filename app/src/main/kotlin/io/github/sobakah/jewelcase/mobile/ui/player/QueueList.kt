@@ -231,7 +231,7 @@ fun QueueSheetColor() = MaterialTheme.colorScheme.surfaceContainerHigh
 /** A queue song as *Add to Playlist…* takes it: the library file, or the Spotify song with its details. */
 fun PlayerConnection.Song.queueSong(): QueueSong? = MediaIds.parse(mediaId)?.trackId?.let(QueueSong::Library)
     ?: MediaIds.streamUri(mediaId)?.let { uri ->
-        QueueSong.Stream(uri, title, artist?.split(", ").orEmpty(), album, durationMs, imageUrl)
+        QueueSong.Stream(uri, title, artists, album, durationMs, imageUrl)
     }
 
 /** A queue song as its menu sees it: the library file or the Spotify song, its first artist. */
@@ -239,7 +239,7 @@ fun PlayerConnection.Song.ref() = SongRef(
     title,
     trackId = MediaIds.parse(mediaId)?.trackId,
     spotifyUri = MediaIds.streamUri(mediaId),
-    artist = if (isStream) artist?.substringBefore(", ") else artist,
+    artist = if (isStream) artists.firstOrNull() else artist,
     album = album,
     durationMs = durationMs
 )

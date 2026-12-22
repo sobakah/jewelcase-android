@@ -85,7 +85,7 @@ interface StatsDao {
      */
     @Query(
         """
-        SELECT p.trackId, p.spotifyUri, COALESCE(t.title, p.title) AS title, p.artist, p.album,
+        SELECT p.trackId, p.spotifyUri, COALESCE(t.title, p.title) AS title, p.artist, p.albumArtist, p.album,
                COALESCE(t.durationMs, NULLIF(p.durationMs, 0), f.durationMs, 0) AS durationMs,
                COALESCE(p.imageUrl, f.imageUrl) AS imageUrl, t.coverKey,
                COUNT(*) AS plays, MAX(p.played) AS lastPlayed
@@ -291,12 +291,23 @@ fun songsAgain(lost: List<NamedSong>, library: List<NamedSong>): Map<Long, List<
 fun creditedTo(credit: String, artist: String): Boolean =
     "${credit.replace("\u001f", ", ")}, ".startsWith("$artist, ", ignoreCase = true)
 
+/**
+ * The artists of a Spotify song in the play log, which joins them with commas. [first], logged
+ * apart, stays whole when its name has one ("Tyler, The Creator"); a guest's can't be told.
+ */
+fun loggedArtists(credit: String?, first: String?): List<String> {
+    if (credit.isNullOrEmpty()) return emptyList()
+    if (first.isNullOrEmpty() || !creditedTo(credit, first)) return credit.split(", ")
+    return listOf(credit.take(first.length)) + credit.drop(first.length + 2).split(", ").filter { it.isNotEmpty() }
+}
+
 /** One of an artist's songs played most ([StatsDao.artistMostPlayed]). */
 data class MostPlayedRow(
     val trackId: Long?,
     val spotifyUri: String?,
     val title: String,
     val artist: String?,
+    val albumArtist: String?,
     val album: String?,
     val durationMs: Long,
     val imageUrl: String?,

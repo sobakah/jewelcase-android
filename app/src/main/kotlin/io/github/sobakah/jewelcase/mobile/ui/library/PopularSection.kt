@@ -40,6 +40,7 @@ import io.github.sobakah.jewelcase.mobile.core.RemoteSong
 import io.github.sobakah.jewelcase.mobile.library.DeezerSong
 import io.github.sobakah.jewelcase.mobile.library.PopularSongs
 import io.github.sobakah.jewelcase.mobile.library.db.MostPlayedRow
+import io.github.sobakah.jewelcase.mobile.library.db.loggedArtists
 import io.github.sobakah.jewelcase.mobile.matching.Source
 import io.github.sobakah.jewelcase.mobile.playback.QueueSong
 import io.github.sobakah.jewelcase.mobile.settings.PopularMode
@@ -184,7 +185,7 @@ private fun MostPlayedRow.queueSong(): QueueSong? = when {
     spotifyUri != null -> QueueSong.Stream(
         spotifyUri,
         title,
-        artist?.split(", ").orEmpty(),
+        loggedArtists(artist, albumArtist),
         album,
         durationMs,
         imageUrl

@@ -39,6 +39,9 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
 - A song fading out stops when a call or another app takes over the sound; it played on until the
   crossfade had ended.
 - Leaving the app right after opening it no longer leaves its connection to the player open.
+- **Artists with a comma in their name stay whole**: "Tyler, The Creator" no longer becomes two
+  artists when you add the song to a playlist from the queue, the statistics or *Your Most Played*,
+  or go to the artist.
 
 ## [1.4.1] — 2026-12-13
 

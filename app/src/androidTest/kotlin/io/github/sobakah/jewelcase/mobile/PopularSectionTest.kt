@@ -39,7 +39,7 @@ class PopularSectionTest {
     private val app = ApplicationProvider.getApplicationContext<JewelcaseApplication>()
 
     private fun played(n: Int) = (1..n).map {
-        MostPlayedRow(it.toLong(), null, "Played $it", "Artist", "Album", 60_000, null, null, 10 - it, 0)
+        MostPlayedRow(it.toLong(), null, "Played $it", "Artist", "Artist", "Album", 60_000, null, null, 10 - it, 0)
     }
 
     private fun deezer(n: Int) = (1..n).map {
