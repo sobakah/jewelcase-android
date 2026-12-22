@@ -20,12 +20,15 @@ class MusicBrainzTest {
             val release = exchange.requestURI.path.removePrefix("/ws/2/release/")
             requests += release to exchange.requestHeaders.getFirst("User-Agent")
             val status = answers[release]?.removeFirstOrNull() ?: 200
-            val body = if (status == 200) RELEASE.toString() else "{}"
+            val body = page ?: if (status == 200) RELEASE.toString() else "{}"
             exchange.sendResponseHeaders(status, body.length.toLong())
             exchange.responseBody.use { it.write(body.toByteArray()) }
         }
         start()
     }
+
+    /** Sent instead of a release, as a Wi-Fi's login page is. */
+    private var page: String? = null
     private var now = 10_000_000_000L
     private val slept = mutableListOf<Long>()
     private val musicBrainz = MusicBrainz(
@@ -113,6 +116,15 @@ class MusicBrainzTest {
         val store = MemoryStore(listOf("../../admin", "not-an-id"))
         assertEquals(0, IsrcLookup(store, musicBrainz, clock = { now }).run().releases)
         assertTrue(requests.isEmpty())
+    }
+
+    @Test
+    fun anAnswerThatIsntMusicBrainzsStopsTheRound() = runBlocking {
+        page = "<html>Sign in to the Wi-Fi</html>"
+        val store = MemoryStore(listOf(A, B))
+        val result = IsrcLookup(store, musicBrainz, clock = { now }).run()
+        assertTrue(result.stopped != null)
+        assertTrue(store.saved.isEmpty())
     }
 
     private companion object {

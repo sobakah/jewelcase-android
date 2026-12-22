@@ -56,6 +56,8 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
   finds "%" and "_" as they're written.
 - *Keep Spotify's Data* and *Clear Older Data* also clear albums and artists kept only for
   something that has gone, and the Spotify versions found for your songs.
+- An answer that isn't MusicBrainz's, such as a Wi-Fi's login page, no longer stops the sync with
+  Spotify.
 
 ## [1.4.1] — 2026-12-13
 

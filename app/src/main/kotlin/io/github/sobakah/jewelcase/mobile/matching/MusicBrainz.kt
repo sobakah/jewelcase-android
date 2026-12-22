@@ -10,6 +10,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.json.JSONException
 import org.json.JSONObject
 
 /**
@@ -56,7 +57,15 @@ class MusicBrainz(
                 val status = connection.responseCode
                 last = clock()
                 when (status) {
-                    200 -> return JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
+                    200 -> {
+                        val text = connection.inputStream.bufferedReader().use { it.readText() }
+                        return try {
+                            JSONObject(text)
+                        } catch (e: JSONException) {
+                            // A login page of a Wi-Fi, say.
+                            throw IOException("MusicBrainz's answer can't be read", e)
+                        }
+                    }
 
                     404, 400 -> return null
 
