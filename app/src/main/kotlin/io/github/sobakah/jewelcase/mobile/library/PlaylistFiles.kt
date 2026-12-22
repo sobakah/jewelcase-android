@@ -148,15 +148,11 @@ object PlaylistFiles {
 
     /**
      * The library file whose path below the music folder [location] ends with (on a folder
-     * boundary; the longest such path), from [paths] (id to path); null: none.
+     * boundary; the longest such path), from [ids] (by path); null: none.
      */
-    fun matchPath(location: String, paths: Map<Long, String>): Long? {
-        val wanted = location.trimStart('/')
-        return paths.entries
-            .filter { (_, path) -> wanted == path || wanted.endsWith("/$path") }
-            .maxByOrNull { it.value.length }
-            ?.key
-    }
+    fun matchPath(location: String, ids: Map<String, Long>): Long? =
+        generateSequence(location.trimStart('/')) { it.substringAfter('/', "").ifEmpty { null } }
+            .firstNotNullOfOrNull(ids::get)
 
     /**
      * A location as a `/`-separated path: `file://` URIs and (XSPF) relative URI references

@@ -6,7 +6,7 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class PlaylistFilesTest {
-    private val paths = mapOf(1L to "RM/Indigo/01 Yun.flac", 2L to "Indigo/01 Yun.flac", 3L to "TXT/樂-STAR/02 Song.m4a")
+    private val paths = mapOf("RM/Indigo/01 Yun.flac" to 1L, "Indigo/01 Yun.flac" to 2L, "TXT/樂-STAR/02 Song.m4a" to 3L)
 
     @Test
     fun readsJewelcasesM3u8WithItsAbsolutePaths() {

@@ -6,6 +6,8 @@ import io.github.sobakah.jewelcase.mobile.library.db.LocalPlaylistEntity
 import io.github.sobakah.jewelcase.mobile.library.db.LocalPlaylistItemEntity
 import io.github.sobakah.jewelcase.mobile.playback.QueueSong
 import java.util.UUID
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * Playlists kept on the phone (the owner's choice, 2026-11-23: local ones first; Spotify's stay
@@ -95,8 +97,10 @@ class LocalPlaylists(
      * only one fits); else a Spotify song by its URI (XSPF), else kept as unavailable, as the
      * file names it. Its id, and how many songs are in the library.
      */
-    suspend fun import(name: String, entries: List<PlaylistFiles.Entry>): Pair<Long, Int> {
-        val paths = library.trackPaths().associate { it.id to it.relativePath }
+    suspend fun import(name: String, entries: List<PlaylistFiles.Entry>): Pair<Long, Int> = withContext(
+        Dispatchers.Default
+    ) {
+        val paths = library.trackPaths().associate { it.relativePath to it.id }
         val now = clock()
         val id = dao.insert(
             LocalPlaylistEntity(
@@ -129,7 +133,7 @@ class LocalPlaylists(
             }
         }
         dao.append(id, items, now)
-        return id to matched
+        id to matched
     }
 
     /** Its own cover ([name], a [PlaylistCovers] file), or the mosaic again (null). */
