@@ -248,4 +248,20 @@ class SpotifyApiTest {
         assertEquals(listOf(2, 3, 4), rest.map { it.position })
         assertFalse(rest.any { it.song == null })
     }
+
+    @Test
+    fun albumsArtistsAndAnAlbumsSongsPageByPage() {
+        repeat(5) { spotify.savedAlbums += FakeSpotify.album("al$it") }
+        repeat(5) { spotify.followed += FakeSpotify.artist("ar$it", "Artist $it") }
+        spotify.albums["long"] = FakeSpotify.album("long") to
+            List(5) { FakeSpotify.albumTrack("t$it", "Song $it", it + 1) }
+
+        val first = api.savedAlbumsFirstPage()
+        assertEquals(5, first.total)
+        assertEquals(List(5) { "al$it" }, (first.items + api.savedAlbumsRest(first)).map { it.id })
+        val (total, artists) = api.followedArtists()
+        assertEquals(5, total)
+        assertEquals(List(5) { "ar$it" }, artists.map { it.id })
+        assertEquals(listOf(1, 2, 3, 4, 5), api.album("long").second.map { it.number })
+    }
 }

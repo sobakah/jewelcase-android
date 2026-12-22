@@ -262,10 +262,7 @@ class SpotifyApi(
     }
 
     /** Up to 10 songs for [query] (Development Mode's most, and no `market=from_token`; DESIGN.md §5.1). */
-    fun searchSongs(query: String): List<SpotifySong> {
-        val json = get("$apiBase/v1/search?type=track&limit=10&q=${encode(query)}")
-        return json.optJSONObject("tracks")?.optJSONArray("items").objects().mapNotNull { parseSong(it, false) }
-    }
+    fun searchSongs(query: String): List<SpotifySong> = search(query, listOf(SpotifyKind.Song)).songs
 
     /**
      * The Search tab's one request (Jewelcase's *Spotify in search*): up to 10 songs, albums and
@@ -278,8 +275,7 @@ class SpotifyApi(
             get(
                 "$apiBase/v1/search?type=$types&limit=10${if (offset > 0) "&offset=$offset" else ""}&q=${encode(query)}"
             )
-        fun more(key: String) =
-            json.optJSONObject(key)?.let { !it.isNull("next") && it.optString("next").isNotEmpty() } == true
+        fun more(key: String) = json.optJSONObject(key)?.nextPage() != null
         return SpotifyFound(
             songs = json.optJSONObject("tracks")?.optJSONArray("items").objects().mapNotNull { parseSong(it, false) },
             albums = json.optJSONObject("albums")?.optJSONArray("items").objects().mapNotNull { parseAlbum(it) },
@@ -306,17 +302,7 @@ class SpotifyApi(
     fun savedAlbumsFirstPage(): Page<SpotifyAlbum> = albumPage(get("$apiBase/v1/me/albums?limit=50"))
 
     /** The rest of the saved albums after [first]. */
-    fun savedAlbumsRest(first: Page<SpotifyAlbum>): List<SpotifyAlbum> {
-        val rest = mutableListOf<SpotifyAlbum>()
-        var next = first.next
-        while (!next.isNullOrEmpty()) {
-            sleep(PAGE_PAUSE_MS)
-            val page = albumPage(get(next))
-            rest += page.items
-            next = page.next
-        }
-        return rest
-    }
+    fun savedAlbumsRest(first: Page<SpotifyAlbum>): List<SpotifyAlbum> = rest(first) { json, _ -> albumPage(json) }
 
     private fun albumPage(json: JSONObject): Page<SpotifyAlbum> {
         val items = json.optJSONArray("items").objects().mapNotNull { row ->
@@ -325,10 +311,7 @@ class SpotifyApi(
         return Page(
             items,
             json.optInt("total", items.size),
-            json.optString("next").takeIf {
-                it.isNotEmpty() &&
-                    it != "null"
-            }
+            json.nextPage()
         )
     }
 
@@ -337,15 +320,9 @@ class SpotifyApi(
      * `user-follow-read` (older logins answer 403).
      */
     fun followedArtists(): Pair<Int, List<SpotifyArtist>> {
-        val artists = mutableListOf<SpotifyArtist>()
-        var page = get("$apiBase/v1/me/following?type=artist&limit=50").optJSONObject("artists") ?: return 0 to artists
-        val total = page.optInt("total")
-        while (true) {
-            artists += page.optJSONArray("items").objects().mapNotNull(::parseArtist)
-            val next = page.optString("next").takeIf { it.isNotEmpty() && it != "null" } ?: return total to artists
-            sleep(PAGE_PAUSE_MS)
-            page = get(next).optJSONObject("artists") ?: return total to artists
-        }
+        val first = get("$apiBase/v1/me/following?type=artist&limit=50").optJSONObject("artists")
+        val artists = allItems(first) { it.optJSONObject("artists") }.mapNotNull(::parseArtist)
+        return (first?.optInt("total") ?: 0) to artists
     }
 
     /** A song (`GET /tracks/{id}`), for the image and length of another device's play. */
@@ -368,18 +345,10 @@ class SpotifyApi(
     fun album(id: String): Pair<SpotifyAlbum, List<SpotifyAlbumSong>> {
         val json = get("$apiBase/v1/albums/${encode(id)}")
         val album = parseAlbum(json) ?: throw SpotifyException.Status(404, "no album")
-        val songs = mutableListOf<SpotifyAlbumSong>()
-        var tracks = json.optJSONObject("tracks")
-        while (tracks != null) {
-            songs += tracks.optJSONArray("items").objects().mapNotNull { track ->
-                val song =
-                    parseSong(track, false)?.copy(album = album.name, imageUrl = album.imageUrl)
-                        ?: return@mapNotNull null
-                SpotifyAlbumSong(song, track.optInt("disc_number", 1), track.optInt("track_number"))
-            }
-            val next = tracks.optString("next").takeIf { it.isNotEmpty() && it != "null" } ?: break
-            sleep(PAGE_PAUSE_MS)
-            tracks = get(next)
+        val songs = allItems(json.optJSONObject("tracks")).mapNotNull { track ->
+            val song = parseSong(track, false)?.copy(album = album.name, imageUrl = album.imageUrl)
+                ?: return@mapNotNull null
+            SpotifyAlbumSong(song, track.optInt("disc_number", 1), track.optInt("track_number"))
         }
         return album to songs
     }
@@ -396,10 +365,7 @@ class SpotifyApi(
         return Page(
             items,
             json.optInt("total", items.size),
-            json.optString("next").takeIf {
-                it.isNotEmpty() &&
-                    it != "null"
-            }
+            json.nextPage()
         )
     }
 
@@ -410,44 +376,50 @@ class SpotifyApi(
     fun likedFirstPage(): Page<PlaylistEntry> = page(get("$apiBase/v1/me/tracks?limit=50"), 0)
 
     /** The rest of Liked Songs after [first]. */
-    fun likedRest(first: Page<PlaylistEntry>): List<PlaylistEntry> {
-        val rest = mutableListOf<PlaylistEntry>()
-        var next = first.next
-        var offset = first.items.size
-        while (!next.isNullOrEmpty()) {
-            sleep(PAGE_PAUSE_MS)
-            val page = page(get(next), offset)
-            rest += page.items
-            offset += page.items.size
-            next = page.next
-        }
-        return rest
-    }
+    fun likedRest(first: Page<PlaylistEntry>): List<PlaylistEntry> = rest(first, ::page)
 
     private fun page(json: JSONObject, offset: Int): Page<PlaylistEntry> {
         val items = json.optJSONArray("items").objects().mapIndexed { i, row -> parseEntry(row, offset + i) }
         return Page(
             items,
             json.optInt("total", items.size),
-            json.optString("next").takeIf {
-                it.isNotEmpty() &&
-                    it != "null"
-            }
+            json.nextPage()
         )
     }
 
-    /** All pages of a paged list (`items` and `next`), gently. */
-    private fun getAll(url: String): List<JSONObject> {
+    private fun getAll(url: String): List<JSONObject> = allItems(get(url))
+
+    /**
+     * The `items` of a paged list's [first] page and of those after it, gently; [list] takes the
+     * list out of a later answer.
+     */
+    private fun allItems(first: JSONObject?, list: (JSONObject) -> JSONObject? = { it }): List<JSONObject> {
         val items = mutableListOf<JSONObject>()
-        var page = get(url)
-        while (true) {
+        var page = first
+        while (page != null) {
             items += page.optJSONArray("items").objects()
-            val next = page.optString("next")
-            if (next.isEmpty() || next == "null") return items
+            val next = page.nextPage() ?: break
             sleep(PAGE_PAUSE_MS)
-            page = get(next)
+            page = list(get(next))
         }
+        return items
     }
+
+    /** The items of the pages after [first]; [read] gets an answer and how many items came before it. */
+    private fun <T> rest(first: Page<T>, read: (JSONObject, Int) -> Page<T>): List<T> {
+        val rest = mutableListOf<T>()
+        var next = first.next
+        while (next != null) {
+            sleep(PAGE_PAUSE_MS)
+            val page = read(get(next), first.items.size + rest.size)
+            rest += page.items
+            next = page.next
+        }
+        return rest
+    }
+
+    /** Where a paged list goes on; null: this was its last page. */
+    private fun JSONObject.nextPage(): String? = optString("next").takeIf { it.isNotEmpty() && it != "null" }
 
     private fun get(url: String): JSONObject = request("GET", url, null, null)
 
