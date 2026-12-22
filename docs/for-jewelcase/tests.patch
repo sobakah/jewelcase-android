@@ -1,0 +1,341 @@
+diff --git a/core/src/db.rs b/core/src/db.rs
+index 820a659..fa37fb0 100644
+--- a/core/src/db.rs
++++ b/core/src/db.rs
+@@ -3343,4 +3343,15 @@ mod tests {
+         db.save_queue(&snapshot).unwrap();
+         assert_eq!(db.load_queue().unwrap(), Some(snapshot));
+     }
++
++    #[test]
++    fn short_words_are_searched_in_any_case() {
++        let mut db = Database::open_in_memory().unwrap();
++        db.upsert_tracks(&[file("/m/a/01.flac", "Lieder", "ÖL", 1)], 1)
++            .unwrap();
++        rebuild(&mut db);
++        db.rebuild_search(&Aliases::default()).unwrap();
++        assert_eq!(db.search("ÖL", 10).unwrap().tracks.len(), 1);
++        assert_eq!(db.search("öl", 10).unwrap().tracks.len(), 1);
++    }
+ }
+diff --git a/core/src/db/new_releases.rs b/core/src/db/new_releases.rs
+index 5bd2c87..17aa0be 100644
+--- a/core/src/db/new_releases.rs
++++ b/core/src/db/new_releases.rs
+@@ -451,4 +451,14 @@ mod tests {
+         assert_eq!(known.upcs, ["0001"]);
+         assert_eq!(known.titles, ["With Barcode", "Duet"]);
+     }
++
++    #[test]
++    fn known_albums_finds_the_artist_beyond_ascii() {
++        let mut db = Database::open_in_memory().unwrap();
++        let mut song = crate::db::tests::file("/m/a/01.flac", "Debut", "Jóga", 1);
++        song.tags.album_artist = Some("BJÖRK".into());
++        db.upsert_tracks(&[song], 1).unwrap();
++        crate::db::tests::rebuild(&mut db);
++        assert_eq!(db.known_albums("id", "Björk").unwrap().titles, ["Debut"]);
++    }
+ }
+diff --git a/core/src/db/spotify.rs b/core/src/db/spotify.rs
+index 6143117..7075a0b 100644
+--- a/core/src/db/spotify.rs
++++ b/core/src/db/spotify.rs
+@@ -1753,4 +1753,71 @@ mod tests {
+         assert_eq!(length(&db), 305_000);
+         assert_eq!(db.set_stream_duration("spotify:track:x", 1).unwrap(), None);
+     }
++
++    /// A song is removed here while the playlist is being read: what was
++    /// read is older than the change.
++    #[test]
++    fn a_waiting_change_isnt_undone_by_what_was_read_before_it() {
++        let mut db = Database::open_in_memory().unwrap();
++        let index = MatchIndex::new(Vec::new(), &Aliases::default());
++        let id = db.upsert_spotify_playlist(&info("sp1"), 1).unwrap();
++        let before = [
++            remote("spotify:track:a", "A", 100),
++            remote("spotify:track:b", "B", 100),
++        ];
++        db.set_spotify_items(id, &before, &index, "snap1", 2)
++            .unwrap();
++        let item = db.playlist_items(id).unwrap()[0].id;
++        db.remove_playlist_item(id, item, 3).unwrap();
++        db.queue_spotify_op(id, "{}", 3).unwrap();
++        // The answer, asked for before the change.
++        db.set_spotify_items(id, &before, &index, "snap2", 4)
++            .unwrap();
++        assert_eq!(db.spotify_ops(id).unwrap().len(), 1);
++        assert_eq!(db.playlist_items(id).unwrap().len(), 1);
++    }
++
++    #[test]
++    fn an_artist_with_a_comma_stays_whole() {
++        let mut db = Database::open_in_memory().unwrap();
++        let id = db
++            .stream_track_id(&StreamInfo {
++                uri: "spotify:track:x".into(),
++                title: "EARFQUAKE".into(),
++                artist: Some("Tyler, The Creator".into()),
++                album: Some("IGOR".into()),
++                duration_ms: 190_000,
++                isrc: None,
++                image_url: None,
++            })
++            .unwrap();
++        let track = db.stream_track(id).unwrap().unwrap();
++        assert_eq!(track.album_artist.as_deref(), Some("Tyler, The Creator"));
++    }
++
++    #[test]
++    fn a_songs_spotify_version_is_cleared_with_the_rest() {
++        use crate::db::CacheKind;
++        let mut db = Database::open_in_memory().unwrap();
++        db.upsert_tracks(&[file("/m/25/1.flac", "25", "Hello", 1)], 1)
++            .unwrap();
++        let song = db.all_tracks().unwrap()[0].id;
++        db.set_spotify_version(
++            song,
++            &SpotifyVersion {
++                uri: Some("spotify:track:hello".into()),
++                confidence: Some(Confidence::Sure),
++                title: Some("Hello".into()),
++                artist: Some("Adele".into()),
++                checked: 5,
++            },
++        )
++        .unwrap();
++        assert_eq!(
++            db.cache_amount(CacheKind::Spotify, None).unwrap().entries,
++            1
++        );
++        db.clear_cache(CacheKind::Spotify, None).unwrap();
++        assert_eq!(db.spotify_version(song).unwrap(), None);
++    }
+ }
+diff --git a/core/src/db/sync.rs b/core/src/db/sync.rs
+index cd027ef..d220ae4 100644
+--- a/core/src/db/sync.rs
++++ b/core/src/db/sync.rs
+@@ -1354,4 +1354,21 @@ mod tests {
+             println!("{file}");
+         }
+     }
++
++    #[test]
++    fn a_choice_finds_its_song_beyond_ascii() {
++        let mut db = Database::open_in_memory().unwrap();
++        let mut song = file("/m/a/01.flac", "Debut", "JÓGA", 1);
++        song.tags.artist = Some("BJÖRK".into());
++        db.upsert_tracks(&[song], 1).unwrap();
++        rebuild(&mut db);
++        let found = db
++            .find_track(
++                &json!({ "path": "elsewhere.flac", "title": "Jóga", "artist": "Björk",
++                         "durationMs": 180_000 }),
++                &[PathBuf::from("/m")],
++            )
++            .unwrap();
++        assert!(found.is_some());
++    }
+ }
+diff --git a/core/src/library/scanner.rs b/core/src/library/scanner.rs
+index 2a7890c..5912060 100644
+--- a/core/src/library/scanner.rs
++++ b/core/src/library/scanner.rs
+@@ -896,4 +896,53 @@ mod tests {
+         expected.sort();
+         assert_eq!(left, expected);
+     }
++
++    /// A second of silence as a WAV file.
++    fn wav(path: &Path) {
++        let data = vec![0u8; 16_000];
++        let mut file = Vec::new();
++        file.extend(b"RIFF");
++        file.extend((36 + data.len() as u32).to_le_bytes());
++        file.extend(b"WAVEfmt ");
++        file.extend(16u32.to_le_bytes());
++        file.extend(1u16.to_le_bytes());
++        file.extend(1u16.to_le_bytes());
++        file.extend(8_000u32.to_le_bytes());
++        file.extend(16_000u32.to_le_bytes());
++        file.extend(2u16.to_le_bytes());
++        file.extend(16u16.to_le_bytes());
++        file.extend(b"data");
++        file.extend((data.len() as u32).to_le_bytes());
++        file.extend(&data);
++        fs::write(path, file).unwrap();
++    }
++
++    /// The app ends while a scan reads new songs, after a batch was stored:
++    /// the next scan still groups them.
++    #[test]
++    fn a_scan_cut_short_is_made_up_for() {
++        let dir = tempfile::TempDir::new().unwrap();
++        let mut db = Database::open_in_memory().unwrap();
++        let covers = CoverCache::new(dir.path().join("covers"));
++        let music = dir.path().join("Music");
++        fs::create_dir_all(&music).unwrap();
++        wav(&music.join("first.wav"));
++        let folders = [music.clone()];
++        let aliases = Aliases::default();
++        scan(&mut db, &folders, &aliases, &covers, false, &|_| {}).unwrap();
++        for i in 0..BATCH_SIZE {
++            wav(&music.join(format!("{i}.wav")));
++        }
++        let ended = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
++            let _ = scan(&mut db, &folders, &aliases, &covers, false, &|p| {
++                if matches!(p, ScanProgress::Reading { done, .. } if done == BATCH_SIZE) {
++                    panic!("the app ends");
++                }
++            });
++        }));
++        assert!(ended.is_err());
++        assert_eq!(db.all_tracks().unwrap().len(), BATCH_SIZE + 1);
++        let next = scan(&mut db, &folders, &aliases, &covers, false, &|_| {}).unwrap();
++        assert!(next.regrouped, "the songs stay without album and search");
++    }
+ }
+diff --git a/lyrics/src/sources.rs b/lyrics/src/sources.rs
+index 82a8681..046c125 100644
+--- a/lyrics/src/sources.rs
++++ b/lyrics/src/sources.rs
+@@ -216,3 +216,20 @@ fn sylt_to_lrc(sylt: &SynchronizedTextFrame) -> Option<String> {
+     }
+     (!lrc.is_empty()).then_some(lrc)
+ }
++
++#[cfg(test)]
++mod byte_order_mark {
++    use super::*;
++
++    /// Programs on Windows often start a text file with U+FEFF.
++    #[test]
++    fn a_byte_order_mark_doesnt_cost_the_first_line() {
++        let dir = tempfile::tempdir().unwrap();
++        let lrc = dir.path().join("Song.lrc");
++        fs::write(&lrc, "\u{feff}[00:01.00]First\n[00:02.00]Second\n").unwrap();
++        let text = sidecar(&dir.path().join("Song.flac"), "lrc").unwrap();
++        let lines = crate::lrc::parse(&text);
++        assert_eq!(lines.len(), 2);
++        assert_eq!(lines[0].text, "First");
++    }
++}
+diff --git a/nas/tests/pull.rs b/nas/tests/pull.rs
+index 931de71..f70bd71 100644
+--- a/nas/tests/pull.rs
++++ b/nas/tests/pull.rs
+@@ -29,6 +29,10 @@ struct Behaviour {
+     break_after: AtomicU64,
+     /// Answer a Range with 206 but from the file's start.
+     range_from_start: bool,
++    /// Name every path below this folder, as a proxy that rewrites paths.
++    named_below: &'static str,
++    /// Hang up on every GET without an answer: the NAS is gone.
++    gone: bool,
+ }
+ 
+ /// (method, path, depth, range, if-range).
+@@ -232,7 +236,8 @@ fn serve(stream: impl Read + Write, root: &Path, seen: &Seen, behaviour: &Behavi
+                     .unwrap()
+                     .to_owned();
+                 let href = format!(
+-                    "/{}{}",
++                    "{}/{}{}",
++                    behaviour.named_below,
+                     encode(&relative),
+                     if meta.is_dir() { "/" } else { "" }
+                 );
+@@ -268,6 +273,9 @@ fn serve(stream: impl Read + Write, root: &Path, seen: &Seen, behaviour: &Behavi
+             );
+         }
+         "GET" => {
++            if behaviour.gone {
++                return;
++            }
+             let Ok(data) = fs::read(&file) else {
+                 respond(stream, "404 Not Found", "", b"");
+                 return;
+@@ -806,3 +814,81 @@ fn a_record_of_another_folder_counts_as_none() {
+     let record = PulledFiles::new(here.record.clone(), &other);
+     assert!(record.load().files.is_empty());
+ }
++
++/// A proxy names another folder than the one asked for: no reason to offer
++/// every copy as gone.
++#[test]
++fn an_answer_about_another_folder_is_refused() {
++    let nas = stand_in(Behaviour::default(), false);
++    put(&nas.root, "A/1.flac", &data(500, 1), DEC_3);
++    let here = Here::new();
++    pull(&here.puller(&nas, ""));
++    let rewriting = stand_in(
++        Behaviour {
++            named_below: "/dav",
++            ..Default::default()
++        },
++        false,
++    );
++    put(&rewriting.root, "A/1.flac", &data(500, 1), DEC_3);
++    match here.puller(&rewriting, "").plan() {
++        Err(_) => {}
++        Ok(plan) => assert_eq!(plan.gone, Vec::<String>::new()),
++    }
++}
++
++/// A folder of the mounted share that can't be read is not a deleted one.
++#[test]
++fn an_unreadable_folder_of_the_share_isnt_gone() {
++    use std::os::unix::fs::PermissionsExt;
++    let share = tempfile::tempdir().unwrap();
++    for name in ["A/1.flac", "B/2.flac"] {
++        let file = share.path().join(name);
++        fs::create_dir_all(file.parent().unwrap()).unwrap();
++        fs::write(file, data(500, 1)).unwrap();
++    }
++    let here = Here::new();
++    let mut puller = Puller::new(
++        Box::new(MountedLibrary::new(share.path().to_path_buf())),
++        Box::new(here.target()),
++        PulledFiles::new(here.record.clone(), &here.music()),
++        Arc::new(AtomicBool::new(false)),
++    );
++    puller.reserve = 0;
++    pull(&puller);
++    let folder = share.path().join("B");
++    fs::set_permissions(&folder, fs::Permissions::from_mode(0o000)).unwrap();
++    let plan = puller.plan();
++    fs::set_permissions(&folder, fs::Permissions::from_mode(0o755)).unwrap();
++    if let Ok(plan) = plan {
++        assert_eq!(plan.gone, Vec::<String>::new());
++    }
++}
++
++/// The NAS stops answering: the pull ends instead of trying every file.
++#[test]
++fn a_nas_that_is_gone_ends_the_pull() {
++    let nas = stand_in(
++        Behaviour {
++            gone: true,
++            ..Default::default()
++        },
++        false,
++    );
++    for i in 0..10 {
++        put(&nas.root, &format!("A/{i}.flac"), &data(500, 1), DEC_3);
++    }
++    let here = Here::new();
++    let puller = here.puller(&nas, "");
++    let plan = puller.plan().unwrap();
++    let _ = puller.run(&plan, &mut |_| {});
++    let tried: std::collections::HashSet<String> = nas
++        .seen
++        .lock()
++        .unwrap()
++        .iter()
++        .filter(|s| s.0 == "GET")
++        .map(|s| s.1.clone())
++        .collect();
++    assert_eq!(tried.len(), 2);
++}

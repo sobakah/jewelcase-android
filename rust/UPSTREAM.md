@@ -1,6 +1,6 @@
 # Copied from Jewelcase
 
-Which files here come from Jewelcase (`sobakah/jewelcase`), from which commit, and how they differ. Keep the differences small, and suggest a fix there when a bug fixed here is also Jewelcase's. Why copies: DESIGN.md §3.2.
+Which files here come from Jewelcase (`sobakah/jewelcase`), from which commit, and how they differ. Keep the differences small, and suggest a fix there when a bug fixed here is also Jewelcase's ([docs/for-jewelcase](../docs/for-jewelcase/README.md) holds those waiting). Why copies: DESIGN.md §3.2.
 
 `tools/check-upstream.py` reads both tables and lists Jewelcase's changes since. *Checked* is the Jewelcase commit up to which its changes were read; without one, it's the commit copied from. After reading a change, take it or write down why not, and raise *Checked*.
 

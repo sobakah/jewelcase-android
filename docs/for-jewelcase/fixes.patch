@@ -1,0 +1,187 @@
+diff --git a/core/src/db.rs b/core/src/db.rs
+index fa37fb0..3b8022a 100644
+--- a/core/src/db.rs
++++ b/core/src/db.rs
+@@ -1609,14 +1609,7 @@ impl Database {
+         let short: Vec<String> = words
+             .iter()
+             .filter(|w| w.chars().count() < 3)
+-            .map(|w| {
+-                format!(
+-                    "%{}%",
+-                    w.replace('\\', "\\\\")
+-                        .replace('%', "\\%")
+-                        .replace('_', "\\_")
+-                )
+-            })
++            .map(|w| w.to_string())
+             .collect();
+         let mut sql = String::from("SELECT kind, ref_id FROM search WHERE 1");
+         let mut values: Vec<String> = Vec::new();
+@@ -1625,7 +1618,7 @@ impl Database {
+             values.push(long.join(" AND "));
+         }
+         for pattern in short {
+-            sql.push_str(" AND text LIKE ? ESCAPE '\\'");
++            sql.push_str(" AND instr(ulower(text), ulower(?)) > 0");
+             values.push(pattern);
+         }
+         sql.push_str(if long.is_empty() {
+diff --git a/core/src/db/new_releases.rs b/core/src/db/new_releases.rs
+index 17aa0be..2ef360d 100644
+--- a/core/src/db/new_releases.rs
++++ b/core/src/db/new_releases.rs
+@@ -93,7 +93,7 @@ impl Database {
+         let mut stmt = self.conn.prepare_cached(
+             "SELECT a.title FROM album a JOIN album_artist aa ON aa.album_id = a.id
+              JOIN artist ar ON ar.id = aa.artist_id
+-             WHERE aa.role = 'credit' AND ar.name = ?1 COLLATE NOCASE",
++             WHERE aa.role = 'credit' AND ulower(ar.name) = ulower(?1)",
+         )?;
+         for title in stmt.query_map([name], |row| row.get::<_, String>(0))? {
+             known.titles.push(title?);
+diff --git a/core/src/db/online_cache.rs b/core/src/db/online_cache.rs
+index 4df08af..eb42d53 100644
+--- a/core/src/db/online_cache.rs
++++ b/core/src/db/online_cache.rs
+@@ -74,6 +74,7 @@ const fn part(table: &'static str, counted: bool, dated: Dated) -> Part {
+ const SPOTIFY: &[Part] = &[
+     part("spotify_album_tracks", true, Dated::Column("read")),
+     part("spotify_track_links", true, Dated::Column("read")),
++    part("spotify_track", true, Dated::Column("checked")),
+     part("spotify_artist_match", true, Dated::Column("checked")),
+     part("spotify_discography_read", true, Dated::Column("read")),
+     part(
+diff --git a/core/src/db/spotify.rs b/core/src/db/spotify.rs
+index 7075a0b..f8fb5c6 100644
+--- a/core/src/db/spotify.rs
++++ b/core/src/db/spotify.rs
+@@ -378,6 +378,9 @@ impl Database {
+         snapshot_id: &str,
+         now: i64,
+     ) -> Result<()> {
++        if !self.spotify_ops(id)?.is_empty() {
++            return Ok(());
++        }
+         // What to keep from before.
+         let mut choices: HashMap<String, (String, Option<i64>)> = HashMap::new();
+         // Suggestions answered with No, by URI.
+diff --git a/core/src/db/sync.rs b/core/src/db/sync.rs
+index d220ae4..79377ed 100644
+--- a/core/src/db/sync.rs
++++ b/core/src/db/sync.rs
+@@ -603,7 +603,7 @@ impl Database {
+         };
+         let length = song.get("durationMs").and_then(Value::as_i64);
+         let ids = self.ids(
+-            "SELECT id FROM track WHERE title = ?1 COLLATE NOCASE AND artist = ?2 COLLATE NOCASE
++            "SELECT id FROM track WHERE ulower(title) = ulower(?1) AND ulower(artist) = ulower(?2)
+                AND (?3 IS NULL OR abs(duration_ms - ?3) <= ?4)",
+             params![title, artist, length, SAME_LENGTH_MS],
+         )?;
+diff --git a/core/src/library/scanner.rs b/core/src/library/scanner.rs
+index 5912060..6e43436 100644
+--- a/core/src/library/scanner.rs
++++ b/core/src/library/scanner.rs
+@@ -144,6 +144,9 @@ pub fn scan(
+     summary.read = read_files(db, &changed, progress, &mut unread, &folder_covers)?;
+     summary.failed = unread.len();
+     summary.removed = removed.len();
++    if !removed.is_empty() {
++        db.set_app_state(FINGERPRINT_KEY, "")?;
++    }
+     db.delete_tracks(&removed)?;
+     // A file that couldn't be read keeps its old change time, so the next
+     // scan tries again (a change of mtime or size would anyway).
+@@ -250,6 +253,7 @@ fn find_moves(
+     if moves.is_empty() {
+         return Ok(0);
+     }
++    db.set_app_state(FINGERPRINT_KEY, "")?;
+     db.move_tracks(&moves)?;
+     let mut index = 0;
+     changed.retain(|_| {
+@@ -420,6 +424,7 @@ fn read_files(
+                 }
+             }
+             if batch.len() >= BATCH_SIZE {
++                db.set_app_state(FINGERPRINT_KEY, "")?;
+                 db.upsert_tracks(&batch, now)?;
+                 batch.clear();
+             }
+@@ -428,6 +433,9 @@ fn read_files(
+                 total,
+             });
+         }
++        if !batch.is_empty() {
++            db.set_app_state(FINGERPRINT_KEY, "")?;
++        }
+         db.upsert_tracks(&batch, now)?;
+         Ok(read)
+     })
+diff --git a/lyrics/src/sources.rs b/lyrics/src/sources.rs
+index 046c125..257ef3f 100644
+--- a/lyrics/src/sources.rs
++++ b/lyrics/src/sources.rs
+@@ -62,7 +62,8 @@ pub fn romanized_sidecar(path: &Path) -> Option<String> {
+ 
+ fn read_text(path: &PathBuf) -> Option<String> {
+     let bytes = fs::read(path).ok()?;
+-    Some(String::from_utf8_lossy(&bytes).into_owned())
++    let text = String::from_utf8_lossy(&bytes);
++    Some(text.strip_prefix('\u{feff}').unwrap_or(&text).to_owned())
+ }
+ 
+ /// All lyrics fields of a file, in tag order.
+diff --git a/nas/src/pull.rs b/nas/src/pull.rs
+index 3c6ff44..3093c3d 100644
+--- a/nas/src/pull.rs
++++ b/nas/src/pull.rs
+@@ -310,6 +310,7 @@ impl Puller {
+         let total_files = plan.download.len();
+         let mut done = 0;
+         let mut failed = Vec::new();
++        let mut unanswered = 0;
+         for (i, file) in plan.download.iter().enumerate() {
+             self.stopped()?;
+             let mut report = |bytes: u64, current: Option<&str>| {
+@@ -326,11 +327,20 @@ impl Puller {
+                 report(bytes, Some(&file.path))
+             }) {
+                 Ok(()) => {
++                    unanswered = 0;
+                     record.files.insert(file.path.clone(), Pulled::from(file));
+                     self.record.save(&record)?;
+                 }
+                 Err(PullError::Stopped) => return Err(PullError::Stopped),
+                 Err(err) => {
++                    if matches!(err, PullError::Nas(DavError::Unreachable(_))) {
++                        unanswered += 1;
++                    } else {
++                        unanswered = 0;
++                    }
++                    if unanswered == 2 || matches!(err, PullError::Nas(DavError::Login)) {
++                        return Err(err);
++                    }
+                     tracing::warn!("NAS pull: {}: {err}", file.path);
+                     failed.push((file.path.clone(), err.to_string()));
+                 }
+diff --git a/nas/src/webdav.rs b/nas/src/webdav.rs
+index 521b7a1..78afd98 100644
+--- a/nas/src/webdav.rs
++++ b/nas/src/webdav.rs
+@@ -219,7 +219,13 @@ impl WebDav {
+             .read_to_vec()
+             .map_err(|e| DavError::Unreachable(e.to_string()))?;
+         let prefix = decode(&format!("{}{}", self.base_path, folder_path(folder)));
+-        Ok(parse_multistatus(&xml)?
++        let entries = parse_multistatus(&xml)?;
++        if let Some((href, _)) = entries.iter().find(|(href, _)| {
++            !format!("{}/", decode(href_path(href)).trim_end_matches('/')).starts_with(&prefix)
++        }) {
++            return Err(DavError::Answer(format!("it names {href}")));
++        }
++        Ok(entries
+             .into_iter()
+             .filter_map(|(href, entry)| {
+                 let path = decode(href_path(&href));
