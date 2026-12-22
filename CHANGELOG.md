@@ -60,6 +60,8 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
   Spotify.
 - A song added to a Spotify playlist on the phone gets its recording's code (ISRC) at once, so your
   file is found for it.
+- Lyrics files that begin with a byte order mark, as some Windows programs write them, show their
+  first line.
 
 ## [1.4.1] — 2026-12-13
 

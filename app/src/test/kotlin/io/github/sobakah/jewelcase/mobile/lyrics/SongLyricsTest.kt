@@ -141,4 +141,14 @@ class SongLyricsTest {
         assertEquals("read again once it can be", "text of Song.lrc", readable.got?.get(2))
         assertEquals(SidecarFiles(lrc = true, txt = false), finder.sidecars(song))
     }
+
+    @Test
+    fun aByteOrderMarkIsntPartOfTheLyrics() {
+        val names = Folder(mapOf("" to listOf("Song.mp3", "Song.lrc")))
+        val folder = object : LyricsFolder by names {
+            override fun readText(uri: String) = "\uFEFF[00:01.00]First line"
+        }
+        libraryLyrics(folder, "Song.mp3", "doc:/Song.mp3", null)
+        assertEquals("[00:01.00]First line", names.got?.get(2))
+    }
 }

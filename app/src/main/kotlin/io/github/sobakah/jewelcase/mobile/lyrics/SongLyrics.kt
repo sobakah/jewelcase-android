@@ -44,7 +44,8 @@ fun libraryLyrics(folder: LyricsFolder, relativePath: String, documentUri: Strin
     val name = relativePath.substringAfterLast('/')
     val stem = name.substringBeforeLast('.')
     val files = folder.list(folderPath)
-    val text = { file: String? -> file?.let(files::get)?.let(folder::readText) }
+    // Windows programs start a text file with a byte order mark; it isn't part of the first line.
+    val text = { file: String? -> file?.let(files::get)?.let(folder::readText)?.removePrefix("\uFEFF") }
     return folder.readLyrics(
         documentUri,
         name,
