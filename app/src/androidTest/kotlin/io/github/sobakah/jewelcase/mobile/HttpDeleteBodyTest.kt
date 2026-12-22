@@ -1,18 +1,19 @@
 package io.github.sobakah.jewelcase.mobile
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.sobakah.jewelcase.mobile.spotify.MemoryTokens
+import io.github.sobakah.jewelcase.mobile.spotify.SpotifyApi
+import io.github.sobakah.jewelcase.mobile.spotify.SpotifyAuth
 import java.net.HttpURLConnection
 import java.net.ServerSocket
-import java.net.URL
 import kotlin.concurrent.thread
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
  * Spotify removes playlist songs with a DELETE that has a JSON body (DESIGN.md §5.5); Android's
- * HttpURLConnection must send it, as SpotifyApi uses it (older HTTP stacks refused bodies on DELETE).
+ * HttpURLConnection must send it for SpotifyApi (older HTTP stacks refused bodies on DELETE).
  */
 @RunWith(AndroidJUnit4::class)
 class HttpDeleteBodyTest {
@@ -33,14 +34,9 @@ class HttpDeleteBodyTest {
                 )
             }
         }
-        val connection = URL(
-            "http://127.0.0.1:${server.localPort}/v1/playlists/p/items"
-        ).openConnection() as HttpURLConnection
-        connection.requestMethod = "DELETE"
-        connection.doOutput = true
-        connection.setRequestProperty("Content-Type", "application/json")
-        connection.outputStream.use { it.write("""{"items":[{"uri":"spotify:track:a"}]}""".toByteArray()) }
-        assertEquals(200, connection.responseCode)
+        val api = SpotifyApi(MemoryTokens(), SpotifyAuth(), apiBase = "http://127.0.0.1:${server.localPort}")
+        api.clientId = "client"
+        api.removeItems("p", listOf("spotify:track:a"), null)
         serving.join()
         server.close()
         assertTrue(request, request.startsWith("DELETE /v1/playlists/p/items"))
