@@ -36,7 +36,7 @@ Kotlin code, and parts of `src/lib.rs`, that follow Jewelcase's Rust name its fi
 | `ArtistAbout.kt` | `metadata/src/lib.rs` | `e8a3279` | 2e33e84: texts of Spotify artists, which the phone has; e8a3279: Wikidata tells whether an artist sings Cantonese, which the phone doesn't ask |
 | `PlaylistFiles.kt` | `core/src/playlist_files.rs` | `f69434b` | f69434b: a comment |
 | `SpreadShuffle.kt` | `core/src/spread.rs` | `7b12023` | the same shuffle |
-| `StatsDao.kt` | `core/src/db/stats.rs` | `eb8eb75` | eb8eb75: plays no longer go to another album's song of that name, as here in `songsAgain`; plays kept on a Spotify song come back, which the phone never moves there (its plays keep their URI); names beyond ASCII in the picture lookups (the phone's `COLLATE NOCASE` is ASCII too: not changed) |
+| `StatsDao.kt` | `core/src/db/stats.rs` | `eb8eb75` | eb8eb75: plays no longer go to another album's song of that name, as here in `songsAgain`; plays kept on a Spotify song come back, which the phone never moves there (its plays keep their URI); names beyond ASCII in the picture lookups (here with `lower()`) |
 | `LocalPlaylistDao.kt` | `core/src/db.rs` | `eb8eb75` | eb8eb75: a lowercase function for the statistics, nothing of the playlists |
 | `lib.rs` | `app/src/spotify/sync.rs` | `f69434b` | `spotify_search_queries` is `search_queries` and `quote`; the ISRC query is made in Kotlin; the rest as for `SpotifyEdits.kt` |
 

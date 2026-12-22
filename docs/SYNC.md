@@ -71,7 +71,7 @@ If none is found, the song isn't in its library.
 | `"spotify"` | always stream |
 | `null` | the choice was taken back, and matching decides again |
 
-Per song the latest `at` wins. A choice whose file the reader doesn't have is kept but not used. Jewelcase stores choices per playlist entry: it writes the latest one per song and applies a choice to all entries of that song.
+Per song the latest `at` wins. A choice whose file the reader doesn't have is skipped; a later sync applies it once the file is there. Jewelcase stores choices per playlist entry: it writes the latest one per song and applies a choice to all entries of that song.
 
 ### `isrcs`: MusicBrainz's ISRCs per release
 
