@@ -12,6 +12,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -139,23 +140,36 @@ class SpotifyLyrics(
             var row = store.get(uri)?.takeIf(::holds)
             if (row == null) {
                 if (clock() < pausedUntil) return@withLock null
-                val seconds = (durationMs + 999) / 1000
-                val answer = asked {
-                    lrclib.get(title, artist, album, seconds) ?: album?.let { lrclib.get(title, artist, null, seconds) }
-                } ?: return@withLock null
-                row = OnlineLyricsEntity(
-                    uri = uri,
-                    checked = clock(),
-                    found = answer.value != null,
-                    synced = answer.value?.synced,
-                    plain = answer.value?.plain,
-                    instrumental = answer.value?.instrumental == true
-                )
-                store.put(row)
+                row = withContext(NonCancellable) { ask(uri, title, artist, album, durationMs) } ?: return@withLock null
             }
             if (romanizationDue(row) && clock() >= pausedUntil) row = romanize(row, title, artist, durationMs)
             result(row)
         }
+    }
+
+    /**
+     * Asks LRCLIB and keeps the answer; also when the song has changed meanwhile, or skipping
+     * through songs would ask for the same ones again and again.
+     */
+    private suspend fun ask(
+        uri: String,
+        title: String,
+        artist: String,
+        album: String?,
+        durationMs: Long
+    ): OnlineLyricsEntity? {
+        val seconds = (durationMs + 999) / 1000
+        val answer = asked {
+            lrclib.get(title, artist, album, seconds) ?: album?.let { lrclib.get(title, artist, null, seconds) }
+        } ?: return null
+        return OnlineLyricsEntity(
+            uri = uri,
+            checked = clock(),
+            found = answer.value != null,
+            synced = answer.value?.synced,
+            plain = answer.value?.plain,
+            instrumental = answer.value?.instrumental == true
+        ).also { store.put(it) }
     }
 
     /** A kept answer holds: lyrics for good, "not found" for 30 days. */
@@ -176,6 +190,15 @@ class SpotifyLyrics(
     ): OnlineLyricsEntity {
         // LRCLIB asks for a pause between requests in a row.
         delay(BETWEEN_REQUESTS_MS)
+        return withContext(NonCancellable) { searchRomanization(row, title, artist, durationMs) }
+    }
+
+    private suspend fun searchRomanization(
+        row: OnlineLyricsEntity,
+        title: String,
+        artist: String,
+        durationMs: Long
+    ): OnlineLyricsEntity {
         val records = asked { lrclib.search(title, artist) }?.value ?: return row
         val picked = pickRomanization(row.synced, row.plain, row.instrumental, durationMs / 1000.0, records)
         log(

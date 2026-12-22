@@ -5,6 +5,11 @@ import io.github.sobakah.jewelcase.mobile.core.LyricsResult
 import io.github.sobakah.jewelcase.mobile.library.db.OnlineLyricsEntity
 import java.net.InetSocketAddress
 import java.net.URLDecoder
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
 import org.json.JSONObject
@@ -20,6 +25,7 @@ class LrclibTest {
     private val known = mutableMapOf<String, String>()
     private val asked = mutableListOf<Map<String, String>>()
     private var userAgent: String? = null
+    private var beforeAnswer: () -> Unit = {}
     private var busy: Pair<Int, String?>? = null
 
     /** `/api/search`'s answer (a JSON array), and what was searched for. */
@@ -34,6 +40,7 @@ class LrclibTest {
                 k to URLDecoder.decode(v, "UTF-8")
             }
             asked += query
+            beforeAnswer()
             userAgent = exchange.requestHeaders.getFirst("User-Agent")
             val interrupt = busy
             val body = known["${query["track_name"]}|${query["album_name"].orEmpty()}"]
@@ -211,5 +218,23 @@ class LrclibTest {
         enabled = false
         assertNull(ask("Wildflower"))
         assertEquals(1, asked.size)
+    }
+
+    @Test
+    fun anAnswerIsKeptAlsoWhenTheSongWasSkippedMeanwhile() = runBlocking {
+        known["Wildflower|Indigo"] = lyricsJson("[00:01.00]A line")
+        // The song is skipped while LRCLIB answers.
+        val reached = CompletableDeferred<Unit>()
+        val answer = CountDownLatch(1)
+        beforeAnswer = {
+            reached.complete(Unit)
+            answer.await(10, TimeUnit.SECONDS)
+        }
+        val asking = launch(Dispatchers.IO) { lyrics.lyrics("spotify:track:1", "Wildflower", "RM", "Indigo", 273_000) }
+        reached.await()
+        asking.cancel()
+        answer.countDown()
+        asking.join()
+        assertEquals(true, stored["spotify:track:1"]?.found)
     }
 }

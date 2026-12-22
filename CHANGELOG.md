@@ -64,6 +64,7 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
   first line.
 - A lyrics file added next to a song shows the next time the song plays; before, the app had to be
   restarted.
+- Skipping quickly through Spotify songs no longer asks LRCLIB for the same lyrics again and again.
 
 ## [1.4.1] — 2026-12-13
 
