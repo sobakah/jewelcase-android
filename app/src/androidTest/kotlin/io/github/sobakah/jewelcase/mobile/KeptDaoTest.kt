@@ -8,6 +8,9 @@ import androidx.test.platform.app.InstrumentationRegistry
 import io.github.sobakah.jewelcase.mobile.library.db.ArtistAboutEntity
 import io.github.sobakah.jewelcase.mobile.library.db.ArtistPictureEntity
 import io.github.sobakah.jewelcase.mobile.library.db.AutoRomanizedEntity
+import io.github.sobakah.jewelcase.mobile.library.db.DeezerArtistEntity
+import io.github.sobakah.jewelcase.mobile.library.db.DeezerPopularEntity
+import io.github.sobakah.jewelcase.mobile.library.db.DeezerSpotifyMatchEntity
 import io.github.sobakah.jewelcase.mobile.library.db.KeptRows
 import io.github.sobakah.jewelcase.mobile.library.db.LibraryDatabase
 import io.github.sobakah.jewelcase.mobile.library.db.OnlineLyricsEntity
@@ -224,5 +227,27 @@ class KeptDaoTest {
         assertEquals(1, kept.versions(50).count)
         kept.clearSpotify(50)
         assertEquals(listOf(2L), listOf(1L, 2L).filter { spotify.version(it) != null })
+    }
+
+    @Test
+    fun popularSongsAreKeptOncePerArtistAndClearedByAge() = runBlocking {
+        val popular = db.popularDao()
+        fun match(id: Long, title: String, at: Long) =
+            DeezerSpotifyMatchEntity(id, "u$id", title, listOf("A"), null, 1_000, null, keptAt = at)
+        popular.saveDeezerArtist(DeezerArtistEntity("name:a", null, 1))
+        popular.saveDeezerArtist(DeezerArtistEntity("name:a", 7, 5))
+        popular.saveTop(DeezerPopularEntity(7, "[]", 5))
+        popular.saveTop(DeezerPopularEntity(8, "[1]", 50))
+        listOf(match(1, "Old", 5), match(1, "Yun", 5), match(2, "New", 50)).forEach { popular.saveMatch(it) }
+        assertEquals(7L, popular.deezerArtist("name:a")?.deezerId)
+        assertEquals(listOf("Yun"), popular.matches(listOf(1, 3)).map { it.title })
+        assertEquals(listOf(2, 1), listOf(all, 50L).map { kept.popular(it).count })
+        assertEquals(listOf(2, 1), listOf(all, 50L).map { kept.popularMatches(it).count })
+
+        kept.clearPopular(50)
+        kept.deletePopularMatches(50)
+        assertNull(popular.deezerArtist("name:a"))
+        assertEquals(listOf(null, "[1]"), listOf(popular.top(7), popular.top(8)).map { it?.songs })
+        assertEquals(listOf(2L), popular.matches(listOf(1, 2)).map { it.deezerSongId })
     }
 }

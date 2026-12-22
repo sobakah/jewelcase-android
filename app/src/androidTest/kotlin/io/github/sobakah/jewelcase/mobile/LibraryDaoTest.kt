@@ -16,11 +16,14 @@ import io.github.sobakah.jewelcase.mobile.library.db.ArtistEntity
 import io.github.sobakah.jewelcase.mobile.library.db.ArtistTrackEntity
 import io.github.sobakah.jewelcase.mobile.library.db.LibraryDatabase
 import io.github.sobakah.jewelcase.mobile.library.db.PlayLogEntity
+import io.github.sobakah.jewelcase.mobile.library.db.QueueEntryEntity
+import io.github.sobakah.jewelcase.mobile.library.db.QueueStateEntity
 import io.github.sobakah.jewelcase.mobile.library.db.libraryTrack
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -170,5 +173,29 @@ class LibraryDaoTest {
         assertEquals("no albums", failed.exceptionOrNull()?.message)
         // The song that went is still there, so the next scan finds the change again.
         assertEquals(listOf(1L), dao.allTracks().map { it.id })
+    }
+
+    /** The queue as it was, for the next start: a second one replaces it whole. */
+    @Test
+    fun theQueueIsKeptInOrder() = runBlocking {
+        fun entry(position: Int, track: Long?, uri: String?) = QueueEntryEntity(
+            position,
+            if (uri == null) "local" else "spotify",
+            track,
+            uri,
+            "album:x",
+            artists = if (uri == null) emptyList() else listOf("A", "B"),
+            nextUp = position == 1,
+            place = 5 - position
+        )
+        dao.replaceQueue(listOf(entry(0, 7, null), entry(1, 8, null), entry(2, 9, null)))
+        val songs = listOf(entry(1, null, "spotify:track:s"), entry(0, 7, null))
+        dao.replaceQueue(songs)
+        assertEquals(songs.reversed(), dao.queueEntries())
+        assertNull(dao.queueState())
+        dao.saveQueueState(QueueStateEntity(currentIndex = 1, positionMs = 5, shuffle = true, repeatMode = 2))
+        val state = QueueStateEntity(currentIndex = 0, positionMs = 9, shuffle = false, repeatMode = 0)
+        dao.saveQueueState(state)
+        assertEquals(state, dao.queueState())
     }
 }

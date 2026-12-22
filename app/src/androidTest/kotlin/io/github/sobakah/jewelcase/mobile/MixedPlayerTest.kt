@@ -192,27 +192,72 @@ class MixedPlayerTest {
         assertEquals(listOf(false, true), seen)
     }
 
-    @Test
-    fun theSongFadingOutStopsWhenAnotherAppTakesTheSound() {
-        val audio = instrumentation.targetContext.getSystemService(AudioManager::class.java)
-        val other = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN).setOnAudioFocusChangeListener {}.build()
-        fun wait(what: String, until: () -> Boolean) {
-            val end = SystemClock.elapsedRealtime() + 5_000
-            var there = false
-            while (!there && SystemClock.elapsedRealtime() < end) {
-                onMain { there = until() }
-                if (!there) SystemClock.sleep(10)
-            }
-            assertTrue(what, there)
+    /** Waits (5 s at most) until [until], asked on the main thread. */
+    private fun wait(what: String, until: () -> Boolean) {
+        val end = SystemClock.elapsedRealtime() + 5_000
+        var there = false
+        while (!there && SystemClock.elapsedRealtime() < end) {
+            onMain { there = until() }
+            if (!there) SystemClock.sleep(10)
         }
+        assertTrue(what, there)
+    }
+
+    /** Two songs, the first fading into the second; returns while both sound. */
+    private fun startFading(vararg more: MediaItem) {
         onMain {
             made(fading = true)
             player.local.crossfadeFor = { _, _ -> 1_000 }
-            player.setMediaItems(listOf(song("song.flac"), song("song.mp3")))
+            player.setMediaItems(listOf(song("song.flac"), song("song.mp3")) + more)
+            player.localVolume = 0.5f
             player.prepare()
             player.play()
         }
         wait("no fade began") { player.local.active !== exo && exo.isPlaying && player.local.active.isPlaying }
+    }
+
+    @Test
+    fun aFadeEndsWithTheNewSongAloneAtItsVolume() {
+        startFading()
+        onMain {
+            assertEquals("the queue is at the new song", 1, player.currentMediaItemIndex)
+            assertTrue("the new song starts quietly", player.local.active.volume < 0.5f)
+        }
+        wait("the old song plays on") { exo.mediaItemCount == 0 }
+        onMain { assertEquals(0.5f, player.local.active.volume) }
+        wait("the queue didn't end") { player.playbackState == Player.STATE_ENDED }
+    }
+
+    @Test
+    fun pausingInAFadeLeavesOnlyTheNewSongToPlayOn() {
+        startFading()
+        onMain {
+            player.pause()
+            assertEquals("the old song is only paused", 0, exo.mediaItemCount)
+            assertEquals(0.5f, player.local.active.volume)
+            assertEquals(1, player.currentMediaItemIndex)
+            player.play()
+        }
+        wait("the new song doesn't go on") { player.local.active.isPlaying && !exo.isPlaying }
+    }
+
+    @Test
+    fun skippingInAFadeEndsBothSongs() {
+        startFading(stream("x"))
+        onMain {
+            player.seekToNext()
+            assertEquals(2, player.currentMediaItemIndex)
+            assertFalse(exo.isPlaying)
+            assertFalse(player.local.active.isPlaying)
+        }
+        wait("the stream doesn't play") { calls.lastOrNull() == "spotify play spotify:track:x" }
+    }
+
+    @Test
+    fun theSongFadingOutStopsWhenAnotherAppTakesTheSound() {
+        val audio = instrumentation.targetContext.getSystemService(AudioManager::class.java)
+        val other = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN).setOnAudioFocusChangeListener {}.build()
+        startFading()
         audio.requestAudioFocus(other)
         try {
             wait("the new song plays on") {
