@@ -58,16 +58,10 @@ class DavException(
  * (`PUT` to a temporary name, then `MOVE`). [certificates]: PEM text of certificates to trust
  * besides the system's (a home server's own authority, such as Caddy's).
  */
-class WebDav(
-    address: String,
-    private val user: String,
-    private val password: String,
-    certificates: String? = null,
-    client: OkHttpClient? = null
-) {
+class WebDav(address: String, private val user: String, private val password: String, certificates: String? = null) {
     private val base: HttpUrl = normalize(address)
         ?: throw DavException(R.string.nas_error_address, address, message = "“$address” isn't an https:// address")
-    private val http: OkHttpClient = (client ?: OkHttpClient()).newBuilder()
+    private val http: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(60, TimeUnit.SECONDS)
         .followRedirects(false)

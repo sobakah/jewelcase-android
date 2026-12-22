@@ -26,7 +26,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
@@ -50,15 +49,9 @@ import io.github.sobakah.jewelcase.mobile.ui.components.steadyFrames
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun PlayPauseButton(
-    showsPause: Boolean,
-    onClick: () -> Unit,
-    size: Dp,
-    iconSize: Dp,
-    modifier: Modifier = Modifier,
-    container: Color = MaterialTheme.colorScheme.primary,
-    content: Color = MaterialTheme.colorScheme.onPrimary
-) {
+fun PlayPauseButton(showsPause: Boolean, onClick: () -> Unit, size: Dp, iconSize: Dp) {
+    val container = MaterialTheme.colorScheme.primary
+    val content = MaterialTheme.colorScheme.onPrimary
     val context = LocalContext.current
     val animationsOff = remember {
         Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
@@ -88,7 +81,7 @@ fun PlayPauseButton(
     val path = remember { Path() }
     Box(
         contentAlignment = Alignment.Center,
-        modifier = modifier
+        modifier = Modifier
             .size(size)
             .graphicsLayer {
                 scaleX = scale

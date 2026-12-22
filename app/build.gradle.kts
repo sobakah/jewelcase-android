@@ -265,10 +265,8 @@ dependencies {
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)
     implementation(libs.compose.material3)
-    implementation(libs.compose.ui.tooling.preview)
     // UniFFI's Kotlin bindings call the Rust library through JNA (its Android build: the .aar).
     implementation(libs.jna) { artifact { type = "aar" } }
-    debugImplementation(libs.compose.ui.tooling)
 
     implementation(libs.androidx.lifecycle.process)
     implementation(libs.androidx.room.runtime)
