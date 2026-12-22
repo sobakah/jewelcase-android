@@ -2,6 +2,7 @@ package io.github.sobakah.jewelcase.mobile.spotify
 
 import io.github.sobakah.jewelcase.mobile.library.db.PlaylistItemEntity
 import io.github.sobakah.jewelcase.mobile.library.db.SpotifyPlaylistEntity
+import io.github.sobakah.jewelcase.mobile.library.db.SpotifyPlaylistEntity.Companion.LIKED_SONGS
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifySync.Companion.toItems
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -338,5 +339,89 @@ class SpotifyEditsTest {
         edits.flush()
         assertEquals(listOf("a", "x"), mine())
         assertEquals("KRA382000001", store.items("p").last().isrc)
+    }
+
+    /** Spotify's Liked Songs with [songs], read into the store as the sync would. */
+    private fun liked(vararg songs: String) = runBlocking {
+        spotify.liked += songs.map { FakeSpotify.song(it) }
+        val first = api.likedFirstPage()
+        val snapshot = SpotifySync.likedSnapshot(first)
+        val entity =
+            SpotifyPlaylistEntity(LIKED_SONGS, "", null, true, false, snapshot, snapshot, songs.size, null, false, -1)
+        store.replaceItems(entity, (first.items + api.likedRest(first)).toItems(LIKED_SONGS))
+    }
+
+    private fun likedHere() = runBlocking { store.items(LIKED_SONGS).map { it.uri.substringAfterLast(':') } }
+    private fun likedThere() = spotify.liked.map { it.getJSONObject("item").getString("uri").substringAfterLast(':') }
+
+    @Test
+    fun aLikedSongComesFirstAndOnlyOnce() = runBlocking {
+        liked("a", "b", "c")
+        edits.add(LIKED_SONGS, listOf(song("b"), song("x"), song("x")))
+        assertEquals(listOf("x", "a", "b", "c"), likedHere())
+        assertEquals(listOf("a", "b", "c"), likedThere())
+
+        spotify.requests.clear()
+        edits.flush()
+        assertEquals(listOf("x", "a", "b", "c"), likedThere())
+        assertEquals(listOf("x", "a", "b", "c"), likedHere())
+        assertTrue(store.outbox.isEmpty())
+        // The first page (two songs here) says it's as sent: the rest isn't read again.
+        assertEquals(listOf("PUT /v1/me/library", "GET /v1/me/tracks"), spotify.apiRequests())
+        val kept = store.playlist(LIKED_SONGS)
+        assertEquals(SpotifySync.likedSnapshot(api.likedFirstPage()), kept?.readSnapshotId)
+        assertEquals(4, kept?.total)
+
+        // Already there: nothing to send.
+        edits.add(LIKED_SONGS, listOf(song("c")))
+        assertTrue(store.outbox.isEmpty())
+    }
+
+    @Test
+    fun songsLeaveLikedSongsAndASongLikedElsewhereIsTaken() = runBlocking {
+        liked("a", "b", "c", "d")
+        assertEquals(SpotifyEdits.Edit.Done, edits.removeAll(LIKED_SONGS, listOf(1, 3)))
+        assertEquals(listOf("a", "c"), likedHere())
+        spotify.liked.add(0, FakeSpotify.song("new"))
+        edits.flush()
+        assertEquals(listOf("new", "a", "c"), likedThere())
+        assertEquals(listOf("new", "a", "c"), likedHere())
+        assertEquals(emptyList<SpotifyEdits.Message>(), said)
+    }
+
+    @Test
+    fun manySongsAreLikedFortyAtATime() = runBlocking {
+        liked("a")
+        val songs = (1..90).map { song("s$it") }
+        edits.add(LIKED_SONGS, songs.take(30))
+        edits.add(LIKED_SONGS, songs.drop(30))
+        edits.flush()
+        assertEquals(91, spotify.liked.size)
+        assertEquals(likedThere(), likedHere())
+    }
+
+    @Test
+    fun aLikeSpotifyRefusesGoesAgain() = runBlocking {
+        liked("a", "b", "c")
+        spotify.refusingLibrary += "spotify:track:x"
+        edits.add(LIKED_SONGS, listOf(song("x")))
+        edits.flush()
+        assertEquals(listOf("a", "b", "c"), likedHere())
+        assertTrue(store.outbox.isEmpty())
+        assertEquals(listOf(SpotifyEdits.Message.Refused("")), said.toList())
+    }
+
+    @Test
+    fun aLikeWhoseAnswerGotLostIsSentAgain() = runBlocking {
+        liked("a")
+        edits.add(LIKED_SONGS, listOf(song("x")))
+        spotify.interruptsFor["/v1/me/library"] = 503 to null
+        edits.flush()
+        assertEquals(listOf("x", "a"), likedHere())
+        assertEquals(1, store.outbox.size)
+        spotify.interruptsFor.clear()
+        edits.flush()
+        assertEquals(listOf("x", "a"), likedThere())
+        assertTrue(store.outbox.isEmpty())
     }
 }

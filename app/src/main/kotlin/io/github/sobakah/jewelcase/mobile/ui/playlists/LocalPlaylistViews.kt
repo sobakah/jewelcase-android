@@ -361,6 +361,137 @@ private fun HoldingMark(has: Int, of: Int) {
     )
 }
 
+/** A playlist in the picker: what [has] of the [of] songs it holds, [badge]: that it's Spotify's. */
+@Composable
+private fun PickerItem(
+    name: String,
+    details: String?,
+    has: Int,
+    of: Int,
+    badge: Boolean = false,
+    enabled: Boolean = true,
+    cover: @Composable () -> Unit,
+    onClick: () -> Unit
+) = ListItem(
+    leadingContent = cover,
+    supportingContent = details?.let { { Text(it, maxLines = 1) } },
+    trailingContent = {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            HoldingMark(has, of)
+            if (badge) SourceBadge(Source.Spotify(pinned = false))
+        }
+    },
+    modifier = Modifier.clickable(enabled = enabled, onClick = onClick)
+) { Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+
+/**
+ * The playlists *Add to Playlist…* offers, in its order. [has], [spotifyHas]: how many of the [of]
+ * songs one holds. [finding]: the Spotify playlist whose songs are being looked for, by its ID.
+ */
+@Composable
+internal fun PickerList(
+    local: List<LocalPlaylistRow>,
+    covers: List<LocalPlaylistCover>,
+    spotify: List<SpotifyPlaylistEntity>,
+    liked: SpotifyPlaylistEntity?,
+    has: (LocalPlaylistRow) -> Int,
+    spotifyHas: (SpotifyPlaylistEntity) -> Int,
+    of: Int,
+    sort: PickerSort,
+    finding: String?,
+    onNew: () -> Unit,
+    onLocal: (LocalPlaylistRow, Int) -> Unit,
+    onSpotify: (SpotifyPlaylistEntity, Int) -> Unit
+) {
+    LazyColumn(Modifier.navigationBarsPadding().padding(bottom = 16.dp)) {
+        item(key = "new") {
+            ListItem(
+                leadingContent = {
+                    Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                        Icon(painterResource(R.drawable.ic_add), contentDescription = null)
+                    }
+                },
+                modifier = Modifier.clickable { onNew() }
+            ) { Text(stringResource(R.string.local_playlist_new)) }
+        }
+        val pickerOrder = compareBy(pickerComparator(sort)) { row: LocalPlaylistRow ->
+            PickerKey(has(row) > 0, row.name, row.modified)
+        }
+        // Spotify's playlists have no time of change here: "changed" keeps Spotify's order.
+        val spotifyOrder = compareBy(pickerComparator(sort)) { (index, p): IndexedValue<SpotifyPlaylistEntity> ->
+            PickerKey(spotifyHas(p) > 0, p.name, -index.toLong())
+        }
+        val (localHolding, localRest) = local.sortedWith(pickerOrder).partition { has(it) > 0 }
+        val (spotifyHolding, spotifyRest) = spotify.withIndex().sortedWith(spotifyOrder).map { it.value }
+            .partition { spotifyHas(it) > 0 }
+
+        fun phones(playlists: List<LocalPlaylistRow>) = items(playlists, key = { it.id }) { row ->
+            val holds = has(row)
+            val count =
+                pluralStringResource(
+                    R.plurals.local_playlist_songs,
+                    row.songs,
+                    row.songs,
+                    formatDuration(row.durationMs)
+                )
+            PickerItem(row.name, holdingText(holds, of) ?: count, holds, of, cover = {
+                Mosaic(
+                    covers.filter { it.playlistId == row.id }.map { it.coverKey to it.imageUrl },
+                    48.dp,
+                    RoundedCornerShape(8.dp),
+                    own = playlistCovers().uri(row.cover)
+                )
+            }) {
+                onLocal(row, holds)
+            }
+        }
+
+        /** [badge]: outside "From Spotify", so the row says where it is. */
+        fun spotifys(playlists: List<SpotifyPlaylistEntity>, badge: Boolean) =
+            items(playlists, key = { "spotify:${it.id}" }) { playlist ->
+                val holds = spotifyHas(playlist)
+                val searching = stringResource(R.string.spotify_add_finding).takeIf { finding == playlist.id }
+                PickerItem(
+                    playlistName(playlist),
+                    searching ?: holdingText(holds, of),
+                    holds,
+                    of,
+                    badge,
+                    enabled = finding == null,
+                    cover = {
+                        Cover(
+                            null,
+                            RoundedCornerShape(8.dp),
+                            Modifier.size(48.dp),
+                            imageUrl = playlist.imageUrl,
+                            placeholder = playlistIcon(playlist)
+                        )
+                    }
+                ) {
+                    onSpotify(playlist, holds)
+                }
+            }
+
+        phones(localHolding)
+        spotifys(spotifyHolding, badge = true)
+        // Always here, also when they hold the songs themselves (the owner, 2026-12-22).
+        spotifys(listOfNotNull(liked), badge = true)
+        phones(localRest)
+        if (spotifyRest.isNotEmpty()) {
+            item(key = "spotify-header") {
+                Text(
+                    stringResource(R.string.playlists_from_spotify),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 16.dp, bottom = 4.dp)
+                        .semantics { heading() }
+                )
+            }
+        }
+        spotifys(spotifyRest, badge = false)
+    }
+}
+
 /** A playlist chosen in *Add to Playlist…* that has some of the songs already. */
 private sealed interface AlreadyIn {
     val name: String
@@ -368,16 +499,55 @@ private sealed interface AlreadyIn {
 
     data class Local(val id: Long, override val name: String, override val has: Int) : AlreadyIn
 
-    data class Spotify(val playlist: SpotifyPlaylistEntity, override val has: Int) : AlreadyIn {
-        override val name get() = playlist.name
-    }
+    data class Spotify(val playlist: SpotifyPlaylistEntity, override val name: String, override val has: Int) :
+        AlreadyIn
 }
 
 /**
- * *Add to Playlist…* (Jewelcase's picker): *New Playlist…* first, then the phone's playlists,
- * those already holding some of the songs on top (saying how many). A tap adds at the end; on
- * a playlist that has some already, it asks whether to take them out or add them again (the
- * owner, 2026-12-07: the player had no way to take a song out of a playlist).
+ * [name] has [has] of the [of] songs already: take them out, or add them once more? Liked Songs
+ * ([liked]) have a song once, so only the others can be added there.
+ */
+@Composable
+internal fun AlreadyDialog(
+    name: String,
+    has: Int,
+    of: Int,
+    liked: Boolean,
+    onRemove: () -> Unit,
+    onAdd: () -> Unit,
+    onDismiss: () -> Unit
+) = AlertDialog(
+    onDismissRequest = onDismiss,
+    title = { Text(stringResource(R.string.playlist_already_title, name)) },
+    text = {
+        Text(
+            when {
+                liked && has >= of -> pluralStringResource(R.plurals.liked_already_all, of, of)
+                liked -> pluralStringResource(R.plurals.liked_already_some, has, has, of)
+                of == 1 -> stringResource(R.string.playlist_already_song)
+                else -> pluralStringResource(R.plurals.playlist_already_songs, has, has, of)
+            }
+        )
+    },
+    confirmButton = {
+        Row {
+            TextButton(onClick = onRemove) { Text(stringResource(R.string.playlist_take_out)) }
+            if (!liked || has < of) {
+                TextButton(onClick = onAdd) {
+                    Text(stringResource(if (liked) R.string.liked_add_others else R.string.playlist_add_again))
+                }
+            }
+        }
+    },
+    dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } }
+)
+
+/**
+ * *Add to Playlist…* (Jewelcase's picker): *New Playlist…* first, then the playlists already
+ * holding some of the songs (saying how many), then Liked Songs (the owner, 2026-12-22), the
+ * phone's other playlists and Spotify's. A tap adds at the end; on a playlist that has some
+ * already, it asks whether to take them out or add them again (the owner, 2026-12-07: the player
+ * had no way to take a song out of a playlist).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -410,7 +580,12 @@ fun AddToPlaylistSheet(songs: List<QueueSong>, onDismiss: () -> Unit) {
     // A playlist linked with a local one is that one, above.
     val editable = spotifyRows.map { it.playlist }
         .filter { it.owned && !it.itemsHidden && it.id != SpotifyPlaylistEntity.LIKED_SONGS && it.id !in linkedIds }
-    var finding by remember { mutableStateOf(false) }
+    val liked = spotifyRows.map { it.playlist }.firstOrNull { it.id == SpotifyPlaylistEntity.LIKED_SONGS }
+    val likedName = stringResource(R.string.liked_songs)
+    fun nameOf(playlist: SpotifyPlaylistEntity) = if (playlist == liked) likedName else playlist.name
+
+    /** The Spotify playlist whose songs are being looked for, by its ID. */
+    var finding by remember { mutableStateOf<String?>(null) }
     var confirming by remember { mutableStateOf<Pair<SpotifyPlaylistEntity, SpotifyVersions.Prepared>?>(null) }
     val resources = LocalResources.current
     val say = { text: String -> Toast.makeText(context, text, Toast.LENGTH_LONG).show() }
@@ -455,10 +630,10 @@ fun AddToPlaylistSheet(songs: List<QueueSong>, onDismiss: () -> Unit) {
         scope.launch {
             if (items.isNotEmpty()) {
                 if (container.spotifyEdits.add(playlist.id, items) == SpotifyEdits.Edit.Busy) {
-                    say(resources.getString(R.string.playlist_busy, playlist.name))
+                    say(resources.getString(R.string.playlist_busy, nameOf(playlist)))
                 } else {
                     container.playlists.matchAgain()
-                    added(playlist.name)
+                    added(nameOf(playlist))
                 }
             }
             if (missing > 0) say(resources.getQuantityString(R.plurals.spotify_add_missing, missing, missing))
@@ -466,17 +641,19 @@ fun AddToPlaylistSheet(songs: List<QueueSong>, onDismiss: () -> Unit) {
         }
     }
     fun chooseSpotify(playlist: SpotifyPlaylistEntity) {
-        finding = songs.any { it is QueueSong.Library }
+        finding = playlist.id.takeIf { songs.any { it is QueueSong.Library } }
         scope.launch {
             val prepared = try {
-                container.spotifyVersions.prepare(songs)
+                // Liked Songs have a song once: those in them already aren't added again.
+                val wanted = if (playlist == liked) songs.filterNot { container.spotifyDao.likes(it) } else songs
+                container.spotifyVersions.prepare(wanted)
             } catch (e: IOException) {
                 Log.w("JcPlaylists", "not found on Spotify: $e")
-                finding = false
+                finding = null
                 say(resources.getString(R.string.spotify_add_offline))
                 return@launch
             }
-            finding = false
+            finding = null
             if (prepared.likely.isNotEmpty()) {
                 confirming = playlist to prepared
             } else {
@@ -501,119 +678,43 @@ fun AddToPlaylistSheet(songs: List<QueueSong>, onDismiss: () -> Unit) {
             )
             SortMenu(PickerSortChoices, sort) { scope.launch { container.settings.setPickerSort(it) } }
         }
-        LazyColumn(Modifier.navigationBarsPadding().padding(bottom = 16.dp)) {
-            item(key = "new") {
-                ListItem(
-                    leadingContent = {
-                        Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-                            Icon(painterResource(R.drawable.ic_add), contentDescription = null)
-                        }
-                    },
-                    modifier = Modifier.clickable { naming = true }
-                ) { Text(stringResource(R.string.local_playlist_new)) }
+        PickerList(
+            local = rows,
+            covers = covers,
+            spotify = editable,
+            liked = liked,
+            has = { holding[it.id] ?: 0 },
+            spotifyHas = { spotifyHolding[it.id] ?: 0 },
+            of = songs.size,
+            sort = sort,
+            finding = finding,
+            onNew = { naming = true },
+            onLocal = { row, has ->
+                if (has > 0) already = AlreadyIn.Local(row.id, row.name, has) else addToLocal(row.id, row.name)
+            },
+            onSpotify = { playlist, has ->
+                if (has > 0) already = AlreadyIn.Spotify(playlist, nameOf(playlist), has) else chooseSpotify(playlist)
             }
-            val pickerOrder = compareBy(pickerComparator(sort)) { row: LocalPlaylistRow ->
-                PickerKey((holding[row.id] ?: 0) > 0, row.name, row.modified)
-            }
-            items(rows.sortedWith(pickerOrder), key = { it.id }) { row ->
-                ListItem(
-                    leadingContent = {
-                        Mosaic(
-                            covers.filter { it.playlistId == row.id }.map { it.coverKey to it.imageUrl },
-                            48.dp,
-                            RoundedCornerShape(8.dp),
-                            own = playlistCovers().uri(row.cover)
-                        )
-                    },
-                    supportingContent = {
-                        val has = holding[row.id] ?: 0
-                        Text(
-                            holdingText(has, songs.size)
-                                ?: pluralStringResource(
-                                    R.plurals.local_playlist_songs,
-                                    row.songs,
-                                    row.songs,
-                                    formatDuration(row.durationMs)
-                                ),
-                            maxLines = 1
-                        )
-                    },
-                    trailingContent = { HoldingMark(holding[row.id] ?: 0, songs.size) },
-                    modifier = Modifier.clickable {
-                        val has = holding[row.id] ?: 0
-                        if (has > 0) already = AlreadyIn.Local(row.id, row.name, has) else addToLocal(row.id, row.name)
-                    }
-                ) { Text(row.name, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-            }
-            if (editable.isNotEmpty()) {
-                item(key = "spotify-header") {
-                    Text(
-                        stringResource(if (finding) R.string.spotify_add_finding else R.string.playlists_from_spotify),
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 16.dp, bottom = 4.dp)
-                            .semantics { heading() }
-                    )
-                }
-                // Spotify's playlists have no time of change here: "changed" keeps Spotify's order.
-                val spotifyOrder =
-                    compareBy(pickerComparator(sort)) { (index, p): IndexedValue<SpotifyPlaylistEntity> ->
-                        PickerKey((spotifyHolding[p.id] ?: 0) > 0, p.name, -index.toLong())
-                    }
-                items(
-                    editable.withIndex().sortedWith(spotifyOrder).map { it.value },
-                    key = { "spotify:${it.id}" }
-                ) { playlist ->
-                    val has = spotifyHolding[playlist.id] ?: 0
-                    ListItem(
-                        leadingContent = {
-                            Cover(
-                                null,
-                                RoundedCornerShape(8.dp),
-                                Modifier.size(48.dp),
-                                imageUrl = playlist.imageUrl,
-                                placeholder = R.drawable.ic_queue_music
-                            )
-                        },
-                        supportingContent = holdingText(has, songs.size)?.let { { Text(it, maxLines = 1) } },
-                        trailingContent = { HoldingMark(has, songs.size) },
-                        modifier = Modifier.clickable(enabled = !finding) {
-                            if (has > 0) already = AlreadyIn.Spotify(playlist, has) else chooseSpotify(playlist)
-                        }
-                    ) { Text(playlist.name, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                }
-            }
-        }
+        )
     }
     already?.let { target ->
-        AlertDialog(
-            onDismissRequest = { already = null },
-            title = { Text(stringResource(R.string.playlist_already_title, target.name)) },
-            text = {
-                Text(
-                    if (songs.size == 1) {
-                        stringResource(R.string.playlist_already_song)
-                    } else {
-                        pluralStringResource(R.plurals.playlist_already_songs, target.has, target.has, songs.size)
-                    }
-                )
+        AlreadyDialog(
+            target.name,
+            target.has,
+            songs.size,
+            liked = target is AlreadyIn.Spotify && target.playlist == liked,
+            onRemove = {
+                already = null
+                remove(target)
             },
-            confirmButton = {
-                Row {
-                    TextButton(onClick = {
-                        already = null
-                        remove(target)
-                    }) { Text(stringResource(R.string.playlist_take_out)) }
-                    TextButton(onClick = {
-                        already = null
-                        when (target) {
-                            is AlreadyIn.Local -> addToLocal(target.id, target.name)
-                            is AlreadyIn.Spotify -> chooseSpotify(target.playlist)
-                        }
-                    }) { Text(stringResource(R.string.playlist_add_again)) }
+            onAdd = {
+                already = null
+                when (target) {
+                    is AlreadyIn.Local -> addToLocal(target.id, target.name)
+                    is AlreadyIn.Spotify -> chooseSpotify(target.playlist)
                 }
             },
-            dismissButton = { TextButton(onClick = { already = null }) { Text(stringResource(R.string.cancel)) } }
+            onDismiss = { already = null }
         )
     }
     confirming?.let { (playlist, prepared) ->

@@ -178,6 +178,9 @@ class SpotifyDaoTest {
         assertEquals(listOf(3, 2), dao.positionsHolding("p", listOf(3), listOf("spotify:track:s3")))
         assertEquals(listOf(0), dao.positionsHolding(SpotifyPlaylistEntity.LIKED_SONGS, listOf(1), emptyList()))
         assertEquals(emptyList<Int>(), dao.positionsHolding("p", emptyList(), listOf("spotify:track:none")))
+        assertEquals(listOf(true, false), listOf(1L, 2L).map { dao.likes(QueueSong.Library(it)) })
+        val streams = listOf("s0", "s3").map { QueueSong.Stream("spotify:track:$it", "", emptyList(), null, 0, null) }
+        assertEquals(listOf(true, false), streams.map { dao.likes(it) })
         // Details of a streamed song: the playlists that have it.
         assertEquals(
             listOf(SpotifyPlaylistEntity.LIKED_SONGS, "p"),

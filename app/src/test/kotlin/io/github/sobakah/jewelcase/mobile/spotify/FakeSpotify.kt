@@ -301,14 +301,25 @@ class FakeSpotify(
             }
 
             path == "/v1/me/library" && (exchange.requestMethod == "PUT" || exchange.requestMethod == "DELETE") -> {
-                val uri = query.getValue("uris")
+                val uris = query.getValue("uris").split(',')
+                val uri = uris.first()
                 val id = uri.substringAfterLast(':')
-                if (uri in refusingLibrary) {
+                if (uris.any { it in refusingLibrary }) {
                     return send(exchange, 403, """{"error":{"status":403,"message":"Insufficient client scope"}}""")
                 }
+                if (uris.size > 40) return send(exchange, 400, """{"error":{"status":400,"message":"Too many"}}""")
                 hold("${exchange.requestMethod} $path")
                 val on = exchange.requestMethod == "PUT"
                 when {
+                    uri.startsWith("spotify:track:") -> {
+                        val here = liked.map { it.getJSONObject("item").getString("uri") }
+                        if (on) {
+                            liked.addAll(0, uris.filter { it !in here }.map(::songOf))
+                        } else {
+                            liked.removeAll { it.getJSONObject("item").getString("uri") in uris }
+                        }
+                    }
+
                     uri.startsWith("spotify:playlist:") && !on -> {
                         playlists.removeAll { it.getString("id") == id }
                         items.remove(id)

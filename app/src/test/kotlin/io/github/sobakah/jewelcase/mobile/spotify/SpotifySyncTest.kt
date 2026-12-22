@@ -234,4 +234,19 @@ class SpotifySyncTest {
         assertThrows(SpotifyException.RateLimited::class.java) { runBlocking { other.sync("me") } }
         assertEquals("spotify:track:new", store.items[LIKED_SONGS]?.first()?.uri)
     }
+
+    @Test
+    fun likedSongsWithChangesWaitingStay() = runBlocking {
+        repeat(3) { spotify.liked += FakeSpotify.song("l$it") }
+        sync.sync("me")
+        spotify.liked.removeAt(0)
+        store.pending += LIKED_SONGS
+        val asked = requestsDuring { runBlocking { assertFalse(sync.sync("me").likedRead) } }
+        assertEquals(0, asked.count { "/me/tracks" in it })
+        assertEquals(3, store.items[LIKED_SONGS]?.size)
+
+        store.pending.clear()
+        assertTrue(sync.sync("me").likedRead)
+        assertEquals(2, store.items[LIKED_SONGS]?.size)
+    }
 }

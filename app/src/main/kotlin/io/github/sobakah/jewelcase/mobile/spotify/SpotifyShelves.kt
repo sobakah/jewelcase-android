@@ -271,13 +271,13 @@ class SpotifyShelves(
      * permission. Finished even when the page that asked closes meanwhile: Spotify has it then.
      */
     suspend fun setSaved(albumId: String, saved: Boolean) = change("album", albumId) {
-        withContext(Dispatchers.IO) { api.setInLibrary("spotify:album:$albumId", saved) }
+        withContext(Dispatchers.IO) { api.setInLibrary(listOf("spotify:album:$albumId"), saved) }
         if (saved) dao.saveFirst(albumId) else dao.unsave(albumId)
     }
 
     /** Follows or unfollows an artist on Spotify, then here at once (followed: first). Throws as [setSaved]. */
     suspend fun setFollowed(artistId: String, followed: Boolean) = change("artist", artistId) {
-        withContext(Dispatchers.IO) { api.setInLibrary("spotify:artist:$artistId", followed) }
+        withContext(Dispatchers.IO) { api.setInLibrary(listOf("spotify:artist:$artistId"), followed) }
         if (followed) dao.followFirst(artistId) else dao.unfollow(artistId)
     }
 

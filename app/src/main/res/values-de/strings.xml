@@ -598,6 +598,15 @@
         <item quantity="one">%1$d der %2$d Titel ist schon enthalten. Entfernen oder alle hinzufügen?</item>
         <item quantity="other">%1$d der %2$d Titel sind schon enthalten. Entfernen oder alle hinzufügen?</item>
     </plurals>
+    <plurals name="liked_already_all">
+        <item quantity="one">Den Titel aus deinen Lieblingssongs entfernen?</item>
+        <item quantity="other">Die %1$d Titel aus deinen Lieblingssongs entfernen?</item>
+    </plurals>
+    <plurals name="liked_already_some">
+        <item quantity="one">%1$d von %2$d Titeln ist schon darin. Entfernen oder die übrigen hinzufügen?</item>
+        <item quantity="other">%1$d von %2$d Titeln sind schon darin. Entfernen oder die übrigen hinzufügen?</item>
+    </plurals>
+    <string name="liked_add_others">Übrige hinzufügen</string>
     <string name="playlist_take_out">Entfernen</string>
     <string name="playlist_add_again">Noch einmal hinzufügen</string>
     <string name="playlist_removed">Aus „%1$s“ entfernt</string>

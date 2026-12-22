@@ -617,6 +617,15 @@
         <item quantity="one">%1$d of the %2$d songs is in it already. Take it out, or add all of them?</item>
         <item quantity="other">%1$d of the %2$d songs are in it already. Take them out, or add all of them?</item>
     </plurals>
+    <plurals name="liked_already_all">
+        <item quantity="one">Remove the song from your Liked Songs?</item>
+        <item quantity="other">Remove the %1$d songs from your Liked Songs?</item>
+    </plurals>
+    <plurals name="liked_already_some">
+        <item quantity="one">%1$d of the %2$d songs is in them already. Remove it, or add the others?</item>
+        <item quantity="other">%1$d of the %2$d songs are in them already. Remove them, or add the others?</item>
+    </plurals>
+    <string name="liked_add_others">Add the Others</string>
     <string name="playlist_take_out">Remove</string>
     <string name="playlist_add_again">Add Again</string>
     <string name="playlist_removed">Removed from %1$s</string>

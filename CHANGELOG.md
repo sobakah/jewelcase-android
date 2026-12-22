@@ -6,6 +6,11 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Liked Songs in *Add to Playlist…***: they come right after the playlists that already have the
+  song, above all others. A song that is in them already can be taken out there.
+
 ### Fixed
 
 - **The library no longer empties when the music folder can't be read** (its memory card is out,

@@ -126,12 +126,16 @@ class SpotifySync(
             e
         }
 
+        // Songs liked here and not sent yet stay, as in the playlists.
+        val likedRead = LIKED_SONGS !in pending && readLiked(known[LIKED_SONGS])
+        waited?.let { throw it }
+        Result(listedCount, read, hidden = store.playlists().count { it.itemsHidden }, likedRead = likedRead)
+    }
+
+    /** Liked Songs: the first page, and the rest only if that changed; whether it had. */
+    private suspend fun readLiked(before: SpotifyPlaylistEntity?): Boolean {
         val first = api.likedFirstPage()
-        val snapshot = listOf(
-            first.total.toString(),
-            first.items.firstOrNull()?.addedAt?.toString().orEmpty(),
-            first.items.firstOrNull()?.song?.uri.orEmpty()
-        ).joinToString(":")
+        val snapshot = likedSnapshot(first)
         val liked = SpotifyPlaylistEntity(
             id = LIKED_SONGS,
             name = "",
@@ -139,25 +143,32 @@ class SpotifySync(
             owned = true,
             collaborative = false,
             snapshotId = snapshot,
-            readSnapshotId = known[LIKED_SONGS]?.readSnapshotId,
+            readSnapshotId = before?.readSnapshotId,
             total = first.total,
             imageUrl = null,
             itemsHidden = false,
             position = -1
         )
-        val likedRead = liked.readSnapshotId != snapshot
-        if (likedRead) {
-            val entries = first.items + api.likedRest(first)
-            store.replaceItems(liked.copy(readSnapshotId = snapshot), entries.toItems(LIKED_SONGS))
-        } else {
+        if (liked.readSnapshotId == snapshot) {
             store.savePlaylists(listOf(liked))
+            return false
         }
-        waited?.let { throw it }
-        Result(listedCount, read, hidden = store.playlists().count { it.itemsHidden }, likedRead = likedRead)
+        val entries = first.items + api.likedRest(first)
+        // Changed here meanwhile: that wins (read again after it went out).
+        if (LIKED_SONGS in store.pendingChanges()) return false
+        store.replaceItems(liked.copy(readSnapshotId = snapshot), entries.toItems(LIKED_SONGS))
+        return true
     }
 
     companion object {
         const val REMOVED_GRACE_MS = 10 * 60 * 1000L
+
+        /** Liked Songs have no snapshot of Spotify's: their number and the newest song tell. */
+        fun likedSnapshot(first: Page<PlaylistEntry>): String = listOf(
+            first.total.toString(),
+            first.items.firstOrNull()?.addedAt?.toString().orEmpty(),
+            first.items.firstOrNull()?.song?.uri.orEmpty()
+        ).joinToString(":")
 
         /** Spotify's rows as stored: songs only (other kinds leave gaps in the positions). */
         fun List<PlaylistEntry>.toItems(playlistId: String) = mapNotNull { entry ->

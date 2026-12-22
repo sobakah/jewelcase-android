@@ -359,7 +359,6 @@ fun PlaylistsScreen(open: (PageKey) -> Unit, openSettings: () -> Unit, viewModel
 
 @Composable
 private fun PlaylistListRow(row: PlaylistRow, onClick: () -> Unit) {
-    val liked = row.playlist.id == SpotifyPlaylistEntity.LIKED_SONGS
     ListItem(
         leadingContent = {
             Cover(
@@ -367,7 +366,7 @@ private fun PlaylistListRow(row: PlaylistRow, onClick: () -> Unit) {
                 RoundedCornerShape(8.dp),
                 Modifier.size(56.dp),
                 imageUrl = row.playlist.imageUrl,
-                placeholder = if (liked) R.drawable.ic_favorite else R.drawable.ic_queue_music
+                placeholder = playlistIcon(row.playlist)
             )
         },
         supportingContent = { Text(playlistSummary(row), maxLines = 1, overflow = TextOverflow.Ellipsis) },
@@ -376,6 +375,10 @@ private fun PlaylistListRow(row: PlaylistRow, onClick: () -> Unit) {
         Text(playlistName(row.playlist), maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
+
+/** What stands for a playlist without a picture. */
+fun playlistIcon(playlist: SpotifyPlaylistEntity) =
+    if (playlist.id == SpotifyPlaylistEntity.LIKED_SONGS) R.drawable.ic_favorite else R.drawable.ic_queue_music
 
 @Composable
 fun playlistName(playlist: SpotifyPlaylistEntity) =

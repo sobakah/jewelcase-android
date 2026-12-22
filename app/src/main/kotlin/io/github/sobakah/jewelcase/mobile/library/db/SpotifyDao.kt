@@ -10,6 +10,7 @@ import androidx.room.Upsert
 import io.github.sobakah.jewelcase.mobile.lyrics.OnlineLyricsStore
 import io.github.sobakah.jewelcase.mobile.matching.IsrcStore
 import io.github.sobakah.jewelcase.mobile.matching.MatchStore
+import io.github.sobakah.jewelcase.mobile.playback.QueueSong
 import kotlinx.coroutines.flow.Flow
 
 /** A playlist on the Playlists tab: how many of its songs play from the library. */
@@ -179,6 +180,13 @@ interface SpotifyDao :
         """
     )
     suspend fun holding(trackIds: List<Long>, uris: List<String>): List<SpotifyHolding>
+
+    /** Whether Liked Songs have [song]. */
+    suspend fun likes(song: QueueSong): Boolean = positionsHolding(
+        SpotifyPlaylistEntity.LIKED_SONGS,
+        listOfNotNull((song as? QueueSong.Library)?.trackId),
+        listOfNotNull((song as? QueueSong.Stream)?.uri)
+    ).isNotEmpty()
 
     /** Where playlist [playlistId] has these songs (as [holding] counts them), last first. */
     @Query(

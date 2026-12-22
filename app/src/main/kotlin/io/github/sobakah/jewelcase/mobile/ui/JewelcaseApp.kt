@@ -109,9 +109,11 @@ fun JewelcaseApp() {
     LaunchedEffect(Unit) {
         val edits = (context.applicationContext as JewelcaseApplication).container.spotifyEdits
         edits.messages.collect { message ->
+            // Liked Songs have no name of Spotify's.
+            val name = message.playlist.ifEmpty { resources.getString(R.string.liked_songs) }
             val text = when (message) {
-                is SpotifyEdits.Message.Merged -> resources.getString(R.string.spotify_edit_merged, message.playlist)
-                is SpotifyEdits.Message.Refused -> resources.getString(R.string.spotify_edit_refused, message.playlist)
+                is SpotifyEdits.Message.Merged -> resources.getString(R.string.spotify_edit_merged, name)
+                is SpotifyEdits.Message.Refused -> resources.getString(R.string.spotify_edit_refused, name)
             }
             Toast.makeText(context, text, Toast.LENGTH_LONG).show()
         }

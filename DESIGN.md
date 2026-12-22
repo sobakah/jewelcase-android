@@ -215,6 +215,7 @@ You can edit playlists you own or collaborate on, by Jewelcase's model (CONCEPT.
 - **A lost answer** to an addition is checked before it's sent again, so songs aren't added twice.
 - A playlist with waiting edits isn't read by the sync, which would undo them.
 - Spotify removes every copy of a song at once, so the other copies are added again.
+- **Liked Songs** are changed only in *Add to Playlist…*, through `/me/library`, 40 songs a request. They have no places and a song only once, so nothing is placed again; afterwards the first page is read back, the rest only if it differs.
 - **A library song** needs its Spotify version. It's searched once and the result is kept; uncertain ones are asked about first (`SpotifyVersions`).
 
 **Linked playlists** (*Create on Spotify…*, `LinkedPlaylists`): a playlist on the phone is created on Spotify and stays linked.

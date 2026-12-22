@@ -243,12 +243,13 @@ class SpotifyApi(
     }
 
     /**
-     * Saves an album or follows an artist (`PUT /me/library`, since February 2026; needs
-     * `user-library-modify`, for artists `user-follow-modify`), or takes it out again
-     * (`DELETE /me/library`). [uri]: `spotify:album:…` or `spotify:artist:…`.
+     * Saves albums, likes songs or follows artists (`PUT /me/library`, since February 2026; needs
+     * `user-library-modify`, for artists `user-follow-modify`), or takes them out again
+     * (`DELETE /me/library`). [uris]: `spotify:album:…` and the like, at most [MAX_LIBRARY].
      */
-    fun setInLibrary(uri: String, on: Boolean) {
-        request(if (on) "PUT" else "DELETE", "$apiBase/v1/me/library?uris=${encode(uri)}", null, null)
+    fun setInLibrary(uris: List<String>, on: Boolean) {
+        val list = uris.joinToString(",") { encode(it) }
+        request(if (on) "PUT" else "DELETE", "$apiBase/v1/me/library?uris=$list", null, null)
     }
 
     /** Whether an album is saved, an artist followed (`GET /me/library/contains`). */
@@ -541,6 +542,9 @@ class SpotifyApi(
 
         /** Songs one add or remove takes (Spotify's limit). */
         const val MAX_ITEMS = 100
+
+        /** URIs in one change to the library (Spotify's most). */
+        const val MAX_LIBRARY = 40
         const val MAX_RETRY_WAIT_S = 10L
         private const val TIMEOUT_MS = 20_000
         private const val EXPIRY_MARGIN_MS = 60_000L

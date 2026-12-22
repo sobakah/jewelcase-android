@@ -65,7 +65,7 @@ Answers are kept on the phone so that services are asked less often. *Kept on Th
 Your playlists, Liked Songs, saved albums and followed artists then appear in the app.
 
 - **Which songs play from your files:** the app compares ISRC codes, or title, artist and length. If it isn't sure, it asks you. ⋮ → *Use Library File…* and *Always Stream From Spotify* let you decide for one song.
-- **Editing:** you can change your own Spotify playlists here, and *Save* albums and *Follow* artists. *Create on Spotify…* uploads one of the phone's playlists and keeps both the same.
+- **Editing:** you can change your own Spotify playlists here, add songs to your Liked Songs with *Add to Playlist…*, and *Save* albums and *Follow* artists. *Create on Spotify…* uploads one of the phone's playlists and keeps both the same.
 - **Other devices:** when Spotify plays on another device, the player shows it and can bring it back to the phone.
 
 ## Music from a NAS

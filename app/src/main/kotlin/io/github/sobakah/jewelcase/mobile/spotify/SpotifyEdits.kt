@@ -5,6 +5,7 @@ import io.github.sobakah.jewelcase.mobile.library.db.PlaylistItemEntity
 import io.github.sobakah.jewelcase.mobile.library.db.SpotifyDao
 import io.github.sobakah.jewelcase.mobile.library.db.SpotifyOutboxEntity
 import io.github.sobakah.jewelcase.mobile.library.db.SpotifyPlaylistEntity
+import io.github.sobakah.jewelcase.mobile.library.db.SpotifyPlaylistEntity.Companion.LIKED_SONGS
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifySync.Companion.toItems
 import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
@@ -58,6 +59,9 @@ class RoomEditStore(private val dao: SpotifyDao) : EditStore {
  * and compared: when it differs, Spotify's version is taken ("changed elsewhere — merged").
  * Offline, 429 and 5xx keep the outbox for later; a refusal (4xx) drops the change and applies
  * an addition or removal once more by its songs alone.
+ *
+ * Liked Songs ([LIKED_SONGS]) go the same way with less: no places, a song only once, the newest
+ * first, through Spotify's library instead of a playlist's songs.
  */
 class SpotifyEdits(
     private val api: SpotifyApi,
@@ -180,6 +184,11 @@ class SpotifyEdits(
      */
     suspend fun add(id: String, songs: List<PlaylistItemEntity>): Edit = editAll(id) { slots ->
         val now = clock() / 1000
+        if (id == LIKED_SONGS) {
+            val new = songs.distinctBy { it.uri }.filter { song -> slots.none { it?.uri == song.uri } }
+            slots.addAll(0, new.map { it.copy(playlistId = id, addedAt = now) })
+            return@editAll new.chunked(SpotifyApi.MAX_LIBRARY).map { chunk -> Op.Add(chunk.map { it.uri }, null, null) }
+        }
         songs.chunked(SpotifyApi.MAX_ITEMS).map { chunk ->
             val after = slots.lastOrNull { it != null }?.uri
             val at = slots.size
@@ -208,7 +217,7 @@ class SpotifyEdits(
             removed = at.size
             val uris = at.map { slots[it]!!.uri }.distinct()
             var gone = at
-            uris.chunked(SpotifyApi.MAX_ITEMS).map { chunk ->
+            uris.chunked(mostOf(id)).map { chunk ->
                 // Removed from the last, so the positions before stay where they were.
                 val now = gone.filter { slots[it]!!.uri in chunk }.sortedDescending()
                 now.forEach { slots.removeAt(it) }
@@ -382,15 +391,17 @@ class SpotifyEdits(
 
     private suspend fun send(playlist: SpotifyPlaylistEntity, rows: List<SpotifyOutboxEntity>): Boolean {
         val id = playlist.id
-        val ops = merged(rows)
+        val ops = merged(rows, mostOf(id))
+        val lost = ops.any { (it.second as? Op.Add)?.sent == true }
         var snapshot: String? = playlist.snapshotId
         var remote: MutableList<String?>? = null
         val refused = mutableListOf<Op>()
         try {
-            if (ops.any { it.second.positional || (it.second as? Op.Add)?.sent == true }) {
+            // A song liked twice is there once: nothing to check.
+            if (id != LIKED_SONGS && (lost || ops.any { it.second.positional })) {
                 val now = api.playlistSnapshot(id)
                 // The snapshot of the songs stored (the listing's may be newer than they are).
-                if (now != playlist.readSnapshotId || ops.any { (it.second as? Op.Add)?.sent == true }) {
+                if (now != playlist.readSnapshotId || lost) {
                     remote = uriSlots(api.playlistItems(id))
                 }
                 snapshot = now
@@ -449,8 +460,12 @@ class SpotifyEdits(
             return false
         }
         if (refused.isNotEmpty()) {
-            reapply(id, refused)
+            if (id != LIKED_SONGS) reapply(id, refused)
             _messages.tryEmit(Message.Refused(playlist.name))
+        }
+        if (id == LIKED_SONGS) {
+            compareLiked()
+            return true
         }
         // A rename's answer has no snapshot, though the playlist got a new one: asked for.
         compare(id, snapshot.takeIf { ops.none { it.second is Op.Rename || it.second is Op.Cover } })
@@ -502,6 +517,34 @@ class SpotifyEdits(
         }
     }
 
+    /**
+     * Liked Songs read back: the first page, and the rest only when that isn't what's here.
+     * Spotify's version is taken without a word: it alone orders songs liked together.
+     */
+    private suspend fun compareLiked() {
+        if (store.ops(LIKED_SONGS).isNotEmpty()) return
+        val playlist = store.playlist(LIKED_SONGS) ?: return
+        try {
+            val first = api.likedFirstPage()
+            val mine = store.items(LIKED_SONGS)
+            val (top, rest) = mine.partition { it.position < first.items.size }
+            val same = slotsOf(mine).size == first.total &&
+                top.map { it.position to it.uri } ==
+                first.items.mapNotNull { e -> e.song?.let { e.position to it.uri } }
+            val snapshot = SpotifySync.likedSnapshot(first)
+            store.replaceItems(
+                playlist.copy(snapshotId = snapshot, readSnapshotId = snapshot, total = first.total),
+                if (same) {
+                    first.items.toItems(LIKED_SONGS) + rest
+                } else {
+                    (first.items + api.likedRest(first)).toItems(LIKED_SONGS)
+                }
+            )
+        } catch (e: IOException) {
+            log("Liked Songs: not read back ($e)")
+        }
+    }
+
     private fun retryLater(delayMs: Long) {
         synchronized(this) {
             retry?.cancel()
@@ -516,9 +559,11 @@ class SpotifyEdits(
 
     /** One change as requests; the new snapshot, if Spotify gave one. */
     private fun sendOne(id: String, op: Op, snapshot: String?): String? = when (op) {
-        is Op.Add -> api.addItems(id, op.uris, op.position)
+        is Op.Add -> if (id == LIKED_SONGS) liked(op.uris, true) else api.addItems(id, op.uris, op.position)
 
-        is Op.Remove -> {
+        is Op.Remove -> if (id == LIKED_SONGS) {
+            liked(op.uris, false)
+        } else {
             var current = api.removeItems(id, op.uris, snapshot)
             for ((uri, at) in op.restore) current = api.addItems(id, listOf(uri), at)
             current
@@ -538,7 +583,15 @@ class SpotifyEdits(
         }
     }.takeIf { !it.isNullOrEmpty() }
 
+    private fun liked(uris: List<String>, on: Boolean): String? {
+        api.setInLibrary(uris, on)
+        return null
+    }
+
     companion object {
+        /** The most songs in one change to playlist [id]. */
+        private fun mostOf(id: String) = if (id == LIKED_SONGS) SpotifyApi.MAX_LIBRARY else SpotifyApi.MAX_ITEMS
+
         const val FLUSH_DELAY_MS = 4_000L
         const val RETRY_MS = 60_000L
         const val MAX_RETRY_MS = 6 * 3_600_000L
@@ -567,16 +620,16 @@ class SpotifyEdits(
 
         /**
          * Additions that follow each other joined (Jewelcase's `merge_adds`): both at the end, or
-         * the second just after the first; at most 100 songs. The outbox rows each stands for.
+         * the second just after the first; at most [most] songs. The outbox rows each stands for.
          */
-        fun merged(rows: List<SpotifyOutboxEntity>): List<Pair<List<Long>, Op>> {
+        fun merged(rows: List<SpotifyOutboxEntity>, most: Int = SpotifyApi.MAX_ITEMS): List<Pair<List<Long>, Op>> {
             val out = mutableListOf<Pair<List<Long>, Op>>()
             for (row in rows) {
                 val op = Op.of(row.op) ?: continue
                 val last = out.lastOrNull()
                 val previous = last?.second as? Op.Add
                 if (op is Op.Add && previous != null && !op.sent && !previous.sent &&
-                    previous.uris.size + op.uris.size <= SpotifyApi.MAX_ITEMS &&
+                    previous.uris.size + op.uris.size <= most &&
                     (
                         (previous.position == null && op.position == null) ||
                             (previous.position != null && op.position == previous.position + previous.uris.size)
