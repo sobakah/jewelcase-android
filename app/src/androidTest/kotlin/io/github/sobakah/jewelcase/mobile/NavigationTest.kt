@@ -1,5 +1,6 @@
 package io.github.sobakah.jewelcase.mobile
 
+import androidx.activity.BackEventCompat
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -15,6 +16,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.sobakah.jewelcase.mobile.playback.QueueSong
 import org.junit.After
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -80,6 +82,29 @@ class NavigationTest {
         back()
         compose.onNodeWithText("Shuffle Whole Albums").assertDoesNotExist()
         compose.onNodeWithContentDescription("Close Search").assertIsDisplayed()
+    }
+
+    @Test
+    fun settingsGoesOnFromWhereTheBackGestureLetGo() {
+        openFromTheMenu("Settings")
+        compose.waitForIdle()
+        compose.mainClock.autoAdvance = false
+        fun left() = compose.onNodeWithText("Shuffle Whole Albums").fetchSemanticsNode().positionInRoot.x
+        val atRest = left()
+        compose.activityRule.scenario.onActivity {
+            val gesture = { progress: Float -> BackEventCompat(0f, 0f, progress, BackEventCompat.EDGE_LEFT) }
+            it.onBackPressedDispatcher.dispatchOnBackStarted(gesture(0f))
+            it.onBackPressedDispatcher.dispatchOnBackProgressed(gesture(0.5f))
+        }
+        repeat(3) { compose.mainClock.advanceTimeByFrame() }
+        val pulled = left()
+        assertTrue("it didn't follow the finger: $atRest → $pulled", pulled > atRest)
+        back()
+        repeat(3) {
+            compose.mainClock.advanceTimeByFrame()
+            assertTrue("it jumped back from $pulled to ${left()}", left() >= pulled)
+        }
+        compose.mainClock.autoAdvance = true
     }
 
     @Test

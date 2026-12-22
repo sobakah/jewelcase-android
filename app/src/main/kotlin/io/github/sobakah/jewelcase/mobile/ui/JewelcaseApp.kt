@@ -203,7 +203,11 @@ fun JewelcaseApp() {
     // The edge the back gesture came from: what it moves goes the finger's way.
     var settingsEdge by remember { mutableIntStateOf(BackEventCompat.EDGE_LEFT) }
     var tabEdge by remember { mutableIntStateOf(BackEventCompat.EDGE_LEFT) }
-    LaunchedEffect(settingsOpen) { if (settingsOpen) settingsEdge = BackEventCompat.EDGE_LEFT }
+    val openSettings = {
+        settingsBack = 0f
+        settingsEdge = BackEventCompat.EDGE_LEFT
+        settingsOpen = true
+    }
     // Back on another tab's first page goes to the Library, and only there closes the app (the
     // owner's wish). Registered before the tabs' pages, so a page's own back comes first.
     var tabBack by remember { mutableFloatStateOf(0f) }
@@ -276,7 +280,7 @@ fun JewelcaseApp() {
                 // Their screens have top app bars, which keep clear of the status bar themselves.
                 TabPages(
                     current,
-                    openSettings = { settingsOpen = true },
+                    openSettings = openSettings,
                     pageAsked = pageAsked,
                     onPageOpened = { pageAsked = null },
                     modifier = Modifier.padding(bottom = padding.calculateBottomPadding())
@@ -391,5 +395,4 @@ fun JewelcaseApp() {
     detailsOf?.let { SongDetailsSheet(it, onDismiss = { detailsOf = null }) }
     adding?.let { AddToPlaylistSheet(it, onDismiss = { adding = null }) }
     if (updateOpen) UpdateDialog(updates, updateState, onDismiss = { updateOpen = false })
-    if (!settingsOpen) settingsBack = 0f
 }

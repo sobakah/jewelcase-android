@@ -27,6 +27,8 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
 - Back closes Settings or the player again after the phone was turned while they were open; it went
   back on the page below them.
 - The player no longer opens by itself with the next song after the queue was emptied in it.
+- Settings goes on from where the finger let go when you close it with the back gesture; it jumped
+  back first.
 
 ## [1.4.1] — 2026-12-13
 
