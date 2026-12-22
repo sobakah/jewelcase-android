@@ -389,8 +389,8 @@ private sealed interface AlreadyIn {
 fun AddToPlaylistSheet(songs: List<QueueSong>, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val playlists = (context.applicationContext as JewelcaseApplication).container.localPlaylists
-    val rows by playlists.dao.playlists().collectAsStateWithLifecycle(emptyList())
-    val covers by playlists.dao.covers().collectAsStateWithLifecycle(emptyList())
+    val rows by remember { playlists.dao.playlists() }.collectAsStateWithLifecycle(emptyList())
+    val covers by remember { playlists.dao.covers() }.collectAsStateWithLifecycle(emptyList())
     val holding by produceState(emptyMap<Long, Int>(), songs) {
         value = playlists.dao.holding(
             songs.filterIsInstance<QueueSong.Library>().map { it.trackId },
@@ -410,8 +410,8 @@ fun AddToPlaylistSheet(songs: List<QueueSong>, onDismiss: () -> Unit) {
     val added = { name: String -> Toast.makeText(context, addedText.format(name), Toast.LENGTH_SHORT).show() }
     // One's own Spotify playlists (DESIGN.md §5.5): library songs are found on Spotify first.
     val container = (context.applicationContext as JewelcaseApplication).container
-    val spotifyRows by container.spotifyDao.playlistRows().collectAsStateWithLifecycle(emptyList())
-    val linkedIds by container.localPlaylists.dao.linkedIds().collectAsStateWithLifecycle(emptyList())
+    val spotifyRows by remember { container.spotifyDao.playlistRows() }.collectAsStateWithLifecycle(emptyList())
+    val linkedIds by remember { container.localPlaylists.dao.linkedIds() }.collectAsStateWithLifecycle(emptyList())
     // A playlist linked with a local one is that one, above.
     val editable = spotifyRows.map { it.playlist }
         .filter { it.owned && !it.itemsHidden && it.id != SpotifyPlaylistEntity.LIKED_SONGS && it.id !in linkedIds }
@@ -940,6 +940,10 @@ fun LocalPlaylistScreen(playlistId: Long, back: () -> Unit) {
     var choosingCover by rememberSaveable { mutableStateOf(false) }
     val coverFailed = { Toast.makeText(context, notUsable, Toast.LENGTH_SHORT).show() }
 
+    // As listed: in its own order, or sorted otherwise.
+    val sorted = remember(songs, sort) {
+        songs.orEmpty().let { if (sort == PlaylistSongSort.Custom) it else sortedLocalSongs(it, sort) }
+    }
     // The page's colours: its own cover's, else its first song's.
     val firstCover = songs?.firstOrNull()?.row
     val ownCover = playlistCovers().uri(playlist?.cover)
@@ -947,18 +951,7 @@ fun LocalPlaylistScreen(playlistId: Long, back: () -> Unit) {
     CoverPage(firstCover?.coverKey.takeIf { ownCover == null }, ownCover ?: firstCover?.imageUrl) { sheen ->
         CoverPageLayout(listState.canScrollBackward, bar = {
             if (selection.active) {
-                val chosen = songs.orEmpty().let { all ->
-                    (
-                        if (sort ==
-                            PlaylistSongSort.Custom
-                        ) {
-                            all
-                        } else {
-                            sortedLocalSongs(all, sort)
-                        }
-                        )
-                }
-                    .filter { it.row.id in selection.keys }
+                val chosen = sorted.filter { it.row.id in selection.keys }
                 val queueSongs = chosen.mapNotNull { it.queueSong }
                 SelectionBar(
                     selection.keys.size,
@@ -1073,9 +1066,9 @@ fun LocalPlaylistScreen(playlistId: Long, back: () -> Unit) {
                     viewModel.reorder(saved.map { it.row.id }.toMutableList().apply { add(to, removeAt(from)) })
                 }
             } else {
-                sortedLocalSongs(saved, sort)
+                sorted
             }
-            val playable = list.mapNotNull { it.queueSong }
+            val playable = remember(list) { list.mapNotNull { it.queueSong } }
             LazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxSize(),
@@ -1171,8 +1164,7 @@ fun LocalPlaylistScreen(playlistId: Long, back: () -> Unit) {
                     }
                 }
                 itemsIndexed(list, key = { _, s -> s.row.id }) { index, song ->
-                    val ids = list.map { it.row.id }
-                    fun moved(to: Int) = ids.toMutableList().apply { add(to, removeAt(index)) }
+                    fun moved(to: Int) = list.map { it.row.id }.toMutableList().apply { add(to, removeAt(index)) }
                     SwipeToQueue(
                         song.queueSong?.let { q -> { player.addSongsToQueue(listOf(q), origin) } },
                         modifier = with(reorder) {

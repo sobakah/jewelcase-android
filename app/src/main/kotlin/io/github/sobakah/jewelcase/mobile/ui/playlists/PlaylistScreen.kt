@@ -310,10 +310,13 @@ fun PlaylistScreen(playlistId: String, open: (PageKey) -> Unit, back: () -> Unit
     val busyText = stringResource(R.string.playlist_busy, p.name)
     val busy = { Toast.makeText(context, busyText, Toast.LENGTH_SHORT).show() }
 
-    val fromLibrary = songs.filter { it.source.playsFromLibrary }
-    val likely = likelySongs(songs)
-    val shown = shownSongs(songs, arranging, libraryOnly, sort, search.takeIf { searching })
-    val playable = shown.mapNotNull { it.queueSong }
+    val fromLibrary = remember(songs) { songs.filter { it.source.playsFromLibrary } }
+    val likely = remember(songs) { likelySongs(songs) }
+    val searched = search.takeIf { searching }
+    val shown = remember(songs, arranging, libraryOnly, sort, searched) {
+        shownSongs(songs, arranging, libraryOnly, sort, searched)
+    }
+    val playable = remember(shown) { shown.mapNotNull { it.queueSong } }
     val origin = "playlist:${p.id}"
     // Songs chosen with a long press (their places); not while the order is changed.
     val selection = rememberSongSelection<Int>()
