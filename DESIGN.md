@@ -233,6 +233,8 @@ You can edit playlists you own or collaborate on, by Jewelcase's model (CONCEPT.
 
 One media session serves the whole system: notification, lock screen, Bluetooth. Its player is `MixedPlayer`; behind it, `MixedQueue` decides what plays next, as plain logic that tests drive with fake players. Files play through ExoPlayer, Spotify songs through the Spotify app, controlled with App Remote.
 
+**Play while the app isn't running** (headphones, a car): `PlayButtonReceiver` starts the service, which restores the last queue as at every start and plays it. Android ends an app whose service is started this way and stays silent, so the receiver first checks that there is a song to play.
+
 **Changing over:**
 
 - *File to Spotify:* ExoPlayer is stopped first, which releases the audio focus. So Spotify taking the focus never looks like a pause.

@@ -19,11 +19,15 @@ import io.github.sobakah.jewelcase.mobile.library.db.PlayLogEntity
 import io.github.sobakah.jewelcase.mobile.library.db.QueueEntryEntity
 import io.github.sobakah.jewelcase.mobile.library.db.QueueStateEntity
 import io.github.sobakah.jewelcase.mobile.library.db.libraryTrack
+import io.github.sobakah.jewelcase.mobile.playback.goesOn
+import io.github.sobakah.jewelcase.mobile.playback.keptQueue
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -197,5 +201,24 @@ class LibraryDaoTest {
         val state = QueueStateEntity(currentIndex = 0, positionMs = 9, shuffle = false, repeatMode = 0)
         dao.saveQueueState(state)
         assertEquals(state, dao.queueState())
+    }
+
+    /** What headphones' play button goes on with: nothing without a song, a Spotify song only with its app. */
+    @Test
+    fun thePlayButtonGoesOnOnlyWithASongThatPlays() = runBlocking {
+        assertFalse(dao.keptQueue().goesOn(spotifyInstalled = true))
+        // The file is gone.
+        dao.replaceQueue(listOf(QueueEntryEntity(0, "local", 7, null, null)))
+        assertFalse(dao.keptQueue().goesOn(spotifyInstalled = true))
+
+        val streamed =
+            QueueEntryEntity(1, "spotify", null, "spotify:track:s", null, title = "S", nextUp = true, place = 0)
+        dao.replaceQueue(listOf(QueueEntryEntity(0, "local", 7, null, null), streamed))
+        dao.saveQueueState(QueueStateEntity(currentIndex = 1, positionMs = 5_000, shuffle = true, repeatMode = 2))
+        val kept = dao.keptQueue()
+        assertEquals(listOf(true to 0), kept.items.map { it.user to it.place })
+        assertEquals(listOf(0, 5_000L, true, 2), listOf(kept.index, kept.positionMs, kept.shuffle, kept.repeatMode))
+        assertTrue(kept.goesOn(spotifyInstalled = true))
+        assertFalse(kept.goesOn(spotifyInstalled = false))
     }
 }

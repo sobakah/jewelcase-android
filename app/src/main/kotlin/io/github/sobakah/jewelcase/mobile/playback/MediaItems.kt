@@ -30,6 +30,10 @@ object Extras {
     const val CONTINUES = "continues"
 }
 
+/** The queue entry this is, for a song taken from the player ([Extras.QUEUE_UID]). */
+val MediaItem.queueUid: Long?
+    get() = mediaMetadata.extras?.getLong(Extras.QUEUE_UID, -1L)?.takeIf { it >= 0 }
+
 /** Marked as a song that continues the queue ([Extras.CONTINUES]). */
 fun MediaItem.continuing(): MediaItem {
     val extras = Bundle(mediaMetadata.extras ?: Bundle.EMPTY).apply { putBoolean(Extras.CONTINUES, true) }

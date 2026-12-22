@@ -391,6 +391,11 @@ class MixedPlayer(
     }
 
     override fun handleSetMediaItems(mediaItems: List<MediaItem>, startIndex: Int, startPositionMs: Long) = done {
+        // The queue as it is, set once more (PlaybackService's onPlaybackResumption): it keeps
+        // its order and parts, which new songs wouldn't have.
+        if (mediaItems.isNotEmpty() && mediaItems.map { it.queueUid } == queue.items.map { it.uid }) {
+            return@done queue.seek(startIndex, startPositionMs)
+        }
         queue.setItems(
             mediaItems,
             if (startIndex == C.INDEX_UNSET) 0 else startIndex,

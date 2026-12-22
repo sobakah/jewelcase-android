@@ -1,5 +1,9 @@
 package io.github.sobakah.jewelcase.mobile.playback
 
+import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
+import io.github.sobakah.jewelcase.mobile.library.db.LibraryDao
+
 /** The last queue as it comes back at start: the songs still there, and where it goes on. */
 data class KeptQueue<T>(
     val items: List<T>,
@@ -32,4 +36,37 @@ data class KeptQueue<T>(
             )
         }
     }
+}
+
+/** The last queue as the service keeps it, with the library's songs that are still there. */
+suspend fun LibraryDao.keptQueue(): KeptQueue<MixedQueue.Kept<MediaItem>> {
+    val entries = queueEntries()
+    val tracks = tracksById(entries.mapNotNull { it.localTrackId }.distinct()).associateBy { it.id }
+    val items = entries.map { entry ->
+        when (entry.kind) {
+            "local" -> entry.localTrackId?.let(tracks::get)?.toMediaItem(entry.origin)
+
+            "spotify" -> entry.spotifyUri?.let { uri ->
+                streamMediaItem(
+                    uri,
+                    entry.title.orEmpty(),
+                    entry.artists,
+                    entry.album,
+                    entry.durationMs ?: 0,
+                    entry.imageUrl,
+                    entry.origin
+                )
+            }
+
+            else -> null
+        }?.let { MixedQueue.Kept(it, entry.nextUp, entry.place) }
+    }
+    val state = queueState()
+    return KeptQueue.of(
+        items,
+        state?.currentIndex ?: 0,
+        state?.positionMs ?: 0,
+        shuffle = state?.shuffle ?: false,
+        repeatMode = state?.repeatMode ?: Player.REPEAT_MODE_OFF
+    )
 }

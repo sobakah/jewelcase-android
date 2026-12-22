@@ -11,8 +11,10 @@ import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import io.github.sobakah.jewelcase.mobile.playback.KeptQueue
 import io.github.sobakah.jewelcase.mobile.playback.MediaIds
 import io.github.sobakah.jewelcase.mobile.playback.MixedPlayer
+import io.github.sobakah.jewelcase.mobile.playback.MixedQueue
 import io.github.sobakah.jewelcase.mobile.playback.SpotifySide
 import io.github.sobakah.jewelcase.mobile.playback.playOrPause
 import io.github.sobakah.jewelcase.mobile.playback.startQueue
@@ -267,6 +269,30 @@ class MixedPlayerTest {
             }
         } finally {
             audio.abandonAudioFocusRequest(other)
+        }
+    }
+
+    /** Play on headphones, the app not running: Media3 sets the queue it's given, the one restored. */
+    @Test
+    fun theRestoredQueueSetOnceMoreKeepsItsOrderAndParts() {
+        val kept = listOf("c" to 2, "n" to 3, "a" to 0, "b" to 1).map { (id, place) ->
+            MixedQueue.Kept(stream(id), user = id == "n", place)
+        }
+        onMain {
+            exo = ExoPlayer.Builder(instrumentation.targetContext).build()
+            player = MixedPlayer(exo, spotify) {}
+            player.restore(KeptQueue(kept, 0, 40_000, shuffle = true, Player.REPEAT_MODE_ALL))
+            val items = (0 until player.mediaItemCount).map(player::getMediaItemAt)
+            player.setMediaItems(items, player.currentMediaItemIndex, player.currentPosition)
+            fun titles() = (0 until player.mediaItemCount).map {
+                player.getMediaItemAt(it).mediaMetadata.title.toString()
+            }
+            assertEquals(listOf("c", "n", "a", "b"), titles())
+            assertEquals(listOf(false, true, false, false), player.queue.items.map { it.user })
+            assertEquals(40_000, player.currentPosition)
+            assertEquals(Player.REPEAT_MODE_ALL, player.repeatMode)
+            player.shuffleModeEnabled = false
+            assertEquals(listOf("a", "b", "c", "n"), titles())
         }
     }
 

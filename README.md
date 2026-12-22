@@ -45,6 +45,7 @@ You can also install a newer APK from the releases page over the old one.
 - **Swipe a song to the right** to add it to the queue. **Press and hold** a song on an album or playlist page to select several.
 - **⋮ on a song** has everything else: *Add to Playlist…*, *Play Next*, *Go to Album*, *Details* and more.
 - **In the player,** swipe the cover for the lyrics or the song's details. Pull up the bar at the bottom for the queue.
+- **Play on your headphones or in the car** goes on where you stopped, also when the app isn't running. It needs *Restore the Queue at Start* in Settings.
 - **On album pages,** a dot marks songs that are already in one of your playlists.
 - **Chinese lyrics in the wrong reading?** Tap *Mandarin ▾* or *Cantonese ▾* over the lyrics to change it for that song.
 

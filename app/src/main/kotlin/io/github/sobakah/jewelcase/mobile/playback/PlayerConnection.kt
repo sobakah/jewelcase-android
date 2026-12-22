@@ -293,7 +293,7 @@ class PlayerConnection(
                 artists = metadata.extras?.getStringArrayList(Extras.ARTISTS).orEmpty(),
                 imageUrl = metadata.extras?.getString(Extras.IMAGE_URL),
                 isStream = MediaIds.streamUri(item.mediaId) != null,
-                uid = metadata.extras?.getLong(Extras.QUEUE_UID, -1L)?.takeIf { it >= 0 } ?: index.toLong(),
+                uid = item.queueUid ?: index.toLong(),
                 nextUp = metadata.extras?.getBoolean(Extras.NEXT_UP) == true
             )
         }

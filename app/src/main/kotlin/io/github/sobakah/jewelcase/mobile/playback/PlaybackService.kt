@@ -52,6 +52,7 @@ class PlaybackService : MediaSessionService() {
     private val container by lazy { (application as JewelcaseApplication).container }
     private val dao by lazy { container.library.dao }
     private var replayGainMode = ReplayGainMode.Auto
+    private lateinit var restoring: Job
     private var saveQueueJob: Job? = null
     private var savePlaying: Job? = null
 
@@ -116,7 +117,7 @@ class PlaybackService : MediaSessionService() {
         scope.launch {
             container.settings.crossfadeAlbums.collect { crossfadeAlbums = it }
         }
-        scope.launch { restoreQueue() }
+        restoring = scope.launch { restoreQueue() }
     }
 
     /**
@@ -178,7 +179,9 @@ class PlaybackService : MediaSessionService() {
         ): ListenableFuture<List<MediaItem>> = scope.future { resolve(mediaItems) }
 
         /**
-         * Playback resumption (the system's media controls after a restart): the kept queue. The
+         * Play without a queue: the play button of headphones or a car started the service
+         * ([PlayButtonReceiver]), and the last queue is on its way. It's restored as at every
+         * start, with shuffle, repeat and Next Up; the player takes it as the one it has. The
          * overload with `isForPlayback` is Media3's current one, still marked unstable.
          */
         @OptIn(UnstableApi::class)
@@ -187,8 +190,10 @@ class PlaybackService : MediaSessionService() {
             controller: MediaSession.ControllerInfo,
             isForPlayback: Boolean
         ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> = scope.future {
-            val kept = loadQueue()
-            MediaSession.MediaItemsWithStartPosition(kept.items.map { it.item }, kept.index, kept.positionMs)
+            restoring.join()
+            val items = (0 until player.mediaItemCount).map(player::getMediaItemAt)
+            val at = player.currentMediaItemIndex.coerceAtLeast(0)
+            MediaSession.MediaItemsWithStartPosition(items, at, player.currentPosition.coerceAtLeast(0))
         }
     }
 
@@ -325,42 +330,10 @@ class PlaybackService : MediaSessionService() {
         )
     }
 
-    private suspend fun loadQueue(): KeptQueue<MixedQueue.Kept<MediaItem>> {
-        val entries = dao.queueEntries()
-        val tracks = dao.tracksById(entries.mapNotNull { it.localTrackId }.distinct()).associateBy { it.id }
-        val items = entries.map { entry ->
-            when (entry.kind) {
-                "local" -> entry.localTrackId?.let(tracks::get)?.toMediaItem(entry.origin)
-
-                "spotify" -> entry.spotifyUri?.let { uri ->
-                    streamMediaItem(
-                        uri,
-                        entry.title.orEmpty(),
-                        entry.artists,
-                        entry.album,
-                        entry.durationMs ?: 0,
-                        entry.imageUrl,
-                        entry.origin
-                    )
-                }
-
-                else -> null
-            }?.let { MixedQueue.Kept(it, entry.nextUp, entry.place) }
-        }
-        val state = dao.queueState()
-        return KeptQueue.of(
-            items,
-            state?.currentIndex ?: 0,
-            state?.positionMs ?: 0,
-            shuffle = state?.shuffle ?: false,
-            repeatMode = state?.repeatMode ?: Player.REPEAT_MODE_OFF
-        )
-    }
-
     /** At start: the last queue, paused where it was (Jewelcase's `restore-queue`). */
     private suspend fun restoreQueue() {
         if (!container.settings.restoreQueue.first() || player.mediaItemCount > 0) return
-        val kept = loadQueue()
+        val kept = dao.keptQueue()
         if (kept.items.isEmpty() || player.mediaItemCount > 0) return
         player.restore(kept)
     }

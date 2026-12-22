@@ -15,6 +15,8 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
 - **A popular song no longer empties the queue**: it plays in place of the current song, and your
   queue goes on after it. Settings → Library → *Tapping a Popular Song* can make the popular songs
   the new queue instead, one after another from the one you tapped.
+- **Play on headphones or in the car goes on where you stopped**, also when the app isn't running,
+  with shuffle and repeat as they were. It needs *Restore the Queue at Start*.
 
 ### Fixed
 
