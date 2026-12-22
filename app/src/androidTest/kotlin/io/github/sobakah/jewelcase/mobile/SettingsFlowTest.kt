@@ -4,6 +4,7 @@ import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.sobakah.jewelcase.mobile.settings.NasSettings
+import io.github.sobakah.jewelcase.mobile.settings.PopularTap
 import io.github.sobakah.jewelcase.mobile.settings.Settings
 import java.io.File
 import kotlinx.coroutines.async
@@ -71,5 +72,13 @@ class SettingsFlowTest {
         assertEquals(setOf("desk", "new"), settings.syncOn.first())
         settings.setSyncOn("new", false)
         assertEquals(setOf("desk"), settings.syncOn.first())
+    }
+
+    @Test
+    fun aPopularSongKeepsTheQueueUnlessChosenOtherwise() = runBlocking {
+        val settings = freshSettings()
+        assertEquals(PopularTap.KeepQueue, settings.popularTap.first())
+        settings.setPopularTap(PopularTap.NewQueue)
+        assertEquals(PopularTap.NewQueue, settings.popularTap.first())
     }
 }

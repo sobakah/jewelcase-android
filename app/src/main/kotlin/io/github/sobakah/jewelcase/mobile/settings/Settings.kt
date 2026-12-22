@@ -462,6 +462,13 @@ class Settings(private val store: DataStore<Preferences>) {
         store.edit { it[POPULAR_SONGS] = mode.key }
     }
 
+    /** What a tap on a popular song does to the queue (the owner, 2026-12-22). */
+    val popularTap: Flow<PopularTap> = setting { PopularTap.fromKey(it[POPULAR_TAP]) }
+
+    suspend fun setPopularTap(tap: PopularTap) {
+        store.edit { it[POPULAR_TAP] = tap.key }
+    }
+
     /** Albums as a list instead of the cover grid (the owner's wish, as Artists). */
     val albumsAsList: Flow<Boolean> = setting { it[ALBUMS_AS_LIST] ?: false }
 
@@ -515,6 +522,7 @@ class Settings(private val store: DataStore<Preferences>) {
         val SKIPPED_UPDATE = stringPreferencesKey("skipped_update")
         val ALBUM_SORT = stringPreferencesKey("album_sort")
         val POPULAR_SONGS = stringPreferencesKey("popular_songs")
+        val POPULAR_TAP = stringPreferencesKey("popular_tap")
         val ALBUMS_AS_LIST = booleanPreferencesKey("albums_as_list")
         val ARTISTS_AS_LIST = booleanPreferencesKey("artists_as_list")
         val LISTENING_STATS = booleanPreferencesKey("listening_stats")
@@ -609,6 +617,17 @@ enum class PopularMode(val key: String) {
 
     companion object {
         fun fromKey(key: String?) = entries.firstOrNull { it.key == key } ?: Off
+    }
+}
+
+/** A popular song tapped plays in the current song's place, or the popular songs become the queue. */
+enum class PopularTap(val key: String) {
+    KeepQueue("keep"),
+    NewQueue("queue")
+    ;
+
+    companion object {
+        fun fromKey(key: String?) = entries.firstOrNull { it.key == key } ?: KeepQueue
     }
 }
 

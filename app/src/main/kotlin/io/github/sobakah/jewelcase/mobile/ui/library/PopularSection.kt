@@ -45,6 +45,7 @@ import io.github.sobakah.jewelcase.mobile.matching.Source
 import io.github.sobakah.jewelcase.mobile.matching.remoteSong
 import io.github.sobakah.jewelcase.mobile.playback.QueueSong
 import io.github.sobakah.jewelcase.mobile.settings.PopularMode
+import io.github.sobakah.jewelcase.mobile.settings.PopularTap
 import io.github.sobakah.jewelcase.mobile.ui.LocalSongActions
 import io.github.sobakah.jewelcase.mobile.ui.SongMenu
 import io.github.sobakah.jewelcase.mobile.ui.SongRef
@@ -62,6 +63,7 @@ import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -121,6 +123,10 @@ class PopularState(
 
     val lists: StateFlow<PopularLists> = combine(played, deezer, expanded, ::PopularLists)
         .stateIn(scope, SharingStarted.Eagerly, PopularLists())
+
+    override val keepsQueue: StateFlow<Boolean> = container.settings.popularTap
+        .map { it == PopularTap.KeepQueue }
+        .stateIn(scope, SharingStarted.Eagerly, true)
 
     override fun expand(on: Boolean) {
         expanded.value = on
@@ -183,6 +189,19 @@ class PopularState(
         }.invokeOnCompletion { looking -= entry.song.id }
     }
 
+    override fun findEach(entries: List<DeezerEntry>): Flow<QueueSong> = flow {
+        for (entry in entries) {
+            // Spotify can't be asked now: at least those that need no asking.
+            val song = entry.known ?: try {
+                findKept(entry)
+            } catch (e: IOException) {
+                Log.i("JcPopular", "a popular song couldn't be looked for on Spotify: ${e.message}")
+                null
+            }
+            song?.let { emit(it) }
+        }
+    }
+
     /** [entry] on Spotify; found, the list has it. In the app's scope: it's kept even when the page closes first. */
     private suspend fun findKept(entry: DeezerEntry): QueueSong.Stream? {
         val stream = container.scope.async { container.popularSongs.findOnSpotify(entry.song) }.await() ?: return null
@@ -208,10 +227,16 @@ data class PopularLists(
 
 /** What the section's rows do ([PopularState]). */
 interface PopularActions {
+    /** A song tapped plays in the current one's place; else the list shown becomes the queue. */
+    val keepsQueue: StateFlow<Boolean>
+
     fun expand(on: Boolean)
 
     /** [entry]'s song, found on Spotify first if need be (a toast when it isn't), then [then]. */
     fun find(entry: PopularState.DeezerEntry, then: (QueueSong) -> Unit)
+
+    /** The songs of [entries] one after another, each found when it's asked for; those not found are left out. */
+    fun findEach(entries: List<PopularState.DeezerEntry>): Flow<QueueSong>
 }
 
 /** A song from the play log, to play again. */
@@ -235,8 +260,8 @@ private fun MostPlayedRow.queueSong(): QueueSong? = when {
  * side by side as pages (the owner, 2026-12-11): *Your Most Played* first, a flick or the
  * buttons above for *Popular on Deezer* and back, in compact rows (no swipe to the queue there:
  * a sideways swipe turns the page). One list alone shows as before, without buttons. Each list
- * shows five songs until *Show More*. A tap on a song played most plays the list
- * shown from there; on a Deezer song, that song. [connected]: Spotify is connected
+ * shows five songs until *Show More*. A tap plays the song in the current one's place, or the
+ * list shown from there ([PopularActions.keepsQueue]). [connected]: Spotify is connected
  * (Deezer's songs not in the library can't play without).
  */
 fun LazyGridScope.popularSection(lists: PopularLists, connected: Boolean, origin: String, actions: PopularActions) {
@@ -328,7 +353,7 @@ private fun PopularPages(lists: PopularLists, connected: Boolean, origin: String
     }
 }
 
-/** [played]'s song [i]; a tap plays them from there. */
+/** [played]'s song [i]; a tap plays it, or them from there. */
 @Composable
 private fun PlayedRow(played: List<MostPlayedRow>, i: Int, origin: String, actions: PopularActions, swipe: Boolean) {
     val row = played[i]
@@ -343,7 +368,14 @@ private fun PlayedRow(played: List<MostPlayedRow>, i: Int, origin: String, actio
             stream = row.trackId == null,
             end = pluralStringResource(R.plurals.popular_plays, row.plays, row.plays),
             onClick = song?.let {
-                { player.playSongs(played.mapNotNull { it.queueSong() }, i, origin) }
+                {
+                    if (actions.keepsQueue.value) {
+                        player.playInstead(song, origin)
+                    } else {
+                        val before = played.take(i).mapNotNull { it.queueSong() }
+                        player.playSongs(before + played.drop(i).mapNotNull { it.queueSong() }, before.size, origin)
+                    }
+                }
             }
         ) {
             SongMenu(
@@ -359,7 +391,10 @@ private fun PlayedRow(played: List<MostPlayedRow>, i: Int, origin: String, actio
     }
 }
 
-/** [entries]' song [i]; a tap plays it, found on Spotify first if need be. */
+/**
+ * [entries]' song [i]; a tap plays it (found on Spotify first if need be), or them from there:
+ * those after it follow as they are found, those before it only if they need no finding.
+ */
 @Composable
 private fun DeezerRow(
     entries: List<PopularState.DeezerEntry>,
@@ -390,7 +425,17 @@ private fun DeezerRow(
             stream = entry.libraryTrackId == null && playable,
             end = formatDuration(song.durationMs),
             onClick = if (playable) {
-                { actions.find(entry) { player.playSongs(listOf(it), origin = origin) } }
+                {
+                    actions.find(entry) { found ->
+                        if (actions.keepsQueue.value) {
+                            player.playInstead(found, origin)
+                        } else {
+                            val before = entries.take(i).mapNotNull { it.known }
+                            val after = entries.drop(i + 1).filter(::playable)
+                            player.playSongs(before + found, before.size, origin, more = actions.findEach(after))
+                        }
+                    }
+                }
             } else {
                 null
             }

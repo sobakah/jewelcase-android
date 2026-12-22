@@ -11,7 +11,7 @@ A music player for Android, for your own music files and Spotify. Your Spotify p
 - **Synced lyrics** from your files and `.lrc` files. Japanese, Chinese and Korean lyrics get a romanized line under each line.
 - **The player** shows lyrics and details beside the cover. It has a queue you can reorder, ReplayGain, crossfade, and a shuffle that keeps songs of the same artist apart.
 - **Search** across your library and Spotify.
-- **Artist pages** with a picture, a short text from Wikipedia and links. If you turn on Settings → Library → *Popular Songs*, they also show your most played songs and the most popular ones on Deezer, five of each until you tap *Show More*.
+- **Artist pages** with a picture, a short text from Wikipedia and links. If you turn on Settings → Library → *Popular Songs*, they also show your most played songs and the most popular ones on Deezer, five of each until you tap *Show More*. A tap on one plays it in place of the current song and your queue goes on after it; *Tapping a Popular Song* can make the popular songs the new queue instead.
 - **Listening statistics** by week, month, year or all time.
 - **Sync with Jewelcase** on your computer: playlists, statistics, lyrics and your choices for songs.
 - **Music from your NAS,** copied to the phone.

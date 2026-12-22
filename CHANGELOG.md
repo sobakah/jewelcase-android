@@ -12,6 +12,9 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
   song, above all others. A song that is in them already can be taken out there.
 - ***Show More* under popular songs** on artist pages: up to 20 of each list instead of five. A
   Deezer list the phone has kept already still has five, for a day at most.
+- **A popular song no longer empties the queue**: it plays in place of the current song, and your
+  queue goes on after it. Settings → Library → *Tapping a Popular Song* can make the popular songs
+  the new queue instead, one after another from the one you tapped.
 
 ### Fixed
 

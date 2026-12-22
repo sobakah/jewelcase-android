@@ -338,6 +338,11 @@
     <string name="settings_popular_off_body">Artist pages show no popular songs</string>
     <string name="settings_popular_played_body">The songs you\'ve played most</string>
     <string name="settings_popular_deezer_body">Also the artist\'s most popular songs on Deezer. Needs Online</string>
+    <string name="settings_popular_tap">Tapping a Popular Song</string>
+    <string name="settings_popular_tap_keep">Keep the Queue</string>
+    <string name="settings_popular_tap_queue">Play All Popular Songs</string>
+    <string name="settings_popular_tap_keep_body">The song replaces the one playing now, and your queue goes on after it</string>
+    <string name="settings_popular_tap_queue_body">The popular songs become the new queue and play one after another</string>
     <string name="lyrics_layout_original_top">Original on Top</string>
     <string name="lyrics_layout_romanization_top">Romanization on Top</string>
     <string name="lyrics_layout_original_only">Original Only</string>

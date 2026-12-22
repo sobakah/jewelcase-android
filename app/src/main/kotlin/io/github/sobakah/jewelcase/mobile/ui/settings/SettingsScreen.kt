@@ -79,6 +79,7 @@ import io.github.sobakah.jewelcase.mobile.settings.AppLanguage
 import io.github.sobakah.jewelcase.mobile.settings.AppLanguages
 import io.github.sobakah.jewelcase.mobile.settings.LyricsLayout
 import io.github.sobakah.jewelcase.mobile.settings.PopularMode
+import io.github.sobakah.jewelcase.mobile.settings.PopularTap
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifyAuth
 import io.github.sobakah.jewelcase.mobile.sync.DesktopSync
 import io.github.sobakah.jewelcase.mobile.sync.SyncController
@@ -167,6 +168,7 @@ fun SettingsScreen(onClose: () -> Unit, viewModel: SettingsViewModel = viewModel
     var choosingIcon by rememberSaveable { mutableStateOf(false) }
     val lyricsLayout by viewModel.lyricsLayout.collectAsStateWithLifecycle()
     val popular by viewModel.settings.popularSongs.collectAsStateWithLifecycle(PopularMode.Off)
+    val popularTap by viewModel.settings.popularTap.collectAsStateWithLifecycle(PopularTap.KeepQueue)
     val lyricsLrclib by viewModel.lyricsLrclib.collectAsStateWithLifecycle()
     val lyricsRomanize by viewModel.lyricsRomanize.collectAsStateWithLifecycle()
     var editingClientId by rememberSaveable { mutableStateOf(false) }
@@ -241,6 +243,15 @@ fun SettingsScreen(onClose: () -> Unit, viewModel: SettingsViewModel = viewModel
                 label = { stringResource(it.label()) },
                 description = { it.description() }
             ) { scope.launch { viewModel.settings.setPopularSongs(it) } }
+            if (popular != PopularMode.Off) {
+                ChoiceRow(
+                    R.string.settings_popular_tap,
+                    PopularTap.entries,
+                    popularTap,
+                    label = { stringResource(it.label()) },
+                    description = { it.description() }
+                ) { scope.launch { viewModel.settings.setPopularTap(it) } }
+            }
 
             // The pull from the NAS writes into the music folder (DESIGN.md §4.4).
             Section(R.string.settings_nas)
@@ -622,6 +633,16 @@ private fun PopularMode.description() = when (this) {
     PopularMode.Off -> R.string.settings_popular_off_body
     PopularMode.Played -> R.string.settings_popular_played_body
     PopularMode.WithDeezer -> R.string.settings_popular_deezer_body
+}
+
+private fun PopularTap.label() = when (this) {
+    PopularTap.KeepQueue -> R.string.settings_popular_tap_keep
+    PopularTap.NewQueue -> R.string.settings_popular_tap_queue
+}
+
+private fun PopularTap.description() = when (this) {
+    PopularTap.KeepQueue -> R.string.settings_popular_tap_keep_body
+    PopularTap.NewQueue -> R.string.settings_popular_tap_queue_body
 }
 
 private fun LyricsLayout.label() = when (this) {

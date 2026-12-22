@@ -307,6 +307,8 @@ Pages slide along a fixed curve and not a spring: the back gesture can't hold a 
 
 **The Popular section** (off by default; `PopularSongs`) shows the artist's songs you played most and, if chosen, Deezer's most popular ones. A Deezer song that isn't in the library is looked up on Spotify only when it's played or added somewhere. *Show More* goes from five songs to twenty; Deezer sends them all in its one answer.
 
+A tap puts the song in the current one's place. With *Play All Popular Songs* the list shown becomes the queue from there: the tapped song starts at once, and those after it are looked up one by one and added at the end. The app stays connected to the player until that's done, also when it's left meanwhile.
+
 **The player** has three pages to swipe: details, cover, lyrics. Below the controls is the top of the queue's sheet with the next song.
 
 **A song's ⋮** opens a sheet, the same everywhere (`SongSheet`): the three frequent actions as large buttons, the others below. A swipe to the right adds a song to the queue. On album and playlist pages a long press selects several songs.

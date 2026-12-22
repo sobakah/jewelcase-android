@@ -27,6 +27,8 @@ import io.github.sobakah.jewelcase.mobile.ui.library.PopularState
 import io.github.sobakah.jewelcase.mobile.ui.library.popularSection
 import io.github.sobakah.jewelcase.mobile.ui.player.LocalPlayer
 import io.github.sobakah.jewelcase.mobile.ui.theme.JewelcaseTheme
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asFlow
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -36,6 +38,8 @@ import org.junit.runner.RunWith
 /** The Popular section's rows without a page: songs are found at once, [expanded] is what was last asked for. */
 class NoPopularActions : PopularActions {
     var expanded by mutableStateOf(false)
+    override val keepsQueue = MutableStateFlow(true)
+
     override fun expand(on: Boolean) {
         expanded = on
     }
@@ -43,6 +47,8 @@ class NoPopularActions : PopularActions {
     override fun find(entry: PopularState.DeezerEntry, then: (QueueSong) -> Unit) {
         entry.known?.let(then)
     }
+
+    override fun findEach(entries: List<PopularState.DeezerEntry>) = entries.mapNotNull { it.known }.asFlow()
 }
 
 /**
@@ -146,5 +152,38 @@ class PopularSectionTest {
         compose.waitForIdle()
         assertTrue(shown("Played 7"))
         assertTrue(shown("Show Less"))
+    }
+
+    /** The owner, 2026-12-22: a tap emptied the queue. */
+    @Test
+    fun aTapKeepsTheQueueOrPlaysTheListFromThere() {
+        fun stream(id: String) = QueueSong.Stream("spotify:track:$id", id, listOf("A"), null, 60_000, null)
+        val songs = (1..3).map {
+            PopularState.DeezerEntry(
+                DeezerSong(it.toLong(), "Deezer $it", "Artist", "Album", 60_000, null),
+                null,
+                stream("d$it")
+            )
+        }
+        val player = app.container.player
+        fun queue() = player.state.value.let { s -> s.current?.title to s.queue.map { it.title } }
+        fun waitFor(current: String, vararg titles: String) =
+            compose.waitUntil("$current in ${titles.toList()}", 5_000) { queue() == current to titles.toList() }
+        compose.runOnUiThread { player.connect() }
+        try {
+            show(emptyList(), songs)
+            compose.waitUntil(5_000) {
+                compose.runOnUiThread { player.playSongs(listOf("a", "b", "c").map(::stream), 1, "test") }
+                queue().first == "b"
+            }
+            compose.onNodeWithText("Deezer 2").performClick()
+            waitFor("d2", "a", "d2", "c")
+
+            actions.keepsQueue.value = false
+            compose.onNodeWithText("Deezer 2").performClick()
+            waitFor("d2", "d1", "d2", "d3")
+        } finally {
+            compose.runOnUiThread { player.disconnect() }
+        }
     }
 }

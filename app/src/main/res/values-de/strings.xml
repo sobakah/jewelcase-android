@@ -319,6 +319,11 @@
     <string name="settings_popular_off_body">Künstlerseiten zeigen keine beliebten Titel</string>
     <string name="settings_popular_played_body">Die Titel, die du am meisten gehört hast</string>
     <string name="settings_popular_deezer_body">Auch die beliebtesten Titel des Künstlers auf Deezer. Benötigt „Online“</string>
+    <string name="settings_popular_tap">Beim Antippen beliebter Titel</string>
+    <string name="settings_popular_tap_keep">Warteschlange behalten</string>
+    <string name="settings_popular_tap_queue">Alle beliebten Titel wiedergeben</string>
+    <string name="settings_popular_tap_keep_body">Der Titel ersetzt den aktuellen, danach geht deine Warteschlange weiter</string>
+    <string name="settings_popular_tap_queue_body">Die beliebten Titel werden zur neuen Warteschlange und laufen nacheinander</string>
     <string name="lyrics_layout_original_top">Original oben</string>
     <string name="lyrics_layout_romanization_top">Romanisierung oben</string>
     <string name="lyrics_layout_original_only">Nur Original</string>
