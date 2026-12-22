@@ -27,6 +27,7 @@ import coil3.fetch.FetchResult
 import coil3.fetch.Fetcher
 import coil3.fetch.SourceFetchResult
 import coil3.key.Keyer
+import coil3.memory.MemoryCache
 import coil3.request.Options
 import coil3.request.allowHardware
 import coil3.size.Dimension
@@ -79,6 +80,13 @@ class CoverFetcher(
     class CoverKeyer : Keyer<CoverKey> {
         override fun key(data: CoverKey, options: Options) = data.key
     }
+}
+
+/** The songs' covers ([keys]) changed or went: their small copies go, and what [memory] still shows of them. */
+fun forgetCovers(keys: Collection<String>, thumbnails: CoverThumbnails, memory: MemoryCache?) {
+    thumbnails.forget(keys)
+    val gone = keys.toSet()
+    memory?.keys?.filter { it.key in gone }?.forEach(memory::remove)
 }
 
 /**

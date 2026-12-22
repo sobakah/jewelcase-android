@@ -108,6 +108,7 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
 - *Clear* and *Clear Older Data* finish when you leave Settings meanwhile.
 - The note in Settings → NAS that the music folder has to be chosen again goes as soon as you've
   chosen another folder.
+- A song's changed cover shows after the scan; the old one stayed until the app was restarted.
 
 ## [1.4.1] — 2026-12-13
 

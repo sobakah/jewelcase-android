@@ -83,6 +83,7 @@ import io.github.sobakah.jewelcase.mobile.ui.LibraryLinks
 import io.github.sobakah.jewelcase.mobile.ui.SongLinks
 import io.github.sobakah.jewelcase.mobile.ui.covers.CoverFetcher
 import io.github.sobakah.jewelcase.mobile.ui.covers.CoverThumbnails
+import io.github.sobakah.jewelcase.mobile.ui.covers.forgetCovers
 import io.github.sobakah.jewelcase.mobile.updates.ApkInstaller
 import io.github.sobakah.jewelcase.mobile.updates.GitHubReleases
 import io.github.sobakah.jewelcase.mobile.updates.UpdateMemory
@@ -160,7 +161,9 @@ class AppContainer(private val application: Application) {
 
     /** Small copies of the covers in songs, for the grids and lists (the scan forgets changed ones). */
     val coverThumbnails = CoverThumbnails(File(application.cacheDir, "cover-thumbnails"))
-    val library = Library(application, scope, settings, db, forgetCovers = coverThumbnails::forget)
+    val library = Library(application, scope, settings, db, forgetCovers = { keys ->
+        forgetCovers(keys, coverThumbnails, SingletonImageLoader.get(application).memoryCache)
+    })
     val spotifyDao = db.spotifyDao()
     val playbackStatus = MutableStateFlow(PlaybackStatus())
     val player = PlayerConnection(application, scope, playbackStatus)
