@@ -1,7 +1,9 @@
 package io.github.sobakah.jewelcase.mobile.ui.playlists
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ListItem
@@ -43,7 +45,7 @@ fun RemoveFromSpotifyDialog(
             )
         },
         text = {
-            Column {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text(stringResource(if (own) R.string.spotify_remove_own_body else R.string.spotify_remove_other_body))
                 if (keepOffered) {
                     ListItem(

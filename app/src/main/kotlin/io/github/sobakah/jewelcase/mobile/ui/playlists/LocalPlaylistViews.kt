@@ -627,7 +627,7 @@ fun AddToPlaylistSheet(songs: List<QueueSong>, onDismiss: () -> Unit) {
             onDismissRequest = { confirming = null },
             title = { Text(stringResource(R.string.spotify_add_likely_title)) },
             text = {
-                Column {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
                     Text(stringResource(R.string.spotify_add_likely_body))
                     prepared.likely.forEachIndexed { i, item ->
                         ListItem(
@@ -1233,7 +1233,7 @@ fun LocalPlaylistScreen(playlistId: Long, back: () -> Unit) {
             onDismissRequest = { exporting = false },
             title = { Text(stringResource(R.string.local_playlist_export_title)) },
             text = {
-                Column {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
                     for ((format, body) in listOf(
                         PlaylistFiles.Format.Xspf to R.string.local_playlist_export_xspf,
                         PlaylistFiles.Format.M3u8 to R.string.local_playlist_export_m3u8

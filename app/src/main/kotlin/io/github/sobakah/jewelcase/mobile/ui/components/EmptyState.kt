@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialShapes
@@ -22,8 +24,8 @@ import androidx.compose.ui.unit.dp
 
 /**
  * A screen's empty state: an icon on Material's "sunny" shape, a title, one line saying what to
- * do, and its one action (DESIGN.md §7.4). `MaterialShapes` and `toShape` are
- * `ExperimentalMaterial3ExpressiveApi` in Material3 1.5.
+ * do, and its one action (DESIGN.md §7.4); it scrolls where it doesn't fit (landscape, large
+ * text). `MaterialShapes` and `toShape` are `ExperimentalMaterial3ExpressiveApi` in Material3 1.5.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -35,7 +37,7 @@ fun EmptyState(
     action: (@Composable () -> Unit)? = null
 ) {
     Column(
-        modifier = modifier.fillMaxSize().padding(horizontal = 32.dp),
+        modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 32.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {

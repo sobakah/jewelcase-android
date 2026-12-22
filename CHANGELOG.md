@@ -96,6 +96,8 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
   followed on Spotify, or when Spotify can't be reached.
 - An album's page says why when Spotify can't be reached and nothing of the album is kept yet; it
   stayed empty.
+- With large text or the phone turned, dialogs with choices and the pages that say what to do first
+  scroll; buttons and choices could be out of reach.
 
 ## [1.4.1] — 2026-12-13
 

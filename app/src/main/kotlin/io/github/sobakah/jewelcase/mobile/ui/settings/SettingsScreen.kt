@@ -475,7 +475,7 @@ fun SettingsScreen(onClose: () -> Unit, viewModel: SettingsViewModel = viewModel
             onDismissRequest = { choosingCrossfade = false },
             title = { Text(stringResource(R.string.settings_crossfade)) },
             text = {
-                Column {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
                     Text(
                         if (seconds.roundToInt() == 0) {
                             stringResource(R.string.settings_crossfade_off)
@@ -649,7 +649,7 @@ fun SettingsScreen(onClose: () -> Unit, viewModel: SettingsViewModel = viewModel
 
 /** A setting's choices as radio buttons, one line each (with a description if given). */
 @Composable
-private fun <T> ChoiceDialog(
+internal fun <T> ChoiceDialog(
     title: Int,
     choices: List<T>,
     selected: T,
@@ -662,7 +662,7 @@ private fun <T> ChoiceDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(title)) },
         text = {
-            Column(Modifier.selectableGroup()) {
+            Column(Modifier.verticalScroll(rememberScrollState()).selectableGroup()) {
                 choices.forEach { choice ->
                     ListItem(
                         leadingContent = { RadioButton(selected = choice == selected, onClick = null) },
