@@ -1,5 +1,7 @@
 package io.github.sobakah.jewelcase.mobile
 
+import android.media.AudioFocusRequest
+import android.media.AudioManager
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -188,6 +190,39 @@ class MixedPlayerTest {
         player.prepare()
         player.setMediaItems(listOf(song("song.flac", "album:a"), song("song.mp3", "album:a")))
         assertEquals(listOf(false, true), seen)
+    }
+
+    @Test
+    fun theSongFadingOutStopsWhenAnotherAppTakesTheSound() {
+        val audio = instrumentation.targetContext.getSystemService(AudioManager::class.java)
+        val other = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN).setOnAudioFocusChangeListener {}.build()
+        fun wait(what: String, until: () -> Boolean) {
+            val end = SystemClock.elapsedRealtime() + 5_000
+            var there = false
+            while (!there && SystemClock.elapsedRealtime() < end) {
+                onMain { there = until() }
+                if (!there) SystemClock.sleep(10)
+            }
+            assertTrue(what, there)
+        }
+        onMain {
+            made(fading = true)
+            player.local.crossfadeFor = { _, _ -> 1_000 }
+            player.setMediaItems(listOf(song("song.flac"), song("song.mp3")))
+            player.prepare()
+            player.play()
+        }
+        wait("no fade began") { player.local.active !== exo && exo.isPlaying && player.local.active.isPlaying }
+        audio.requestAudioFocus(other)
+        try {
+            wait("the new song plays on") {
+                // At once with it, not at the end of the fade.
+                if (!player.playWhenReady) assertFalse("the old song plays on", exo.isPlaying)
+                !player.playWhenReady
+            }
+        } finally {
+            audio.abandonAudioFocusRequest(other)
+        }
     }
 
     private companion object {

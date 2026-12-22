@@ -36,6 +36,8 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
 - Pause works while a Spotify song is still starting.
 - The first change of songs in a new queue follows that queue's crossfade rules: an album started
   while a playlist played no longer fades its first two songs into each other.
+- A song fading out stops when a call or another app takes over the sound; it played on until the
+  crossfade had ended.
 
 ## [1.4.1] — 2026-12-13
 

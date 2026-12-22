@@ -83,8 +83,14 @@ class ExoLocal(
                         reason == Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_BECOMING_NOISY
                     )
             ) {
+                endFade()
                 queue.localPaused()
             }
+        }
+
+        /** Another app sounds for a moment (a call): the song fading out has no focus of its own to lose. */
+        override fun onPlaybackSuppressionReasonChanged(playbackSuppressionReason: Int) {
+            if (player === active && playbackSuppressionReason != Player.PLAYBACK_SUPPRESSION_REASON_NONE) endFade()
         }
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
