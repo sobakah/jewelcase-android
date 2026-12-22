@@ -4,6 +4,7 @@
 //! an object, but read only once built). `library/` and `matching.rs` are copied from
 //! Jewelcase (UPSTREAM.md); this file is the mobile front.
 
+use std::collections::{BTreeSet, HashMap};
 use std::fs::File;
 use std::os::fd::{BorrowedFd, RawFd};
 use std::path::PathBuf;
@@ -415,16 +416,43 @@ pub fn library_albums_for(
     }
     let aliases = artists::Aliases::parse_lyrembed(&aliases);
     let library: Vec<matching::AlbumFacts> = library.iter().map(facts).collect();
+    // As in Jewelcase's `local_album_for`: only albums by the same artist, or with the same
+    // barcode, are compared, not all of them for every Spotify album.
+    let keys = |album: &matching::AlbumFacts| {
+        let barcode = album.barcode.map(matching::barcode_key);
+        let artists = matching::artist_keys(album.artists, &aliases).into_iter();
+        let artists = artists.map(|key| (AlbumKey::Artist, key));
+        let barcode = barcode.filter(|code| !code.is_empty());
+        artists.chain(barcode.map(|code| (AlbumKey::Barcode, code)))
+    };
+    let mut index: HashMap<(AlbumKey, String), Vec<usize>> = HashMap::new();
+    for (position, album) in library.iter().enumerate() {
+        for key in keys(album) {
+            index.entry(key).or_default().push(position);
+        }
+    }
     spotify
         .iter()
         .map(|album| {
             let remote = facts(album);
-            library
-                .iter()
-                .position(|local| matching::same_album(local, &remote, &aliases))
-                .map(|index| index as u32)
+            let candidates: BTreeSet<usize> = keys(&remote)
+                .filter_map(|key| index.get(&key))
+                .flatten()
+                .copied()
+                .collect();
+            candidates
+                .into_iter()
+                .find(|&i| matching::same_album(&library[i], &remote, &aliases))
+                .map(|i| i as u32)
         })
         .collect()
+}
+
+/// What [`library_albums_for`] finds candidates by.
+#[derive(PartialEq, Eq, Hash)]
+enum AlbumKey {
+    Artist,
+    Barcode,
 }
 
 /// How a title or name sorts (Jewelcase's `sort_key`: without a leading article, case folded):
@@ -924,6 +952,51 @@ mod tests {
         assert_eq!(
             library_albums_for(library, spotify, String::new()),
             [Some(0), Some(1), None]
+        );
+    }
+
+    /// The candidates leave nothing out, and the first album that fits is the one.
+    #[test]
+    fn albums_are_found_as_by_comparing_all() {
+        let artists = [
+            "IVE",
+            "RM, IVE",
+            "Tomorrow X Together",
+            "TXT",
+            "樂團",
+            "!!!",
+        ];
+        let titles = ["Indigo", "Indigo (Deluxe)", "樂-STAR", "ROCK-STAR", "Lover"];
+        let albums = |step: usize| -> Vec<AlbumFacts> {
+            (0..60)
+                .map(|i| i * step)
+                .map(|i| AlbumFacts {
+                    title: titles[i % titles.len()].into(),
+                    artists: artists[i % artists.len()]
+                        .split(", ")
+                        .map(Into::into)
+                        .collect(),
+                    year: Some(2020 + (i % 3) as i32),
+                    tracks: 8 + (i % 4) as u32,
+                    barcode: [None, Some("0".into()), Some(format!("00{}", i % 7))][i % 3].clone(),
+                })
+                .collect()
+        };
+        let (library, spotify) = (albums(1), albums(7));
+        let aliases = "TXT = Tomorrow X Together";
+        let one_by_one: Vec<Option<u32>> = spotify
+            .iter()
+            .map(|album| {
+                (0..library.len() as u32).find(|&i| {
+                    let only = vec![library[i as usize].clone()];
+                    library_albums_for(only, vec![album.clone()], aliases.into())[0].is_some()
+                })
+            })
+            .collect();
+        assert!(one_by_one.iter().flatten().count() > 20);
+        assert_eq!(
+            library_albums_for(library, spotify, aliases.into()),
+            one_by_one
         );
     }
 
