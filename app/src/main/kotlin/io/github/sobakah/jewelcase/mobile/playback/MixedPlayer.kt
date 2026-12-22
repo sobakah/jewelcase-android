@@ -404,7 +404,7 @@ class MixedPlayer(
     }
 
     override fun handleAddMediaItems(index: Int, mediaItems: List<MediaItem>) = done {
-        queue.add(index, mediaItems, user = mediaItems.none { it.continues })
+        queue.add(index, mediaItems, user = mediaItems.none { it.isMarked(Extras.CONTINUES) })
     }
 
     override fun handleReplaceMediaItems(
@@ -412,9 +412,17 @@ class MixedPlayer(
         toIndex: Int,
         mediaItems: List<MediaItem>
     ): ListenableFuture<*> {
+        // Looking the song up takes a moment, in which the queue may have moved on.
+        val instead = mediaItems.singleOrNull()?.takeIf { it.isMarked(Extras.INSTEAD) }
         val current = fromIndex == queue.index && toIndex == fromIndex + 1
-        if (!current || mediaItems.size != 1) return super.handleReplaceMediaItems(fromIndex, toIndex, mediaItems)
-        return done { queue.replaceCurrent(mediaItems.single()) }
+        return when {
+            instead != null -> done { queue.replaceCurrent(instead) }
+
+            // The song's file is gone: the current one stays.
+            current && mediaItems.isEmpty() -> done { }
+
+            else -> super.handleReplaceMediaItems(fromIndex, toIndex, mediaItems)
+        }
     }
 
     override fun handleRemoveMediaItems(fromIndex: Int, toIndex: Int) = done { queue.remove(fromIndex, toIndex) }

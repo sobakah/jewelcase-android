@@ -11,11 +11,13 @@ import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import io.github.sobakah.jewelcase.mobile.playback.Extras
 import io.github.sobakah.jewelcase.mobile.playback.KeptQueue
 import io.github.sobakah.jewelcase.mobile.playback.MediaIds
 import io.github.sobakah.jewelcase.mobile.playback.MixedPlayer
 import io.github.sobakah.jewelcase.mobile.playback.MixedQueue
 import io.github.sobakah.jewelcase.mobile.playback.SpotifySide
+import io.github.sobakah.jewelcase.mobile.playback.marked
 import io.github.sobakah.jewelcase.mobile.playback.playOrPause
 import io.github.sobakah.jewelcase.mobile.playback.startQueue
 import io.github.sobakah.jewelcase.mobile.playback.streamMediaItem
@@ -294,6 +296,17 @@ class MixedPlayerTest {
             player.shuffleModeEnabled = false
             assertEquals(listOf("a", "b", "c", "n"), titles())
         }
+    }
+
+    /** The queue moved on while the song was looked up: it takes the current song's place all the same. */
+    @Test
+    fun aSongPlayedInsteadFollowsTheCurrentSong() = onMain {
+        exo = ExoPlayer.Builder(instrumentation.targetContext).build()
+        player = MixedPlayer(exo, spotify) {}
+        player.setMediaItems(listOf("a", "b", "c").map(::stream), 1, 0)
+        player.replaceMediaItem(0, stream("x").marked(Extras.INSTEAD))
+        assertEquals(listOf("a", "x", "c"), player.queue.items.map { it.item.mediaMetadata.title.toString() })
+        assertEquals(1, player.currentMediaItemIndex)
     }
 
     private companion object {

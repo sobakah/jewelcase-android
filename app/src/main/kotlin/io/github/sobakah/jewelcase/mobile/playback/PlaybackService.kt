@@ -202,8 +202,9 @@ class PlaybackService : MediaSessionService() {
         val tracks = dao.tracksById(ids).associateBy { it.id }
         return items.mapNotNull { item ->
             MediaIds.parse(item.mediaId)?.let { p ->
-                return@mapNotNull tracks[p.trackId]?.toMediaItem(p.origin)
-                    ?.let { if (item.continues) it.continuing() else it }
+                val song = tracks[p.trackId]?.toMediaItem(p.origin) ?: return@mapNotNull null
+                return@mapNotNull listOf(Extras.CONTINUES, Extras.INSTEAD).filter(item::isMarked)
+                    .fold(song, MediaItem::marked)
             }
             // A stream keeps what the UI sent (no URI: App Remote plays it by its Spotify URI).
             MediaIds.streamUri(item.mediaId)?.let {

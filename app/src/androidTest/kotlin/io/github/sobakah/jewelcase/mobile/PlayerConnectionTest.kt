@@ -121,4 +121,15 @@ class PlayerConnectionTest {
         SystemClock.sleep(300)
         assertQueue("other", "other")
     }
+
+    /** Its file is gone meanwhile: the current song stays. */
+    @Test
+    fun aSongThatIsGoneReplacesNothing() {
+        connect()
+        onMain { connection.playSongs(listOf("a", "b", "c").map(::stream), 0, "test") }
+        assertQueue("a", "a", "b", "c")
+        onMain { connection.playInstead(QueueSong.Library(-1), "test") }
+        SystemClock.sleep(300)
+        assertQueue("a", "a", "b", "c")
+    }
 }

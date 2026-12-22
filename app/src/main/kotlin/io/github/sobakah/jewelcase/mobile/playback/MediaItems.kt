@@ -28,19 +28,22 @@ object Extras {
 
     /** Sent with songs that continue the queue at its end, outside the Next Up block. */
     const val CONTINUES = "continues"
+
+    /** Sent with a song that takes the current one's place, whichever that is by then. */
+    const val INSTEAD = "instead"
 }
 
 /** The queue entry this is, for a song taken from the player ([Extras.QUEUE_UID]). */
 val MediaItem.queueUid: Long?
     get() = mediaMetadata.extras?.getLong(Extras.QUEUE_UID, -1L)?.takeIf { it >= 0 }
 
-/** Marked as a song that continues the queue ([Extras.CONTINUES]). */
-fun MediaItem.continuing(): MediaItem {
-    val extras = Bundle(mediaMetadata.extras ?: Bundle.EMPTY).apply { putBoolean(Extras.CONTINUES, true) }
+/** Marked with [key] for the player: [Extras.CONTINUES] or [Extras.INSTEAD]. */
+fun MediaItem.marked(key: String): MediaItem {
+    val extras = Bundle(mediaMetadata.extras ?: Bundle.EMPTY).apply { putBoolean(key, true) }
     return buildUpon().setMediaMetadata(mediaMetadata.buildUpon().setExtras(extras).build()).build()
 }
 
-val MediaItem.continues: Boolean get() = mediaMetadata.extras?.getBoolean(Extras.CONTINUES) == true
+fun MediaItem.isMarked(key: String): Boolean = mediaMetadata.extras?.getBoolean(key) == true
 
 /** A library song as the player plays it (the file through its document URI). */
 fun TrackEntity.toMediaItem(origin: String?): MediaItem {

@@ -171,7 +171,7 @@ class PlayerConnection(
             more.collect { song ->
                 // Not into a queue the user emptied meanwhile.
                 controller?.takeIf { it.mediaItemCount > 0 }?.let { c ->
-                    c.addMediaItems(c.mediaItemCount, items(listOf(song), origin).map { it.continuing() })
+                    c.addMediaItems(c.mediaItemCount, items(listOf(song), origin).map { it.marked(Extras.CONTINUES) })
                 }
             }
         }.also { job ->
@@ -183,7 +183,7 @@ class PlayerConnection(
     fun playInstead(song: QueueSong, origin: String?) {
         val c = controller ?: return
         if (c.mediaItemCount == 0) return playSongs(listOf(song), origin = origin)
-        c.replaceMediaItem(c.currentMediaItemIndex, items(listOf(song), origin).single())
+        c.replaceMediaItem(c.currentMediaItemIndex, items(listOf(song), origin).single().marked(Extras.INSTEAD))
         c.prepare()
         c.play()
     }
