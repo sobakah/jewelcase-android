@@ -200,15 +200,12 @@ class SpotifyLyrics(
         durationMs: Long
     ): OnlineLyricsEntity {
         val records = asked { lrclib.search(title, artist) }?.value ?: return row
-        val picked = pickRomanization(row.synced, row.plain, row.instrumental, durationMs / 1000.0, records)
+        val picked = withContext(Dispatchers.Default) {
+            pickRomanization(row.synced, row.plain, row.instrumental, durationMs / 1000.0, records)
+        }
         log(
-            if (picked !=
-                null
-            ) {
-                "a romanization from LRCLIB's other versions"
-            } else {
-                "no romanization among ${records.size} versions"
-            }
+            picked?.let { "a romanization from LRCLIB's other versions" }
+                ?: "no romanization among ${records.size} versions"
         )
         return row.copy(romanized = picked, romanizationChecked = clock()).also { store.put(it) }
     }

@@ -150,7 +150,7 @@ class LyricsFinder(
         val found = lyrics(request) ?: return null
         if (!romanizeAutomatically || found !is LyricsResult.Lyrics) return Found(found, false)
         val lyrics = found.lyrics
-        val reading = chineseReading(lyrics, language)
+        val reading = withContext(Dispatchers.Default) { chineseReading(lyrics, language) }
         // A choice left from before counts only where the menu shows.
         val chosen = language.takeIf { reading != null }
         val romanized = withContext(Dispatchers.Default) {
