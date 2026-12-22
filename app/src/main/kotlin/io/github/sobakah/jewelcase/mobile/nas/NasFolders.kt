@@ -24,8 +24,8 @@ class NasSyncFolder(private val dav: WebDav, private val folder: String) : SyncF
         !it.folder && it.path.startsWith(SyncFile.PREFIX) && it.path.endsWith(SyncFile.SUFFIX)
     }
 
-    override suspend fun files(): Map<String, String> = withContext(Dispatchers.IO) {
-        syncFiles().associate { it.path to dav.readText("$folder/${it.path}") }
+    override suspend fun files(own: String): Map<String, String> = withContext(Dispatchers.IO) {
+        syncFiles().filter { it.path != own }.associate { it.path to dav.readText("$folder/${it.path}") }
     }
 
     override suspend fun write(name: String, text: String) = withContext(Dispatchers.IO) {

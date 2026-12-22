@@ -115,9 +115,9 @@ class SafSyncFolder(private val resolver: ContentResolver, private val tree: Uri
         dates
     }
 
-    override suspend fun files(): Map<String, String> = withContext(Dispatchers.IO) {
+    override suspend fun files(own: String): Map<String, String> = withContext(Dispatchers.IO) {
         children()
-            .filter { it.name.startsWith(SyncFile.PREFIX) && it.name.endsWith(SyncFile.SUFFIX) }
+            .filter { it.name.startsWith(SyncFile.PREFIX) && it.name.endsWith(SyncFile.SUFFIX) && it.name != own }
             .associate { child ->
                 child.name to (
                     resolver.openInputStream(docUri(child.id))?.use { it.bufferedReader().readText() }

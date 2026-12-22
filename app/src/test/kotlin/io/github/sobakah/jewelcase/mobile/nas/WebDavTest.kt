@@ -147,7 +147,11 @@ class WebDavTest {
             server.requests.filter { it.startsWith("PUT") || it.startsWith("MOVE") }
         )
         assertFalse(File(root, "jewelcase-sync/${SyncFile.PREFIX}phone${SyncFile.SUFFIX}.tmp").exists())
-        val files = folder.files()
+        assertEquals(
+            setOf("${SyncFile.PREFIX}desktop${SyncFile.SUFFIX}"),
+            folder.files(own = "${SyncFile.PREFIX}phone${SyncFile.SUFFIX}").keys
+        )
+        val files = folder.files(own = "")
         assertEquals(
             setOf("${SyncFile.PREFIX}desktop${SyncFile.SUFFIX}", "${SyncFile.PREFIX}phone${SyncFile.SUFFIX}"),
             files.keys

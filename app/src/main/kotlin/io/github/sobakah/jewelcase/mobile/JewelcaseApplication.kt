@@ -249,7 +249,7 @@ class AppContainer(private val application: Application) {
     /** The pull from the NAS (DESIGN.md §4.4). */
     val nasPull = NasPull(application, scope, settings, NasPassword(application), library)
     val desktopSync = SyncController(application, scope, settings, db, playlistCovers, nasFolder = {
-        settings.nas.first()?.let { NasSyncFolder(nasPull.dav(it), it.syncFolder) }
+        settings.nas.first()?.let { withContext(Dispatchers.IO) { NasSyncFolder(nasPull.dav(it), it.syncFolder) } }
     })
     val playLog = PlayLog(
         scope,

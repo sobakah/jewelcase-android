@@ -19,8 +19,8 @@ import kotlinx.coroutines.withContext
 
 /** The folder the sync files are in (the system's folder picker in the app). */
 interface SyncFolder {
-    /** The sync files there, by name. Throws [IOException]. */
-    suspend fun files(): Map<String, String>
+    /** The sync files there, by name, but [own] (large, and nothing new to its writer). Throws [IOException]. */
+    suspend fun files(own: String): Map<String, String>
 
     /** Writes [name] whole (a temporary file renamed into place). Throws [IOException]. */
     suspend fun write(name: String, text: String)
@@ -107,8 +107,7 @@ class DesktopSync(
             val own = SyncFile.fileName(device)
             val others = mutableListOf<SyncFile>()
             val skipped = mutableListOf<String>()
-            for ((fileName, text) in folder.files()) {
-                if (fileName == own) continue
+            for ((fileName, text) in folder.files(own)) {
                 val file = SyncJson.decode(text)
                 if (file == null || file.device == device) skipped += fileName else others += file
             }

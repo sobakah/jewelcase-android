@@ -24,7 +24,7 @@ class DesktopSyncTest {
     private class Folder : SyncFolder {
         val files = linkedMapOf<String, String>()
 
-        override suspend fun files() = files.toMap()
+        override suspend fun files(own: String) = files - own
 
         override suspend fun write(name: String, text: String) {
             files[name] = text
@@ -266,7 +266,7 @@ class DesktopSyncTest {
         val caller = Executors.newSingleThreadExecutor { Thread(it, "caller") }
         var writtenOn = ""
         val watched = object : SyncFolder {
-            override suspend fun files() = folder.files.toMap()
+            override suspend fun files(own: String) = folder.files - own
             override suspend fun write(name: String, text: String) {
                 writtenOn = Thread.currentThread().name
             }

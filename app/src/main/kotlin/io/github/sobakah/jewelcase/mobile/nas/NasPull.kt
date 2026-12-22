@@ -63,9 +63,16 @@ class NasPull(
     private val _gone = MutableStateFlow<List<String>>(emptyList())
     val gone: StateFlow<List<String>> = _gone.asStateFlow()
 
-    /** The WebDAV client for the settings (with the saved password unless [password] is given). */
-    fun dav(nas: NasSettings, password: String? = null) =
-        WebDav(nas.address, nas.user, password ?: this.password.load().orEmpty(), nas.certificates)
+    /** The last client made: its connection to the NAS stays open for a while. */
+    private var client: Pair<List<String?>, WebDav>? = null
+
+    /** The WebDAV client for the settings (with the saved password unless [password] is given). Not on the main thread. */
+    @Synchronized
+    fun dav(nas: NasSettings, password: String? = null): WebDav {
+        val login = listOf(nas.address, nas.user, password ?: this.password.load().orEmpty(), nas.certificates)
+        client?.let { (made, dav) -> if (made == login) return dav }
+        return WebDav(nas.address, nas.user, login[2]!!, nas.certificates).also { client = login to it }
+    }
 
     /** Whether the server answers with these settings: `null`, or why not. */
     suspend fun test(nas: NasSettings, password: String?): String? {
