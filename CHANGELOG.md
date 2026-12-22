@@ -73,6 +73,8 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
 - While Spotify asks to wait with your playlists, saved albums and followed artists are still read,
   and the rest isn't asked for again each time you open the app.
 - Pulling down to refresh your playlists no longer waits until the lookups at MusicBrainz are done.
+- Giving up *Connect Again*, or a failure in it, no longer disconnects you from Spotify; Settings
+  says why it failed.
 
 ## [1.4.1] — 2026-12-13
 

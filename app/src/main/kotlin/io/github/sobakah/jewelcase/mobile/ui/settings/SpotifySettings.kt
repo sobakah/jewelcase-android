@@ -74,7 +74,12 @@ fun SpotifySettings(
             ) { Text(stringResource(R.string.spotify_account)) }
             if (needsReconnect && clientId != null) {
                 ListItem(
-                    supportingContent = { Text(stringResource(R.string.spotify_reconnect_body)) },
+                    supportingContent = {
+                        Text(
+                            account.problem?.let { stringResource(R.string.spotify_failed, it) }
+                                ?: stringResource(R.string.spotify_reconnect_body)
+                        )
+                    },
                     modifier = Modifier.clickable(onClick = onConnect)
                 ) { Text(stringResource(R.string.spotify_reconnect)) }
             }

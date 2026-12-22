@@ -143,4 +143,29 @@ class SpotifyPlaylistsTest {
         withTimeout(10_000) { lookingUp.await() }
         playlists.refreshed()
     }
+
+    @Test
+    fun givingUpConnectAgainKeepsTheLogin() = runBlocking {
+        val account = account()
+        account.begin("0".repeat(32))
+        account.cancelIfWaiting()
+        assertEquals(SpotifyAccount.State.Connected("me", "Me"), account.state.value)
+    }
+
+    @Test
+    fun aFailedConnectAgainKeepsTheLoginAndSaysWhy() = runBlocking {
+        val account = account()
+        account.begin("0".repeat(32))
+        account.finish("${SpotifyAuth.REDIRECT_URI}?error=access_denied")
+        val state = withTimeout(10_000) { account.state.first { it is SpotifyAccount.State.Connected } }
+        assertTrue((state as SpotifyAccount.State.Connected).problem != null)
+        assertEquals("RT", stored?.refreshToken)
+    }
+
+    @Test
+    fun anAnswerNobodyWaitsForLeavesTheLogin() = runBlocking {
+        val account = account()
+        account.finish("${SpotifyAuth.REDIRECT_URI}?code=old&state=old")
+        assertEquals(SpotifyAccount.State.Connected("me", "Me"), account.state.value)
+    }
 }

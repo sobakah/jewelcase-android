@@ -34,7 +34,9 @@ class SpotifyAccount(
         data object Disconnected : State
         data object InBrowser : State
         data object Finishing : State
-        data class Connected(val userId: String, val name: String) : State
+
+        /** [problem]: why *Connect Again* failed; the login from before still holds. */
+        data class Connected(val userId: String, val name: String, val problem: String? = null) : State
         data class Failed(val reason: String) : State
 
         /** Spotify no longer takes the login (revoked, or expired): connect again. */
@@ -51,6 +53,9 @@ class SpotifyAccount(
     var onForget: suspend () -> Unit = {}
 
     private var pending: SpotifyAuth.Pending? = null
+
+    /** Where a login under way started from: *Connect Again* starts while connected. */
+    private var before: State = State.Disconnected
 
     init {
         scope.launch {
@@ -72,6 +77,7 @@ class SpotifyAccount(
     fun begin(clientId: String): String {
         val started = auth.start(clientId)
         pending = started
+        _state.value.let { if (it != State.InBrowser && it != State.Finishing) before = it }
         _state.value = State.InBrowser
         return auth.authorizeUrl(started)
     }
@@ -79,6 +85,8 @@ class SpotifyAccount(
     /** The redirect arrived (`jewelcase-mobile://callback?…`). */
     fun finish(redirect: String) {
         val started = pending ?: run {
+            // An old answer opened again: the login there is stays.
+            if (_state.value is State.Connected || _state.value == State.Finishing) return
             _state.value = State.Failed(
                 words(
                     WordedException(
@@ -101,8 +109,10 @@ class SpotifyAccount(
                             R.string.spotify_error_incomplete,
                             message = "Spotify sent no refresh token"
                         )
+                    // Saved last: a login that fails before leaves the old one as it was.
+                    val user = auth.me(received.accessToken)
                     tokens.save(StoredTokens(received.accessToken, refresh, clock() + received.expiresInSeconds * 1000))
-                    auth.me(received.accessToken) to received.scope.split(' ').filter { it.isNotEmpty() }.toSet()
+                    user to received.scope.split(' ').filter { it.isNotEmpty() }.toSet()
                 }.let { (user, scopes) ->
                     settings.setSpotifyUser(user.id, user.displayName, scopes)
                     user
@@ -110,7 +120,7 @@ class SpotifyAccount(
                 onConnected()
                 State.Connected(user.id, user.displayName)
             } catch (e: Exception) {
-                State.Failed(words(e))
+                (before as? State.Connected)?.copy(problem = words(e)) ?: State.Failed(words(e))
             }
         }
     }
@@ -119,7 +129,7 @@ class SpotifyAccount(
     fun cancelIfWaiting() {
         if (_state.value == State.InBrowser) {
             pending = null
-            _state.value = State.Disconnected
+            _state.value = before
         }
     }
 
