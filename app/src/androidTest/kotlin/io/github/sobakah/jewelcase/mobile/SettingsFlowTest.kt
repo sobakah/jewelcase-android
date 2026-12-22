@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import io.github.sobakah.jewelcase.mobile.settings.NasSettings
 import io.github.sobakah.jewelcase.mobile.settings.Settings
 import java.io.File
 import kotlinx.coroutines.async
@@ -51,6 +52,20 @@ class SettingsFlowTest {
         val store = PreferenceDataStoreFactory.create(produceFile = { file })
         before?.let { off -> runBlocking { store.edit { it[stringSetPreferencesKey("sync_off_devices")] = off } } }
         return Settings(store)
+    }
+
+    @Test
+    fun theSyncIsReadyWithAFolderOrThroughTheNas() = runBlocking {
+        val settings = freshSettings()
+        assertEquals(false, settings.syncReady.first())
+        settings.setNas(NasSettings("https://nas.example", "me"))
+        assertEquals(false, settings.syncReady.first())
+        settings.setSyncThroughNas(true)
+        assertEquals(true, settings.syncReady.first())
+        settings.setNas(null)
+        assertEquals(false, settings.syncReady.first())
+        settings.setSyncFolder("content://folder")
+        assertEquals(true, settings.syncReady.first())
     }
 
     @Test

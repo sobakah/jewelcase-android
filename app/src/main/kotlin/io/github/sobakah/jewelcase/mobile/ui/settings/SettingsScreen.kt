@@ -178,6 +178,7 @@ fun SettingsScreen(onClose: () -> Unit, viewModel: SettingsViewModel = viewModel
     // The desktop sync (docs/SYNC.md): its folder, and how the last sync went.
     val sync = (LocalContext.current.applicationContext as JewelcaseApplication).container.desktopSync
     val syncFolder by viewModel.settings.syncFolder.collectAsStateWithLifecycle(null)
+    val syncReady by viewModel.settings.syncReady.collectAsStateWithLifecycle(false)
     val lastSync by viewModel.settings.lastSync.collectAsStateWithLifecycle(null)
     val syncState by sync.state.collectAsStateWithLifecycle()
     val syncDevices by sync.devices.collectAsStateWithLifecycle(emptyList())
@@ -413,7 +414,7 @@ fun SettingsScreen(onClose: () -> Unit, viewModel: SettingsViewModel = viewModel
                     modifier = Modifier.clickable { chooseSyncFolder.launch(null) }
                 ) { Text(stringResource(R.string.settings_sync_folder)) }
             }
-            if (syncFolder != null || throughNas) {
+            if (syncReady) {
                 ListItem(
                     supportingContent = { Text(syncStatus(syncState, lastSync)) },
                     modifier = Modifier.clickable(enabled = syncState !is SyncController.State.Syncing) {

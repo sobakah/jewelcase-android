@@ -385,6 +385,11 @@ class Settings(private val store: DataStore<Preferences>) {
     /** The sync files go through the NAS's sync folder instead of a folder on the phone. */
     val syncThroughNas: Flow<Boolean> = setting { it[SYNC_THROUGH_NAS] ?: false }
 
+    /** Whether there is a place to sync at: a folder on the phone, or the NAS. */
+    val syncReady: Flow<Boolean> = setting {
+        it[SYNC_FOLDER] != null || (it[NAS_ADDRESS] != null && it[SYNC_THROUGH_NAS] == true)
+    }
+
     suspend fun setSyncThroughNas(on: Boolean) {
         store.edit { it[SYNC_THROUGH_NAS] = on }
     }

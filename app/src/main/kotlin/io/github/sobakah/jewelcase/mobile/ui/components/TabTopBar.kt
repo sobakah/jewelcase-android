@@ -127,14 +127,14 @@ fun TabTopBar(
     )
 }
 
-/** The desktop sync now, saying how it went; `null` without a sync folder. */
+/** The desktop sync now, saying how it went; `null` without a place to sync at. */
 @Composable
 private fun rememberDesktopSync(): (() -> Unit)? {
     val context = LocalContext.current
     val resources = LocalResources.current
     val container = (context.applicationContext as JewelcaseApplication).container
-    val syncFolder by container.settings.syncFolder.collectAsStateWithLifecycle(null)
-    if (syncFolder == null) return null
+    val ready by container.settings.syncReady.collectAsStateWithLifecycle(false)
+    if (!ready) return null
     return {
         container.desktopSync.syncNow { state ->
             Toast.makeText(context, syncSaid(resources, state), Toast.LENGTH_SHORT).show()
