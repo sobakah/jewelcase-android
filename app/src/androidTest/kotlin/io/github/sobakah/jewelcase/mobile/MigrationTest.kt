@@ -25,7 +25,7 @@ class MigrationTest {
         helper.createDatabase(DB18, 18).use { db ->
             db.execSQL("INSERT INTO local_playlist (id, name, created, modified, syncId) VALUES (1, 'Mine', 1, 1, 'p')")
         }
-        helper.runMigrationsAndValidate(DB18, 25, true).use { db ->
+        helper.runMigrationsAndValidate(DB18, 26, true).use { db ->
             db.query("SELECT name FROM local_playlist").use {
                 it.moveToFirst()
                 assertEquals("Mine", it.getString(0))
@@ -124,6 +124,20 @@ class MigrationTest {
         }
     }
 
+    @Test
+    fun version25To26KeepsTheQueue() {
+        helper.createDatabase(DB26, 25).use { db ->
+            db.execSQL("INSERT INTO queue_entry (position, kind, localTrackId, artists) VALUES (0, 'local', 7, '')")
+        }
+        helper.runMigrationsAndValidate(DB26, 26, true).use { db ->
+            db.query("SELECT localTrackId, nextUp, place FROM queue_entry").use {
+                it.moveToFirst()
+                assertEquals(listOf(7, 0), listOf(it.getInt(0), it.getInt(1)))
+                assertEquals(true, it.isNull(2))
+            }
+        }
+    }
+
     private companion object {
         const val DB18 = "migration-test-18"
         const val DB20 = "migration-test-20"
@@ -131,5 +145,6 @@ class MigrationTest {
         const val DB23 = "migration-test-23"
         const val DB24 = "migration-test-24"
         const val DB25 = "migration-test-25"
+        const val DB26 = "migration-test-26"
     }
 }

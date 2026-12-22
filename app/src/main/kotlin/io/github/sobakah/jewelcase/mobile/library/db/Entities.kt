@@ -114,7 +114,11 @@ data class QueueEntryEntity(
     @ColumnInfo(defaultValue = "") val artists: List<String> = emptyList(),
     val album: String? = null,
     val durationMs: Long? = null,
-    val imageUrl: String? = null
+    val imageUrl: String? = null,
+    /** Added with Play Next or Add to Queue (version 26). */
+    @ColumnInfo(defaultValue = "0") val nextUp: Boolean = false,
+    /** Where it goes when shuffle is turned off; null: not shuffled (version 26). */
+    val place: Int? = null
 )
 
 /** Where the queue was: one row. */

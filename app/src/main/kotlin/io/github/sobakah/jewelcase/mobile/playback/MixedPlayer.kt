@@ -300,8 +300,8 @@ class MixedPlayer(
         )
 
     /** The saved queue at start, in its order, paused. */
-    fun restore(items: List<MediaItem>, index: Int, positionMs: Long, shuffle: Boolean, repeatMode: Int) {
-        queue.restore(items, index, positionMs, shuffle, repeatMode)
+    fun restore(kept: KeptQueue<MixedQueue.Kept<MediaItem>>) {
+        queue.restore(kept.items, kept.index, kept.positionMs, kept.shuffle, kept.repeatMode)
         queue.prepare()
     }
 

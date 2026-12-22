@@ -46,6 +46,8 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
   ("(G)I-DLE").
 - After a restart the queue goes on with the song it was at, also when the file of an earlier one
   is gone; it went on with a later song.
+- Turning shuffle off after a restart brings the queue's order back, and songs added with *Play
+  Next* or *Add to Queue* stay the next ones.
 
 ## [1.4.1] — 2026-12-13
 

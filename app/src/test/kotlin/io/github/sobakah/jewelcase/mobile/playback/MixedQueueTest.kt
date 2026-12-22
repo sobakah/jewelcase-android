@@ -83,6 +83,8 @@ class MixedQueueTest {
     private fun state(uri: String?, positionMs: Long, paused: Boolean = false, speed: Float = 1f) =
         EndDetector.State(uri, positionMs, DURATION, paused, speed, now)
 
+    private fun kept(vararg songs: String) = songs.map { MixedQueue.Kept(it) }
+
     private fun start(vararg songs: String, at: Int = 0) {
         queue.setItems(songs.toList(), at, 0)
         queue.prepare()
@@ -423,7 +425,7 @@ class MixedQueueTest {
         val left = mutableListOf<Pair<String, Long>>()
         queue.onLeft = { song, ms -> left += song to ms }
         // A restored queue that never played: nothing.
-        queue.restore(listOf("x", "y"), 0, 5_000, shuffle = false, repeat = 0)
+        queue.restore(kept("x", "y"), 0, 5_000, shuffle = false, repeat = 0)
         queue.setItems(listOf("a", "b", "c", "spotify:track:s", "d"), 0, 0)
         assertEquals(emptyList<Pair<String, Long>>(), left)
         queue.prepare()
@@ -557,7 +559,7 @@ class MixedQueueTest {
 
     @Test
     fun aRestoredQueueHoldsItsPositionUntilPrepared() {
-        queue.restore(listOf("a", "spotify:track:x"), 1, 42_000, shuffle = false, repeat = MixedQueue.REPEAT_ALL)
+        queue.restore(kept("a", "spotify:track:x"), 1, 42_000, shuffle = false, repeat = MixedQueue.REPEAT_ALL)
         assertEquals(42_000, queue.positionMs())
         assertEquals(emptyList<String>(), calls)
         queue.prepare()
@@ -582,7 +584,7 @@ class MixedQueueTest {
         start("a")
         queue.localEnded()
         assertEquals(listOf("a" to DURATION), left)
-        queue.restore(listOf("a"), 0, queue.restartPositionMs, shuffle = false, repeat = MixedQueue.REPEAT_OFF)
+        queue.restore(kept("a"), 0, queue.restartPositionMs, shuffle = false, repeat = MixedQueue.REPEAT_OFF)
         queue.prepare()
         queue.setItems(listOf("b"), 0, 0)
         assertEquals(listOf("a" to DURATION, "a" to 0L), left)
@@ -591,5 +593,28 @@ class MixedQueueTest {
         queue.setPlayWhenReady(true)
         local.positionMs = 40_000
         assertEquals(40_000, queue.restartPositionMs)
+    }
+
+    @Test
+    fun shuffleTurnedOffAfterARestartBringsTheOrderBack() {
+        val songs = listOf("a", "b", "c", "d", "e", "f")
+        start(*songs.toTypedArray())
+        queue.setShuffle(true)
+        queue.add(1, listOf("next"))
+        val order = queue.items.map { it.item }
+        val kept = queue.kept()
+
+        queue.restore(kept, 0, 0, shuffle = true, repeat = MixedQueue.REPEAT_OFF)
+        assertEquals(order, queue.items.map { it.item })
+        assertEquals(listOf("next"), queue.items.filter { it.user }.map { it.item })
+        queue.setShuffle(false)
+        assertEquals(listOf("a", "next") + songs.drop(1), queue.items.map { it.item })
+    }
+
+    @Test
+    fun aQueueKeptWithoutItsPlacesStaysInPlayOrder() {
+        queue.restore(kept("b", "a"), 0, 0, shuffle = true, repeat = MixedQueue.REPEAT_OFF)
+        queue.setShuffle(false)
+        assertEquals(listOf("b", "a"), queue.items.map { it.item })
     }
 }

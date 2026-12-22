@@ -80,6 +80,18 @@ class MixedQueue<T>(
     /** [user]: added with *Play Next* or *Add to Queue* (the Next Up block). */
     class Entry<T>(val uid: Long, val item: T, val user: Boolean = false)
 
+    /**
+     * An entry as it comes back after a restart. [place]: where it is in the unshuffled order,
+     * while shuffled; `null`: not known.
+     */
+    data class Kept<T>(val item: T, val user: Boolean = false, val place: Int? = null)
+
+    /** The queue to keep over a restart, in play order ([restore]). */
+    fun kept(): List<Kept<T>> {
+        val places = original?.withIndex()?.associate { (place, uid) -> uid to place }.orEmpty()
+        return entries.map { Kept(it.item, it.user, places[it.uid]) }
+    }
+
     enum class Phase { Idle, Buffering, Ready, Ended }
 
     /**
@@ -214,12 +226,17 @@ class MixedQueue<T>(
     }
 
     /** The saved queue at start, as it was (already in play order when shuffled), paused. */
-    fun restore(items: List<T>, start: Int, positionMs: Long, shuffle: Boolean, repeat: Int) {
+    fun restore(kept: List<Kept<T>>, start: Int, positionMs: Long, shuffle: Boolean, repeat: Int) {
         leave()
         entries.clear()
-        entries += items.map { Entry(nextUid++, it) }
+        entries += kept.map { Entry(nextUid++, it.item, it.user) }
         shuffled = shuffle
-        original = if (shuffle) entries.mapTo(mutableListOf()) { it.uid } else null
+        original = if (shuffle) {
+            // Without its places (kept by an older version) the play order stands for it.
+            kept.indices.sortedBy { kept[it].place ?: it }.mapTo(mutableListOf()) { entries[it].uid }
+        } else {
+            null
+        }
         repeatMode = repeat
         index = if (entries.isEmpty()) -1 else start.coerceIn(entries.indices)
         playWhenReady = false

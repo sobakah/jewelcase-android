@@ -190,7 +190,7 @@ class PlaybackService : MediaSessionService() {
             isForPlayback: Boolean
         ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> = scope.future {
             val kept = loadQueue()
-            MediaSession.MediaItemsWithStartPosition(kept.items, kept.index, kept.positionMs)
+            MediaSession.MediaItemsWithStartPosition(kept.items.map { it.item }, kept.index, kept.positionMs)
         }
     }
 
@@ -282,8 +282,8 @@ class PlaybackService : MediaSessionService() {
         saveQueueJob?.cancel()
         saveQueueJob = scope.launch {
             delay(500)
-            val entries = (0 until player.mediaItemCount).mapNotNull { index ->
-                queueEntry(index, player.getMediaItemAt(index))
+            val entries = player.queue.kept().mapIndexedNotNull { position, kept ->
+                queueEntry(position, kept.item)?.copy(nextUp = kept.user, place = kept.place)
             }
             dao.replaceQueue(entries)
             saveState()
@@ -324,7 +324,7 @@ class PlaybackService : MediaSessionService() {
         )
     }
 
-    private suspend fun loadQueue(): KeptQueue<MediaItem> {
+    private suspend fun loadQueue(): KeptQueue<MixedQueue.Kept<MediaItem>> {
         val entries = dao.queueEntries()
         val tracks = dao.tracksById(entries.mapNotNull { it.localTrackId }.distinct()).associateBy { it.id }
         val items = entries.map { entry ->
@@ -344,7 +344,7 @@ class PlaybackService : MediaSessionService() {
                 }
 
                 else -> null
-            }
+            }?.let { MixedQueue.Kept(it, entry.nextUp, entry.place) }
         }
         val state = dao.queueState()
         return KeptQueue.of(
@@ -361,7 +361,7 @@ class PlaybackService : MediaSessionService() {
         if (!container.settings.restoreQueue.first() || player.mediaItemCount > 0) return
         val kept = loadQueue()
         if (kept.items.isEmpty() || player.mediaItemCount > 0) return
-        player.restore(kept.items, kept.index, kept.positionMs, kept.shuffle, kept.repeatMode)
+        player.restore(kept)
     }
 }
 

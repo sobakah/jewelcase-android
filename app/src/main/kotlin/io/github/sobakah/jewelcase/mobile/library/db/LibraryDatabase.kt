@@ -54,7 +54,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         PlaySongFoundEntity::class,
         PlayArtistFoundEntity::class
     ],
-    version = 25,
+    version = 26,
     exportSchema = true,
     autoMigrations = [
         // From 18, the first release's (0.1.0): only the owner's debug builds had older ones.
@@ -73,7 +73,9 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         AutoMigration(from = 23, to = 24),
         // 25: the Spotify artists 1.3.0 kept from a search by name for the statistics, which
         // may be namesakes (no change to the tables).
-        AutoMigration(from = 24, to = 25, spec = LibraryDatabase.ForgetNamesakes::class)
+        AutoMigration(from = 24, to = 25, spec = LibraryDatabase.ForgetNamesakes::class),
+        // 26: the queue's unshuffled order and its Next Up songs (new columns only).
+        AutoMigration(from = 25, to = 26)
     ]
 )
 @TypeConverters(Converters::class)
