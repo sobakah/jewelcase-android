@@ -4,6 +4,7 @@ import io.github.sobakah.jewelcase.mobile.library.db.LibraryDao
 import io.github.sobakah.jewelcase.mobile.library.db.LocalPlaylistDao
 import io.github.sobakah.jewelcase.mobile.library.db.LocalPlaylistEntity
 import io.github.sobakah.jewelcase.mobile.library.db.LocalPlaylistItemEntity
+import io.github.sobakah.jewelcase.mobile.library.db.TrackEntity
 import io.github.sobakah.jewelcase.mobile.playback.QueueSong
 import java.util.UUID
 import kotlinx.coroutines.Dispatchers
@@ -43,14 +44,7 @@ class LocalPlaylists(
             .associateBy { it.id }
         val items = songs.mapNotNull { song ->
             when (song) {
-                is QueueSong.Library -> tracks[song.trackId]?.let { t ->
-                    LocalPlaylistItemEntity(
-                        playlistId = id, position = 0, trackId = t.id, spotifyUri = null,
-                        title = t.title ?: t.relativePath.substringAfterLast('/'),
-                        artists = listOfNotNull(t.artist), album = t.album, durationMs = t.durationMs,
-                        imageUrl = null, added = now, path = t.relativePath, isrc = t.isrc
-                    )
-                }
+                is QueueSong.Library -> tracks[song.trackId]?.toItem(id, null, now)
 
                 is QueueSong.Stream -> LocalPlaylistItemEntity(
                     playlistId = id, position = 0, trackId = null, spotifyUri = song.uri, title = song.title,
@@ -102,14 +96,7 @@ class LocalPlaylists(
     ) {
         val paths = library.trackPaths().associate { it.relativePath to it.id }
         val now = clock()
-        val id = dao.insert(
-            LocalPlaylistEntity(
-                name = name.trim(),
-                created = now,
-                modified = now,
-                syncId = UUID.randomUUID().toString()
-            )
-        )
+        val id = create(name)
         var matched = 0
         val items = entries.map { entry ->
             val byPath = entry.location?.let { PlaylistFiles.matchPath(it, paths) }
@@ -117,12 +104,7 @@ class LocalPlaylists(
                 ?: library.findSong(null, null, entry.title, entry.artist, entry.durationMs)
             if (track != null) {
                 matched++
-                LocalPlaylistItemEntity(
-                    playlistId = id, position = 0, trackId = track.id, spotifyUri = entry.spotifyUri,
-                    title = track.title ?: track.relativePath.substringAfterLast('/'),
-                    artists = listOfNotNull(track.artist), album = track.album, durationMs = track.durationMs,
-                    imageUrl = null, added = now, path = track.relativePath, isrc = track.isrc
-                )
+                track.toItem(id, entry.spotifyUri, now)
             } else {
                 LocalPlaylistItemEntity(
                     playlistId = id, position = 0, trackId = null, spotifyUri = entry.spotifyUri,
@@ -135,6 +117,12 @@ class LocalPlaylists(
         dao.append(id, items, now)
         id to matched
     }
+
+    private fun TrackEntity.toItem(playlist: Long, spotifyUri: String?, now: Long) = LocalPlaylistItemEntity(
+        playlistId = playlist, position = 0, trackId = id, spotifyUri = spotifyUri,
+        title = title ?: relativePath.substringAfterLast('/'), artists = listOfNotNull(artist), album = album,
+        durationMs = durationMs, imageUrl = null, added = now, path = relativePath, isrc = isrc
+    )
 
     /** Its own cover ([name], a [PlaylistCovers] file), or the mosaic again (null). */
     suspend fun setCover(id: Long, name: String?) = dao.setCover(id, name)
