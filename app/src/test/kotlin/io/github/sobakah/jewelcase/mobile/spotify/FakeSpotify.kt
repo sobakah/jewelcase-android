@@ -42,14 +42,15 @@ class FakeSpotify(
     /** `GET /me/player`: the device Spotify plays on; `null` answers 204 (nothing plays). */
     var device: JSONObject? = null
 
-    /** `GET /search?type=track`: the songs found, whatever the query; the last query asked. */
+    /** `GET /search?type=track`: the songs found, whatever the query. */
     val found = mutableListOf<JSONObject>()
 
     /** `GET /search?type=…,album`: the albums found. */
     val foundAlbums = mutableListOf<JSONObject>()
-    var lastQuery: String? = null
-    var lastSearchTypes: String? = null
-    var lastSearchOffset = 0
+
+    /** The last search's parameters as sent. */
+    @Volatile
+    var lastSearch: Map<String, String> = emptyMap()
 
     /** Status and Retry-After for the next requests, first come first served. */
     val interrupts = ArrayDeque<Pair<Int, Long?>>()
@@ -111,6 +112,21 @@ class FakeSpotify(
         server.start()
     }
 
+    /** A client of this stand-in, logged in unless [tokens] say otherwise. */
+    fun api(
+        tokens: TokenStore = MemoryTokens(),
+        clock: () -> Long = System::currentTimeMillis,
+        sleep: (Long) -> Unit = {},
+        onBlock: (String, Long) -> Unit = { _, _ -> }
+    ) = SpotifyApi(
+        tokens,
+        SpotifyAuth(accountsBase = base, apiBase = base),
+        apiBase = base,
+        clock = clock,
+        sleep = sleep,
+        onBlock = onBlock
+    ).apply { clientId = "client" }
+
     override fun close() = server.stop(0)
 
     /** Requests to the Web API, not counting the token endpoint. */
@@ -148,6 +164,7 @@ class FakeSpotify(
             return
         }
         val offset = query["offset"]?.toInt() ?: 0
+        if (path == "/v1/search") lastSearch = query
         when {
             path == "/v1/me" -> send(exchange, 200, """{"id":"me","display_name":"Me"}""")
 
@@ -158,15 +175,11 @@ class FakeSpotify(
             }
 
             path == "/v1/search" && query["type"] == "artist" -> {
-                lastQuery = query["q"]
                 val artists = JSONObject().put("items", JSONArray(foundArtists))
                 send(exchange, 200, JSONObject().put("artists", artists).toString())
             }
 
             path == "/v1/search" -> {
-                lastQuery = query["q"]
-                lastSearchTypes = query["type"]
-                lastSearchOffset = offset
                 val types = query["type"].orEmpty().split(',')
 
                 // Ten a page from the offset, with `next` while there are more (as Spotify does).

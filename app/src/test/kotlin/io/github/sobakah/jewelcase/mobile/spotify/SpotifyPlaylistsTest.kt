@@ -1,17 +1,14 @@
 package io.github.sobakah.jewelcase.mobile.spotify
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
-import io.github.sobakah.jewelcase.mobile.library.db.MatchSongRow
 import io.github.sobakah.jewelcase.mobile.library.db.MbIsrcEntity
 import io.github.sobakah.jewelcase.mobile.library.db.MbReleaseEntity
 import io.github.sobakah.jewelcase.mobile.library.db.PlaylistItemEntity
-import io.github.sobakah.jewelcase.mobile.library.db.RemoteSongRow
 import io.github.sobakah.jewelcase.mobile.library.db.SpotifyDao
-import io.github.sobakah.jewelcase.mobile.library.db.SpotifyMatchEntity
 import io.github.sobakah.jewelcase.mobile.library.db.SpotifyPlaylistEntity
 import io.github.sobakah.jewelcase.mobile.matching.IsrcLookup
 import io.github.sobakah.jewelcase.mobile.matching.IsrcStore
-import io.github.sobakah.jewelcase.mobile.matching.MatchStore
+import io.github.sobakah.jewelcase.mobile.matching.LibrarySongs
 import io.github.sobakah.jewelcase.mobile.matching.Matcher
 import io.github.sobakah.jewelcase.mobile.matching.MusicBrainz
 import io.github.sobakah.jewelcase.mobile.settings.Settings
@@ -38,20 +35,9 @@ class SpotifyPlaylistsTest {
     private val folder = Files.createTempDirectory("settings").toFile()
     private val settings =
         Settings(PreferenceDataStoreFactory.create(scope = scope) { folder.resolve("s.preferences_pb") })
-    private var stored: StoredTokens? = StoredTokens("AT", "RT", Long.MAX_VALUE)
-    private val tokens = object : TokenStore {
-        override fun load() = stored
-
-        override fun save(tokens: StoredTokens) {
-            stored = tokens
-        }
-
-        override fun clear() {
-            stored = null
-        }
-    }
+    private val tokens = MemoryTokens()
     private val auth = SpotifyAuth(accountsBase = spotify.base, apiBase = spotify.base)
-    private val api = SpotifyApi(tokens, auth, apiBase = spotify.base, sleep = {})
+    private val api = spotify.api(tokens)
     private val shelfDao = FakeShelfDao()
 
     @After
@@ -79,7 +65,7 @@ class SpotifyPlaylistsTest {
         }
         return SpotifyPlaylists(
             scope, settings, account, api, dao, SpotifySync(api, NoPlaylists),
-            IsrcLookup(isrcs, MusicBrainz("test", base = "http://127.0.0.1:1")), Matcher(NoSongs),
+            IsrcLookup(isrcs, MusicBrainz("test", base = "http://127.0.0.1:1")), Matcher(LibrarySongs()),
             SpotifyShelves(api, shelfDao, memory), log = { _, _ -> }
         )
     }
@@ -88,14 +74,6 @@ class SpotifyPlaylistsTest {
         override suspend fun releasesToLookUp(since: Long) = emptyList<String>()
 
         override suspend fun saveRelease(release: MbReleaseEntity, isrcs: List<MbIsrcEntity>) = Unit
-    }
-
-    private object NoSongs : MatchStore {
-        override suspend fun matchSongs() = emptyList<MatchSongRow>()
-
-        override suspend fun remoteSongs() = emptyList<RemoteSongRow>()
-
-        override suspend fun replaceMatches(matches: List<SpotifyMatchEntity>) = Unit
     }
 
     private object NoPlaylists : SpotifyStore {
@@ -159,7 +137,7 @@ class SpotifyPlaylistsTest {
         account.finish("${SpotifyAuth.REDIRECT_URI}?error=access_denied")
         val state = withTimeout(10_000) { account.state.first { it is SpotifyAccount.State.Connected } }
         assertTrue((state as SpotifyAccount.State.Connected).problem != null)
-        assertEquals("RT", stored?.refreshToken)
+        assertEquals("RT", tokens.tokens?.refreshToken)
     }
 
     @Test

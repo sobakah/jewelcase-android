@@ -3,12 +3,9 @@ package io.github.sobakah.jewelcase.mobile.library
 import io.github.sobakah.jewelcase.mobile.library.db.DeezerArtistEntity
 import io.github.sobakah.jewelcase.mobile.library.db.DeezerPopularEntity
 import io.github.sobakah.jewelcase.mobile.library.db.DeezerSpotifyMatchEntity
-import io.github.sobakah.jewelcase.mobile.library.db.MatchSongRow
 import io.github.sobakah.jewelcase.mobile.library.db.PopularDao
-import io.github.sobakah.jewelcase.mobile.library.db.RemoteSongRow
 import io.github.sobakah.jewelcase.mobile.library.db.SpotifyAlbumEntity
-import io.github.sobakah.jewelcase.mobile.library.db.SpotifyMatchEntity
-import io.github.sobakah.jewelcase.mobile.matching.MatchStore
+import io.github.sobakah.jewelcase.mobile.matching.LibrarySongs
 import io.github.sobakah.jewelcase.mobile.matching.Matcher
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifySong
 import java.io.IOException
@@ -31,13 +28,7 @@ class PopularSongsTest {
     private val spotify = mutableMapOf<String, List<SpotifySong>>()
     private val searches = mutableListOf<String>()
     private val matcher = Matcher(
-        object : MatchStore {
-            override suspend fun matchSongs() = emptyList<MatchSongRow>()
-
-            override suspend fun remoteSongs() = emptyList<RemoteSongRow>()
-
-            override suspend fun replaceMatches(matches: List<SpotifyMatchEntity>) = Unit
-        }
+        LibrarySongs()
     )
     private val popular = PopularSongs(
         deezer,

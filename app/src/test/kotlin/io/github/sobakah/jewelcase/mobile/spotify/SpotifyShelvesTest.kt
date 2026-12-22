@@ -21,14 +21,7 @@ class SpotifyShelvesTest {
     private val spotify = FakeSpotify()
     private var now = 1_000_000_000_000L
 
-    private val tokens = object : TokenStore {
-        override fun load() = StoredTokens("AT", "RT", expiresAt = Long.MAX_VALUE)
-
-        override fun save(tokens: StoredTokens) = Unit
-
-        override fun clear() = Unit
-    }
-    private val api = SpotifyApi(tokens, SpotifyAuth(), apiBase = spotify.base, clock = { now }, sleep = {})
+    private val api = spotify.api(clock = { now })
 
     /** Room's part, in memory; the library has one album. */
     private val dao = FakeShelfDao()
@@ -45,7 +38,7 @@ class SpotifyShelvesTest {
 
     /** Shelves asking another stand-in (one answering side by side, say), on the same DAO. */
     private fun shelvesOn(fake: FakeSpotify) = SpotifyShelves(
-        SpotifyApi(tokens, SpotifyAuth(), apiBase = fake.base, clock = { now }, sleep = {}),
+        fake.api(clock = { now }),
         dao,
         memory,
         clock = { now }

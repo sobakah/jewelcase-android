@@ -4,11 +4,9 @@ import io.github.sobakah.jewelcase.mobile.library.db.LocalPlaylistEntity
 import io.github.sobakah.jewelcase.mobile.library.db.LocalPlaylistItemEntity
 import io.github.sobakah.jewelcase.mobile.library.db.MatchSongRow
 import io.github.sobakah.jewelcase.mobile.library.db.PlaylistItemEntity
-import io.github.sobakah.jewelcase.mobile.library.db.RemoteSongRow
-import io.github.sobakah.jewelcase.mobile.library.db.SpotifyMatchEntity
 import io.github.sobakah.jewelcase.mobile.library.db.SpotifyPlaylistEntity
 import io.github.sobakah.jewelcase.mobile.library.db.SpotifyVersionEntity
-import io.github.sobakah.jewelcase.mobile.matching.MatchStore
+import io.github.sobakah.jewelcase.mobile.matching.LibrarySongs
 import io.github.sobakah.jewelcase.mobile.matching.Matcher
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifySync.Companion.toItems
 import kotlinx.coroutines.CoroutineScope
@@ -25,28 +23,13 @@ import org.junit.Test
 /** A local playlist linked with a Spotify playlist, against a stand-in Spotify (DESIGN.md §5.5). */
 class LinkedPlaylistsFlowTest {
     private val spotify = FakeSpotify()
-    private val api = SpotifyApi(
-        object : TokenStore {
-            override fun load() = StoredTokens("AT", "RT", Long.MAX_VALUE)
-            override fun save(tokens: StoredTokens) = Unit
-            override fun clear() = Unit
-        },
-        SpotifyAuth(accountsBase = spotify.base, apiBase = spotify.base),
-        apiBase = spotify.base,
-        sleep = {}
-    ).apply { clientId = "client" }
+    private val api = spotify.api()
     private val store = MemoryStore()
     private val scope = CoroutineScope(Job())
     private val edits = SpotifyEdits(api, store, scope, log = {})
     private val versions = SpotifyVersions(
         api,
-        Matcher(
-            object : MatchStore {
-                override suspend fun matchSongs() = emptyList<MatchSongRow>()
-                override suspend fun remoteSongs() = emptyList<RemoteSongRow>()
-                override suspend fun replaceMatches(matches: List<SpotifyMatchEntity>) = Unit
-            }
-        ),
+        Matcher(LibrarySongs()),
         object : VersionStore {
             override suspend fun version(trackId: Long): SpotifyVersionEntity? = null
             override suspend fun saveVersion(version: SpotifyVersionEntity) = Unit

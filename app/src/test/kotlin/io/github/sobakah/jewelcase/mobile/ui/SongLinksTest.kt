@@ -4,11 +4,7 @@ import io.github.sobakah.jewelcase.mobile.library.db.SpotifyArtistEntity
 import io.github.sobakah.jewelcase.mobile.spotify.FakeShelfDao
 import io.github.sobakah.jewelcase.mobile.spotify.FakeSpotify
 import io.github.sobakah.jewelcase.mobile.spotify.ShelfMemory
-import io.github.sobakah.jewelcase.mobile.spotify.SpotifyApi
-import io.github.sobakah.jewelcase.mobile.spotify.SpotifyAuth
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifyShelves
-import io.github.sobakah.jewelcase.mobile.spotify.StoredTokens
-import io.github.sobakah.jewelcase.mobile.spotify.TokenStore
 import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
 import org.json.JSONObject
@@ -21,14 +17,7 @@ import org.junit.Test
 /** *Go to Album* and *Go to Artist*: the library's page first, else Spotify's (Jewelcase's player links). */
 class SongLinksTest {
     private val spotify = FakeSpotify()
-    private val tokens = object : TokenStore {
-        override fun load() = StoredTokens("AT", "RT", expiresAt = Long.MAX_VALUE)
-
-        override fun save(tokens: StoredTokens) = Unit
-
-        override fun clear() = Unit
-    }
-    private val api = SpotifyApi(tokens, SpotifyAuth(), apiBase = spotify.base, sleep = {})
+    private val api = spotify.api()
     private val shelfDao = FakeShelfDao()
     private val shelves = SpotifyShelves(
         api,

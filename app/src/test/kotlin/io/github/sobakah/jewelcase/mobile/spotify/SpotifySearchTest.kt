@@ -1,9 +1,7 @@
 package io.github.sobakah.jewelcase.mobile.spotify
 
 import io.github.sobakah.jewelcase.mobile.library.db.MatchSongRow
-import io.github.sobakah.jewelcase.mobile.library.db.RemoteSongRow
-import io.github.sobakah.jewelcase.mobile.library.db.SpotifyMatchEntity
-import io.github.sobakah.jewelcase.mobile.matching.MatchStore
+import io.github.sobakah.jewelcase.mobile.matching.LibrarySongs
 import io.github.sobakah.jewelcase.mobile.matching.Matcher
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -13,24 +11,12 @@ import org.junit.Test
 /** The Search tab's Spotify part: songs, albums and artists in one request, with the library's copies. */
 class SpotifySearchTest {
     private val spotify = FakeSpotify()
-    private val api = SpotifyApi(
-        object : TokenStore {
-            override fun load() = StoredTokens("AT", "RT", Long.MAX_VALUE)
-            override fun save(tokens: StoredTokens) = Unit
-            override fun clear() = Unit
-        },
-        SpotifyAuth(accountsBase = spotify.base, apiBase = spotify.base),
-        apiBase = spotify.base,
-        sleep = {}
-    ).apply { clientId = "client" }
+    private val api = spotify.api()
 
     private val matcher = Matcher(
-        object : MatchStore {
-            override suspend fun matchSongs() =
-                listOf(MatchSongRow(8, "Wild Flower", "RM", "RM", "Indigo", 270_000, listOf("KRA302200001"), "FLAC"))
-            override suspend fun remoteSongs() = emptyList<RemoteSongRow>()
-            override suspend fun replaceMatches(matches: List<SpotifyMatchEntity>) = Unit
-        }
+        LibrarySongs(
+            listOf(MatchSongRow(8, "Wild Flower", "RM", "RM", "Indigo", 270_000, listOf("KRA302200001"), "FLAC"))
+        )
     )
 
     @After
@@ -91,14 +77,14 @@ class SpotifySearchTest {
         val search = SpotifySearch(api, matcher, log = {})
 
         val albums = search.search("rm", SpotifyKind.Album)
-        assertEquals("album", spotify.lastSearchTypes)
+        assertEquals("album", spotify.lastSearch["type"])
         assertEquals(10, albums.albums.size)
         assertEquals(emptyList<Any>(), albums.artists)
         assertEquals(setOf(SpotifyKind.Album), albums.more)
 
         // More From Spotify: the next ten, after those found (one request).
         val more = search.more("rm", SpotifyKind.Album)
-        assertEquals(10, spotify.lastSearchOffset)
+        assertEquals("10", spotify.lastSearch["offset"])
         assertEquals((0 until 15).map { "a$it" }, more.albums.map { it.album.id })
         assertEquals(emptySet<SpotifyKind>(), more.more)
         assertEquals(2, searches())
@@ -113,7 +99,7 @@ class SpotifySearchTest {
         spotify.foundArtists += FakeSpotify.artist("rm", "RM")
         val search = SpotifySearch(api, matcher, log = {})
         search.search("rm")
-        assertEquals("track,album,artist", spotify.lastSearchTypes)
+        assertEquals("track,album,artist", spotify.lastSearch["type"])
         val artists = search.search("rm", SpotifyKind.Artist)
         assertEquals(listOf("rm"), artists.artists.map { it.artist.id })
         assertEquals(emptyList<Any>(), artists.albums)

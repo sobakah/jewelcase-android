@@ -1,7 +1,6 @@
 package io.github.sobakah.jewelcase.mobile.spotify
 
 import io.github.sobakah.jewelcase.mobile.library.db.PlaylistItemEntity
-import io.github.sobakah.jewelcase.mobile.library.db.SpotifyOutboxEntity
 import io.github.sobakah.jewelcase.mobile.library.db.SpotifyPlaylistEntity
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifySync.Companion.toItems
 import kotlinx.coroutines.CoroutineScope
@@ -23,16 +22,7 @@ import org.junit.Test
 /** Changes to Spotify playlists (DESIGN.md §5.5) against a stand-in Spotify. */
 class SpotifyEditsTest {
     private val spotify = FakeSpotify()
-    private val api = SpotifyApi(
-        object : TokenStore {
-            override fun load() = StoredTokens("AT", "RT", Long.MAX_VALUE)
-            override fun save(tokens: StoredTokens) = Unit
-            override fun clear() = Unit
-        },
-        SpotifyAuth(accountsBase = spotify.base, apiBase = spotify.base),
-        apiBase = spotify.base,
-        sleep = {}
-    ).apply { clientId = "client" }
+    private val api = spotify.api()
     private val store = MemoryStore()
     private val scope = CoroutineScope(Job())
     private val edits = SpotifyEdits(api, store, scope, log = {})

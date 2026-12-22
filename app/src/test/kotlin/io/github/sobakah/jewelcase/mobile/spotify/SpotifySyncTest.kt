@@ -43,18 +43,7 @@ class SpotifySyncTest {
     }
 
     private val store = MemoryStore()
-    private val api = SpotifyApi(
-        object : TokenStore {
-            override fun load() = StoredTokens("AT", "RT", Long.MAX_VALUE)
-
-            override fun save(tokens: StoredTokens) = Unit
-
-            override fun clear() = Unit
-        },
-        SpotifyAuth(accountsBase = spotify.base, apiBase = spotify.base),
-        apiBase = spotify.base,
-        sleep = {}
-    )
+    private val api = spotify.api()
     private val sync = SpotifySync(api, store)
 
     @After
@@ -238,18 +227,7 @@ class SpotifySyncTest {
         spotify.liked.add(0, FakeSpotify.song("new", addedAt = "2026-11-22T10:00:00Z"))
         // A fresh client: the kept wait on "me/playlists" is the other one's.
         val other = SpotifySync(
-            SpotifyApi(
-                object : TokenStore {
-                    override fun load() = StoredTokens("AT", "RT", Long.MAX_VALUE)
-
-                    override fun save(tokens: StoredTokens) = Unit
-
-                    override fun clear() = Unit
-                },
-                SpotifyAuth(accountsBase = spotify.base, apiBase = spotify.base),
-                apiBase = spotify.base,
-                sleep = {}
-            ),
+            spotify.api(),
             store
         )
         spotify.interruptsFor["/v1/playlists/a/items"] = 429 to 3600L

@@ -16,27 +16,13 @@ class SpotifyApiTest {
     private val slept = mutableListOf<Long>()
     private val blocks = mutableListOf<Pair<String, Long>>()
 
-    private class MemoryTokens(var tokens: StoredTokens?) : TokenStore {
-        override fun load() = tokens
-
-        override fun save(tokens: StoredTokens) {
-            this.tokens = tokens
-        }
-
-        override fun clear() {
-            tokens = null
-        }
-    }
-
     private val tokens = MemoryTokens(StoredTokens("AT", "RT", expiresAt = now + 3_600_000))
-    private val api = SpotifyApi(
+    private val api = spotify.api(
         tokens,
-        SpotifyAuth(accountsBase = spotify.base, apiBase = spotify.base),
-        apiBase = spotify.base,
         clock = { now },
         sleep = { slept += it },
         onBlock = { kind, until -> blocks += kind to until }
-    ).apply { clientId = "client" }
+    )
 
     @After
     fun stop() = spotify.close()
@@ -219,11 +205,10 @@ class SpotifyApiTest {
     fun searchAsksForTenSongsWithoutTheMarket() {
         spotify.found += FakeSpotify.song("s1", title = "Wildflower", isrc = "kra302300001")
         val songs = api.searchSongs("wildflower rm")
-        assertEquals("wildflower rm", spotify.lastQuery)
+        assertEquals("wildflower rm", spotify.lastSearch["q"])
         assertEquals(listOf("spotify:track:s1"), songs.map { it.uri })
         assertEquals("KRA302300001", songs[0].isrc)
-        val asked = spotify.requests.last()
-        assertEquals("GET /v1/search", asked)
+        assertEquals(setOf("type", "limit", "q"), spotify.lastSearch.keys)
     }
 
     @Test
@@ -232,8 +217,8 @@ class SpotifyApiTest {
         spotify.foundAlbums += FakeSpotify.album("al1", name = "Indigo", artist = "RM", year = 2022, tracks = 10)
         spotify.foundArtists += FakeSpotify.artist("a1", "RM")
         val found = api.search("rm")
-        assertEquals("rm", spotify.lastQuery)
-        assertEquals("track,album,artist", spotify.lastSearchTypes)
+        assertEquals("rm", spotify.lastSearch["q"])
+        assertEquals("track,album,artist", spotify.lastSearch["type"])
         assertEquals(listOf("spotify:track:s1"), found.songs.map { it.uri })
         assertEquals(listOf("Indigo"), found.albums.map { it.name })
         assertEquals(listOf("RM"), found.albums[0].artists)
@@ -249,7 +234,7 @@ class SpotifyApiTest {
         spotify.foundArtists += FakeSpotify.artist("a2", "IVE (아이브) Tribute")
         spotify.foundArtists += FakeSpotify.artist("a3", "ive")
         assertEquals(listOf("a1", "a3"), api.searchArtists("IVE").map { it.id })
-        assertEquals("IVE", spotify.lastQuery)
+        assertEquals("IVE", spotify.lastSearch["q"])
         assertEquals("https://i.scdn.co/a1", api.searchArtists("IVE")[0].imageUrl)
     }
 
