@@ -3,7 +3,6 @@ package io.github.sobakah.jewelcase.mobile.spotify
 import androidx.annotation.StringRes
 import io.github.sobakah.jewelcase.mobile.R
 import io.github.sobakah.jewelcase.mobile.WordedException
-import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URI
 import java.net.URL
