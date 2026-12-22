@@ -15,7 +15,7 @@ import io.github.sobakah.jewelcase.mobile.library.db.MbReleaseEntity
 import io.github.sobakah.jewelcase.mobile.library.db.PlaylistItemEntity
 import io.github.sobakah.jewelcase.mobile.library.db.SpotifyMatchEntity
 import io.github.sobakah.jewelcase.mobile.library.db.SpotifyPlaylistEntity
-import io.github.sobakah.jewelcase.mobile.library.db.TrackEntity
+import io.github.sobakah.jewelcase.mobile.library.db.libraryTrack
 import io.github.sobakah.jewelcase.mobile.matching.Source
 import io.github.sobakah.jewelcase.mobile.playback.QueueSong
 import kotlinx.coroutines.flow.first
@@ -44,15 +44,13 @@ class SpotifyDaoTest {
         mbAlbumId: String? = null,
         disc: Int? = 1,
         isrcs: List<String> = listOfNotNull(isrc)
-    ) = TrackEntity(
-        id = id, relativePath = "p/$id.flac", documentUri = "doc:$id", lastModified = 1, size = 1, added = 1,
-        coverKey = "e:doc:$id", title = title, artist = "A", album = "X", albumArtist = "A",
-        albumArtists = emptyList(), albumArtistSort = null, disc = disc, number = id.toInt(), year = 2020,
-        genres = emptyList(), mbAlbumId = mbAlbumId, mbReleaseGroupId = null, mbAlbumArtistIds = emptyList(),
-        releaseComment = null, releaseType = null, compilation = false, isrc = isrc, isrcs = isrcs, barcode = null,
-        gainTrackDb = null, gainAlbumDb = null, peakTrack = null, peakAlbum = null, hasLyrics = false,
-        lyricsSynced = false, hasCover = true, durationMs = 1000, format = "FLAC", bitrate = null,
-        sampleRate = null, bitDepth = null, channels = null
+    ) = libraryTrack(id, title = title).copy(
+        coverKey = "e:doc:$id",
+        disc = disc,
+        mbAlbumId = mbAlbumId,
+        isrc = isrc,
+        isrcs = isrcs,
+        hasCover = true
     )
 
     private fun playlist(id: String, position: Int) = SpotifyPlaylistEntity(

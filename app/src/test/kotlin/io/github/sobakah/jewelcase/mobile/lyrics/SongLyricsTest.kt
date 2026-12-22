@@ -3,7 +3,7 @@ package io.github.sobakah.jewelcase.mobile.lyrics
 import io.github.sobakah.jewelcase.mobile.core.LyricLine
 import io.github.sobakah.jewelcase.mobile.core.LyricsResult
 import io.github.sobakah.jewelcase.mobile.library.db.OnlineLyricsEntity
-import io.github.sobakah.jewelcase.mobile.library.db.TrackEntity
+import io.github.sobakah.jewelcase.mobile.library.db.libraryTrack
 import io.github.sobakah.jewelcase.mobile.playback.MediaIds
 import java.io.FileNotFoundException
 import kotlinx.coroutines.runBlocking
@@ -33,15 +33,8 @@ class SongLyricsTest {
         }
     }
 
-    private val song = TrackEntity(
-        id = 1, relativePath = "Song.mp3", documentUri = "doc:/Song.mp3", lastModified = 1, size = 1, added = 1,
-        coverKey = null, title = "Song", artist = null, album = null, albumArtist = null, albumArtists = emptyList(),
-        albumArtistSort = null, disc = null, number = null, year = null, genres = emptyList(), mbAlbumId = null,
-        mbReleaseGroupId = null, mbAlbumArtistIds = emptyList(), releaseComment = null, releaseType = null,
-        compilation = false, isrc = null, barcode = null, gainTrackDb = null, gainAlbumDb = null, peakTrack = null,
-        peakAlbum = null, hasLyrics = false, lyricsSynced = false, hasCover = false, durationMs = 1_000,
-        format = "MP3", bitrate = null, sampleRate = null, bitDepth = null, channels = null
-    )
+    private val song = libraryTrack(1, "Song.mp3", "Song")
+        .copy(documentUri = "doc:/Song.mp3", artist = null, album = null, albumArtist = null)
 
     private val noSpotify = SpotifyLyrics(
         Lrclib("test", "http://127.0.0.1:1"),

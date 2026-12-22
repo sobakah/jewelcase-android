@@ -2,7 +2,7 @@ package io.github.sobakah.jewelcase.mobile.playback
 
 import androidx.media3.common.MediaItem
 import io.github.sobakah.jewelcase.mobile.library.db.PlayLogEntity
-import io.github.sobakah.jewelcase.mobile.library.db.TrackEntity
+import io.github.sobakah.jewelcase.mobile.library.db.libraryTrack
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import org.junit.Assert.assertEquals
@@ -26,15 +26,12 @@ class PlayLogTest {
         assertEquals(5_000L, PlayLog.msPlayed(5_000, 0))
     }
 
-    private fun track(id: Long, title: String?, durationMs: Long) = TrackEntity(
-        id = id, relativePath = "A/B/01 One.flac", documentUri = "doc:$id", lastModified = 1, size = 1, added = 1,
-        coverKey = null, title = title, artist = "RM (feat. Youjeen)", album = "Indigo", albumArtist = "RM",
-        albumArtists = emptyList(), albumArtistSort = null, disc = 1, number = 1, year = 2022,
-        genres = listOf("K-Pop", "Hip-Hop"), mbAlbumId = null, mbReleaseGroupId = null, mbAlbumArtistIds = emptyList(),
-        releaseComment = null, releaseType = null, compilation = false, isrc = null, barcode = null,
-        gainTrackDb = null, gainAlbumDb = null, peakTrack = null, peakAlbum = null, hasLyrics = false,
-        lyricsSynced = false, hasCover = false, durationMs = durationMs, format = "FLAC", bitrate = null,
-        sampleRate = null, bitDepth = null, channels = null
+    private fun track(id: Long, title: String?, durationMs: Long) = libraryTrack(id, title = title).copy(
+        artist = "RM (feat. Youjeen)",
+        album = "Indigo",
+        albumArtist = "RM",
+        genres = listOf("K-Pop", "Hip-Hop"),
+        durationMs = durationMs
     )
 
     @Test

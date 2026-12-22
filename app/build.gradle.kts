@@ -74,6 +74,8 @@ android {
     sourceSets {
         // The Rust tests' generated media, for ReadTagsTest.
         getByName("androidTest").assets.directories.add("../rust/tests/data")
+        // What the JVM's and the device's tests both use.
+        listOf("test", "androidTest").forEach { getByName(it).kotlin.directories.add("src/sharedTest/kotlin") }
     }
 
     compileOptions {

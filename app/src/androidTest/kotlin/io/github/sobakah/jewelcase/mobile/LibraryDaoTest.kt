@@ -16,7 +16,7 @@ import io.github.sobakah.jewelcase.mobile.library.db.ArtistEntity
 import io.github.sobakah.jewelcase.mobile.library.db.ArtistTrackEntity
 import io.github.sobakah.jewelcase.mobile.library.db.LibraryDatabase
 import io.github.sobakah.jewelcase.mobile.library.db.PlayLogEntity
-import io.github.sobakah.jewelcase.mobile.library.db.TrackEntity
+import io.github.sobakah.jewelcase.mobile.library.db.libraryTrack
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -36,15 +36,8 @@ class LibraryDaoTest {
     @After
     fun close() = db.close()
 
-    private fun track(id: Long, title: String, artists: List<String> = emptyList()) = TrackEntity(
-        id = id, relativePath = "p/$id.flac", documentUri = "doc:$id", lastModified = 1, size = 1, added = 1,
-        coverKey = null, title = title, artist = "A", album = "X", albumArtist = "A", albumArtists = artists,
-        albumArtistSort = null, disc = 1, number = id.toInt(), year = 2020, genres = listOf("K-Pop", "Pop"),
-        mbAlbumId = null, mbReleaseGroupId = null, mbAlbumArtistIds = emptyList(), releaseComment = null,
-        releaseType = null, compilation = false, isrc = null, barcode = null, gainTrackDb = -7.0, gainAlbumDb = null,
-        peakTrack = null, peakAlbum = null, hasLyrics = false, lyricsSynced = false, hasCover = false,
-        durationMs = 1000, format = "FLAC", bitrate = null, sampleRate = null, bitDepth = null, channels = null
-    )
+    private fun track(id: Long, title: String, artists: List<String> = emptyList()) = libraryTrack(id, title = title)
+        .copy(albumArtists = artists, genres = listOf("K-Pop", "Pop"), gainTrackDb = -7.0)
 
     private fun album(key: String, group: String = key, artist: String, compilation: Boolean = false) = AlbumEntity(
         key = key, groupKey = group, title = key, sortTitle = key, edition = null, artistCredit = artist,

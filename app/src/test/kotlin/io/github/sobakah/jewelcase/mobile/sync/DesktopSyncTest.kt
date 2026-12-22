@@ -10,6 +10,7 @@ import io.github.sobakah.jewelcase.mobile.library.db.MbReleaseEntity
 import io.github.sobakah.jewelcase.mobile.library.db.OnlineLyricsEntity
 import io.github.sobakah.jewelcase.mobile.library.db.PlayLogEntity
 import io.github.sobakah.jewelcase.mobile.library.db.TrackEntity
+import io.github.sobakah.jewelcase.mobile.library.db.libraryTrack
 import java.util.concurrent.Executors
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.runBlocking
@@ -110,15 +111,8 @@ class DesktopSyncTest {
         }
     }
 
-    private fun track(id: Long, path: String, title: String, isrc: String? = null) = TrackEntity(
-        id = id, relativePath = path, documentUri = "doc:$id", lastModified = 1, size = 1, added = 1, coverKey = null,
-        title = title, artist = "RM", album = "Indigo", albumArtist = "RM", albumArtists = emptyList(),
-        albumArtistSort = null, disc = 1, number = 1, year = 2022, genres = emptyList(), mbAlbumId = null,
-        mbReleaseGroupId = null, mbAlbumArtistIds = emptyList(), releaseComment = null, releaseType = null,
-        compilation = false, isrc = isrc, barcode = null, gainTrackDb = null, gainAlbumDb = null, peakTrack = null,
-        peakAlbum = null, hasLyrics = false, lyricsSynced = false, hasCover = false, durationMs = 200_000,
-        format = "FLAC", bitrate = null, sampleRate = null, bitDepth = null, channels = null
-    )
+    private fun track(id: Long, path: String, title: String, isrc: String? = null) = libraryTrack(id, path, title)
+        .copy(artist = "RM", album = "Indigo", albumArtist = "RM", isrc = isrc, durationMs = 200_000)
 
     private val store = Store()
     private val folder = Folder()

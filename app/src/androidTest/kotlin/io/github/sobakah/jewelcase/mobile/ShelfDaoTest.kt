@@ -13,7 +13,7 @@ import io.github.sobakah.jewelcase.mobile.library.db.LibraryDatabase
 import io.github.sobakah.jewelcase.mobile.library.db.SpotifyAlbumEntity
 import io.github.sobakah.jewelcase.mobile.library.db.SpotifyArtistEntity
 import io.github.sobakah.jewelcase.mobile.library.db.SpotifyArtistReleaseEntity
-import io.github.sobakah.jewelcase.mobile.library.db.TrackEntity
+import io.github.sobakah.jewelcase.mobile.library.db.libraryTrack
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -38,15 +38,7 @@ class ShelfDaoTest {
         trackCount = 10, imageUrl = null, largeImageUrl = null, upc = null, savedPosition = saved, inLibrary = inLibrary
     )
 
-    private fun track(id: Long, barcode: String?) = TrackEntity(
-        id = id, relativePath = "p/$id.flac", documentUri = "doc:$id", lastModified = 1, size = 1, added = 1,
-        coverKey = null, title = "T$id", artist = "A", album = "X", albumArtist = "A", albumArtists = emptyList(),
-        albumArtistSort = null, disc = 1, number = id.toInt(), year = 2020, genres = emptyList(), mbAlbumId = null,
-        mbReleaseGroupId = null, mbAlbumArtistIds = emptyList(), releaseComment = null, releaseType = null,
-        compilation = false, isrc = null, barcode = barcode, gainTrackDb = null, gainAlbumDb = null, peakTrack = null,
-        peakAlbum = null, hasLyrics = false, lyricsSynced = false, hasCover = false, durationMs = 1000, format = "FLAC",
-        bitrate = null, sampleRate = null, bitDepth = null, channels = null
-    )
+    private fun track(id: Long, barcode: String?) = libraryTrack(id).copy(barcode = barcode)
 
     @Test
     fun theShelfLeavesOutTheLibrarysAlbumsAndReleasesKeepTheirOrder() = runBlocking {

@@ -6,7 +6,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import io.github.sobakah.jewelcase.mobile.library.LocalPlaylists
 import io.github.sobakah.jewelcase.mobile.library.PlaylistFiles
 import io.github.sobakah.jewelcase.mobile.library.db.LibraryDatabase
-import io.github.sobakah.jewelcase.mobile.library.db.TrackEntity
+import io.github.sobakah.jewelcase.mobile.library.db.libraryTrack
 import io.github.sobakah.jewelcase.mobile.playback.QueueSong
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -32,15 +32,9 @@ class LocalPlaylistDaoTest {
     private fun stream(id: String) =
         QueueSong.Stream("spotify:track:$id", "Song $id", listOf("A", "B"), "Album", 60_000, null)
 
-    private fun file(id: Long, path: String, title: String, artist: String, durationMs: Long) = TrackEntity(
-        id = id, relativePath = path, documentUri = "doc:$id", lastModified = 1, size = 1, added = 1, coverKey = null,
-        title = title, artist = artist, album = "Al", albumArtist = artist, albumArtists = emptyList(),
-        albumArtistSort = null, disc = 1, number = 1, year = null, genres = emptyList(), mbAlbumId = null,
-        mbReleaseGroupId = null, mbAlbumArtistIds = emptyList(), releaseComment = null, releaseType = null,
-        compilation = false, isrc = null, barcode = null, gainTrackDb = null, gainAlbumDb = null, peakTrack = null,
-        peakAlbum = null, hasLyrics = false, lyricsSynced = false, hasCover = false, durationMs = durationMs,
-        format = "FLAC", bitrate = null, sampleRate = null, bitDepth = null, channels = null
-    )
+    private fun file(id: Long, path: String, title: String, artist: String, durationMs: Long) =
+        libraryTrack(id, path, title)
+            .copy(artist = artist, album = "Al", albumArtist = artist, durationMs = durationMs)
 
     @Test
     fun anImportFindsFilesByPathThenByTagsAndKeepsTheRest() = runBlocking {

@@ -13,7 +13,7 @@ import io.github.sobakah.jewelcase.mobile.library.db.PlayArtistFoundEntity
 import io.github.sobakah.jewelcase.mobile.library.db.PlayLogEntity
 import io.github.sobakah.jewelcase.mobile.library.db.PlaySongFoundEntity
 import io.github.sobakah.jewelcase.mobile.library.db.SpotifyArtistEntity
-import io.github.sobakah.jewelcase.mobile.library.db.TrackEntity
+import io.github.sobakah.jewelcase.mobile.library.db.libraryTrack
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -55,16 +55,14 @@ class StatsDaoTest {
     }
 
     private fun track(path: String, album: String, title: String? = "Hello", coverKey: String? = "e:$path") =
-        TrackEntity(
-            relativePath = path, documentUri = "doc:$path", lastModified = 1, size = 1, added = 1,
-            coverKey = coverKey, title = title, artist = "Adele", album = album, albumArtist = "Adele",
-            albumArtists = emptyList(), albumArtistSort = null, disc = 1, number = 1, year = 2020, genres = emptyList(),
-            mbAlbumId = null, mbReleaseGroupId = null, mbAlbumArtistIds = emptyList(), releaseComment = null,
-            releaseType = null, compilation = false, isrc = null, barcode = null, gainTrackDb = null,
-            gainAlbumDb = null, peakTrack = null, peakAlbum = null, hasLyrics = false, lyricsSynced = false,
-            hasCover = false, durationMs = 1000, format = "FLAC", bitrate = null, sampleRate = null, bitDepth = null,
-            channels = null
-        )
+        libraryTrack(0, path, title)
+            .copy(
+                documentUri = "doc:$path",
+                coverKey = coverKey,
+                artist = "Adele",
+                album = album,
+                albumArtist = "Adele"
+            )
 
     private fun libraryPlay(at: Long, trackId: Long?, title: String, album: String) = PlayLogEntity(
         played = at, msPlayed = 30_000, durationMs = 180_000, trackId = trackId, spotifyUri = null,
