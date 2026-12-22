@@ -72,6 +72,8 @@ class PlayerConnection(
         /** In play order: the current song first among what's left, then what comes next. */
         val queue: List<Song> = emptyList(),
         val current: Song? = null,
+        /** The queue had songs since the app connected and has none now; false while a kept one may still come. */
+        val emptied: Boolean = false,
         val upNext: List<Song> = emptyList(),
         val isPlaying: Boolean = false,
         val playWhenReady: Boolean = false,
@@ -100,6 +102,7 @@ class PlayerConnection(
     private var controller: MediaController? = null
     private var connecting: ListenableFuture<MediaController>? = null
     private var ticker: Job? = null
+    private var hadSongs = false
 
     /** Adds songs to the queue as they are found ([playSongs]); [letGoLater]: then [disconnect]. */
     private var continuing: Job? = null
@@ -118,6 +121,7 @@ class PlayerConnection(
             connecting = null
             val c = runCatching { future.get() }.getOrNull() ?: return@addListener
             controller = c
+            hadSongs = false
             c.addListener(listener)
             update()
         }, ContextCompat.getMainExecutor(context))
@@ -298,11 +302,13 @@ class PlayerConnection(
                 nextUp = metadata.extras?.getBoolean(Extras.NEXT_UP) == true
             )
         }
+        if (songs.isNotEmpty()) hadSongs = true
         // The queue is in play order, shuffled or not (MixedQueue).
         val currentIndex = c.currentMediaItemIndex
         _state.value = State(
             queue = songs,
             current = songs.getOrNull(currentIndex),
+            emptied = hadSongs && songs.isEmpty(),
             upNext = songs.drop(currentIndex + 1),
             isPlaying = c.isPlaying,
             playWhenReady = c.playWhenReady,

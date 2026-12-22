@@ -149,12 +149,11 @@ fun JewelcaseApp() {
         scope.launch { expansion.animateTo(if (open) 1f else 0f, spatial) }
     }
     // Nothing left to show (the queue emptied, or not kept over a restart): closed, or the next
-    // song would open the player unasked. At the start the kept queue may still be on its way.
-    var hadSong by remember { mutableStateOf(false) }
-    LaunchedEffect(playerState.current == null) {
-        if (playerState.current != null) {
-            hadSong = true
-        } else if (playerOpen && (hadSong || !container.settings.restoreQueue.first())) {
+    // song would open the player unasked. At the start, and coming back to the app, the kept queue
+    // may still be on its way.
+    LaunchedEffect(playerState.current == null, playerState.emptied) {
+        if (playerState.current != null || !playerOpen) return@LaunchedEffect
+        if (playerState.emptied || !container.settings.restoreQueue.first()) {
             playerOpen = false
             expansion.snapTo(0f)
         }

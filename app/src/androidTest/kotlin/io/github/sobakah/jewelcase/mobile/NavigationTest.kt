@@ -1,5 +1,6 @@
 package io.github.sobakah.jewelcase.mobile
 
+import android.app.ActivityManager
 import androidx.activity.BackEventCompat
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -14,6 +15,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.sobakah.jewelcase.mobile.playback.PlaybackService
 import io.github.sobakah.jewelcase.mobile.playback.QueueSong
 import org.junit.After
 import org.junit.Assert.assertTrue
@@ -152,4 +154,24 @@ class NavigationTest {
             player.state.value.queue.isEmpty()
         }
     }
+
+    /** A service that only the app holds ends with it; the next one starts empty and brings the queue back. */
+    @Test
+    fun comingBackToTheAppLeavesThePlayerOpen() {
+        aSongInTheQueue()
+        compose.onNodeWithTag("mini_player").performClick()
+        compose.onNodeWithTag("full_player").assertIsDisplayed()
+        compose.runOnUiThread { player.disconnect() }
+        compose.waitUntil(5_000) { !serviceRuns() }
+        compose.runOnUiThread { player.connect() }
+        // A command says whether anyone took it.
+        compose.waitUntil(5_000) { compose.runOnUiThread { player.previous() != null } }
+        compose.waitForIdle()
+        aSongInTheQueue()
+        compose.onNodeWithTag("full_player").assertIsDisplayed()
+    }
+
+    @Suppress("DEPRECATION") // Still tells an app about its own services.
+    private fun serviceRuns() = compose.activity.getSystemService(ActivityManager::class.java)
+        .getRunningServices(Int.MAX_VALUE).any { it.service.className == PlaybackService::class.java.name }
 }
