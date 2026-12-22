@@ -2,8 +2,15 @@ package io.github.sobakah.jewelcase.mobile.nas
 
 import kotlin.math.abs
 
-/** A file in the NAS's music folder. */
-data class RemoteFile(val path: String, val size: Long, val modified: Long)
+/** A file in the NAS's music folder; [path] is the one it has, or gets, on the phone ([PhoneNames]). */
+data class RemoteFile(val path: String, val size: Long, val modified: Long) {
+    /** Where the NAS has it. Not compared: the record and the answers go by the phone's path. */
+    var nasPath: String = path
+        private set
+
+    /** The same file, at [phonePath] on the phone. */
+    fun at(phonePath: String) = RemoteFile(phonePath, size, modified).also { it.nasPath = nasPath }
+}
 
 /** A file in the phone's music folder. */
 data class LocalFile(val path: String, val size: Long, val modified: Long)

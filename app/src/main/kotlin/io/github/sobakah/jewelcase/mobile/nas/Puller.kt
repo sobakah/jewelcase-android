@@ -159,7 +159,7 @@ class Puller(
         val nas = async(Dispatchers.IO) { remote.files().also { log("plan: NAS ${it.size} files in ${ms(start)} ms") } }
         val phone = target.files()
         log("plan: phone ${phone.size} files in ${ms(start)} ms")
-        val remote = nas.await()
+        val remote = PhoneNames.of(nas.await(), phone.keys)
         PullPlan.of(remote, phone, recorded(phone), record.loadAnswers())
     }
 

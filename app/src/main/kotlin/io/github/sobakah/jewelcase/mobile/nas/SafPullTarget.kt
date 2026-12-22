@@ -80,7 +80,8 @@ class SafPullTarget(private val resolver: ContentResolver, private val tree: Uri
         synchronized(this) { folderIds[path] }?.let { return it }
         val (parentPath, name) = split(path)
         val parent = folderId(parentPath, create) ?: return null
-        val found = children(parent).firstOrNull { it.name == name && it.folder }
+        // An empty folder isn't in files(), so its spelling here isn't known yet.
+        val found = children(parent).firstOrNull { it.folder && PhoneNames.same(it.name, name) }
         val id = when {
             found != null -> found.id
 
@@ -166,9 +167,10 @@ class SafPullTarget(private val resolver: ContentResolver, private val tree: Uri
 
     override fun freeBytes(): Long = StatFs(freeSpace.path).availableBytes
 
-    private companion object {
+    companion object {
+        /** Before a part file's name: hidden, beside its place. */
         const val PART = ".jcpull-"
-        val COLUMNS = arrayOf(
+        private val COLUMNS = arrayOf(
             Document.COLUMN_DOCUMENT_ID,
             Document.COLUMN_DISPLAY_NAME,
             Document.COLUMN_MIME_TYPE,

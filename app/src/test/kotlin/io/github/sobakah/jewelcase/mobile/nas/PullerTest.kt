@@ -260,6 +260,22 @@ class PullerTest {
     }
 
     @Test
+    fun namesTheStorageChangesAreKnownAgain() = runBlocking {
+        onNas("A/Live: Seoul/Who?.flac", "one")
+        onNas("TWICE/a.flac", "two")
+        onNas("Twice/b.flac", "three")
+        assertEquals(3, puller.run(puller.plan()).downloaded)
+        assertEquals("one", phoneText("A/Live_ Seoul/Who_.flac"))
+        assertEquals("three", phoneText("TWICE/b.flac"))
+        assertEquals("nothing comes twice", 3, puller.plan().upToDate)
+
+        // The answers hold too, although the NAS has the file under another name.
+        onPhone("A/Live_ Seoul/Who_.flac", "mine")
+        record.answer(puller.plan().differ, replace = false)
+        assertEquals(1, puller.plan().kept)
+    }
+
+    @Test
     fun withoutRoomNothingIsWritten() = runBlocking {
         onNas("A/a.flac", "0123456789")
         target.free = 5

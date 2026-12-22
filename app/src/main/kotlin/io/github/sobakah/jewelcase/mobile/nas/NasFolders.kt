@@ -10,7 +10,7 @@ class NasLibrary(private val dav: WebDav, private val folder: String) : RemoteLi
     override fun files(): List<RemoteFile> = dav.walk(folder).map { RemoteFile(it.path, it.size, it.modified) }
 
     override fun open(file: RemoteFile, from: Long): RemoteLibrary.Opened {
-        val download = dav.download("$folder/${file.path}", from, file.modified)
+        val download = dav.download("$folder/${file.nasPath}", from, file.modified)
         return RemoteLibrary.Opened(download.stream, download.partial) { download.close() }
     }
 }

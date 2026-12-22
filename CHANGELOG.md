@@ -6,6 +6,13 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- **A NAS pull no longer makes a new copy of the same songs each time** when a name has a
+  character Android can't store ("Album: Live"), or two folders differ only in upper and lower
+  case. Files with such a name, or a very long one, no longer fail. Copies made before
+  ("… (1)") stay; delete them by hand.
+
 ## [1.4.1] — 2026-12-13
 
 ### Fixed
