@@ -66,6 +66,8 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
   restarted.
 - Skipping quickly through Spotify songs no longer asks LRCLIB for the same lyrics again and again.
 - LRCLIB's romanizations with times are preferred to untimed ones that cover as many lines.
+- Songs a scan can't read are reported with the real cause ("Permission denied"), not only as
+  "failed to parse file".
 
 ## [1.4.1] — 2026-12-13
 

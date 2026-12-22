@@ -65,10 +65,38 @@ pub struct Lyrics {
 
 #[derive(Debug, thiserror::Error)]
 pub enum TagError {
-    #[error("cannot open file: {0}")]
+    /// The file couldn't be opened or read: no permission, a share gone.
+    #[error("cannot read file: {0}")]
     Io(#[from] std::io::Error),
-    #[error("cannot read tags: {0}")]
-    Lofty(#[from] lofty::error::FileParseError),
+    #[error("cannot read tags: {}", causes(.0))]
+    Lofty(lofty::error::FileParseError),
+}
+
+impl From<lofty::error::FileParseError> for TagError {
+    /// lofty's message is only "failed to parse file", also when the file
+    /// couldn't be read at all: an I/O error under it is the real cause.
+    fn from(err: lofty::error::FileParseError) -> Self {
+        let mut cause = std::error::Error::source(&err);
+        while let Some(error) = cause {
+            if let Some(io) = error.downcast_ref::<std::io::Error>() {
+                return Self::Io(std::io::Error::new(io.kind(), io.to_string()));
+            }
+            cause = error.source();
+        }
+        Self::Lofty(err)
+    }
+}
+
+/// An error and its causes, "a: b: c".
+fn causes(err: &dyn std::error::Error) -> String {
+    let mut text = err.to_string();
+    let mut cause = err.source();
+    while let Some(error) = cause {
+        text.push_str(": ");
+        text.push_str(&error.to_string());
+        cause = error.source();
+    }
+    text
 }
 
 /// Reads tags and stream properties. Pictures are not kept; use
@@ -531,6 +559,29 @@ mod tests {
         flac.extend(&len.to_be_bytes()[1..]);
         flac.extend(block);
         flac
+    }
+
+    /// A file that can't be read (here: opened only for writing, as the caller opens it) names
+    /// the real cause, not only that it couldn't be parsed.
+    #[test]
+    fn an_unreadable_file_names_the_real_cause() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("a.flac");
+        std::fs::write(&path, flac_with_comments(&["TITLE=Airbag"])).unwrap();
+        let mut unreadable = std::fs::OpenOptions::new().write(true).open(&path).unwrap();
+        let message = read_tags(&mut unreadable, None).unwrap_err().to_string();
+        assert!(message.starts_with("cannot read file: "), "{message}");
+
+        // A file that isn't one still says what lofty found.
+        std::fs::write(&path, b"not a flac file").unwrap();
+        let message = read_tags(&mut File::open(&path).unwrap(), None)
+            .unwrap_err()
+            .to_string();
+        assert!(message.starts_with("cannot read tags: "), "{message}");
+        assert!(
+            message.len() > "cannot read tags: failed to parse file".len(),
+            "{message}"
+        );
     }
 
     #[test]
