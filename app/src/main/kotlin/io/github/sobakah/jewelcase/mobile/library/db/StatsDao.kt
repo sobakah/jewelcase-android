@@ -234,8 +234,11 @@ interface StatsDao {
     )
     fun pictures(): Flow<Int>
 
-    /** The library's artist names: they stay whole when credits are split ("Earth, Wind & Fire"). */
-    @Query("SELECT DISTINCT name FROM artist")
+    /**
+     * The library's and Spotify's artist names: they stay whole when credits are split
+     * ("Earth, Wind & Fire"; Jewelcase's `known_artist_names`).
+     */
+    @Query("SELECT name FROM artist UNION SELECT name FROM spotify_artist")
     suspend fun artistNames(): List<String>
 }
 

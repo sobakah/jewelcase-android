@@ -42,6 +42,8 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
 - **Artists with a comma in their name stay whole**: "Tyler, The Creator" no longer becomes two
   artists when you add the song to a playlist from the queue, the statistics or *Your Most Played*,
   or go to the artist.
+- The statistics no longer split the names of Spotify artists you follow or have opened
+  ("(G)I-DLE").
 
 ## [1.4.1] — 2026-12-13
 

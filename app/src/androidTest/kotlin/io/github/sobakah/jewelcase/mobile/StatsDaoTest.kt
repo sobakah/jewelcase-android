@@ -187,4 +187,10 @@ class StatsDaoTest {
         stats.log(play(1, "s").copy(artist = "Björk"))
         assertEquals(listOf("spotify:track:s"), stats.artistMostPlayed(null, "BJÖRK", 5).first().map { it.spotifyUri })
     }
+
+    @Test
+    fun spotifysArtistsStayWholeTooWhenCreditsAreSplit() = runBlocking {
+        db.shelfDao().upsertArtists(listOf(SpotifyArtistEntity("t", "Tyler, The Creator", null, emptyList(), 0)))
+        assertEquals(listOf("Tyler, The Creator"), db.statsDao().artistNames())
+    }
 }
