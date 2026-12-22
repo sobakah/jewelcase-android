@@ -184,7 +184,7 @@ class PullerTest {
         try {
             puller.run(puller.plan())
             fail("not ended")
-        } catch (_: IllegalStateException) {
+        } catch (_: Ended) {
             // As if Android had ended the app between the rename and the record.
         }
         target.endsAfterCommit = false
@@ -208,7 +208,7 @@ class PullerTest {
         try {
             puller.run(puller.plan())
             fail("not ended")
-        } catch (_: IllegalStateException) {
+        } catch (_: Ended) {
             // As if Android had ended the app inside the rename.
         }
         target.endsBeforeRename = false
@@ -383,9 +383,9 @@ class PullerTest {
         override fun commit(path: String) {
             val file = File(root, path)
             file.delete()
-            if (endsBeforeRename) error("the app was ended")
+            if (endsBeforeRename) throw Ended()
             if (!partFile(path).renameTo(file)) throw IOException("rename failed")
-            if (endsAfterCommit) error("the app was ended")
+            if (endsAfterCommit) throw Ended()
         }
 
         override fun delete(path: String) {
@@ -393,5 +393,45 @@ class PullerTest {
         }
 
         override fun freeBytes() = free
+    }
+
+    /** The app's end: nothing in it catches this. */
+    private class Ended : Error()
+
+    /** The NAS as [RemoteLibrary], failing for every file with [failure]; counts what was asked. */
+    private class Failing(private val files: List<RemoteFile>, private val failure: () -> Exception) : RemoteLibrary {
+        var asked = 0
+
+        override fun files() = files
+
+        override fun open(file: RemoteFile, from: Long): RemoteLibrary.Opened {
+            asked++
+            throw failure()
+        }
+    }
+
+    private fun failing(failure: () -> Exception) = Failing(List(20) { RemoteFile("A/$it.flac", 5, 1) }, failure)
+
+    private fun Failing.pull() = runCatching {
+        runBlocking {
+            Puller(this@pull, target, record).apply { reserveBytes = 0 }.let { it.run(it.plan()) }
+        }
+    }
+
+    @Test
+    fun aPullEndsWhenTheNasNoLongerAnswers() {
+        val gone = failing { DavException(1, message = "no answer", noAnswer = true) }
+        assertEquals("no answer", gone.pull().exceptionOrNull()?.message)
+        // One may be a hiccup, the second isn't; the other 18 aren't waited for.
+        assertEquals(2, gone.asked)
+        val login = failing { DavException(1, message = "login", status = 401) }
+        assertEquals("login", login.pull().exceptionOrNull()?.message)
+        assertEquals(1, login.asked)
+    }
+
+    @Test
+    fun aFileTheProviderRefusesDoesntEndThePull() {
+        val refused = failing { IllegalStateException("the provider's") }
+        assertEquals(20, refused.pull().getOrThrow().failed.size)
     }
 }

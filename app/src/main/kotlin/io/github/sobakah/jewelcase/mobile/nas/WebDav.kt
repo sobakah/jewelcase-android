@@ -42,8 +42,14 @@ data class DavEntry(
 )
 
 /** The NAS refused, didn't answer, or answered something that isn't WebDAV. */
-class DavException(@StringRes text: Int, vararg args: Any, message: String, val status: Int = 0) :
-    WordedException(text, *args, message = message)
+class DavException(
+    @StringRes text: Int,
+    vararg args: Any,
+    message: String,
+    val status: Int = 0,
+    /** Not even a refusal came: the NAS or the way to it is gone. */
+    val noAnswer: Boolean = false
+) : WordedException(text, *args, message = message)
 
 /**
  * The NAS's files over WebDAV (HTTPS, Basic login; DESIGN.md §4.4): listing (`PROPFIND`, the
@@ -90,7 +96,12 @@ class WebDav(
             http.newCall(request.header("Authorization", Credentials.basic(user, password, Charsets.UTF_8)).build())
                 .execute()
         } catch (e: IOException) {
-            throw DavException(R.string.nas_error_no_answer, e, message = "The NAS doesn't answer: ${plainMessage(e)}")
+            throw DavException(
+                R.string.nas_error_no_answer,
+                e,
+                message = "The NAS doesn't answer: ${plainMessage(e)}",
+                noAnswer = true
+            )
         }
         if (response.code in 200..299) return response
         response.close()

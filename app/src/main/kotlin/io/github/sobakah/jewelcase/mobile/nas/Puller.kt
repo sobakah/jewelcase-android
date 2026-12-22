@@ -8,6 +8,7 @@ import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 import kotlin.coroutines.coroutineContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -127,7 +128,8 @@ class PulledFiles(private val file: File) {
 /**
  * Runs a [PullPlan] (DESIGN.md §4.4): each file into its part file (resumed where an earlier
  * pull stopped), checked against the NAS's size, then renamed into place; the record is saved
- * after each, so a stopped pull keeps what it finished.
+ * after each, so a stopped pull keeps what it finished. A file that fails is left out; when the
+ * NAS itself is gone or no longer takes the login, the pull ends.
  */
 class Puller(
     private val remote: RemoteLibrary,
@@ -199,6 +201,7 @@ class Puller(
         var done = 0L
         val failed = mutableListOf<Pair<String, String>>()
         var waiting = 0L
+        var unanswered = 0
         plan.download.forEachIndexed { i, file ->
             coroutineContext.ensureActive()
             if (i == 1) log("first file done after ${ms(start)} ms")
@@ -212,7 +215,15 @@ class Puller(
                 record.save(pulled)
                 // Only now: until then it's what tells that the file in place is the pull's.
                 record.saveParts(record.loadParts() - file.path)
-            } catch (e: IOException) {
+                unanswered = 0
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: SecurityException) {
+                throw e // the folder's permission is gone, for every file
+            } catch (e: Exception) {
+                // Not only IOExceptions: a document provider throws others too.
+                unanswered = if ((e as? DavException)?.noAnswer == true) unanswered + 1 else 0
+                if (unanswered == NO_ANSWERS || (e as? DavException)?.status == 401) throw e
                 failed += file.path to words(e)
             }
             done += file.size
@@ -310,5 +321,8 @@ class Puller(
     private companion object {
         const val BUFFER = 64 * 1024
         const val RESERVE = 1024L * 1024 * 1024
+
+        /** Files in a row the NAS didn't answer for: it's gone, and each of the rest would wait too. */
+        const val NO_ANSWERS = 2
     }
 }

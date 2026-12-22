@@ -79,6 +79,8 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
   password.
 - An answer of the NAS about another folder, from a proxy that rewrites paths for example, is
   refused; the pull took your copies for files gone from the NAS.
+- The pull from the NAS ends when the NAS no longer answers or takes the login, instead of trying
+  each remaining file; a single file the phone refuses no longer ends it.
 
 ## [1.4.1] — 2026-12-13
 
