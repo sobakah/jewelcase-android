@@ -9,6 +9,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -110,8 +111,15 @@ class KeptDataTest {
 
     private val now = 400L * 24 * 3600 * 1000
     private val dao = RecordingDao()
-    private val thumbnails = Files.createTempDirectory("thumbs").toFile().apply { deleteOnExit() }
-    private val images = Files.createTempDirectory("images").toFile().apply { deleteOnExit() }
+    private val thumbnails = Files.createTempDirectory("thumbs").toFile()
+    private val images = Files.createTempDirectory("images").toFile()
+
+    @After
+    fun clean() {
+        thumbnails.deleteRecursively()
+        images.deleteRecursively()
+    }
+
     private var imagesClearedWhole = false
     private val forgotten = mutableListOf<KeptKind>()
     private val kept = KeptData(

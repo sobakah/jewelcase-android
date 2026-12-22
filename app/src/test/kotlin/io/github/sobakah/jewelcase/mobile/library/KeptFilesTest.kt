@@ -2,13 +2,20 @@ package io.github.sobakah.jewelcase.mobile.library
 
 import java.io.File
 import java.nio.file.Files
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** A cache folder's entries by age: Coil's `<hash>.0`/`.1` pairs, cover copies, its journal. */
 class KeptFilesTest {
-    private val folder = Files.createTempDirectory("kept").toFile().apply { deleteOnExit() }
+    private val folder = Files.createTempDirectory("kept").toFile()
+
+    @After
+    fun clean() {
+        folder.deleteRecursively()
+    }
+
     private val kept = KeptFiles { folder }
 
     private fun file(name: String, bytes: Int, modified: Long) = File(folder, name).apply {

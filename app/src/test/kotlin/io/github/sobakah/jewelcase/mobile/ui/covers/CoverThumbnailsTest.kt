@@ -3,6 +3,7 @@ package io.github.sobakah.jewelcase.mobile.ui.covers
 import io.github.sobakah.jewelcase.mobile.library.KeptAmount
 import io.github.sobakah.jewelcase.mobile.library.KeptFiles
 import java.nio.file.Files
+import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -12,7 +13,13 @@ import org.junit.Test
 
 /** The embedded covers' small copies (a stand-in shrink: the JVM has no BitmapFactory). */
 class CoverThumbnailsTest {
-    private val folder = Files.createTempDirectory("thumbnails").toFile().apply { deleteOnExit() }
+    private val folder = Files.createTempDirectory("thumbnails").toFile()
+
+    @After
+    fun clean() {
+        folder.deleteRecursively()
+    }
+
     private val kept = KeptFiles { folder }
     private val shrunk = mutableListOf<Int>()
     private val thumbnails = CoverThumbnails(folder) { picture, size ->
