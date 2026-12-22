@@ -218,14 +218,11 @@ class PlaylistViewModel(application: Application, private val playlistId: String
 
     fun remove(position: Int, busy: () -> Unit) = change(busy) { edits.remove(playlistId, position) }
 
-    /** Several songs (the chosen ones): from the last place up, so the others' places stay. */
-    fun removeAll(positions: Collection<Int>, busy: () -> Unit) {
-        viewModelScope.launch {
-            for (position in positions.sortedDescending()) {
-                if (edits.remove(playlistId, position) == SpotifyEdits.Edit.Busy) return@launch busy()
-            }
-        }
+    /** Several songs (the chosen ones), in one edit. */
+    fun removeAll(positions: Collection<Int>, busy: () -> Unit) = change(busy) {
+        edits.removeAll(playlistId, positions)
     }
+
     fun move(from: Int, to: Int, busy: () -> Unit) = change(busy) { edits.move(playlistId, from, to) }
     fun rename(name: String, busy: () -> Unit) = change(busy) { edits.rename(playlistId, name.trim()) }
 
