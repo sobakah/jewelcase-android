@@ -23,6 +23,7 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
 - A Spotify song skipped while the Spotify app is still connecting no longer starts to play.
 - The last song of a queue that played to its end counts only once in the listening statistics
   when the app is restarted afterwards.
+- **Each tab keeps its pages and its search** when you look at another tab and come back.
 
 ## [1.4.1] — 2026-12-13
 

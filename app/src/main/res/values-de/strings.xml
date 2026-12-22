@@ -157,10 +157,6 @@
     <string name="nav_library">Bibliothek</string>
     <string name="nav_search">Suchen</string>
 
-    <!-- Empty states -->
-    <string name="playlists_empty_title">Noch keine Playlists</string>
-    <string name="playlists_empty_body">Verbinde Spotify in den Einstellungen, um hier deine Playlists und Lieblingssongs zu sehen.</string>
-
     <!-- Playlists (DESIGN.md §7.2, §7.3) -->
     <string name="playlists_connect_body">Hier erscheinen deine Spotify-Playlists und Lieblingssongs. Titel, die du selbst hast, laufen aus deinen eigenen Dateien.</string>
     <string name="playlists_set_up">Spotify einrichten</string>

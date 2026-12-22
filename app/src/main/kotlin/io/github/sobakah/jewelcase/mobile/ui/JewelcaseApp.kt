@@ -33,7 +33,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -63,7 +62,6 @@ import io.github.sobakah.jewelcase.mobile.JewelcaseApplication
 import io.github.sobakah.jewelcase.mobile.R
 import io.github.sobakah.jewelcase.mobile.playback.QueueSong
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifyEdits
-import io.github.sobakah.jewelcase.mobile.ui.components.EmptyState
 import io.github.sobakah.jewelcase.mobile.ui.components.UpdateBanner
 import io.github.sobakah.jewelcase.mobile.ui.components.UpdateDialog
 import io.github.sobakah.jewelcase.mobile.ui.player.FullPlayer
@@ -96,30 +94,12 @@ enum class Destination(
     @StringRes val label: Int,
     @DrawableRes val icon: Int,
     @DrawableRes val selectedIcon: Int,
-    @StringRes val emptyTitle: Int,
-    @StringRes val emptyBody: Int
+    /** Its first page. */
+    val home: PageKey
 ) {
-    Playlists(
-        R.string.nav_playlists,
-        R.drawable.ic_queue_music,
-        R.drawable.ic_queue_music,
-        R.string.playlists_empty_title,
-        R.string.playlists_empty_body
-    ),
-    Library(
-        R.string.nav_library,
-        R.drawable.ic_library_music,
-        R.drawable.ic_library_music_filled,
-        R.string.library_empty_title,
-        R.string.library_empty_body
-    ),
-    Search(
-        R.string.nav_search,
-        R.drawable.ic_search,
-        R.drawable.ic_search,
-        R.string.search_empty_title,
-        R.string.search_empty_body
-    )
+    Playlists(R.string.nav_playlists, R.drawable.ic_queue_music, R.drawable.ic_queue_music, PageKey.PlaylistsHome),
+    Library(R.string.nav_library, R.drawable.ic_library_music, R.drawable.ic_library_music_filled, PageKey.Home),
+    Search(R.string.nav_search, R.drawable.ic_search, R.drawable.ic_search, PageKey.SearchHome)
 }
 
 @Composable
@@ -281,40 +261,24 @@ fun JewelcaseApp() {
                     }
                 }
             ) { padding ->
-                val modifier = Modifier.padding(padding).testTag("screen_${current.name}")
-                when (current) {
-                    // Their screens have top app bars, which keep clear of the status bar themselves.
-                    Destination.Playlists, Destination.Library, Destination.Search -> key(current) {
-                        PageNav(
-                            home = when (current) {
-                                Destination.Playlists -> PageKey.PlaylistsHome
-                                Destination.Search -> PageKey.SearchHome
-                                else -> PageKey.Home
-                            },
-                            openSettings = { settingsOpen = true },
-                            pageAsked = pageAsked,
-                            onPageOpened = { pageAsked = null },
-                            modifier = Modifier.padding(bottom = padding.calculateBottomPadding())
-                                .graphicsLayer {
-                                    // The tab shrinks a little with the back gesture to the Library.
-                                    val scale = 1f - tabBack * TAB_BACK_SHRINK
-                                    scaleX = scale
-                                    scaleY = scale
-                                    // …and leans the finger's way.
-                                    val sign = if (tabEdge == BackEventCompat.EDGE_RIGHT) -1 else 1
-                                    translationX = sign * tabBack * TAB_BACK_SHIFT.toPx()
-                                }
-                                .testTag("screen_${current.name}")
-                        )
-                    }
-
-                    else -> EmptyState(
-                        icon = painterResource(current.selectedIcon),
-                        title = stringResource(current.emptyTitle),
-                        body = stringResource(current.emptyBody),
-                        modifier = modifier
-                    )
-                }
+                // Their screens have top app bars, which keep clear of the status bar themselves.
+                TabPages(
+                    current,
+                    openSettings = { settingsOpen = true },
+                    pageAsked = pageAsked,
+                    onPageOpened = { pageAsked = null },
+                    modifier = Modifier.padding(bottom = padding.calculateBottomPadding())
+                        .graphicsLayer {
+                            // The tab shrinks a little with the back gesture to the Library.
+                            val scale = 1f - tabBack * TAB_BACK_SHRINK
+                            scaleX = scale
+                            scaleY = scale
+                            // …and leans the finger's way.
+                            val sign = if (tabEdge == BackEventCompat.EDGE_RIGHT) -1 else 1
+                            translationX = sign * tabBack * TAB_BACK_SHIFT.toPx()
+                        }
+                        .testTag("screen_${current.name}")
+                )
             }
             AnimatedVisibility(
                 visible = settingsOpen,

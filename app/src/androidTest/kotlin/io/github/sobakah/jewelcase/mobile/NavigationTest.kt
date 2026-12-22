@@ -7,8 +7,11 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Rule
 import org.junit.Test
@@ -40,8 +43,30 @@ class NavigationTest {
     fun backOnAnotherTabGoesToTheLibrary() {
         tab("Search").performClick()
         compose.onNodeWithTag("screen_Search").assertIsDisplayed()
-        compose.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        back()
         compose.onNodeWithTag("screen_Library").assertIsDisplayed()
         tab("Library").assertIsSelected()
     }
+
+    /** From the Playlists' menu (the Library has none without a music folder). */
+    private fun openFromTheMenu(item: String) {
+        tab("Playlists").performClick()
+        compose.onNodeWithContentDescription("More Options").performClick()
+        compose.onNodeWithText(item).performClick()
+    }
+
+    @Test
+    fun aTabKeepsItsPagesAndItsSearch() {
+        openFromTheMenu("Listening Statistics")
+        compose.onNodeWithContentDescription("Back").assertIsDisplayed()
+        tab("Search").performClick()
+        compose.onNodeWithText("Search Your Library and Spotify").performTextInput("moon")
+
+        tab("Playlists").performClick()
+        compose.onNodeWithText("Listening Statistics").assertIsDisplayed()
+        tab("Search").performClick()
+        compose.onNodeWithText("moon").assertIsDisplayed()
+    }
+
+    private fun back() = compose.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
 }

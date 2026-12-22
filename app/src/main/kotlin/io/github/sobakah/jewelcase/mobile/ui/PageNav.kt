@@ -12,6 +12,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -19,7 +20,8 @@ import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.IntOffset
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
-import androidx.navigation3.runtime.entryProvider
+import androidx.navigation3.runtime.NavEntry
+import androidx.navigation3.runtime.rememberDecoratedNavEntries
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import io.github.sobakah.jewelcase.mobile.ui.library.AlbumScreen
@@ -105,19 +107,21 @@ private val backStackSaver = Saver<SnapshotStateList<PageKey>, List<String>>(
 )
 
 /**
- * A tab's pages (the Library's albums and artists, the Playlists' playlists, Search, and the
- * albums and artists opened from them), with the same slide everywhere and predictive back. Each tab keeps its
- * own back stack, starting at [home].
+ * The pages of [current] (the Library's albums and artists, the Playlists' playlists, Search, and
+ * the albums and artists opened from them), with the same slide everywhere and predictive back.
+ * Each tab keeps its own back stack, starting at its home, with what its pages hold (scroll
+ * position, search, ViewModels), also while another tab shows.
  */
 @Composable
-fun PageNav(
-    home: PageKey,
+fun TabPages(
+    current: Destination,
     openSettings: () -> Unit,
     modifier: Modifier = Modifier,
     pageAsked: PageKey? = null,
     onPageOpened: () -> Unit = {}
 ) {
-    val backStack = rememberSaveable(home, saver = backStackSaver) { mutableStateListOf(home) }
+    val tabs = Destination.entries.associateWith { tab -> key(tab) { rememberTab(tab, openSettings) } }
+    val (backStack, entries) = tabs.getValue(current)
     // A page asked for from outside (Go to Album / Artist in the player): opened on this tab,
     // unless it is already the page on top.
     LaunchedEffect(pageAsked) {
@@ -125,8 +129,56 @@ fun PageNav(
         if (backStack.lastOrNull() != page) backStack.add(page)
         onPageOpened()
     }
-    val back: () -> Unit = { backStack.removeLastOrNull() }
-    val open: (PageKey) -> Unit = { backStack.add(it) }
+    key(current) {
+        PageNav(entries, onBack = { if (backStack.size > 1) backStack.removeAt(backStack.lastIndex) }, modifier)
+    }
+}
+
+/** A tab's back stack, and its pages as Navigation shows them. */
+private data class Tab(val backStack: SnapshotStateList<PageKey>, val entries: List<NavEntry<PageKey>>)
+
+@Composable
+private fun rememberTab(tab: Destination, openSettings: () -> Unit): Tab {
+    val backStack = rememberSaveable(saver = backStackSaver) { mutableStateListOf(tab.home) }
+    val entries = rememberDecoratedNavEntries(
+        backStack = backStack,
+        entryDecorators = listOf(
+            rememberSaveableStateHolderNavEntryDecorator(),
+            rememberViewModelStoreNavEntryDecorator()
+        ),
+        entryProvider = { page ->
+            // Named with the tab: the same album open on two tabs is two pages.
+            NavEntry(page, contentKey = "${tab.name}/$page") {
+                Page {
+                    PageContent(it, open = { next ->
+                        backStack.add(next)
+                    }, { backStack.removeLastOrNull() }, openSettings)
+                }
+            }
+        }
+    )
+    return Tab(backStack, entries)
+}
+
+@Composable
+private fun PageContent(page: PageKey, open: (PageKey) -> Unit, back: () -> Unit, openSettings: () -> Unit) {
+    when (page) {
+        PageKey.Home -> LibraryScreen(open = open, openSettings = openSettings)
+        PageKey.PlaylistsHome -> PlaylistsScreen(open = open, openSettings = openSettings)
+        PageKey.SearchHome -> SearchScreen(open = open)
+        is PageKey.PlaylistPage -> PlaylistScreen(page.playlistId, open = open, back = back)
+        is PageKey.AlbumPage -> AlbumScreen(page.albumKey, open = open, back = back)
+        is PageKey.ArtistPage -> ArtistScreen(page.artistKey, open = open, back = back)
+        is PageKey.SpotifyAlbumPage -> SpotifyAlbumScreen(page.albumId, open = open, back = back)
+        is PageKey.SpotifyArtistPage -> SpotifyArtistScreen(page.artistId, open = open, back = back)
+        PageKey.StatisticsPage -> StatisticsScreen(open = open, back = back)
+        is PageKey.LocalPlaylistPage -> LocalPlaylistScreen(page.playlistId, back = back)
+    }
+}
+
+/** One tab's pages, sliding over each other. */
+@Composable
+private fun PageNav(entries: List<NavEntry<PageKey>>, onBack: () -> Unit, modifier: Modifier) {
     // Material's emphasized easing over a fixed time, not the expressive spring: a spring
     // bounces past the edge (showing a strip of the page below) and couldn't be seeked by
     // the back gesture, so the page didn't follow the finger.
@@ -134,13 +186,9 @@ fun PageNav(
     // After letting go, the rest of the way at this pace (the owner found 400 ms slow).
     val follow = tween<IntOffset>(FOLLOW_MS, easing = LinearEasing)
     NavDisplay(
-        backStack = backStack,
+        entries = entries,
         modifier = modifier,
-        onBack = { if (backStack.size > 1) backStack.removeAt(backStack.lastIndex) },
-        entryDecorators = listOf(
-            rememberSaveableStateHolderNavEntryDecorator(),
-            rememberViewModelStoreNavEntryDecorator()
-        ),
+        onBack = onBack,
         // Pages slide in from the right and back out to it, also under the back gesture (the
         // owner's choice over Navigation 3's default fade). Pages are opaque (`Page`), and going
         // back the leaving page stays on top, so the two never show through each other.
@@ -163,18 +211,6 @@ fun PageNav(
                 slideOutHorizontally(follow) { sign * it },
                 targetContentZIndex = -1f
             )
-        },
-        entryProvider = entryProvider {
-            entry<PageKey.Home> { Page { LibraryScreen(open = open, openSettings = openSettings) } }
-            entry<PageKey.PlaylistsHome> { Page { PlaylistsScreen(open = open, openSettings = openSettings) } }
-            entry<PageKey.SearchHome> { Page { SearchScreen(open = open) } }
-            entry<PageKey.PlaylistPage> { Page { PlaylistScreen(it.playlistId, open = open, back = back) } }
-            entry<PageKey.AlbumPage> { Page { AlbumScreen(it.albumKey, open = open, back = back) } }
-            entry<PageKey.ArtistPage> { Page { ArtistScreen(it.artistKey, open = open, back = back) } }
-            entry<PageKey.SpotifyAlbumPage> { Page { SpotifyAlbumScreen(it.albumId, open = open, back = back) } }
-            entry<PageKey.SpotifyArtistPage> { Page { SpotifyArtistScreen(it.artistId, open = open, back = back) } }
-            entry<PageKey.StatisticsPage> { Page { StatisticsScreen(open = open, back = back) } }
-            entry<PageKey.LocalPlaylistPage> { Page { LocalPlaylistScreen(it.playlistId, back = back) } }
         }
     )
 }
