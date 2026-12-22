@@ -7,6 +7,9 @@ import io.github.sobakah.jewelcase.mobile.library.db.TrackEntity
 
 /** What the scan writes to: the database, or a fake in tests. */
 interface LibraryStore {
+    /** Runs [block] in one transaction: all of its changes, or none. */
+    suspend fun together(block: suspend () -> Unit)
+
     suspend fun knownFiles(): List<KnownFile>
 
     /** Saves new and changed files, removes gone ones, updates cover keys; one transaction. */
@@ -19,6 +22,8 @@ interface LibraryStore {
 
 class RoomLibraryStore(private val db: LibraryDatabase) : LibraryStore {
     private val dao = db.dao()
+
+    override suspend fun together(block: suspend () -> Unit) = db.withTransaction { block() }
 
     override suspend fun knownFiles() = dao.knownFiles()
 

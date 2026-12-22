@@ -61,6 +61,8 @@ class ScannerTest {
         var regroups = 0
         private var nextId = 1L
 
+        override suspend fun together(block: suspend () -> Unit) = block()
+
         override suspend fun knownFiles() = tracks.values.map {
             KnownFile(
                 it.id,

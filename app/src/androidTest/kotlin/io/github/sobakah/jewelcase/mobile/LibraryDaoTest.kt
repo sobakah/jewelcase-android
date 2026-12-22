@@ -3,6 +3,11 @@ package io.github.sobakah.jewelcase.mobile
 import androidx.room.Room
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import io.github.sobakah.jewelcase.mobile.library.AudioDocument
+import io.github.sobakah.jewelcase.mobile.library.DocumentSource
+import io.github.sobakah.jewelcase.mobile.library.Listing
+import io.github.sobakah.jewelcase.mobile.library.RoomLibraryStore
+import io.github.sobakah.jewelcase.mobile.library.Scanner
 import io.github.sobakah.jewelcase.mobile.library.db.AlbumArtistEntity
 import io.github.sobakah.jewelcase.mobile.library.db.AlbumEntity
 import io.github.sobakah.jewelcase.mobile.library.db.AlbumTrackEntity
@@ -143,5 +148,20 @@ class LibraryDaoTest {
         // A Spotify artist's page: their Spotify songs only.
         assertEquals(listOf("spotify:track:a"), stats.artistMostPlayed(null, "TXT", 5).first().map { it.spotifyUri })
         assertEquals(1, stats.artistMostPlayed("name:txt", "TXT", 1).first().size)
+    }
+
+    @Test
+    fun aScanThatFailsWhileGroupingStoresNothing() = runBlocking {
+        val store = RoomLibraryStore(db)
+        dao.upsertTracks(listOf(track(1, "stays")))
+        val empty = object : DocumentSource {
+            override fun walk() = Listing(emptyList(), emptyList())
+
+            override fun readTags(document: AudioDocument) = error("nothing to read")
+        }
+        val failed = runCatching { Scanner(store, group = { error("no albums") }).scan(empty) }
+        assertEquals("no albums", failed.exceptionOrNull()?.message)
+        // The song that went is still there, so the next scan finds the change again.
+        assertEquals(listOf(1L), dao.allTracks().map { it.id })
     }
 }

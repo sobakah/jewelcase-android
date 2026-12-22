@@ -50,6 +50,8 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
   Next* or *Add to Queue* stay the next ones.
 - One file that can't be opened no longer makes the whole library scan fail; it is skipped and read
   with the next scan.
+- A scan that's interrupted while it sorts songs into albums no longer leaves new songs out of the
+  library until something else changes.
 
 ## [1.4.1] — 2026-12-13
 

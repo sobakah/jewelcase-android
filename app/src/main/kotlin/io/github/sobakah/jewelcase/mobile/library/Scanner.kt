@@ -115,10 +115,14 @@ class Scanner(
             .filter { (k, key) -> k.coverKey != key }
             .associate { (k, key) -> k.id to key }
 
-        store.applyFiles(save, removed, coverChanges)
         val anythingChanged = save.isNotEmpty() || removed.isNotEmpty() || coverChanges.isNotEmpty()
-        if (anythingChanged || regroup) {
-            store.replaceLibrary(group(store.allTracks().map { it.toGroupTrack() }).toRows())
+        // Both or neither: songs stored without their albums would show nowhere, and the next
+        // scan would find nothing new.
+        store.together {
+            store.applyFiles(save, removed, coverChanges)
+            if (anythingChanged || regroup) {
+                store.replaceLibrary(group(store.allTracks().map { it.toGroupTrack() }).toRows())
+            }
         }
         ScanResult(
             songs = known.size - removed.size + save.count { it.id == 0L },
