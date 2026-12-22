@@ -111,6 +111,8 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
 - A song's changed cover shows after the scan; the old one stayed until the app was restarted.
 - **With the phone turned, the player shows the whole cover with the title, and the controls beside
   it**; the cover was cut off and the title missing.
+- Opening the app is quicker when artists' other names came from the desktop's sync: the library
+  was sorted into albums again at every start.
 
 ## [1.4.1] — 2026-12-13
 

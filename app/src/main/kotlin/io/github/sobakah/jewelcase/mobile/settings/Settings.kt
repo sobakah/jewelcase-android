@@ -454,6 +454,13 @@ class Settings(private val store: DataStore<Preferences>) {
         store.edit { it[ARTIST_ALIASES] = text }
     }
 
+    /** The aliases the library is grouped with (empty: none). */
+    val groupedAliases: Flow<String> = setting { it[GROUPED_ALIASES].orEmpty() }
+
+    suspend fun setGroupedAliases(text: String) {
+        store.edit { it[GROUPED_ALIASES] = text }
+    }
+
     /** The statistics' period (Jewelcase's `statistics-period`: month). */
     val statisticsPeriod: Flow<StatsPeriod> = setting { StatsPeriod.fromKey(it[STATISTICS_PERIOD]) }
 
@@ -538,6 +545,7 @@ class Settings(private val store: DataStore<Preferences>) {
         val CROSSFADE = intPreferencesKey("crossfade")
         val SPOTIFY_KEEP_DAYS = intPreferencesKey("spotify_keep_days")
         val ARTIST_ALIASES = stringPreferencesKey("artist_aliases")
+        val GROUPED_ALIASES = stringPreferencesKey("grouped_aliases")
         val SYNC_FOLDER = stringPreferencesKey("sync_folder")
         val SYNC_DEVICE = stringPreferencesKey("sync_device")
         val LAST_SYNC = longPreferencesKey("last_sync")

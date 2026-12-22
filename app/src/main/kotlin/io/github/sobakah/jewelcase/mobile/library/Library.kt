@@ -53,21 +53,34 @@ class Library(
     /** lyrembed's aliases from the desktop's sync: artists spelt differently are one. */
     @Volatile
     private var aliases = ""
-    private val scanner =
-        Scanner(RoomLibraryStore(db), group = { buildLibrary(it, aliases) }, forgetCovers = forgetCovers)
+
+    /** The aliases of the last grouping, kept in the settings once it's stored. */
+    @Volatile
+    private var groupedWith = ""
+    private val scanner = Scanner(
+        RoomLibraryStore(db),
+        group = { tracks ->
+            groupedWith = aliases
+            buildLibrary(tracks, groupedWith)
+        },
+        forgetCovers = forgetCovers
+    )
 
     init {
-        // New aliases group the artists again (and the matches are redone after it).
+        // New aliases group the artists again (and the matches are redone after it); the same ones
+        // at the next start don't.
         scope.launch {
             settings.artistAliases.collect { text ->
-                val changed = text != aliases
                 aliases = text
-                if (changed && text.isNotEmpty()) scan(regroup = true)
+                if (text != settings.groupedAliases.first()) scan(regroup = true)
             }
         }
     }
     private val scans = SerialScans(::scanNow)
     private var lastScanAt = 0L
+
+    /** Plays and playlist songs were linked to their files since the app started. */
+    private var linked = false
 
     /**
      * The user chose a folder: keep the permission, forget the old one, scan everything. Reading
@@ -132,17 +145,23 @@ class Library(
                     "read in ${result.readMillis} ms"
             )
             result.unreadable.forEach { Log.w(TAG, "unreadable: $it") }
-            // Also after a scan that found nothing new: songs may have come back before this rule.
-            val linked = db.statsDao().relinkPlays()
-            if (linked > 0) Log.i(TAG, "$linked plays linked to their song again")
-            val songs = db.localPlaylistDao().relink(dao)
-            if (songs > 0) Log.i(TAG, "$songs playlist songs linked to their file again")
+            if (result.regrouped) settings.setGroupedAliases(groupedWith)
+            if (result.regrouped || !linked) relink()
             _state.value = State.Ready(result)
             if (result.read > 0 || result.removed > 0 || result.regrouped) onChanged()
         } catch (e: Exception) {
             Log.e(TAG, "scan failed", e)
             _state.value = State.Failed(e.words(context))
         }
+    }
+
+    /** Plays and playlist songs whose file went and came back, or arrived. */
+    private suspend fun relink() {
+        val plays = db.statsDao().relinkPlays()
+        if (plays > 0) Log.i(TAG, "$plays plays linked to their song again")
+        val songs = db.localPlaylistDao().relink(dao)
+        if (songs > 0) Log.i(TAG, "$songs playlist songs linked to their file again")
+        linked = true
     }
 
     private companion object {
