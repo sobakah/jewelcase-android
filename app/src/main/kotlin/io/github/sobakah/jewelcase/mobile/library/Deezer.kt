@@ -2,9 +2,8 @@ package io.github.sobakah.jewelcase.mobile.library
 
 import io.github.sobakah.jewelcase.mobile.R
 import io.github.sobakah.jewelcase.mobile.WordedException
+import io.github.sobakah.jewelcase.mobile.httpGet
 import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.URL
 import java.net.URLEncoder
 import java.util.Locale
 import org.json.JSONException
@@ -45,46 +44,37 @@ class Deezer(private val userAgent: String, @Volatile var base: String = BASE) :
 
     override fun albumByUpc(upc: String) = request("/album/upc:${URLEncoder.encode(upc, "UTF-8")}")
 
-    private fun request(pathAndQuery: String): JSONObject {
-        val connection = URL("$base$pathAndQuery").openConnection() as HttpURLConnection
-        try {
-            connection.connectTimeout = TIMEOUT_MS
-            connection.readTimeout = TIMEOUT_MS
-            connection.setRequestProperty("User-Agent", userAgent)
-            connection.setRequestProperty("Accept", "application/json")
-            when (val status = connection.responseCode) {
-                200 -> {}
+    private fun request(pathAndQuery: String): JSONObject = httpGet("$base$pathAndQuery", userAgent) { answer ->
+        when (val status = answer.status) {
+            200 -> {}
 
-                429, in 500..599 -> throw Refused("HTTP $status")
+            429, in 500..599 -> throw Refused("HTTP $status")
 
-                else -> throw WordedException(
-                    R.string.error_answered,
-                    "Deezer",
-                    "HTTP $status",
-                    message = "Deezer answered $status"
-                )
-            }
-            val text = connection.inputStream.bufferedReader().use { it.readText() }
-            // A page instead of JSON is trouble the callers handle (IOException), as SpotifyApi's.
-            val json = try {
-                JSONObject(text)
-            } catch (e: JSONException) {
-                throw WordedException(
-                    R.string.error_unreadable,
-                    "Deezer",
-                    message = "Deezer's answer couldn't be read",
-                    cause = e
-                )
-            }
-            // Deezer answers errors with HTTP 200 and an `error` object (Jewelcase's `deezer_error`).
-            json.optJSONObject("error")?.let {
-                val what = it.optString("message", it.toString())
-                throw if (it.optInt("code") == NO_DATA) NotFound(what) else Refused(what)
-            }
-            return json
-        } finally {
-            connection.disconnect()
+            else -> throw WordedException(
+                R.string.error_answered,
+                "Deezer",
+                "HTTP $status",
+                message = "Deezer answered $status"
+            )
         }
+        val text = answer.text()
+        // A page instead of JSON is trouble the callers handle (IOException), as SpotifyApi's.
+        val json = try {
+            JSONObject(text)
+        } catch (e: JSONException) {
+            throw WordedException(
+                R.string.error_unreadable,
+                "Deezer",
+                message = "Deezer's answer couldn't be read",
+                cause = e
+            )
+        }
+        // Deezer answers errors with HTTP 200 and an `error` object (Jewelcase's `deezer_error`).
+        json.optJSONObject("error")?.let {
+            val what = it.optString("message", it.toString())
+            throw if (it.optInt("code") == NO_DATA) NotFound(what) else Refused(what)
+        }
+        json
     }
 
     companion object {
@@ -92,7 +82,6 @@ class Deezer(private val userAgent: String, @Volatile var base: String = BASE) :
 
         /** Deezer's error code for "no data" (a barcode or ID it doesn't know). */
         const val NO_DATA = 800
-        private const val TIMEOUT_MS = 20_000
     }
 }
 
@@ -169,8 +158,6 @@ object DeezerPick {
         Character.getType(c).toByte().let {
             it == Character.DECIMAL_DIGIT_NUMBER || it == Character.LETTER_NUMBER || it == Character.OTHER_NUMBER
         }
-
-    private fun JSONObject.text(key: String) = if (isNull(key)) null else optString(key).takeIf { it.isNotEmpty() }
 }
 
 /** A song of an artist's top list on Deezer (Jewelcase's `DeezerTrack`). */
@@ -244,6 +231,6 @@ object DeezerTop {
             )
         }
     }
-
-    private fun JSONObject.text(key: String) = if (isNull(key)) null else optString(key).takeIf { it.isNotEmpty() }
 }
+
+private fun JSONObject.text(key: String) = if (isNull(key)) null else optString(key).takeIf { it.isNotEmpty() }

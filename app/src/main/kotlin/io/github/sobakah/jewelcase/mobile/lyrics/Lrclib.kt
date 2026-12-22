@@ -5,10 +5,9 @@ import io.github.sobakah.jewelcase.mobile.core.LyricsResult
 import io.github.sobakah.jewelcase.mobile.core.onlineLyricsRomanized
 import io.github.sobakah.jewelcase.mobile.core.onlineNeedsRomanization
 import io.github.sobakah.jewelcase.mobile.core.pickRomanization
+import io.github.sobakah.jewelcase.mobile.httpGet
 import io.github.sobakah.jewelcase.mobile.library.db.OnlineLyricsEntity
 import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.URL
 import java.net.URLEncoder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -56,28 +55,17 @@ class Lrclib(private val userAgent: String, @Volatile var base: String = BASE) {
     }
 
     /** The answer's text, or `null` for a 404. */
-    private fun request(pathAndQuery: String): String? {
-        val connection = URL("$base$pathAndQuery").openConnection() as HttpURLConnection
-        try {
-            connection.connectTimeout = TIMEOUT_MS
-            connection.readTimeout = TIMEOUT_MS
-            connection.setRequestProperty("User-Agent", userAgent)
-            connection.setRequestProperty("Accept", "application/json")
-            when (val status = connection.responseCode) {
-                404 -> return null
-                429, in 500..599 -> throw Busy(connection.getHeaderField("Retry-After")?.trim()?.toLongOrNull() ?: 0)
-                200 -> {}
-                else -> throw IOException("LRCLIB answered $status")
-            }
-            return connection.inputStream.bufferedReader().use { it.readText() }
-        } finally {
-            connection.disconnect()
+    private fun request(pathAndQuery: String): String? = httpGet("$base$pathAndQuery", userAgent) {
+        when (val status = it.status) {
+            200 -> it.text()
+            404 -> null
+            429, in 500..599 -> throw Busy(it.header("Retry-After")?.trim()?.toLongOrNull() ?: 0)
+            else -> throw IOException("LRCLIB answered $status")
         }
     }
 
     companion object {
         const val BASE = "https://lrclib.net"
-        private const val TIMEOUT_MS = 20_000
 
         /** Jewelcase's `parse_lrclib`. */
         fun parse(json: JSONObject) = Answer(

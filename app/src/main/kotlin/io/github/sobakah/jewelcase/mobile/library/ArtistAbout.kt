@@ -1,11 +1,10 @@
 package io.github.sobakah.jewelcase.mobile.library
 
 import android.util.Log
+import io.github.sobakah.jewelcase.mobile.httpGet
 import io.github.sobakah.jewelcase.mobile.library.db.ArtistAboutEntity
 import io.github.sobakah.jewelcase.mobile.matching.MusicBrainz
-import java.io.FileNotFoundException
 import java.io.IOException
-import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 import kotlinx.coroutines.CoroutineScope
@@ -178,22 +177,11 @@ class Wikimedia(
     @Volatile var wikipedia: (String) -> String = { "https://$it" }
 ) {
     /** `null`: not there (404). */
-    fun json(url: String): JSONObject? {
-        val connection = URL(url).openConnection() as HttpURLConnection
-        try {
-            connection.connectTimeout = TIMEOUT_MS
-            connection.readTimeout = TIMEOUT_MS
-            connection.setRequestProperty("User-Agent", userAgent)
-            connection.setRequestProperty("Accept", "application/json")
-            return when (val status = connection.responseCode) {
-                200 -> JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
-                404 -> null
-                else -> throw IOException("$url answered $status")
-            }
-        } catch (_: FileNotFoundException) {
-            return null
-        } finally {
-            connection.disconnect()
+    fun json(url: String): JSONObject? = httpGet(url, userAgent) {
+        when (it.status) {
+            200 -> JSONObject(it.text())
+            404 -> null
+            else -> throw IOException("$url answered ${it.status}")
         }
     }
 
@@ -210,10 +198,6 @@ class Wikimedia(
         val host = rest.substringBefore("/wiki/", "").ifEmpty { return null }
         val title = rest.substringAfter("/wiki/")
         return json("${wikipedia(host)}/api/rest_v1/page/summary/${AboutParse.pathSegment(title)}")
-    }
-
-    companion object {
-        private const val TIMEOUT_MS = 20_000
     }
 }
 
@@ -319,11 +303,7 @@ class ArtistAboutLookup(
     /** The MBID through the artist's releases (exact), else a confident search. */
     private fun identify(query: AboutQuery): String? {
         for (release in query.releaseIds.filter { MusicBrainz.MBID.matches(it) }.take(RELEASES_TRIED)) {
-            val json = try {
-                musicBrainz.json("release/$release", "inc=artist-credits")
-            } catch (_: MusicBrainz.NotFound) {
-                null
-            } ?: continue
+            val json = musicBrainz.json("release/$release", "inc=artist-credits") ?: continue
             AboutParse.artistFromRelease(json, query.name)?.let { return it }
         }
         val search = musicBrainz.json(

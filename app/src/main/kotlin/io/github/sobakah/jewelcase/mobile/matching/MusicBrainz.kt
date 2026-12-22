@@ -2,11 +2,10 @@ package io.github.sobakah.jewelcase.mobile.matching
 
 import io.github.sobakah.jewelcase.mobile.R
 import io.github.sobakah.jewelcase.mobile.WordedException
+import io.github.sobakah.jewelcase.mobile.httpGet
 import io.github.sobakah.jewelcase.mobile.library.db.MbIsrcEntity
 import io.github.sobakah.jewelcase.mobile.library.db.MbReleaseEntity
 import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.URL
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONException
@@ -47,17 +46,11 @@ class MusicBrainz(
         while (true) {
             val wait = last + INTERVAL_MS - clock()
             if (wait > 0) sleep(wait)
-            val connection = URL("$base/ws/2/$path?$query&fmt=json").openConnection() as HttpURLConnection
-            try {
-                connection.connectTimeout = 20_000
-                connection.readTimeout = 20_000
-                connection.setRequestProperty("User-Agent", userAgent)
-                connection.setRequestProperty("Accept", "application/json")
-                val status = connection.responseCode
+            httpGet("$base/ws/2/$path?$query&fmt=json", userAgent) { answer ->
                 last = clock()
-                when (status) {
+                when (val status = answer.status) {
                     200 -> {
-                        val text = connection.inputStream.bufferedReader().use { it.readText() }
+                        val text = answer.text()
                         return try {
                             JSONObject(text)
                         } catch (e: JSONException) {
@@ -68,12 +61,7 @@ class MusicBrainz(
 
                     404, 400 -> return null
 
-                    503 -> if (attempt < 2) {
-                        attempt++
-                        sleep(INTERVAL_MS * 2 * attempt)
-                    } else {
-                        throw Busy()
-                    }
+                    503 -> if (attempt == 2) throw Busy()
 
                     else -> throw WordedException(
                         R.string.error_answered,
@@ -82,9 +70,9 @@ class MusicBrainz(
                         message = "MusicBrainz answered $status"
                     )
                 }
-            } finally {
-                connection.disconnect()
             }
+            attempt++
+            sleep(INTERVAL_MS * 2 * attempt)
         }
     }
 
