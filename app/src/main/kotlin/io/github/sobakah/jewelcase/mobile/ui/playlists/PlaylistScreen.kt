@@ -124,6 +124,10 @@ data class PlaylistSong(val row: PlaylistItemRow, val source: Source) {
         }
 }
 
+/** The *Likely* songs to answer about, each once: an answer is the song's, however often the playlist has it. */
+fun likelySongs(songs: List<PlaylistSong>): List<PlaylistSong> =
+    songs.filter { it.source is Source.Likely }.distinctBy { it.row.uri }
+
 /**
  * The songs the page shows: while they're arranged (*Change Order on Spotify*) all of them in
  * Spotify's order, since a drop is a move between Spotify's positions; otherwise only those in
@@ -310,7 +314,7 @@ fun PlaylistScreen(playlistId: String, open: (PageKey) -> Unit, back: () -> Unit
     val busy = { Toast.makeText(context, busyText, Toast.LENGTH_SHORT).show() }
 
     val fromLibrary = songs.filter { it.source.playsFromLibrary }
-    val likely = songs.filter { it.source is Source.Likely }
+    val likely = likelySongs(songs)
     val shown = shownSongs(songs, arranging, libraryOnly, sort, search.takeIf { searching })
     val playable = shown.mapNotNull { it.queueSong }
     val origin = "playlist:${p.id}"

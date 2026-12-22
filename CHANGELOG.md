@@ -17,6 +17,7 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
   ("… (1)") stay; delete them by hand.
 - Lyrics and *Details* no longer close the app when the song's file is gone or the folder's
   permission is lost, nor lyrics when LRCLIB's answer can't be read.
+- *Review* no longer closes the app when a playlist has the same *Likely* song twice.
 
 ## [1.4.1] — 2026-12-13
 
