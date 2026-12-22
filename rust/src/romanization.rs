@@ -17,9 +17,9 @@ const ENOUGH: f64 = 0.6;
 /// translation shares few; romanizations by other systems most).
 const ALIKE: f64 = 0.5;
 
-/// One LRCLIB record, as far as romanization goes.
-#[derive(Debug, Clone, PartialEq)]
-pub struct Record {
+/// An LRCLIB record (`/api/search`), as far as romanization goes.
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct LrclibRecord {
     pub synced: Option<String>,
     pub plain: Option<String>,
     pub duration_s: f64,
@@ -86,7 +86,7 @@ fn sounds_alike(lyrics: &Lyrics) -> bool {
 /// The best romanization among `records` for `lyrics` (the text to pass to
 /// [`with_romanization`] later), or `None`. A synced one before a plain one as good: it can also
 /// be paired by time.
-pub fn pick(lyrics: &Lyrics, duration_s: f64, records: &[Record]) -> Option<String> {
+pub fn pick(lyrics: &Lyrics, duration_s: f64, records: &[LrclibRecord]) -> Option<String> {
     records
         .iter()
         .filter(|r| !r.instrumental)
@@ -287,7 +287,7 @@ mod tests {
     #[test]
     fn the_best_record_of_the_right_length() {
         let ours = online(Some(KOREAN), None);
-        let record = |synced: &str, duration_s| Record {
+        let record = |synced: &str, duration_s| LrclibRecord {
             synced: Some(synced.into()),
             plain: None,
             duration_s,
@@ -311,7 +311,7 @@ mod tests {
         let ours = online(Some(KOREAN), None);
         let synced = "[00:01.00]bamhaneurui byeol\n[00:04.00]jageun norae\n[00:08.00]Only English here\n[00:12.00]dasi mannayo\n";
         let plain = "bamhaneurui byeol\njageun norae\nOnly English here\ndasi mannayo\n";
-        let record = |synced: Option<&str>| Record {
+        let record = |synced: Option<&str>| LrclibRecord {
             synced: synced.map(Into::into),
             plain: Some(plain.into()),
             duration_s: 200.0,
@@ -333,13 +333,13 @@ mod tests {
         let other_system = "[00:01.40]bamhanŭrŭi pyŏl\n[00:04.30]chagŭn norae\n[00:08.50]Only English here\n[00:12.20]tasi mannayo\n";
         assert!(with_romanization(&ours, other_system).is_some());
         let records = [
-            Record {
+            LrclibRecord {
                 synced: Some(spanish.into()),
                 plain: None,
                 duration_s: 200.0,
                 instrumental: false,
             },
-            Record {
+            LrclibRecord {
                 synced: Some(other_system.into()),
                 plain: None,
                 duration_s: 200.0,

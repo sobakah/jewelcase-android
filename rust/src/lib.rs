@@ -100,7 +100,7 @@ pub fn read_cover(fd: i32, file_name: String) -> Result<Option<Vec<u8>>, TagErro
     tags::read_front_cover(&mut file, hint(&file_name)).map_err(|e| tag_error(&file_name, e))
 }
 
-/// A library file for [`group_albums`].
+/// A library file for [`build_library`].
 #[derive(Debug, Clone, PartialEq, uniffi::Record)]
 pub struct GroupTrack {
     pub id: i64,
@@ -214,12 +214,6 @@ pub fn lyrics_with_genres(lyrics: SongLyrics, genres: Vec<String>) -> SongLyrics
 #[uniffi::export]
 pub fn romanize_cjk(line: String, reading: HanReading) -> Option<String> {
     cjk::romanize(&line, reading)
-}
-
-/// Groups the library's files into albums, by Jewelcase's rules.
-#[uniffi::export]
-pub fn group_albums(tracks: Vec<GroupTrack>) -> Vec<Album> {
-    build_library(tracks, String::new()).albums
 }
 
 /// Albums and their artists, by Jewelcase's rules. `aliases`: lyrembed's alias list as the
@@ -359,8 +353,14 @@ impl LibraryIndex {
         ))
     }
 
-    /// The best library copy of `song` and how sure the match is.
-    pub fn find(&self, song: RemoteSong) -> Option<SongMatch> {
+    /// For each of `songs` its best library copy, if any, and how sure the match is.
+    pub fn find_all(&self, songs: Vec<RemoteSong>) -> Vec<Option<SongMatch>> {
+        songs.into_iter().map(|s| self.find(s)).collect()
+    }
+}
+
+impl LibraryIndex {
+    fn find(&self, song: RemoteSong) -> Option<SongMatch> {
         let remote = matching::RemoteTrack {
             title: song.title,
             artists: song.artists,
@@ -377,11 +377,6 @@ impl LibraryIndex {
                     matching::Confidence::Sure => MatchConfidence::Sure,
                 },
             })
-    }
-
-    /// [`LibraryIndex::find`] for each of `songs`, in one call.
-    pub fn find_all(&self, songs: Vec<RemoteSong>) -> Vec<Option<SongMatch>> {
-        songs.into_iter().map(|s| self.find(s)).collect()
     }
 }
 
@@ -619,25 +614,6 @@ pub fn romanized_sidecar_name(song: String, names: Vec<String>) -> Option<String
         .map(str::to_owned)
 }
 
-/// Lyrics from LRCLIB: the synced text if it has timestamps, else the plain one.
-#[uniffi::export]
-pub fn online_lyrics(
-    synced: Option<String>,
-    plain: Option<String>,
-    instrumental: bool,
-) -> LyricsResult {
-    lyrics::from_online(synced.as_deref(), plain.as_deref(), instrumental).into()
-}
-
-/// An LRCLIB record (`/api/search`), for [`pick_romanization`].
-#[derive(Debug, Clone, PartialEq, uniffi::Record)]
-pub struct LrclibRecord {
-    pub synced: Option<String>,
-    pub plain: Option<String>,
-    pub duration_s: f64,
-    pub instrumental: bool,
-}
-
 fn online(synced: Option<&str>, plain: Option<&str>, instrumental: bool) -> Option<lyrics::Lyrics> {
     match lyrics::from_online(synced, plain, instrumental) {
         lyrics::LyricsState::Lyrics(l) => Some(l),
@@ -671,22 +647,14 @@ pub fn pick_romanization(
     plain: Option<String>,
     instrumental: bool,
     duration_s: f64,
-    records: Vec<LrclibRecord>,
+    records: Vec<romanization::LrclibRecord>,
 ) -> Option<String> {
     let lyrics = online(synced.as_deref(), plain.as_deref(), instrumental)?;
-    let records: Vec<romanization::Record> = records
-        .into_iter()
-        .map(|r| romanization::Record {
-            synced: r.synced,
-            plain: r.plain,
-            duration_s: r.duration_s,
-            instrumental: r.instrumental,
-        })
-        .collect();
     romanization::pick(&lyrics, duration_s, &records)
 }
 
-/// LRCLIB's lyrics ([`online_lyrics`]) with the romanization [`pick_romanization`] found.
+/// Lyrics from LRCLIB, the synced text if it has timestamps, else the plain one, with the
+/// romanization [`pick_romanization`] found.
 #[uniffi::export]
 pub fn online_lyrics_romanized(
     synced: Option<String>,
@@ -1142,13 +1110,20 @@ mod tests {
             cover_key: (id == 2).then(|| "f:cover".into()),
             added: 100 + id,
         };
-        let albums = group_albums(vec![
-            track(2, "Artist/Album/CD2/01 b.flac", 2, 1),
-            track(1, "Artist/Album/CD1/01 a.flac", 1, 1),
-            track(3, "Other/Single/01 c.flac", 1, 1),
-        ]);
-        assert_eq!(albums.len(), 2);
-        let album = albums.iter().find(|a| a.track_ids.len() == 2).unwrap();
+        let library = build_library(
+            vec![
+                track(2, "Artist/Album/CD2/01 b.flac", 2, 1),
+                track(1, "Artist/Album/CD1/01 a.flac", 1, 1),
+                track(3, "Other/Single/01 c.flac", 1, 1),
+            ],
+            String::new(),
+        );
+        assert_eq!(library.albums.len(), 2);
+        let album = library
+            .albums
+            .iter()
+            .find(|a| a.track_ids.len() == 2)
+            .unwrap();
         assert_eq!(album.track_ids, vec![1, 2]);
         assert_eq!(album.track_discs, vec![1, 2]);
         assert_eq!(album.artist_credit, "Artist");
