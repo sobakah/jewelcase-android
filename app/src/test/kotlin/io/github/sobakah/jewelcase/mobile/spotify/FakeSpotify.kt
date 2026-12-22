@@ -9,7 +9,8 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * A stand-in for Spotify's accounts and Web API servers (no network): playlists, their items
+ * A stand-in for Spotify's accounts and Web API servers (no network), which refuses what the real
+ * one does ([refusal]): playlists, their items
  * and Liked Songs, paged by [pageSize]; a token endpoint that refreshes "RT"; 401 for any
  * other access token than [validToken]; 403 for [hidden] playlists; and answers queued in
  * [interrupts] (429 with a Retry-After, say) for the next requests.
@@ -161,6 +162,10 @@ class FakeSpotify(
         }
         if (exchange.requestHeaders.getFirst("Authorization") != "Bearer $validToken") {
             send(exchange, 401, """{"error":{"status":401,"message":"The access token expired"}}""")
+            return
+        }
+        refusal(path, query)?.let {
+            send(exchange, 400, """{"error":{"status":400,"message":"$it"}}""")
             return
         }
         val offset = query["offset"]?.toInt() ?: 0
@@ -326,6 +331,7 @@ class FakeSpotify(
                 val body = JSONObject(exchange.requestBody.readBytes().decodeToString().ifEmpty { "{}" })
                 synchronized(requests) { changes += "${exchange.requestMethod} $path" to body }
                 val id = path.removePrefix("/v1/playlists/").substringBefore('/')
+                if (tooMany(body)) return send(exchange, 400, """{"error":{"status":400,"message":"Too many"}}""")
                 if (id in refusing) {
                     return send(exchange, 403, """{"error":{"status":403,"message":"Forbidden"}}""")
                 }
@@ -389,6 +395,15 @@ class FakeSpotify(
             else -> send(exchange, 404, """{"error":{"status":404,"message":"No such endpoint"}}""")
         }
     }
+
+    /** What Spotify answers 400 to: pages that are too large (searches and releases: 10, DESIGN.md §5.1). */
+    private fun refusal(path: String, query: Map<String, String>): String? {
+        val most = if (path == "/v1/search" || Regex("/v1/artists/[^/]+/albums").matches(path)) 10 else 50
+        return "Invalid limit".takeIf { (query["limit"]?.toInt() ?: 1) !in 1..most }
+    }
+
+    /** At most 100 songs in one change to a playlist. */
+    private fun tooMany(body: JSONObject) = listOf("uris", "items").any { (body.optJSONArray(it)?.length() ?: 0) > 100 }
 
     private fun page(path: String, all: List<JSONObject>, offset: Int): String {
         val slice = all.drop(offset).take(pageSize)

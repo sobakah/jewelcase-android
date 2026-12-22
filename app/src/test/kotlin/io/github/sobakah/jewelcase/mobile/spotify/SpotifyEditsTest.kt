@@ -4,6 +4,7 @@ import io.github.sobakah.jewelcase.mobile.library.db.PlaylistItemEntity
 import io.github.sobakah.jewelcase.mobile.library.db.SpotifyPlaylistEntity
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifySync.Companion.toItems
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
@@ -27,7 +28,9 @@ class SpotifyEditsTest {
     private val scope = CoroutineScope(Job())
     private val edits = SpotifyEdits(api, store, scope, log = {})
     private val said = mutableListOf<SpotifyEdits.Message>()
-    private val listening = scope.launch { edits.messages.collect { said += it } }
+
+    /** Unconfined: a message is noted before the call that sends it goes on. */
+    private val listening = scope.launch(Dispatchers.Unconfined) { edits.messages.collect { said += it } }
 
     @After
     fun stop() {
@@ -187,6 +190,10 @@ class SpotifyEditsTest {
         edits.flush()
         assertEquals(1, store.outbox.size)
         assertEquals(listOf("a"), theirs())
+        spotify.close()
+        edits.flush()
+        assertEquals(1, store.outbox.size)
+        assertEquals(listOf("a", "x"), mine())
     }
 
     @Test
