@@ -57,6 +57,8 @@ class DavStandIn(
             try {
                 handle(exchange)
             } catch (e: Exception) {
+                // A handler that throws gets its connection closed: the client sees it break off.
+                if (cutAfter != null) throw e
                 runCatching { exchange.sendResponseHeaders(500, -1) }
             } finally {
                 exchange.close()
