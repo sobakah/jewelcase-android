@@ -94,6 +94,16 @@ class NavigationTest {
         compose.onNodeWithText("Listening Statistics").assertIsDisplayed()
     }
 
+    @Test
+    fun aQueueEmptiedInThePlayerDoesntOpenItForTheNextSong() {
+        aSongInTheQueue()
+        compose.onNodeWithTag("mini_player").performClick()
+        noSongInTheQueue()
+        aSongInTheQueue()
+        compose.onNodeWithTag("mini_player").assertIsDisplayed()
+        compose.onNodeWithTag("full_player").assertDoesNotExist()
+    }
+
     private fun back() = compose.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
 
     private val player get() = (compose.activity.application as JewelcaseApplication).container.player

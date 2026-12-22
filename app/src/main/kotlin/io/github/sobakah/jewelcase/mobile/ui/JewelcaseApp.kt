@@ -72,6 +72,7 @@ import io.github.sobakah.jewelcase.mobile.ui.playlists.AddToPlaylistSheet
 import io.github.sobakah.jewelcase.mobile.ui.settings.SettingsScreen
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.roundToInt
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /** A flick faster than this (per second) opens or closes the player, however far it was dragged (as Material's sheets). */
@@ -146,6 +147,17 @@ fun JewelcaseApp() {
     val setOpen: (Boolean) -> Unit = { open ->
         playerOpen = open
         scope.launch { expansion.animateTo(if (open) 1f else 0f, spatial) }
+    }
+    // Nothing left to show (the queue emptied, or not kept over a restart): closed, or the next
+    // song would open the player unasked. At the start the kept queue may still be on its way.
+    var hadSong by remember { mutableStateOf(false) }
+    LaunchedEffect(playerState.current == null) {
+        if (playerState.current != null) {
+            hadSong = true
+        } else if (playerOpen && (hadSong || !container.settings.restoreQueue.first())) {
+            playerOpen = false
+            expansion.snapTo(0f)
+        }
     }
     // The mini player's place in the window, and the window's height: the container grows from one to the other.
     var miniBounds by remember { mutableStateOf<Rect?>(null) }

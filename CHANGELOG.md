@@ -26,6 +26,7 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
 - **Each tab keeps its pages and its search** when you look at another tab and come back.
 - Back closes Settings or the player again after the phone was turned while they were open; it went
   back on the page below them.
+- The player no longer opens by itself with the next song after the queue was emptied in it.
 
 ## [1.4.1] — 2026-12-13
 
