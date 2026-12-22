@@ -9,6 +9,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
+import com.google.common.util.concurrent.ListenableFuture
 import io.github.sobakah.jewelcase.mobile.ui.components.FrameGrid
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -94,17 +95,19 @@ class PlayerConnection(
     val position: StateFlow<Long> = _position.asStateFlow()
 
     private var controller: MediaController? = null
-    private var connecting = false
+    private var connecting: ListenableFuture<MediaController>? = null
     private var ticker: Job? = null
 
     /** While the app is visible (MainActivity's onStart). Starts the service, which restores the queue. */
     fun connect() {
-        if (controller != null || connecting) return
-        connecting = true
+        if (controller != null || connecting != null) return
         val token = SessionToken(context, ComponentName(context, PlaybackService::class.java))
         val future = MediaController.Builder(context, token).buildAsync()
+        connecting = future
         future.addListener({
-            connecting = false
+            // Let go meanwhile (disconnect): not taken up any more.
+            if (connecting !== future) return@addListener
+            connecting = null
             val c = runCatching { future.get() }.getOrNull() ?: return@addListener
             controller = c
             c.addListener(listener)
@@ -119,6 +122,9 @@ class PlayerConnection(
     /** MainActivity's onStop: let go, so the service can stop when nothing plays. */
     fun disconnect() {
         ticker?.cancel()
+        // Not connected yet: it would connect in the background, and stay.
+        connecting?.let(MediaController::releaseFuture)
+        connecting = null
         controller?.removeListener(listener)
         controller?.release()
         controller = null

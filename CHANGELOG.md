@@ -38,6 +38,7 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
   while a playlist played no longer fades its first two songs into each other.
 - A song fading out stops when a call or another app takes over the sound; it played on until the
   crossfade had ended.
+- Leaving the app right after opening it no longer leaves its connection to the player open.
 
 ## [1.4.1] — 2026-12-13
 
