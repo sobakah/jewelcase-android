@@ -96,8 +96,12 @@ fun artistComparator(sort: ArtistSort): Comparator<ArtistSortKey> = when (sort) 
     ArtistSort.Added -> compareByDescending<ArtistSortKey> { it.added }.thenBy { it.name }
 }
 
+/** Sorted by what [key] makes of each, asked once for each and not at every comparison (Rust's `sortKey`). */
+fun <T, K> List<T>.sortedByKey(order: Comparator<in K>, key: (T) -> K): List<T> =
+    map { key(it) to it }.sortedWith(compareBy(order) { it.first }).map { it.second }
+
 fun <T> List<T>.sortedAlbums(sort: AlbumSort, key: (T) -> AlbumSortKey): List<T> =
-    sortedWith(compareBy(albumComparator(sort), key))
+    sortedByKey(albumComparator(sort), key)
 
 fun <T> List<T>.sortedArtists(sort: ArtistSort, key: (T) -> ArtistSortKey): List<T> =
-    sortedWith(compareBy(artistComparator(sort), key))
+    sortedByKey(artistComparator(sort), key)

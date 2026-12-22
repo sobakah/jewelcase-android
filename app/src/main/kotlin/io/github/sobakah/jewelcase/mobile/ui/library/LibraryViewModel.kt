@@ -19,9 +19,11 @@ import io.github.sobakah.jewelcase.mobile.library.sortedAlbums
 import io.github.sobakah.jewelcase.mobile.library.sortedArtists
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifyAccount
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifyAuth
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -46,10 +48,10 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
 
     val albums: StateFlow<List<AlbumEntity>?> = combine(dao.albums(), settings.albumSort) { albums, sort ->
         albums.sortedAlbums(sort) { AlbumSortKey(it.artistSort, it.sortTitle, it.year, it.added) }
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.Eagerly, null)
     val artists: StateFlow<List<ArtistRow>?> = combine(dao.artists(), settings.artistSort) { artists, sort ->
         artists.sortedArtists(sort) { ArtistSortKey(it.sortName, it.added) }
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     /** Albums as a list instead of the cover grid (kept in the settings). */
     val albumsAsList: StateFlow<Boolean> =
@@ -85,7 +87,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                 val artist = sortKey(it.artists.firstOrNull().orEmpty())
                 AlbumSortKey(artist, sortKey(it.name), it.year, -(it.savedPosition ?: 0).toLong())
             }
-        }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+        }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     /** Followed artists whose name isn't among the library's artists, sorted as the library's. */
     val followedArtists: StateFlow<List<SpotifyArtistEntity>> =
@@ -99,7 +101,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
             val names = artists.map { it.name.lowercase() }.toSet()
             followed.filter { it.name.lowercase() !in names }
                 .sortedArtists(sort) { ArtistSortKey(sortKey(it.name), -(it.followedPosition ?: 0).toLong()) }
-        }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+        }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     /** Connected with a login from before `user-follow-read`. */
     val needsFollowPermission: StateFlow<Boolean> = combine(settings.spotifyScopes, connected) { scopes, on ->

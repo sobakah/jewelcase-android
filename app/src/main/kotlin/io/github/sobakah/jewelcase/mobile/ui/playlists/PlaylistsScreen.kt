@@ -55,6 +55,7 @@ import io.github.sobakah.jewelcase.mobile.library.PlaylistsSort
 import io.github.sobakah.jewelcase.mobile.library.db.PlaylistRow
 import io.github.sobakah.jewelcase.mobile.library.db.SpotifyPlaylistEntity
 import io.github.sobakah.jewelcase.mobile.library.matchesWords
+import io.github.sobakah.jewelcase.mobile.library.sortedByKey
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifyAccount
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifyPlaylists
 import io.github.sobakah.jewelcase.mobile.ui.PageKey
@@ -66,9 +67,12 @@ import io.github.sobakah.jewelcase.mobile.ui.components.TabTopBar
 import io.github.sobakah.jewelcase.mobile.ui.covers.Cover
 import io.github.sobakah.jewelcase.mobile.ui.spotify.ShelfHeader
 import java.util.Date
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -79,9 +83,12 @@ class PlaylistsViewModel(application: Application) : AndroidViewModel(applicatio
     val sort: StateFlow<PlaylistsSort> =
         container.settings.playlistsSort.stateIn(viewModelScope, SharingStarted.Eagerly, PlaylistsSort.Spotify)
 
+    private val playlistRows =
+        container.spotifyDao.playlistRows().shareIn(viewModelScope, SharingStarted.Eagerly, replay = 1)
+
     /** Liked Songs and the account's own (and collaborative) playlists, in the chosen order. */
     val rows: StateFlow<List<PlaylistRow>> = combine(
-        container.spotifyDao.playlistRows(),
+        playlistRows,
         container.settings.playlistsSort,
         container.localPlaylists.dao.linkedIds()
     ) {
@@ -91,18 +98,18 @@ class PlaylistsViewModel(application: Application) : AndroidViewModel(applicatio
         ->
         // A playlist linked with a local one shows as that one (DESIGN.md §5.5).
         rows.filter { it.playlist.owned && it.playlist.id !in linked }.sortedFor(sort)
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     /** Others' playlists (Spotify shares only their names in Development Mode), folded at the end. */
     val followed: StateFlow<List<PlaylistRow>> = combine(
-        container.spotifyDao.playlistRows(),
+        playlistRows,
         container.settings.playlistsSort
     ) {
             rows,
             sort
         ->
         rows.filter { !it.playlist.owned }.sortedFor(sort)
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     val showFollowed: StateFlow<Boolean> =
         container.settings.showFollowedPlaylists.stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
@@ -118,11 +125,9 @@ class PlaylistsViewModel(application: Application) : AndroidViewModel(applicatio
     private fun List<PlaylistRow>.sortedFor(sort: PlaylistsSort) = when (sort) {
         PlaylistsSort.Spotify -> sortedBy { it.playlist.position }
 
-        PlaylistsSort.Name -> sortedWith(
-            compareBy<PlaylistRow> {
-                it.playlist.id != SpotifyPlaylistEntity.LIKED_SONGS
-            }.thenBy { sortKey(it.playlist.name) }
-        )
+        PlaylistsSort.Name -> sortedByKey(compareBy<Pair<Boolean, String>>({ it.first }, { it.second })) {
+            (it.playlist.id != SpotifyPlaylistEntity.LIKED_SONGS) to sortKey(it.playlist.name)
+        }
     }
 
     /** `null`: not asked yet. Starts as `false` so the question doesn't flash while loading. */
