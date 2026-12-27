@@ -60,6 +60,7 @@
     <!-- The queue let go after another song was chosen in the Spotify app (DESIGN.md §6.1). -->
     <string name="player_playing_in_spotify">Playing in Spotify</string>
     <string name="player_playing_in_spotify_body">You chose another song in the Spotify app. Play goes back to this queue.</string>
+    <string name="player_waiting_for_spotify">Waiting for Spotify…</string>
     <string name="player_playing_on">Playing on %1$s</string>
     <string name="player_play_on_this_phone">Play on This Phone</string>
     <string name="player_lyrics">Lyrics</string>

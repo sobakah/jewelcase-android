@@ -112,6 +112,7 @@ import io.github.sobakah.jewelcase.mobile.ui.SongMenu
 import io.github.sobakah.jewelcase.mobile.ui.components.ConfirmDialog
 import io.github.sobakah.jewelcase.mobile.ui.components.SourceBadge
 import io.github.sobakah.jewelcase.mobile.ui.components.formatDuration
+import io.github.sobakah.jewelcase.mobile.ui.components.lasting
 import io.github.sobakah.jewelcase.mobile.ui.components.rowHeight
 import io.github.sobakah.jewelcase.mobile.ui.covers.Cover
 import io.github.sobakah.jewelcase.mobile.ui.rememberSongDetails
@@ -150,6 +151,7 @@ fun FullPlayer(
     val remaining by settings.showRemainingTime.collectAsStateWithLifecycle(true)
     // The shown lyrics' line starts: dragging the seek bar past one ticks (DESIGN.md §7.1).
     var lineTimes by remember(song.mediaId) { mutableStateOf(emptyList<Long>()) }
+    val waiting = lasting(state.waiting)
     val scope = rememberCoroutineScope()
     val pager = rememberPagerState(initialPage = if (lyricsOpen) LYRICS else COVER) { 3 }
     // The page shown is the player's own state, kept in the setting after it settles: waiting
@@ -232,10 +234,11 @@ fun FullPlayer(
                             )
                         }
                     ) {
-                        PlayerNotes(state, song, onPlayOnThisPhone = player::playOnThisPhone)
+                        PlayerNotes(state, song, waiting, onPlayOnThisPhone = player::playOnThisPhone)
                         SeekBar(
                             durationMs = state.durationMs,
                             playing = state.isPlaying,
+                            waiting = waiting,
                             position = position,
                             lineTimes = lineTimes,
                             onLyrics = { pager.currentPage == LYRICS },
@@ -288,6 +291,7 @@ private fun ColumnScope.BesideWhenWide(
 private fun SeekBar(
     durationMs: Long,
     playing: Boolean,
+    waiting: Boolean,
     position: () -> Long,
     /** The shown lyrics' line starts: dragging past one ticks (DESIGN.md §7.1). */
     lineTimes: List<Long>,
@@ -310,6 +314,7 @@ private fun SeekBar(
     WavySeekBar(
         state = slider,
         playing = playing,
+        waiting = waiting,
         onValueChange = {
             val from = ((dragging ?: fraction) * duration).toLong()
             if (onLyrics() &&
@@ -773,10 +778,16 @@ private fun TitleAndArtist(song: PlayerConnection.Song) {
 
 /**
  * What else the player has to say (DESIGN.md §6.1, §7.3): why it stopped, that the queue let
- * go for a song chosen in the Spotify app, or that Spotify plays on another device.
+ * go for a song chosen in the Spotify app, that Spotify hasn't the song playing yet, or that it
+ * plays on another device.
  */
 @Composable
-private fun PlayerNotes(state: PlayerConnection.State, song: PlayerConnection.Song, onPlayOnThisPhone: () -> Unit) {
+private fun PlayerNotes(
+    state: PlayerConnection.State,
+    song: PlayerConnection.Song,
+    waiting: Boolean,
+    onPlayOnThisPhone: () -> Unit
+) {
     val note: @Composable (String, Color) -> Unit = { text, color ->
         Text(
             text,
@@ -796,6 +807,11 @@ private fun PlayerNotes(state: PlayerConnection.State, song: PlayerConnection.So
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
+
+        waiting -> note(
+            stringResource(R.string.player_waiting_for_spotify),
+            MaterialTheme.colorScheme.onSurfaceVariant
+        )
 
         song.isStream && state.status.device != null -> Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -840,7 +856,13 @@ private fun Controls(state: PlayerConnection.State, player: PlayerConnection, sh
         IconButton(onClick = { player.previous() }, modifier = Modifier.size(56.dp)) {
             Icon(painterResource(R.drawable.ic_skip_previous), stringResource(R.string.player_previous))
         }
-        PlayPauseButton(state.showsPause, onClick = { player.playPause() }, size = 80.dp, iconSize = 36.dp)
+        PlayPauseButton(
+            state.showsPause,
+            state.waiting,
+            onClick = { player.playPause() },
+            size = 80.dp,
+            iconSize = 36.dp
+        )
         IconButton(onClick = { player.next() }, modifier = Modifier.size(56.dp)) {
             Icon(painterResource(R.drawable.ic_skip_next), stringResource(R.string.player_next))
         }

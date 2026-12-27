@@ -42,13 +42,14 @@ import io.github.sobakah.jewelcase.mobile.ui.components.steadyFrames
 
 /**
  * Play/pause with a shape that morphs (DESIGN.md §7.1): a circle while paused, Material's
- * nine-sided cookie while playing, turning slowly (standing still with *Remove animations*);
+ * nine-sided cookie while playing, turning slowly (standing still with *Remove animations*, and
+ * while the song is [waiting] for Spotify);
  * it shrinks a little while pressed, and ticks on each press. The same in both players.
  * `MaterialShapes` and `Morph.toPath` are `ExperimentalMaterial3ExpressiveApi` in Material3 1.5.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun PlayPauseButton(showsPause: Boolean, onClick: () -> Unit, size: Dp, iconSize: Dp) {
+fun PlayPauseButton(showsPause: Boolean, waiting: Boolean, onClick: () -> Unit, size: Dp, iconSize: Dp) {
     val container = MaterialTheme.colorScheme.primary
     val content = MaterialTheme.colorScheme.onPrimary
     val animationsOff = animationsOff()
@@ -67,8 +68,8 @@ fun PlayPauseButton(showsPause: Boolean, onClick: () -> Unit, size: Dp, iconSize
     )
     // The cookie turns while playing and stops where it is when paused.
     var turn by remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(showsPause, animationsOff) {
-        if (!showsPause || animationsOff) return@LaunchedEffect
+    LaunchedEffect(showsPause, waiting, animationsOff) {
+        if (!showsPause || waiting || animationsOff) return@LaunchedEffect
         // On from where it stopped; at about 30 frames a second (steadyFrames).
         val start = withFrameMillis { it } - (turn / 360f * TURN_MS).toLong()
         steadyFrames { turn = ((it - start) % TURN_MS) / TURN_MS.toFloat() * 360f }

@@ -60,6 +60,7 @@
     <!-- The queue let go after another song was chosen in the Spotify app (DESIGN.md §6.1). -->
     <string name="player_playing_in_spotify">Läuft in Spotify</string>
     <string name="player_playing_in_spotify_body">Du hast in der Spotify-App einen anderen Titel gewählt. „Wiedergeben“ kehrt zu dieser Warteschlange zurück.</string>
+    <string name="player_waiting_for_spotify">Warten auf Spotify\u00A0…</string>
     <string name="player_playing_on">Läuft auf %1$s</string>
     <string name="player_play_on_this_phone">Auf diesem Telefon wiedergeben</string>
     <string name="player_lyrics">Liedtext</string>

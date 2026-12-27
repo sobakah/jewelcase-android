@@ -77,6 +77,7 @@ class PlaybackService : MediaSessionService() {
         ) { Log.i(TAG, it) }
         player.local.crossfadeFor = ::crossfade
         container.spotifyRemote.onState = player.queue::spotifyState
+        container.spotifyRemote.onAnswer = player.queue::spotifyAnswered
         container.spotifyRemote.onFailure = player.queue::spotifyFailed
         container.spotifyRemote.onCommandFailed = player.queue::spotifyCommandFailed
         container.spotifyRemote.needed = { player.queue.playsSpotify }

@@ -66,6 +66,8 @@ class MixedPlayerTest {
             calls += "spotify seek"
         }
 
+        override fun askState() = Unit
+
         private fun state(uri: String, positionMs: Long, speed: Float) = player.queue.spotifyState(
             EndDetector.State(uri, positionMs, STREAM_MS, false, speed, SystemClock.elapsedRealtime())
         )

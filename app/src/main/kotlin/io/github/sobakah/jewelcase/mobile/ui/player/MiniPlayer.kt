@@ -17,6 +17,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -25,6 +26,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.sobakah.jewelcase.mobile.R
 import io.github.sobakah.jewelcase.mobile.playback.PlayerConnection
+import io.github.sobakah.jewelcase.mobile.ui.components.lasting
 import io.github.sobakah.jewelcase.mobile.ui.components.steadyFrameRate
 import io.github.sobakah.jewelcase.mobile.ui.covers.Cover
 
@@ -43,6 +45,9 @@ fun MiniPlayer(
     modifier: Modifier = Modifier
 ) {
     val song = state.current ?: return
+    val waiting = lasting(state.waiting)
+    val sweep = rememberWaitingSweep(waiting)
+    val light = MaterialTheme.colorScheme.primary
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         modifier = modifier
@@ -55,7 +60,10 @@ fun MiniPlayer(
                 progress = { if (state.durationMs > 0) position().toFloat() / state.durationMs else 0f },
                 drawStopIndicator = {},
                 gapSize = 0.dp,
-                modifier = Modifier.fillMaxWidth().height(2.dp).steadyFrameRate().graphicsLayer()
+                modifier = Modifier.fillMaxWidth().height(2.dp).steadyFrameRate().graphicsLayer().drawWithContent {
+                    drawContent()
+                    if (waiting) drawWaitingSweep(light, 0f, size.width, size.height / 2, size.height, sweep())
+                }
             )
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -69,7 +77,7 @@ fun MiniPlayer(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                    song.artist?.let {
+                    (if (waiting) stringResource(R.string.player_waiting_for_spotify) else song.artist)?.let {
                         Text(
                             it,
                             style = MaterialTheme.typography.bodySmall,
@@ -79,7 +87,7 @@ fun MiniPlayer(
                         )
                     }
                 }
-                PlayPauseButton(state.showsPause, onClick = onPlayPause, size = 44.dp, iconSize = 24.dp)
+                PlayPauseButton(state.showsPause, state.waiting, onClick = onPlayPause, size = 44.dp, iconSize = 24.dp)
                 IconButton(onClick = onNext) {
                     Icon(painterResource(R.drawable.ic_skip_next), stringResource(R.string.player_next))
                 }

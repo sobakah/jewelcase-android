@@ -32,13 +32,15 @@ import kotlin.math.sin
  * The player's seek bar (DESIGN.md §7.3): a `Slider` whose played part is a wave while the song
  * plays and flattens when it pauses, as in Android's own media controls. Material3 1.5's wavy
  * component (`LinearWavyProgressIndicator`) shows progress only, it can't be dragged. With the
- * system's *Remove animations* the wave stands still.
+ * system's *Remove animations* the wave stands still. While the song is [waiting] for Spotify, a
+ * light runs along the part not played yet.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun WavySeekBar(
     state: SliderState,
     playing: Boolean,
+    waiting: Boolean,
     onValueChange: (Float) -> Unit,
     onValueChangeFinished: () -> Unit,
     modifier: Modifier = Modifier
@@ -56,6 +58,7 @@ fun WavySeekBar(
         // About 30 frames a second (steadyFrames), not the display's 60 to 120.
         steadyFrames { phase = ((it - start) % WAVE_PERIOD_MS) / WAVE_PERIOD_MS.toFloat() * TWO_PI }
     }
+    val sweep = rememberWaitingSweep(waiting)
     val active = MaterialTheme.colorScheme.primary
     val inactive = MaterialTheme.colorScheme.secondaryContainer
     Slider(
@@ -82,6 +85,7 @@ fun WavySeekBar(
                 val gap = 8.dp.toPx()
                 if (end + gap < size.width) {
                     drawLine(inactive, Offset(end + gap, y), Offset(size.width, y), stroke, StrokeCap.Round)
+                    if (waiting) drawWaitingSweep(active, end + gap, size.width, y, stroke, sweep())
                 }
             }
         }

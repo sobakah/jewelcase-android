@@ -79,6 +79,8 @@ class PlayerConnection(
         val playWhenReady: Boolean = false,
         /** What the play/pause button shows ([PlayButton]). */
         val showsPause: Boolean = false,
+        /** Play is on, but Spotify hasn't the song playing yet (it's starting, or has no connection). */
+        val waiting: Boolean = false,
         val durationMs: Long = 0,
         val shuffle: Boolean = false,
         val repeatMode: Int = Player.REPEAT_MODE_OFF,
@@ -312,6 +314,7 @@ class PlayerConnection(
             upNext = songs.drop(currentIndex + 1),
             isPlaying = c.isPlaying,
             playWhenReady = c.playWhenReady,
+            waiting = c.playWhenReady && c.playbackState == Player.STATE_BUFFERING,
             showsPause = PlayButton.showsPause(c.playWhenReady, c.playbackState),
             durationMs = c.duration.takeIf { it != C.TIME_UNSET } ?: songs.getOrNull(currentIndex)?.durationMs ?: 0,
             shuffle = c.shuffleModeEnabled,

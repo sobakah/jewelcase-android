@@ -19,12 +19,18 @@ import kotlinx.coroutines.delay
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun DelayedLoadingIndicator(modifier: Modifier = Modifier) {
+    if (lasting(true)) LoadingIndicator(modifier)
+}
+
+/** Whether [waiting] has gone on for 0.4 s: what waits only a moment isn't shown as waiting. */
+@Composable
+fun lasting(waiting: Boolean): Boolean {
     var shown by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
-        delay(SHOW_AFTER_MS)
-        shown = true
+    LaunchedEffect(waiting) {
+        if (waiting) delay(SHOW_AFTER_MS)
+        shown = waiting
     }
-    if (shown) LoadingIndicator(modifier)
+    return shown && waiting
 }
 
 private const val SHOW_AFTER_MS = 400L

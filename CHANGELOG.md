@@ -6,6 +6,12 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- **A Spotify song no longer seems to play before Spotify is ready**, only to jump back a few
+  seconds later. The players say *Waiting for Spotify…* and a light runs along the progress bar
+  until the song really plays.
+
 ## [1.5.0] — 2026-12-23
 
 ### Added

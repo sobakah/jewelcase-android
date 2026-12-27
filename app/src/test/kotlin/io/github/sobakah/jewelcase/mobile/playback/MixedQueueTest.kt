@@ -58,9 +58,16 @@ class MixedQueueTest {
         override fun seekTo(positionMs: Long) {
             calls += "spotify seek $positionMs"
         }
+
+        override fun askState() {
+            asked++
+        }
     }
 
     private var spotifyStarts = 0
+
+    /** How often the queue asked what Spotify plays. */
+    private var asked = 0
 
     /** Blocks the queue scheduled, with when they're due. */
     private val scheduled = mutableListOf<Pair<Long, () -> Unit>>()
@@ -89,6 +96,14 @@ class MixedQueueTest {
         queue.setItems(songs.toList(), at, 0)
         queue.prepare()
         queue.setPlayWhenReady(true)
+    }
+
+    /** Spotify has [uri] playing from [from]: its first word, and a state further on. */
+    private fun spotifyPlays(uri: String, from: Long = 0) {
+        now += 200
+        queue.spotifyState(state(uri, from))
+        now += 300
+        queue.spotifyAnswered(state(uri, from + 300))
     }
 
     /** Spotify starts the song we asked for, then plays it to its end (speed 0 a second before, as on the phone). */
@@ -150,8 +165,7 @@ class MixedQueueTest {
         spotifyPlaysToTheEnd("spotify:track:x")
         assertEquals(1, queue.index)
         assertEquals(listOf("spotify play spotify:track:x", "spotify play spotify:track:y"), calls)
-        now += 200
-        queue.spotifyState(state("spotify:track:y", 0))
+        spotifyPlays("spotify:track:y")
         assertEquals(MixedQueue.Phase.Ready, queue.phase)
         // Hand-overs within the queue don't ask for the device again.
         assertEquals(1, spotifyStarts)
@@ -259,8 +273,95 @@ class MixedQueueTest {
         queue.spotifyState(state("spotify:track:x", 0))
         assertEquals("spotify seek 30000", calls.last())
         assertEquals(30_000, queue.positionMs())
+        // Not there yet: its position moves, but from the song's start.
+        now += 300
+        queue.spotifyAnswered(state("spotify:track:x", 300))
+        assertEquals(30_000, queue.positionMs())
+        assertEquals(MixedQueue.Phase.Buffering, queue.phase)
+        now += 300
+        queue.spotifyAnswered(state("spotify:track:x", 30_000))
+        now += 300
+        queue.spotifyAnswered(state("spotify:track:x", 30_300))
+        assertEquals(MixedQueue.Phase.Ready, queue.phase)
         now += 1_000
-        assertEquals(31_000, queue.positionMs())
+        assertEquals(31_300, queue.positionMs())
+    }
+
+    @Test
+    fun aSpotifySongDoesntMoveBeforeSpotifyReallyPlaysIt() {
+        start("spotify:track:x")
+        now += 200
+        // Spotify, just started, says it plays; nothing sounds yet.
+        queue.spotifyState(state("spotify:track:x", 0))
+        repeat(3) {
+            now += 1_000
+            runDue()
+            queue.spotifyAnswered(state("spotify:track:x", 0))
+            assertEquals(0, queue.positionMs())
+            assertEquals(MixedQueue.Phase.Buffering, queue.phase)
+        }
+        assertTrue("Spotify wasn't asked", asked > 0)
+        // Then it does, from the same place.
+        queue.spotifyState(state("spotify:track:x", 0))
+        now += 300
+        queue.spotifyAnswered(state("spotify:track:x", 280))
+        assertEquals(MixedQueue.Phase.Ready, queue.phase)
+        now += 1_000
+        assertEquals(1_280, queue.positionMs())
+        // And isn't asked any more.
+        asked = 0
+        now += 10_000
+        runDue()
+        assertEquals(0, asked)
+    }
+
+    @Test
+    fun aSpotifySongResumedWaitsWhereItWasPaused() {
+        start("spotify:track:x")
+        spotifyPlays("spotify:track:x")
+        now += 20_000
+        queue.setPlayWhenReady(false)
+        queue.spotifyState(state("spotify:track:x", 20_300, paused = true))
+        assertEquals(20_300, queue.positionMs())
+        now += 600_000
+        queue.setPlayWhenReady(true)
+        assertEquals(MixedQueue.Phase.Buffering, queue.phase)
+        now += 4_000
+        queue.spotifyState(state("spotify:track:x", 20_300))
+        now += 3_000
+        assertEquals(20_300, queue.positionMs())
+        queue.spotifyState(state("spotify:track:x", 20_300))
+        now += 300
+        queue.spotifyAnswered(state("spotify:track:x", 20_600))
+        assertEquals(MixedQueue.Phase.Ready, queue.phase)
+        assertEquals(20_600, queue.positionMs())
+    }
+
+    @Test
+    fun aSpotifySongThatStopsToLoadIsBuffering() {
+        start("spotify:track:x")
+        spotifyPlays("spotify:track:x")
+        now += 60_000
+        queue.spotifyState(state("spotify:track:x", 60_300, speed = 0f))
+        assertEquals(MixedQueue.Phase.Buffering, queue.phase)
+        now += 4_000
+        assertEquals(60_300, queue.positionMs())
+        queue.spotifyState(state("spotify:track:x", 60_300))
+        assertEquals(MixedQueue.Phase.Ready, queue.phase)
+    }
+
+    @Test
+    fun spotifyIsBelievedWhenItsPositionNeverShowsTheSongMoving() {
+        start("spotify:track:x")
+        now += 200
+        queue.spotifyState(state("spotify:track:x", 0))
+        // No answers at all: the song isn't left waiting for good.
+        repeat(10) {
+            now += 1_000
+            runDue()
+        }
+        assertEquals(MixedQueue.Phase.Ready, queue.phase)
+        assertEquals(10_000, queue.positionMs())
     }
 
     @Test
@@ -525,8 +626,7 @@ class MixedQueueTest {
         queue.spotifyCommandFailed(SpotifyCommand.Seek, "Unable to seek")
         assertNull(queue.error)
         assertEquals(MixedQueue.Phase.Buffering, queue.phase)
-        now += 200
-        queue.spotifyState(state("spotify:track:y", 0))
+        spotifyPlays("spotify:track:y")
         assertEquals(MixedQueue.Phase.Ready, queue.phase)
         assertTrue(calls.isEmpty())
     }

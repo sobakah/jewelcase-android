@@ -34,6 +34,9 @@ interface SpotifySide {
     fun resume()
 
     fun seekTo(positionMs: Long)
+
+    /** Asks what Spotify plays right now; the answer goes to [MixedQueue.spotifyAnswered]. */
+    fun askState()
 }
 
 /** A command sent to Spotify, for what its failure means ([MixedQueue.spotifyCommandFailed]). */
@@ -48,7 +51,8 @@ enum class SpotifyCommand { Play, Resume, Pause, Seek, Other }
  *   too, so library songs follow each other without a gap.
  * - A Spotify song plays through App Remote; [EndDetector] tells from Spotify's states when it
  *   ended (then the queue decides what follows, not Spotify), and when the user chose another
- *   song in the Spotify app (then the queue lets go: [letGo]).
+ *   song in the Spotify app (then the queue lets go: [letGo]). It counts as playing once its
+ *   position moves ([Start]); until then the queue is [Phase.Buffering].
  * - Going from Spotify to a library song, ExoPlayer takes the audio focus and Spotify pauses
  *   itself; going the other way, ExoPlayer is stopped first, so it gives the focus up and its
  *   loss is never taken for the user's pause.
@@ -159,6 +163,27 @@ class MixedQueue<T>(
     private enum class Stream { None, Starting, Playing }
 
     private var stream = Stream.None
+        set(value) {
+            field = value
+            if (value != Stream.Playing) starting = null
+        }
+
+    /**
+     * Spotify says it plays, but its position hasn't moved yet. Just started itself, or without
+     * a connection, it says so seconds before anything sounds and then begins again at the same
+     * place: counted on from its first word, the song seemed to play and jump back. So the
+     * position stays at [positionMs] until two of Spotify's states show it moving.
+     */
+    private class Start(val positionMs: Long) {
+        /** Spotify's last state that had it playing from there. */
+        var last: EndDetector.State? = null
+
+        /** Since when Spotify has said it plays, without a break. */
+        var claimedAt: Long? = null
+        var looks = 0
+    }
+
+    private var starting: Start? = null
     private val detector = EndDetector()
     private var lastState: EndDetector.State? = null
     private var pendingSeekMs = 0L
@@ -181,9 +206,14 @@ class MixedQueue<T>(
         get() = when {
             entries.isEmpty() || !prepared -> Phase.Idle
             ended -> Phase.Ended
-            currentIsStream && stream == Stream.Starting -> Phase.Buffering
+            currentIsStream && (stream == Stream.Starting || spotifyLoads) -> Phase.Buffering
             else -> Phase.Ready
         }
+
+    /** Spotify has our song and should play it, but doesn't yet, or stopped to load more (speed 0). */
+    private val spotifyLoads: Boolean
+        get() = stream == Stream.Playing && playWhenReady &&
+            (starting != null || lastState?.let { !it.paused && it.speed <= 0f } == true)
 
     /**
      * Where the current song goes on after a restart. One that played to its end, or that Spotify
@@ -196,7 +226,7 @@ class MixedQueue<T>(
         if (ended) return durationOf(entry.item)
         if (streamUri(entry.item) == null) return if (localLoaded) local.positionMs else heldPositionMs
         return when (stream) {
-            Stream.Playing -> lastState?.let { s ->
+            Stream.Playing -> starting?.positionMs ?: lastState?.let { s ->
                 val played = if (s.paused) 0L else ((clock() - s.atMs) * s.speed).toLong()
                 (s.positionMs + played).coerceIn(0, maxOf(s.durationMs, 0))
             } ?: heldPositionMs
@@ -282,6 +312,7 @@ class MixedQueue<T>(
                     if (play) {
                         detector.weResumed()
                         spotify.resume()
+                        awaitProgress(positionMs())
                         startedSincePlay = true
                         onSpotifyStarted()
                     } else {
@@ -316,6 +347,7 @@ class MixedQueue<T>(
                         command()
                         spotify.seekTo(position)
                         lastState = lastState?.copy(positionMs = position, atMs = clock())
+                        if (starting != null) awaitProgress(position)
                     }
 
                     Stream.Starting -> pendingSeekMs = position
@@ -537,15 +569,19 @@ class MixedQueue<T>(
                     spotify.seekTo(pendingSeekMs)
                     lastState = state.copy(positionMs = pendingSeekMs)
                 }
-                pendingSeekMs = 0
                 if (!playWhenReady) {
                     command()
                     detector.wePaused()
                     spotify.pause()
-                } else if (!startedSincePlay) {
-                    startedSincePlay = true
-                    onSpotifyStarted()
+                } else {
+                    awaitProgress(if (pendingSeekMs > 0) pendingSeekMs else state.positionMs)
+                    progressed(state)
+                    if (!startedSincePlay) {
+                        startedSincePlay = true
+                        onSpotifyStarted()
+                    }
                 }
+                pendingSeekMs = 0
                 changed()
             }
 
@@ -583,6 +619,7 @@ class MixedQueue<T>(
                 }
                 if (stream != Stream.Playing || state.uri != ours) return
                 lastState = state
+                progressed(state)
                 // Paused or resumed in the Spotify app, its notification, or by a call; our
                 // own commands echo back for a moment, so those are left alone.
                 if (clock() - lastCommandAt > COMMAND_GRACE_MS) {
@@ -591,11 +628,63 @@ class MixedQueue<T>(
                         heldPositionMs = state.positionMs
                     } else if (!state.paused && !playWhenReady) {
                         playWhenReady = true
+                        starting = null
                     }
                 }
+                if (state.paused && !playWhenReady) starting = null
                 changed()
             }
         }
+    }
+
+    /** Spotify's answer to [SpotifySide.askState]: only whether our song moves on yet. */
+    fun spotifyAnswered(state: EndDetector.State) {
+        if (starting == null || state.uri != current?.let { streamUri(it.item) }) return
+        progressed(state)
+        if (starting == null) changed()
+    }
+
+    /** The song goes on from [positionMs] once Spotify's position moves; asks for it meanwhile. */
+    private fun awaitProgress(positionMs: Long) {
+        val start = Start(positionMs)
+        starting = start
+        lookAgain(start)
+    }
+
+    private fun lookAgain(start: Start) {
+        schedule((LOOK_MS * ++start.looks).coerceAtMost(LOOK_AT_MOST_MS)) {
+            if (starting !== start || !playWhenReady) return@schedule
+            val claimed = start.claimedAt
+            if (claimed != null && clock() - claimed >= TRUST_MS) {
+                // It says so all along, only its position can't be seen moving: believed.
+                log("Spotify's position doesn't move; taken as playing")
+                starting = null
+                changed()
+            } else {
+                spotify.askState()
+                lookAgain(start)
+            }
+        }
+    }
+
+    /** Ends the wait for [starting] when [state] is further on than the one before, about as far as time. */
+    private fun progressed(state: EndDetector.State) {
+        val start = starting ?: return
+        if (state.paused || state.speed <= 0f) {
+            start.last = null
+            start.claimedAt = null
+            return
+        }
+        if (start.claimedAt == null) start.claimedAt = clock()
+        // Still before the place we sent it to.
+        if (state.positionMs < start.positionMs - SEEK_SLACK_MS) return
+        val last = start.last
+        val passed = last?.let { ((state.atMs - it.atMs) * state.speed).toLong() }
+        if (passed != null && passed < MIN_PASSED_MS) return
+        start.last = state
+        if (last == null || passed == null || state.positionMs - last.positionMs < passed / 2) return
+        lastState = state
+        starting = null
     }
 
     /** A while after a moment without a song: ours didn't come back, so the user skipped it in Spotify. */
@@ -830,5 +919,18 @@ class MixedQueue<T>(
 
         /** A seek to within this of the start, after at least this long, starts the song over. */
         const val START_OVER_MS = 1_000L
+
+        /** How soon Spotify is asked whether its song moves; each time this much later, up to a limit. */
+        private const val LOOK_MS = 300L
+        private const val LOOK_AT_MOST_MS = 2_000L
+
+        /** Spotify says this long that it plays: believed, also if its position doesn't show it. */
+        private const val TRUST_MS = 5_000L
+
+        /** Two states closer together than this don't tell whether the song moves. */
+        private const val MIN_PASSED_MS = 100L
+
+        /** Spotify may land this much before the place it was sent to. */
+        private const val SEEK_SLACK_MS = 1_000L
     }
 }

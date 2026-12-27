@@ -247,6 +247,8 @@ One media session serves the whole system: notification, lock screen, Bluetooth.
 - A skip in the Spotify app looks the same but leaves more of the song. With more than 15 seconds left it counts as your choice: the queue lets go and shows *Playing in Spotify*; Play returns to the queue.
 - Moving Spotify to another device also looks like a skip at first. So the detector waits up to two seconds for the song to come back where it was.
 
+**Detecting the start** (`MixedQueue.Start`): a Spotify app that was just started, or has no connection, says it plays seconds before anything sounds, then begins again at the same place. So a song counts as playing once two of Spotify's states show its position moving. Until then the queue is buffering, the position stands still and the players say *Waiting for Spotify…*. App Remote reports changes only, so the queue asks for the position meanwhile (`askState`; the Spotify app on the phone answers, not the Web API). After five seconds of saying it plays, Spotify is believed anyway. Speed 0 in the middle of a song is buffering too.
+
 **Other cases:**
 
 - A pause made outside the app is mirrored, except right after one of our own commands, when it's an echo.

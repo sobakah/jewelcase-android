@@ -29,6 +29,9 @@ class SpotifyRemote(private val context: Context, private val clientId: () -> St
     var onState: (EndDetector.State) -> Unit = {}
     var onFailure: (String) -> Unit = {}
 
+    /** The answer to [askState]. */
+    var onAnswer: (EndDetector.State) -> Unit = {}
+
     /** Spotify refused a command (connected): which, and why in words for the player. */
     var onCommandFailed: (SpotifyCommand, String) -> Unit = { _, reason -> onFailure(reason) }
 
@@ -55,6 +58,18 @@ class SpotifyRemote(private val context: Context, private val clientId: () -> St
 
     override fun seekTo(positionMs: Long) =
         send(SpotifyCommand.Seek, "seek ${positionMs / 1000} s") { it.playerApi.seekTo(positionMs) }
+
+    /** Asks the Spotify app on the phone, not the Web API. Without a connection nothing is asked. */
+    override fun askState() {
+        val connected = remote?.takeIf { it.isConnected } ?: return
+        connected.playerApi.playerState
+            .setResultCallback { state ->
+                val s = state.toDetectorState()
+                Log.d(TAG, "asked: ${s.words()}")
+                onMain { onAnswer(s) }
+            }
+            .setErrorCallback { Log.w(TAG, "asking failed: ${it.message}") }
+    }
 
     /** Spotify Connect: move Spotify's playback from another device to this phone. */
     fun switchToThisPhone() =
@@ -109,11 +124,7 @@ class SpotifyRemote(private val context: Context, private val clientId: () -> St
                         .setEventCallback { state ->
                             val s = state.toDetectorState()
                             // Every state, for telling what Spotify reported (tag JcAppRemote).
-                            Log.d(
-                                TAG,
-                                "state: ${s.uri ?: "no song"} ${s.positionMs / 1000.0}/${s.durationMs / 1000.0} s" +
-                                    "${if (s.paused) " paused" else ""} speed ${s.speed}"
-                            )
+                            Log.d(TAG, "state: ${s.words()}")
                             onMain { onState(s) }
                         }
                         .setErrorCallback { Log.w(TAG, "subscription: ${it.message}") }
@@ -169,6 +180,9 @@ class SpotifyRemote(private val context: Context, private val clientId: () -> St
 
     private companion object {
         const val TAG = "JcAppRemote"
+
+        fun EndDetector.State.words() = "${uri ?: "no song"} ${positionMs / 1000.0}/${durationMs / 1000.0} s" +
+            "${if (paused) " paused" else ""} speed $speed"
 
         fun PlayerState.toDetectorState() = EndDetector.State(
             uri = track?.uri,
