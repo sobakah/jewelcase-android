@@ -159,7 +159,8 @@ data class SpotifyAlbumEntity(
 /**
  * A Spotify artist: followed ([followedPosition]), or opened from a Spotify album. Their
  * releases are read a page at a time and kept a week ([releasesReadAt], Unix ms; [releasesTotal]
- * is Spotify's count while only some are kept).
+ * is Spotify's count while only some are kept). Clearing what's kept leaves the name and takes the
+ * picture and genres ([KeptDao.clearSpotify]).
  */
 @Entity(tableName = "spotify_artist")
 data class SpotifyArtistEntity(

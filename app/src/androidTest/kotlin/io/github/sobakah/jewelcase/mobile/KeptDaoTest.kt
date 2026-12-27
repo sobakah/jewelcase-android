@@ -30,6 +30,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -195,14 +196,17 @@ class KeptDaoTest {
     }
 
     @Test
-    fun albumsAndArtistsNothingLeadsToGoWithWhatTheyWereKeptFor() = runBlocking {
+    fun albumsNothingLeadsToGoAndOfSuchArtistsOnlyTheNameStays() = runBlocking {
         shelf.replaceSaved(listOf(album("saved", 0)))
         shelf.upsertAlbums(listOf(album("release", null), album("opened", null), album("old", null)))
-        shelf.replaceFollowed(listOf(SpotifyArtistEntity("followed", "F", null, emptyList(), 0)))
+        val followed = SpotifyArtistEntity("followed", "F", "f.jpg", listOf("pop"), 0)
+        val new = SpotifyArtistEntity("n", "New", "n.jpg", listOf("pop"), null, releasesReadAt = 100, releasesTotal = 1)
+        val joint = "Earth, Wind & Fire"
+        shelf.replaceFollowed(listOf(followed))
         shelf.upsertArtists(
             listOf(
-                SpotifyArtistEntity("n", "New", null, emptyList(), null, releasesReadAt = 100, releasesTotal = 1),
-                SpotifyArtistEntity("o", "Old", null, emptyList(), null, releasesReadAt = 10, releasesTotal = 1)
+                new,
+                SpotifyArtistEntity("o", joint, "o.jpg", listOf("funk", "soul"), null, 10, releasesTotal = 1)
             )
         )
         shelf.insertReleases(
@@ -214,7 +218,10 @@ class KeptDaoTest {
             listOf("opened", "release", "saved"),
             listOf("saved", "release", "opened", "old").filter { shelf.albumNow(it) != null }.sorted()
         )
-        assertEquals(listOf("followed", "n"), listOf("followed", "n", "o").filter { shelf.artistNow(it) != null })
+        assertEquals(listOf(followed, new), listOf("followed", "n").map { shelf.artistNow(it) })
+        assertEquals(SpotifyArtistEntity("o", joint, null, emptyList(), null), shelf.artistNow("o"))
+        // The statistics keep the joint name whole by it.
+        assertTrue(joint in db.statsDao().artistNames())
     }
 
     @Test

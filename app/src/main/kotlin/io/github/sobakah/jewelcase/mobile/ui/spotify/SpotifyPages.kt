@@ -489,7 +489,7 @@ fun SpotifyArtistScreen(artistId: String, open: (PageKey) -> Unit, back: () -> U
     val artist by viewModel.artist.collectAsStateWithLifecycle()
     val releases by viewModel.releases.collectAsStateWithLifecycle()
     val asked by viewModel.asked.collectAsStateWithLifecycle()
-    ReadAgainWhenCleared(artist == null, asked) { viewModel.read() }
+    ReadAgainWhenCleared(artist?.releasesReadAt == null, asked) { viewModel.read() }
     val connected by viewModel.connected.collectAsStateWithLifecycle()
     val following by viewModel.following.busy.collectAsStateWithLifecycle()
     val popular by viewModel.popular.lists.collectAsStateWithLifecycle()

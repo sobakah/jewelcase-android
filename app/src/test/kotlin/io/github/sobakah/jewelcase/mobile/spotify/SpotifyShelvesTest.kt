@@ -1,6 +1,7 @@
 package io.github.sobakah.jewelcase.mobile.spotify
 
 import io.github.sobakah.jewelcase.mobile.library.db.SpotifyAlbumSongsEntity
+import io.github.sobakah.jewelcase.mobile.library.db.SpotifyArtistEntity
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
@@ -164,6 +165,54 @@ class SpotifyShelvesTest {
         assertEquals(0, dao.artists.getValue("f").followedPosition)
         assertNull(dao.artists.getValue("n").followedPosition)
         assertEquals("https://i.scdn.co/n", dao.artists.getValue("n").imageUrl)
+    }
+
+    /** What clearing the kept data leaves of an artist. */
+    private fun onlyTheName(id: String) = SpotifyArtistEntity(id, "Artist $id", null, emptyList(), null)
+
+    private fun asked(id: String) = spotify.requests.count { it == "GET /v1/artists/$id" }
+
+    @Test
+    fun anArtistOfWhomOnlyTheNameIsLeftGetsTheirPictureBackWhenOpened() = runBlocking {
+        dao.artists["a"] = onlyTheName("a")
+        spotify.interruptsFor["/v1/artists/a"] = 500 to null
+        // Without an answer the name does, and it's asked again.
+        assertEquals("Artist a", shelves.artist("a").name)
+        assertNull(dao.artists.getValue("a").imageUrl)
+        spotify.interruptsFor.clear()
+        assertEquals("https://i.scdn.co/a", shelves.artist("a").imageUrl)
+        assertEquals(listOf("k-pop"), dao.artists.getValue("a").genres)
+        val before = asked("a")
+        shelves.artist("a")
+        assertEquals(before, asked("a"))
+
+        // Cleared again while the app runs: asked for again.
+        dao.artists["a"] = onlyTheName("a")
+        assertEquals("https://i.scdn.co/a", shelves.artist("a").imageUrl)
+    }
+
+    @Test
+    fun anArtistWithoutMoreThanANameIsAskedForOnceWhileTheAppRuns() = runBlocking {
+        dao.artists["a"] = onlyTheName("a")
+        spotify.interruptsFor["/v1/artists/a"] = 404 to null
+        repeat(3) { assertEquals("Artist a", shelves.artist("a").name) }
+        assertEquals(1, asked("a"))
+        // Followed ones come with the sync.
+        dao.artists["f"] = onlyTheName("f").copy(followedPosition = 0)
+        shelves.artist("f")
+        assertEquals(0, asked("f"))
+    }
+
+    @Test
+    fun aSearchFillsInAnArtistOfWhomOnlyTheNameIsLeft() = runBlocking {
+        dao.artists["a"] = onlyTheName("a")
+        dao.artists["b"] = onlyTheName("b")
+        spotify.foundArtists += FakeSpotify.artist("a", "Artist a")
+        assertEquals("https://i.scdn.co/a", shelves.artistsNamed("Artist a").single().imageUrl)
+        assertEquals("https://i.scdn.co/a", dao.artists.getValue("a").imageUrl)
+        shelves.remember(SpotifyArtist("b", "Artist b", "b.jpg", listOf("pop")))
+        assertEquals("b.jpg", dao.artists.getValue("b").imageUrl)
+        assertEquals(0, asked("a") + asked("b"))
     }
 
     @Test

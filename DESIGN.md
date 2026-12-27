@@ -323,7 +323,7 @@ A tap puts the song in the current one's place. With *Play All Popular Songs* th
 **Settings** in this order: Library, NAS, Spotify, Playlists, Playback, Lyrics, Appearance, Online, Sync With the Desktop, About. Two of them need an explanation:
 
 - *Online* is the switch for MusicBrainz, LRCLIB, Deezer and Wikipedia. It's off until you answer the question on the Playlists tab.
-- *Kept on This Phone* lists what is kept, with a way to clear each kind (`KeptData`). *Keep Spotify's Data* is a month by default; older answers and pictures go when the app comes to the foreground. Your own things (playlists, saved albums, choices, chosen pictures) aren't part of it.
+- *Kept on This Phone* lists what is kept, with a way to clear each kind (`KeptData`). *Keep Spotify's Data* is a month by default; older answers and pictures go when the app comes to the foreground. Your own things (playlists, saved albums, choices, chosen pictures) aren't part of it. The names of Spotify's artists stay too, as the statistics need them to keep joint names whole (Jewelcase does the same); an artist's picture is asked for again when their page opens.
 
 ### 7.4 Empty and error states
 

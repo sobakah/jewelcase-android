@@ -117,19 +117,23 @@ interface KeptDao : RomanizationStore {
     )
     suspend fun deleteUnusedAlbums()
 
-    /** Artists neither followed nor with releases kept. */
+    /**
+     * The pictures and genres of artists neither followed nor with releases kept. Their names stay
+     * for good: the statistics need them to keep a joint name whole ([StatsDao.artistNames]).
+     */
     @Query(
         """
-        DELETE FROM spotify_artist WHERE followedPosition IS NULL
+        UPDATE spotify_artist SET imageUrl = NULL, genres = '' WHERE followedPosition IS NULL
+          AND (imageUrl IS NOT NULL OR genres <> '')
           AND id NOT IN (SELECT artistId FROM spotify_artist_release)
         """
     )
-    suspend fun deleteUnusedArtists()
+    suspend fun forgetUnusedArtistsDetails()
 
     /**
      * Albums' songs, songs' links and versions, artists' releases, songs found for Deezer's and
-     * pictures found for plays, then the albums and artists only those needed (they have no time
-     * of their own); saved albums, followed artists and the plays themselves stay.
+     * pictures found for plays, then the albums only those needed and such artists' pictures and
+     * genres (they have no time of their own); saved albums, followed artists and the plays themselves stay.
      */
     @Transaction
     suspend fun clearSpotify(before: Long) {
@@ -142,7 +146,7 @@ interface KeptDao : RomanizationStore {
         forgetReleasesRead(before)
         deleteVersions(before)
         deleteUnusedAlbums()
-        deleteUnusedArtists()
+        forgetUnusedArtistsDetails()
     }
 
     @Query(
