@@ -747,6 +747,11 @@
     <string name="settings_nas_local_network_body">Jewelcase erlauben, dein NAS zu erreichen</string>
     <string name="settings_nas_folder_write">Musikordner</string>
     <string name="settings_nas_folder_write_body">Wähle den Musikordner noch einmal, damit dorthin kopiert werden darf</string>
+    <string name="settings_nas_folders">Ordner zum Kopieren</string>
+    <string name="settings_nas_folders_all">Alle Ordner</string>
+    <string name="settings_nas_folders_without">Ohne %1$s</string>
+    <string name="nas_folders_text">Ordner ohne Häkchen werden nicht kopiert. Was schon auf dem Telefon ist, bleibt.</string>
+    <string name="nas_folders_none">Hier sind keine Ordner</string>
     <string name="settings_nas_pull">Vom NAS kopieren</string>
     <string name="settings_nas_pull_stop">Kopieren anhalten</string>
     <string name="settings_nas_check">Tippen, um nach neuer Musik zu suchen</string>

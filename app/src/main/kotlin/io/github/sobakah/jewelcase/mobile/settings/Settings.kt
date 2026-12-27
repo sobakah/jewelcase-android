@@ -368,13 +368,23 @@ class Settings(private val store: DataStore<Preferences>) {
             if (nas == null) {
                 listOf(NAS_ADDRESS, NAS_USER, NAS_MUSIC_FOLDER, NAS_SYNC_FOLDER).forEach(it::remove)
                 it.remove(SYNC_THROUGH_NAS)
+                it.remove(NAS_EXCLUDED)
             } else {
+                // Paths in another music folder mean nothing in this one.
+                if ((it[NAS_MUSIC_FOLDER] ?: NasSettings.MUSIC) != nas.musicFolder) it.remove(NAS_EXCLUDED)
                 it[NAS_ADDRESS] = nas.address
                 it[NAS_USER] = nas.user
                 it[NAS_MUSIC_FOLDER] = nas.musicFolder
                 it[NAS_SYNC_FOLDER] = nas.syncFolder
             }
         }
+    }
+
+    /** Folders of the NAS's music folder the pull leaves out, by their paths in it. */
+    val nasExcluded: Flow<Set<String>> = setting { it[NAS_EXCLUDED].orEmpty() }
+
+    suspend fun setNasExcluded(folders: Set<String>) {
+        store.edit { if (folders.isEmpty()) it.remove(NAS_EXCLUDED) else it[NAS_EXCLUDED] = folders }
     }
 
     suspend fun setNasCertificates(pem: String?) {
@@ -572,6 +582,7 @@ class Settings(private val store: DataStore<Preferences>) {
         val NAS_USER = stringPreferencesKey("nas_user")
         val NAS_MUSIC_FOLDER = stringPreferencesKey("nas_music_folder")
         val NAS_SYNC_FOLDER = stringPreferencesKey("nas_sync_folder")
+        val NAS_EXCLUDED = stringSetPreferencesKey("nas_excluded")
         val NAS_CERTIFICATES = stringPreferencesKey("nas_certificates")
         val SYNC_THROUGH_NAS = booleanPreferencesKey("sync_through_nas")
         val LAST_PULL = longPreferencesKey("last_pull")

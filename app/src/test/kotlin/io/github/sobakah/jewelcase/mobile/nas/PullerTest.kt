@@ -60,6 +60,33 @@ class PullerTest {
         assertEquals(2, again.upToDate)
     }
 
+    private fun pullerWithout(vararg folders: String) =
+        Puller(NasLibrary(dav, "Music"), target, record, excluded = ExcludedFolders(folders.toList()))
+            .apply { reserveBytes = 0 }
+
+    @Test
+    fun anExcludedFolderIsLeftAlone() = runBlocking {
+        onNas("A/a.flac", "one")
+        onNas("Audio: Books/Long/b.mp3", "book")
+        onNas("Audio: Books 2/c.mp3", "another folder")
+        puller.run(puller.plan())
+        // Pulled before it was excluded: changed and gone files in it are neither fetched nor offered.
+        onNas("Audio: Books/Long/new.mp3", "new")
+        File(nasRoot, "Music/Audio: Books/Long/b.mp3").delete()
+        val without = pullerWithout("Audio: Books")
+        val plan = without.plan()
+        assertTrue("$plan", plan.download.isEmpty() && plan.gone.isEmpty() && plan.forget.isEmpty())
+        assertEquals(2, plan.upToDate)
+        without.run(plan)
+        without.deleteGone(listOf("Audio_ Books/Long/b.mp3"))
+        assertEquals("book", phoneText("Audio_ Books/Long/b.mp3"))
+
+        // Pulled again, the pull still knows its copies.
+        val again = puller.plan()
+        assertEquals(listOf("Audio_ Books/Long/new.mp3"), again.download.map { it.path })
+        assertEquals(listOf("Audio_ Books/Long/b.mp3"), again.gone)
+    }
+
     @Test
     fun aChangeOnTheNasComesAgain() = runBlocking {
         onNas("A/01.flac", "lyrics: none")

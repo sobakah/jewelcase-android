@@ -132,6 +132,8 @@ How a file is planned (`PullPlan`), before anything is written:
 | is gone from the NAS, and on the phone as the pull wrote it | offered for deletion; checked again just before it's deleted |
 | is gone from the NAS, and changed on the phone | stays, and leaves the record: it's yours |
 
+**Folders left out** (`ExcludedFolders`; Settings → NAS → *Folders to Pull*) are left alone on both sides: nothing in them is downloaded, asked about or offered for deletion. Copies pulled earlier stay, and so does their record: a file missing from the filtered list isn't gone from the NAS. Another music folder on the NAS forgets the choice.
+
 **Names** (`PhoneNames`): Android changes a name it can't store when it makes the file (`Album: Live` becomes `Album_ Live`), and ignores upper and lower case. So the pull plans with the names the files get on the phone, and `RemoteFile.nasPath` remembers the NAS's. Without that, such files were missing at every check and came again.
 
 The answers are saved, because the job plans anew and Android may start it again later. *Replace* holds for exactly the two files asked about, and ends when you stop the pull. *Keep* holds until the NAS's file changes. A file that appears or changes on the phone during the pull stays, and counts as failed.

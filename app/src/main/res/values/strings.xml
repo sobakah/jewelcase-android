@@ -768,6 +768,12 @@
     <string name="settings_nas_local_network_body">Allow Jewelcase to reach your NAS</string>
     <string name="settings_nas_folder_write">Music Folder</string>
     <string name="settings_nas_folder_write_body">Choose the music folder again to allow copying into it</string>
+    <string name="settings_nas_folders">Folders to Pull</string>
+    <string name="settings_nas_folders_all">All folders</string>
+    <!-- %1$s: the folders left out, "Audiobooks, Podcasts/Old". -->
+    <string name="settings_nas_folders_without">Without %1$s</string>
+    <string name="nas_folders_text">Folders without a tick aren\'t copied. What\'s already on the phone stays.</string>
+    <string name="nas_folders_none">No folders in here</string>
     <string name="settings_nas_pull">Pull From the NAS</string>
     <string name="settings_nas_pull_stop">Stop the Pull</string>
     <string name="settings_nas_check">Tap to look for new music</string>

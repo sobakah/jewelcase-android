@@ -39,6 +39,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -73,6 +74,8 @@ fun NasSection(folderChosen: Boolean, onChooseMusicFolder: () -> Unit) {
     val scope = rememberCoroutineScope()
     var editing by rememberSaveable { mutableStateOf(false) }
     var deleting by rememberSaveable { mutableStateOf(false) }
+    val excluded by settings.nasExcluded.collectAsStateWithLifecycle(emptySet())
+    var choosingFolders by rememberSaveable { mutableStateOf(false) }
 
     // Permissions change outside the app (Settings → Apps): looked at again on coming back.
     var checks by remember { mutableIntStateOf(0) }
@@ -164,6 +167,27 @@ fun NasSection(folderChosen: Boolean, onChooseMusicFolder: () -> Unit) {
 
         val pulling = state is NasPull.State.Pulling
         ListItem(
+            supportingContent = {
+                Text(
+                    if (excluded.isEmpty()) {
+                        stringResource(R.string.settings_nas_folders_all)
+                    } else {
+                        stringResource(
+                            R.string.settings_nas_folders_without,
+                            excluded.sortedWith(String.CASE_INSENSITIVE_ORDER).joinToString()
+                        )
+                    },
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            },
+            // Not while a check or a pull goes by the folders as they are.
+            modifier = Modifier.clickable(
+                enabled = state !is NasPull.State.Checking && !pulling && localNetwork
+            ) { choosingFolders = true }
+        ) { Text(stringResource(R.string.settings_nas_folders)) }
+
+        ListItem(
             supportingContent = { Text(pullStatus(context, state, lastPull)) },
             modifier = Modifier.clickable(enabled = state !is NasPull.State.Checking && localNetwork) {
                 val s = state
@@ -210,6 +234,18 @@ fun NasSection(folderChosen: Boolean, onChooseMusicFolder: () -> Unit) {
                 editing = false
             },
             onDismiss = { editing = false }
+        )
+    }
+
+    if (choosingFolders) {
+        NasFoldersDialog(
+            excluded,
+            folders = pull::folders,
+            onSave = {
+                choosingFolders = false
+                if (it != excluded) pull.exclude(it)
+            },
+            onDismiss = { choosingFolders = false }
         )
     }
 

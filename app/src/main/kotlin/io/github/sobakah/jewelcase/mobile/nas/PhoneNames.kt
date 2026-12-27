@@ -49,6 +49,9 @@ object PhoneNames {
     /** Whether the phone's storage takes the two names for one. */
     fun same(a: String, b: String) = a == b || key(a) == key(b)
 
+    /** What the phone's storage goes by for [path], whichever way the NAS or the phone writes it. */
+    fun keyOf(path: String) = key(path.split('/').joinToString("/", transform = ::valid))
+
     /** Shared storage ignores case, and how accents are written (a letter of its own, or added to one). */
     private fun key(path: String) = Normalizer.normalize(path, Normalizer.Form.NFC).lowercase()
 

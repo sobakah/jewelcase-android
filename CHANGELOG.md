@@ -11,6 +11,8 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
 - **Recently Played in the queue**: the last 30 songs you played, above the current one. The last
   few show when you open the queue; scroll up for the rest. A tap plays a song again and your queue
   goes on after it.
+- **Folders the NAS pull leaves out**: Settings → NAS → *Folders to Pull* shows the folders on the
+  NAS, and those without a tick aren't copied. What's already on the phone from them stays.
 
 ### Fixed
 

@@ -27,6 +27,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -128,8 +129,29 @@ class NasPull(
             NasLibrary(dav(nas), nas.musicFolder),
             SafPullTarget(context.contentResolver, folder, free),
             record,
-            words = { it.words(context) }
+            words = { it.words(context) },
+            excluded = ExcludedFolders(settings.nasExcluded.first())
         ) { Log.i(TAG, it) }
+    }
+
+    /** The folders in [folder] of the NAS's music folder (empty: the music folder itself), by name. */
+    suspend fun folders(folder: String): List<String> = withContext(Dispatchers.IO) {
+        val nas = settings.nas.first()
+            ?: throw WordedException(R.string.nas_error_not_set_up, message = "No NAS is set up")
+        dav(nas).list(if (folder.isEmpty()) nas.musicFolder else "${nas.musicFolder}/$folder")
+            .filter { it.folder && !it.path.startsWith(".") }
+            .map { it.path }
+            .sortedWith(String.CASE_INSENSITIVE_ORDER)
+    }
+
+    /** The folders the pull leaves out; what a check found with others before is looked at anew. */
+    fun exclude(folders: Set<String>) {
+        scope.launch {
+            settings.setNasExcluded(folders)
+            val excluded = ExcludedFolders(folders)
+            _gone.update { gone -> gone.filterNot(excluded::has) }
+            if (state.value !is State.Idle && state.value !is State.Pulling) check()
+        }
     }
 
     /** Lists the NAS and the phone: what a pull would do. */

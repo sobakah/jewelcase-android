@@ -137,6 +137,8 @@ class Puller(
     private val record: PulledFiles,
     /** A failure as the user reads it. */
     private val words: (Throwable) -> String = ::plainMessage,
+    /** Left alone on both sides: not downloaded, and what's on the phone from them stays. */
+    private val excluded: ExcludedFolders = ExcludedFolders(),
     /** How long the steps took (JcNasPull in the app). */
     private val log: (String) -> Unit = {}
 ) {
@@ -161,8 +163,11 @@ class Puller(
         val nas = async(Dispatchers.IO) { remote.files().also { log("plan: NAS ${it.size} files in ${ms(start)} ms") } }
         val phone = target.files()
         log("plan: phone ${phone.size} files in ${ms(start)} ms")
-        val remote = PhoneNames.of(nas.await(), phone.keys)
-        PullPlan.of(remote, phone, recorded(phone), record.loadAnswers())
+        // Named before the excluded ones go: a file's name doesn't depend on what is left out.
+        val remote = PhoneNames.of(nas.await(), phone.keys).filterNot { excluded.has(it.nasPath) }
+        // Not in the NAS's list now, but not gone from it.
+        val pulled = recorded(phone).filterKeys { !excluded.has(it) }
+        PullPlan.of(remote, phone, pulled, record.loadAnswers())
     }
 
     /** The record, with the files a pull renamed into place but was ended before writing down. */
@@ -247,6 +252,7 @@ class Puller(
     fun deleteGone(paths: List<String>) {
         val pulled = record.load()
         for (path in paths) {
+            if (excluded.has(path)) continue // left out since the user was asked
             val own = pulled[path] ?: continue // only the pull's own copies
             if (target.local(path)?.let(own::wrote) == true) target.delete(path)
             pulled.remove(path)

@@ -78,6 +78,8 @@ The app copies your music from a WebDAV server at home and later fetches only wh
 3. Allow *Local Network* if the app asks, and choose the music folder again if Settings says so.
 4. Tap *Pull From the NAS* to see what's new, and tap again to copy it.
 
+To leave folders out, such as audiobooks, take their tick away under *Folders to Pull*. What's already on the phone from them stays.
+
 The pull goes on when you leave the app, and continues later where it was stopped. It keeps 1 GB free on the phone.
 
 **What happens to your files:**
