@@ -7,6 +7,7 @@ import android.provider.DocumentsContract.Document
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.sobakah.jewelcase.mobile.library.MusicFolder
+import io.github.sobakah.jewelcase.mobile.nas.ExcludedFolders
 import io.github.sobakah.jewelcase.mobile.nas.PulledFiles
 import io.github.sobakah.jewelcase.mobile.nas.Puller
 import io.github.sobakah.jewelcase.mobile.nas.RemoteFile
@@ -61,7 +62,8 @@ class StorageTest {
     private val music get() = tree(DocumentsContract.getDocumentId(folder))
 
     private class Nas(private val files: Map<String, String>) : RemoteLibrary {
-        override fun files() = files.map { (path, text) -> RemoteFile(path, text.length.toLong(), 1_700_000_000_000) }
+        override fun files(excluded: ExcludedFolders) =
+            files.map { (path, text) -> RemoteFile(path, text.length.toLong(), 1_700_000_000_000) }
 
         override fun open(file: RemoteFile, from: Long) =
             RemoteLibrary.Opened(files.getValue(file.nasPath).byteInputStream(), partial = false)

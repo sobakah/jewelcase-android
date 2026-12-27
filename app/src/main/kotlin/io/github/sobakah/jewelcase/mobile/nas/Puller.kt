@@ -19,8 +19,11 @@ import org.json.JSONObject
 
 /** Where the pull's files come from: the NAS (WebDAV), or a fake in tests. */
 interface RemoteLibrary {
-    /** Every file of the music folder. Throws [IOException]. */
-    fun files(): List<RemoteFile>
+    /**
+     * Every file of the music folder but those in [excluded], which isn't even looked into where
+     * that saves requests. Throws [IOException].
+     */
+    fun files(excluded: ExcludedFolders): List<RemoteFile>
 
     /** [file] from byte [from] on; [Opened.partial] false when it starts at 0 instead. */
     fun open(file: RemoteFile, from: Long): Opened
@@ -160,11 +163,12 @@ class Puller(
     /** The plan for now: the NAS's list and the phone's (read at the same time), and the record. */
     suspend fun plan(): PullPlan = coroutineScope {
         val start = System.nanoTime()
-        val nas = async(Dispatchers.IO) { remote.files().also { log("plan: NAS ${it.size} files in ${ms(start)} ms") } }
+        val nas = async(Dispatchers.IO) {
+            remote.files(excluded).also { log("plan: NAS ${it.size} files in ${ms(start)} ms") }
+        }
         val phone = target.files()
         log("plan: phone ${phone.size} files in ${ms(start)} ms")
-        // Named before the excluded ones go: a file's name doesn't depend on what is left out.
-        val remote = PhoneNames.of(nas.await(), phone.keys).filterNot { excluded.has(it.nasPath) }
+        val remote = PhoneNames.of(nas.await(), phone.keys)
         // Not in the NAS's list now, but not gone from it.
         val pulled = recorded(phone).filterKeys { !excluded.has(it) }
         PullPlan.of(remote, phone, pulled, record.loadAnswers())

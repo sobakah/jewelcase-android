@@ -7,7 +7,8 @@ import kotlinx.coroutines.withContext
 
 /** The NAS's music folder for the pull. */
 class NasLibrary(private val dav: WebDav, private val folder: String) : RemoteLibrary {
-    override fun files(): List<RemoteFile> = dav.walk(folder).map { RemoteFile(it.path, it.size, it.modified) }
+    override fun files(excluded: ExcludedFolders): List<RemoteFile> =
+        dav.walk(folder, excluded).map { RemoteFile(it.path, it.size, it.modified) }
 
     override fun open(file: RemoteFile, from: Long): RemoteLibrary.Opened {
         val download = dav.download("$folder/${file.nasPath}", from, file.modified)

@@ -429,7 +429,7 @@ class PullerTest {
     private class Failing(private val files: List<RemoteFile>, private val failure: () -> Exception) : RemoteLibrary {
         var asked = 0
 
-        override fun files() = files
+        override fun files(excluded: ExcludedFolders) = files
 
         override fun open(file: RemoteFile, from: Long): RemoteLibrary.Opened {
             asked++

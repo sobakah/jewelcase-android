@@ -150,9 +150,10 @@ class WebDav(address: String, private val user: String, private val password: St
      * Every file below [folder]; names starting with a dot (and what's in such folders) are
      * left out, as the library's scan does. One `Depth: infinity` request (rclone answers it
      * with the whole tree); a server that refuses it, or answers only one level, is walked one
-     * level at a time, a request per folder.
+     * level at a time, a request per folder. What's in [excluded] (paths below [folder]) is left
+     * out too, and passed over by the walk: it may be large, or not readable.
      */
-    fun walk(folder: String): List<DavEntry> {
+    fun walk(folder: String, excluded: ExcludedFolders = ExcludedFolders()): List<DavEntry> {
         val all = try {
             propfind(folder, "infinity")
         } catch (e: DavException) {
@@ -161,12 +162,14 @@ class WebDav(address: String, private val user: String, private val password: St
         }
         // An answer of one level only has folders but nothing below any of them.
         if (all != null && (all.none { it.folder } || all.any { '/' in it.path })) {
-            return all.filter { entry -> !entry.folder && entry.path.split('/').none { it.startsWith(".") } }
+            return all.filter { entry ->
+                !entry.folder && entry.path.split('/').none { it.startsWith(".") } && !excluded.has(entry.path)
+            }
         }
-        return walkByLevel(folder)
+        return walkByLevel(folder, excluded)
     }
 
-    private fun walkByLevel(folder: String): List<DavEntry> {
+    private fun walkByLevel(folder: String, excluded: ExcludedFolders): List<DavEntry> {
         val files = mutableListOf<DavEntry>()
         val pending = ArrayDeque(listOf(""))
         while (pending.isNotEmpty()) {
@@ -176,6 +179,7 @@ class WebDav(address: String, private val user: String, private val password: St
                 val name = entry.path.substringAfterLast('/')
                 if (name.startsWith(".")) continue
                 val relative = if (below.isEmpty()) entry.path else "$below/${entry.path}"
+                if (excluded.has(relative)) continue
                 if (entry.folder) pending += relative else files += entry.copy(path = relative)
             }
         }

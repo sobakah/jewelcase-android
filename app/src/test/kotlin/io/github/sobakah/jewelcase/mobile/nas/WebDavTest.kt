@@ -75,6 +75,23 @@ class WebDavTest {
         assertEquals(5, propfinds())
     }
 
+    /** One folder the login may not read stopped the walk, though it was left out. */
+    @Test
+    fun excludedFoldersAreNotLookedInto() {
+        writeLibrary()
+        write("Music/Artist/Talks/Old/talk.mp3", "talk")
+        write("Music/Artist/Talks 2/more.mp3", "more")
+        val excluded = ExcludedFolders(listOf("Artist/Talks", "Artist/Talks 2"))
+        assertLibrary(dav.walk("Music", excluded))
+        server.infinity = DavStandIn.Infinity.Refused
+        server.unreadable += "Music/Artist/Talks"
+        server.requests.clear()
+        assertLibrary(dav.walk("Music", excluded))
+        assertEquals("the same folders as without them", 5, propfinds())
+        assertTrue(server.requests.none { "Talks" in it })
+        assertEquals(403, assertThrows(DavException::class.java) { dav.walk("Music") }.status)
+    }
+
     @Test
     fun aWrongPasswordSaysSo() {
         val wrong = WebDav(server.address, "phone", "nope")

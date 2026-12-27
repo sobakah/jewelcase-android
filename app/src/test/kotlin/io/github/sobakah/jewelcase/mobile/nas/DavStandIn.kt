@@ -37,6 +37,9 @@ class DavStandIn(
     @Volatile
     var infinity = Infinity.Whole
 
+    /** Folders (their paths in [root]) the server refuses to list. */
+    val unreadable = mutableSetOf<String>()
+
     /** Breaks each GET off after this many bytes (a lost connection), when set. */
     @Volatile
     var cutAfter: Long? = null
@@ -111,6 +114,7 @@ class DavStandIn(
 
     private fun propfind(exchange: HttpExchange, file: File, path: String) {
         if (!file.exists()) return exchange.sendResponseHeaders(404, -1)
+        if (file.relativeTo(root).invariantSeparatorsPath in unreadable) return exchange.sendResponseHeaders(403, -1)
         val whole = exchange.requestHeaders.getFirst("Depth") == "infinity"
         if (whole && infinity == Infinity.Refused) return exchange.sendResponseHeaders(403, -1)
         val below = when {

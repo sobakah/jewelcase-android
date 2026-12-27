@@ -149,7 +149,7 @@ Connection:
 
 - HTTPS with a user and password of the phone's own. The password is encrypted with a key in the Android Keystore.
 - A root certificate chosen in Settings is trusted besides the system's, for a NAS with its own authority.
-- The whole tree is listed in one request (`Depth: infinity`), or level by level if the server refuses that. An index file on the NAS was rejected: something would have to keep it current, and a stale one would hide changes.
+- The whole tree is listed in one request (`Depth: infinity`), or level by level if the server refuses that; folders left out aren't looked into then. An index file on the NAS was rejected: something would have to keep it current, and a stale one would hide changes.
 
 The sync files can go through the NAS too ([docs/SYNC.md](docs/SYNC.md)).
 
