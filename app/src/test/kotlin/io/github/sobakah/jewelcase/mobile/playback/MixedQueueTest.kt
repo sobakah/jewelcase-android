@@ -364,6 +364,61 @@ class MixedQueueTest {
         assertEquals(10_000, queue.positionMs())
     }
 
+    /** After 5 s it was taken as playing since Spotify's first word: the bar leapt, then jumped back. */
+    @Test
+    fun aSpotifySongThatTakesLongToStartDoesntLeapAhead() {
+        start("spotify:track:x")
+        now += 200
+        queue.spotifyState(state("spotify:track:x", 0))
+        repeat(20) {
+            now += 1_000
+            runDue()
+            queue.spotifyAnswered(state("spotify:track:x", 0))
+            assertEquals(0, queue.positionMs())
+            assertEquals(MixedQueue.Phase.Buffering, queue.phase)
+        }
+        // Believed in the end, from where Spotify last had it.
+        repeat(15) {
+            now += 1_000
+            runDue()
+            queue.spotifyAnswered(state("spotify:track:x", 0))
+        }
+        assertEquals(MixedQueue.Phase.Ready, queue.phase)
+        assertTrue("${queue.positionMs()}", queue.positionMs() < 10_000)
+    }
+
+    /** Taken for the echo of our own command, and never said again: it waited for good. */
+    @Test
+    fun aPauseInSpotifyRightAfterOurPlayIsNoticed() {
+        start("spotify:track:x")
+        spotifyPlays("spotify:track:x")
+        now += 20_000
+        queue.setPlayWhenReady(false)
+        queue.spotifyState(state("spotify:track:x", 20_300, paused = true))
+        now += 60_000
+        queue.setPlayWhenReady(true)
+        now += 500
+        queue.spotifyState(state("spotify:track:x", 20_300))
+        now += 500
+        queue.spotifyState(state("spotify:track:x", 20_400, paused = true))
+        assertEquals(MixedQueue.Phase.Buffering, queue.phase)
+        repeat(8) {
+            now += 1_000
+            runDue()
+            queue.spotifyAnswered(state("spotify:track:x", 20_400, paused = true))
+        }
+        assertFalse(queue.playWhenReady)
+        assertEquals(20_400, queue.positionMs())
+        // And Spotify isn't asked any more.
+        asked = 0
+        now += 10_000
+        runDue()
+        assertEquals(0, asked)
+        // Resumed there after all, the queue goes on.
+        queue.spotifyState(state("spotify:track:x", 20_400))
+        assertTrue(queue.playWhenReady)
+    }
+
     @Test
     fun skippingFromSpotifyToALibrarySongPausesSpotify() {
         start("spotify:track:x", "a")

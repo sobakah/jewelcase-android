@@ -180,6 +180,12 @@ class MixedQueue<T>(
 
         /** Since when Spotify has said it plays, without a break. */
         var claimedAt: Long? = null
+
+        /** Its newest answer when asked, having it play. */
+        var answer: EndDetector.State? = null
+
+        /** Paused, not moving on, since when. */
+        var paused: EndDetector.State? = null
         var looks = 0
     }
 
@@ -639,7 +645,9 @@ class MixedQueue<T>(
 
     /** Spotify's answer to [SpotifySide.askState]: only whether our song moves on yet. */
     fun spotifyAnswered(state: EndDetector.State) {
-        if (starting == null || state.uri != current?.let { streamUri(it.item) }) return
+        val start = starting ?: return
+        if (state.uri != current?.let { streamUri(it.item) }) return
+        start.answer = state.takeIf { !it.paused && it.speed > 0f }
         progressed(state)
         if (starting == null) changed()
     }
@@ -655,9 +663,24 @@ class MixedQueue<T>(
         schedule((LOOK_MS * ++start.looks).coerceAtMost(LOOK_AT_MOST_MS)) {
             if (starting !== start || !playWhenReady) return@schedule
             val claimed = start.claimedAt
-            if (claimed != null && clock() - claimed >= TRUST_MS) {
-                // It says so all along, only its position can't be seen moving: believed.
+            val answer = start.answer
+            val paused = start.paused
+            // Answers that show the song standing still are believed longer than none at all.
+            val trust = if (answer == null) TRUST_MS else STILL_MS
+            if (claimed != null && clock() - claimed >= trust) {
+                // It says so all along, only its position can't be seen moving: believed, from
+                // where it last was. Counted from its first word, the song leapt by the wait.
                 log("Spotify's position doesn't move; taken as playing")
+                answer?.let { lastState = it }
+                starting = null
+                changed()
+            } else if (paused != null && clock() - paused.atMs >= TRUST_MS) {
+                // Paused in Spotify right after our command, which looked like its echo; App
+                // Remote doesn't say it again.
+                log("Spotify stays paused")
+                playWhenReady = false
+                heldPositionMs = paused.positionMs
+                lastState = paused
                 starting = null
                 changed()
             } else {
@@ -673,8 +696,10 @@ class MixedQueue<T>(
         if (state.paused || state.speed <= 0f) {
             start.last = null
             start.claimedAt = null
+            start.paused = if (state.paused) start.paused ?: state else null
             return
         }
+        start.paused = null
         if (start.claimedAt == null) start.claimedAt = clock()
         // Still before the place we sent it to.
         if (state.positionMs < start.positionMs - SEEK_SLACK_MS) return
@@ -926,6 +951,9 @@ class MixedQueue<T>(
 
         /** Spotify says this long that it plays: believed, also if its position doesn't show it. */
         private const val TRUST_MS = 5_000L
+
+        /** … and this long when its answers show the song standing still: it loads. */
+        private const val STILL_MS = 30_000L
 
         /** Two states closer together than this don't tell whether the song moves. */
         private const val MIN_PASSED_MS = 100L
