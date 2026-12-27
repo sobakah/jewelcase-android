@@ -6,10 +6,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performTouchInput
@@ -108,6 +110,26 @@ class RecentlyPlayedTest {
         open = true
         compose.waitForIdle()
         assertEquals(at, top("Queued 2"), 1f)
+    }
+
+    /** The list scrolled away under the finger, and the song landed elsewhere. */
+    @Test
+    fun aSongBeingDraggedKeepsTheListWhereItIs() {
+        show()
+        open = true
+        compose.waitForIdle()
+        val handle = compose.onAllNodesWithContentDescription("Reorder", useUnmergedTree = true)[1]
+        handle.performTouchInput {
+            down(center)
+            repeat(4) { moveBy(Offset(0f, 10.dp.toPx())) }
+        }
+        compose.waitForIdle()
+        val at = top("Played 30")
+        played = played.drop(1) + song("Queued 0", 31)
+        state = state(1)
+        compose.waitForIdle()
+        assertEquals(at, top("Played 30"), 1f)
+        handle.performTouchInput { cancel() }
     }
 
     @Test

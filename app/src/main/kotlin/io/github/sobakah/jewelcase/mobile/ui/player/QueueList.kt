@@ -85,13 +85,13 @@ fun QueueList(
     Column(modifier) {
         val listState = rememberLazyListState()
         val nowPlaying = if (played.isEmpty()) 0 else played.size + 1
-        StayAtNowPlaying(listState, nowPlaying, listOf(current.uid, played.lastOrNull()?.uid), open)
         // The rows move under the finger before the player knows (DragReorder).
         val reorder = rememberDragReorder<PlayerConnection.Song>(
             listState,
             keyOf = { it.uid },
             canSwap = { a, b -> a.nextUp == b.nextUp }
         )
+        StayAtNowPlaying(listState, nowPlaying, listOf(current.uid, played.lastOrNull()?.uid), open, reorder.dragging)
         val firstUpNextIndex = current.index + 1
         val rows = reorder.rows(state.upNext) { from, to ->
             player.move(firstUpNextIndex + from, firstUpNextIndex + to)
@@ -190,14 +190,22 @@ fun QueueList(
 /**
  * Keeps the current song (the list's item [nowPlaying]) where the queue opens: the last songs
  * played above it, at most halfway down, as on the desktop. While the sheet is down it's put
- * there at once; while [open], when the [songs] change, unless the list was scrolled.
+ * there at once; while [open], when the [songs] change, unless the list was scrolled or a song
+ * was [dragging] in it (which scrolls it at its edges, and would lose its place under the finger).
  */
 @Composable
-private fun StayAtNowPlaying(listState: LazyListState, nowPlaying: Int, songs: List<Any?>, open: Boolean) {
+private fun StayAtNowPlaying(
+    listState: LazyListState,
+    nowPlaying: Int,
+    songs: List<Any?>,
+    open: Boolean,
+    dragging: Boolean
+) {
     var scrolled by remember { mutableStateOf(false) }
     LaunchedEffect(listState) {
         listState.interactionSource.interactions.collect { if (it is DragInteraction.Start) scrolled = true }
     }
+    LaunchedEffect(dragging) { if (dragging) scrolled = true }
     val above = with(LocalDensity.current) { PLAYED_ABOVE.roundToPx() }
     LaunchedEffect(open, nowPlaying, songs) {
         if (!open) scrolled = false
