@@ -180,8 +180,14 @@ interface ShelfDao {
     @Query("DELETE FROM spotify_album")
     suspend fun deleteAlbums()
 
-    @Query("DELETE FROM spotify_artist")
-    suspend fun deleteArtists()
+    /** Only the artists' names stay: the statistics need them ([StatsDao.artistNames]). */
+    @Query(
+        """
+        UPDATE spotify_artist SET imageUrl = NULL, genres = '', followedPosition = NULL,
+          releasesReadAt = NULL, releasesTotal = NULL
+        """
+    )
+    suspend fun forgetArtists()
 
     @Query("DELETE FROM spotify_artist_release")
     suspend fun deleteReleases()
@@ -190,6 +196,6 @@ interface ShelfDao {
     suspend fun forgetAccount() {
         deleteReleases()
         deleteAlbums()
-        deleteArtists()
+        forgetArtists()
     }
 }

@@ -106,7 +106,8 @@ class FakeShelfDao : ShelfDao {
 
     override suspend fun deleteAlbums() = albums.clear()
 
-    override suspend fun deleteArtists() = artists.clear()
+    override suspend fun forgetArtists() =
+        artists.replaceAll { id, a -> SpotifyArtistEntity(id, a.name, null, emptyList(), null) }
 
     override suspend fun deleteReleases() = releases.clear()
 

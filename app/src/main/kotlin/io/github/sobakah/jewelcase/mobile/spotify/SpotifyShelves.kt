@@ -353,7 +353,7 @@ class SpotifyShelves(
         store(on)
     }
 
-    /** Disconnect: Spotify's albums and artists go with the account. */
+    /** Disconnect: Spotify's albums and artists go with the account, but for the artists' names. */
     suspend fun forget() {
         dao.forgetAccount()
         memory.setSavedAlbumsSignature(null)

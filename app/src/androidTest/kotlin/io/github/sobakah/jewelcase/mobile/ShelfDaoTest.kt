@@ -137,6 +137,31 @@ class ShelfDaoTest {
     }
 
     @Test
+    fun disconnectingLeavesOnlyTheArtistsNames() = runBlocking {
+        val joint = "Earth, Wind & Fire"
+        shelf.replaceSaved(listOf(album("a", 0)))
+        shelf.upsertArtists(
+            listOf(
+                SpotifyArtistEntity("f", joint, "f.jpg", listOf("funk"), 0, releasesReadAt = 5, releasesTotal = 1),
+                SpotifyArtistEntity("o", "Opened", "o.jpg", listOf("pop"), null)
+            )
+        )
+        shelf.insertReleases(listOf(SpotifyArtistReleaseEntity("f", 0, "a")))
+        shelf.forgetAccount()
+        assertEquals(
+            listOf(
+                SpotifyArtistEntity("f", joint, null, emptyList(), null),
+                SpotifyArtistEntity("o", "Opened", null, emptyList(), null)
+            ),
+            shelf.allArtists().sortedBy { it.id }
+        )
+        assertEquals(0, shelf.releaseCount("f"))
+        assertEquals(emptyList<SpotifyAlbumEntity>(), shelf.allAlbums())
+        // The statistics keep the joint name whole by it.
+        assertEquals(listOf(joint, "Opened"), db.statsDao().artistNames().sorted())
+    }
+
+    @Test
     fun savedAndFollowedJustNowComeFirstAndGoAgain() = runBlocking {
         shelf.replaceSaved(listOf(album("a", 0), album("b", 1)))
         shelf.upsertAlbums(listOf(album("new", null)))

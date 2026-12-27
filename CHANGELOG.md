@@ -20,7 +20,7 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
   seconds later. The players say *Waiting for Spotify…* and a light runs along the progress bar
   until the song really plays.
 - **Artists such as "Earth, Wind & Fire" stay one artist in the statistics** when older Spotify data
-  is cleared. They were counted as three afterwards.
+  is cleared or you disconnect Spotify. They were counted as three afterwards.
 
 ## [1.5.0] — 2026-12-23
 
