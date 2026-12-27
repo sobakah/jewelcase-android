@@ -6,6 +6,8 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.5.1] — 2026-12-27
+
 ### Added
 
 - **Recently Played in the queue**: the last 30 songs you played, above the current one. The last
