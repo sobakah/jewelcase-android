@@ -425,6 +425,23 @@ Not built:
 - A home screen widget.
 - Raising quiet songs with ReplayGain, which needs an audio processor and a limiter.
 - Highlighting single words in lyrics that have word times.
+- Following a Spotify Jam (below).
+
+**Spotify Jam.** The app can't join one by itself: the Web API has no Jam endpoints, [a reply in Spotify's developer forum](https://community.spotify.com/t5/Spotify-for-Developers/Web-API-info-for-Jams/td-p/6235408) says not to expect them, and App Remote has no call for it. What could be built:
+
+| Option | Effort | Open questions |
+|---|---|---|
+| Open a Jam's link in the Spotify app, where you tap *Join* | small | adds little: the link opens Spotify without the app |
+| Follow a Jam joined in Spotify: show its current song and lyrics, keep the queue from playing into it, perhaps add songs | medium | see below |
+| Join through Spotify's private interfaces | rejected | undocumented, may break any time, and may put the account at risk |
+
+Following would build on App Remote's player states, which the app reads already, and its `queue` call. None of this was tried. A test in a real Jam has to show first:
+
+- whether App Remote reports the Jam's songs and position to a guest,
+- whether `queue` adds to the Jam, and `play` changes the song for everyone,
+- how the app can tell that a Jam is on; App Remote has no sign of it.
+
+Files can't be part of a Jam. By [Spotify's rules](https://support.spotify.com/gh/article/jam/) hosting one and joining from afar need Premium, and the host can limit guests to adding songs.
 
 ## 12. Risks
 
