@@ -46,7 +46,8 @@ class RoomPlayPictureStore(
         stats.saveFound(PlaySongFoundEntity(uri, imageUrl, durationMs, clock()))
 
     override suspend fun withoutPicture(artist: String): Boolean {
-        if (shelf.knownNamed(artist).first() != null) return false
+        // Known by name only (what was kept is cleared): looked for as any other.
+        if (shelf.knownNamed(artist).first()?.imageUrl != null) return false
         val found = stats.artistFound(artist) ?: return true
         return found.imageUrl == null && found.keptAt < clock() - MISS_KEPT_MS
     }

@@ -5,6 +5,7 @@ import android.graphics.BitmapFactory
 import androidx.room.Room
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import io.github.sobakah.jewelcase.mobile.library.RoomPlayPictureStore
 import io.github.sobakah.jewelcase.mobile.library.db.ArtistAboutEntity
 import io.github.sobakah.jewelcase.mobile.library.db.ArtistPictureEntity
 import io.github.sobakah.jewelcase.mobile.library.db.AutoRomanizedEntity
@@ -28,6 +29,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
@@ -222,6 +224,20 @@ class KeptDaoTest {
         assertEquals(SpotifyArtistEntity("o", joint, null, emptyList(), null), shelf.artistNow("o"))
         // The statistics keep the joint name whole by it.
         assertTrue(joint in db.statsDao().artistNames())
+    }
+
+    /** The statistics took an artist known by name for one with a picture, and never looked for it. */
+    @Test
+    fun aClearedPictureIsLookedForAgainAndItsReturnIsNoticed() = runBlocking {
+        val store = RoomPlayPictureStore(db.statsDao(), shelf)
+        val artist = SpotifyArtistEntity("o", "Old", "o.jpg", listOf("pop"), null)
+        shelf.upsertArtists(listOf(artist))
+        assertFalse(store.withoutPicture("Old"))
+        kept.clearSpotify(all)
+        assertTrue(store.withoutPicture("Old"))
+        val before = db.statsDao().pictures().first()
+        shelf.upsertArtists(listOf(artist))
+        assertEquals(before + 1, db.statsDao().pictures().first())
     }
 
     @Test

@@ -228,7 +228,7 @@ interface StatsDao {
     /** Whatever brings an artist's or a song's picture, for the page to read again. */
     @Query(
         """
-        SELECT (SELECT COUNT(*) FROM spotify_artist) + (SELECT COUNT(*) FROM artist_picture)
+        SELECT (SELECT COUNT(imageUrl) FROM spotify_artist) + (SELECT COUNT(*) FROM artist_picture)
              + (SELECT COUNT(*) FROM play_song_found) + (SELECT COUNT(*) FROM play_artist_found)
         """
     )
