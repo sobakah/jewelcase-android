@@ -2,30 +2,49 @@ package io.github.sobakah.jewelcase.mobile.playback
 
 import androidx.media3.common.MediaItem
 import io.github.sobakah.jewelcase.mobile.library.db.PlayLogEntity
+import io.github.sobakah.jewelcase.mobile.library.db.RecentlyPlayedEntity
 import io.github.sobakah.jewelcase.mobile.library.db.TrackEntity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
 /**
- * The listening statistics' log (Jewelcase's `record_history` and `log_play`, CONCEPT.md §6.3):
- * a song left after playing half of it, or 30 s, counts, with how far it played (at most its
- * length). What played is copied in: a library song's tags, a Spotify song's title, artists,
- * album and image. Only with *Listening Statistics* on; nothing leaves the phone.
+ * *Recently Played* and the listening statistics' log (Jewelcase's `record_history` and
+ * `log_play`, CONCEPT.md §6.3): a song left after playing half of it, or 30 s, counts, with how
+ * far it played (at most its length). What played is copied into the log: a library song's tags,
+ * a Spotify song's title, artists, album and image. The log only with *Listening Statistics* on;
+ * nothing leaves the phone.
  */
 class PlayLog(
     private val scope: CoroutineScope,
     private val enabled: suspend () -> Boolean,
     private val track: suspend (Long) -> TrackEntity?,
     private val save: suspend (PlayLogEntity) -> Unit,
+    /** Into *Recently Played*. */
+    private val remember: suspend (RecentlyPlayedEntity) -> Unit = {},
     private val clock: () -> Long = System::currentTimeMillis
 ) {
     /** MixedQueue's `onLeft`. */
     fun left(item: MediaItem, playedMs: Long) {
         val at = clock() / 1000
         scope.launch {
-            if (!enabled()) return@launch
-            entry(item, playedMs, at)?.let { save(it) }
+            val entry = entry(item, playedMs, at) ?: return@launch
+            remember(recent(item, entry))
+            if (enabled()) save(entry)
         }
+    }
+
+    private fun recent(item: MediaItem, entry: PlayLogEntity) = if (entry.spotifyUri == null) {
+        RecentlyPlayedEntity(localTrackId = entry.trackId)
+    } else {
+        RecentlyPlayedEntity(
+            localTrackId = null,
+            spotifyUri = entry.spotifyUri,
+            title = entry.title,
+            artists = item.mediaMetadata.extras?.getStringArrayList(Extras.ARTISTS).orEmpty(),
+            album = entry.album,
+            durationMs = entry.durationMs,
+            imageUrl = entry.imageUrl
+        )
     }
 
     private suspend fun entry(item: MediaItem, playedMs: Long, at: Long): PlayLogEntity? {

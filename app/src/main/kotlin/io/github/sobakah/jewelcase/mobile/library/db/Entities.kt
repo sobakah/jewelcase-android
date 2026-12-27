@@ -1,9 +1,11 @@
 package io.github.sobakah.jewelcase.mobile.library.db
 
 import androidx.room.ColumnInfo
+import androidx.room.Embedded
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import androidx.room.Relation
 
 /** One audio file below the music folder, with its tags (DESIGN.md §4.3). */
 @Entity(tableName = "track", indices = [Index(value = ["relativePath"], unique = true)])
@@ -119,6 +121,29 @@ data class QueueEntryEntity(
     @ColumnInfo(defaultValue = "0") val nextUp: Boolean = false,
     /** Where it goes when shuffle is turned off; null: not shuffled (version 26). */
     val place: Int? = null
+)
+
+/**
+ * A song played lately, for *Recently Played* above the queue (Jewelcase's `play_history`): only
+ * the newest are kept. Apart from the statistics' log, which can be off and is never trimmed.
+ * A library song is only its ID; a Spotify song has its details, as in the queue (version 27).
+ */
+@Entity(tableName = "recently_played")
+data class RecentlyPlayedEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val localTrackId: Long?,
+    val spotifyUri: String? = null,
+    val title: String? = null,
+    val artists: List<String> = emptyList(),
+    val album: String? = null,
+    val durationMs: Long? = null,
+    val imageUrl: String? = null
+)
+
+/** A song played lately with its file's row; a library song without one is gone. */
+data class RecentlyPlayedRow(
+    @Embedded val played: RecentlyPlayedEntity,
+    @Relation(parentColumn = "localTrackId", entityColumn = "id") val track: TrackEntity?
 )
 
 /** Where the queue was: one row. */

@@ -286,24 +286,7 @@ class PlayerConnection(
         val c = controller ?: return
         // Emptied by the user: nothing more follows, also when it's filled anew.
         if (c.mediaItemCount == 0) continuing?.cancel()
-        val songs = (0 until c.mediaItemCount).map { index ->
-            val item = c.getMediaItemAt(index)
-            val metadata = item.mediaMetadata
-            Song(
-                index = index,
-                mediaId = item.mediaId,
-                title = metadata.title?.toString().orEmpty(),
-                artist = metadata.artist?.toString(),
-                album = metadata.albumTitle?.toString(),
-                coverKey = metadata.extras?.getString(Extras.COVER_KEY),
-                durationMs = metadata.durationMs ?: 0,
-                artists = metadata.extras?.getStringArrayList(Extras.ARTISTS).orEmpty(),
-                imageUrl = metadata.extras?.getString(Extras.IMAGE_URL),
-                isStream = MediaIds.streamUri(item.mediaId) != null,
-                uid = item.queueUid ?: index.toLong(),
-                nextUp = metadata.extras?.getBoolean(Extras.NEXT_UP) == true
-            )
-        }
+        val songs = (0 until c.mediaItemCount).map { index -> c.getMediaItemAt(index).toSong(index) }
         if (songs.isNotEmpty()) hadSongs = true
         // The queue is in play order, shuffled or not (MixedQueue).
         val currentIndex = c.currentMediaItemIndex

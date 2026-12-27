@@ -6,6 +6,12 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Recently Played in the queue**: the last 30 songs you played, above the current one. The last
+  few show when you open the queue; scroll up for the rest. A tap plays a song again and your queue
+  goes on after it.
+
 ### Fixed
 
 - **A Spotify song no longer seems to play before Spotify is ready**, only to jump back a few

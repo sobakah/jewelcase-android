@@ -21,6 +21,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         AlbumArtistEntity::class,
         QueueEntryEntity::class,
         QueueStateEntity::class,
+        RecentlyPlayedEntity::class,
         ArtistEntity::class,
         ArtistAlbumEntity::class,
         ArtistTrackEntity::class,
@@ -54,7 +55,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         PlaySongFoundEntity::class,
         PlayArtistFoundEntity::class
     ],
-    version = 26,
+    version = 27,
     exportSchema = true,
     autoMigrations = [
         // From 18, the first release's (0.1.0): only the owner's debug builds had older ones.
@@ -75,7 +76,9 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         // may be namesakes (no change to the tables).
         AutoMigration(from = 24, to = 25, spec = LibraryDatabase.ForgetNamesakes::class),
         // 26: the queue's unshuffled order and its Next Up songs (new columns only).
-        AutoMigration(from = 25, to = 26)
+        AutoMigration(from = 25, to = 26),
+        // 27: the songs played lately, above the queue (a new table only).
+        AutoMigration(from = 26, to = 27)
     ]
 )
 @TypeConverters(Converters::class)

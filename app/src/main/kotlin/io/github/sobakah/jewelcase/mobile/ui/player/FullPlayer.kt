@@ -105,6 +105,7 @@ import io.github.sobakah.jewelcase.mobile.R
 import io.github.sobakah.jewelcase.mobile.lyrics.crossesLine
 import io.github.sobakah.jewelcase.mobile.matching.Source
 import io.github.sobakah.jewelcase.mobile.playback.PlayerConnection
+import io.github.sobakah.jewelcase.mobile.playback.recentlyPlayedSongs
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifyUris
 import io.github.sobakah.jewelcase.mobile.ui.DetailRows
 import io.github.sobakah.jewelcase.mobile.ui.LocalSongActions
@@ -146,7 +147,9 @@ fun FullPlayer(
     onLyricsOpen: (Boolean) -> Unit
 ) {
     val song = state.current ?: return
-    val settings = (LocalContext.current.applicationContext as JewelcaseApplication).container.settings
+    val container = (LocalContext.current.applicationContext as JewelcaseApplication).container
+    val settings = container.settings
+    val played by remember { container.library.dao.recentlyPlayedSongs() }.collectAsStateWithLifecycle(emptyList())
     val shuffleAlbums by settings.shuffleAlbums.collectAsStateWithLifecycle(false)
     val remaining by settings.showRemainingTime.collectAsStateWithLifecycle(true)
     // The shown lyrics' line starts: dragging the seek bar past one ticks (DESIGN.md §7.1).
@@ -209,6 +212,10 @@ fun FullPlayer(
                     QueueList(
                         state,
                         player,
+                        played,
+                        onClearPlayed = { scope.launch { container.library.dao.clearRecentlyPlayed() } },
+                        // From the first pull until it's down again.
+                        open = queue.currentValue == SheetValue.Expanded || queue.targetValue == SheetValue.Expanded,
                         Modifier.weight(1f).graphicsLayer { alpha = opened() }
                     )
                 },

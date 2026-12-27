@@ -38,6 +38,7 @@
     <string name="player_repeat_one">Wiederholen: Ein Titel</string>
     <string name="player_close">Player schließen</string>
     <string name="player_now_playing">Läuft gerade</string>
+    <string name="player_recently_played">Zuletzt wiedergegeben</string>
     <string name="player_queue">Warteschlange</string>
     <string name="player_next_up">Als Nächstes</string>
     <!-- The full player's Spotify symbol: the song opens in the Spotify app. -->

@@ -38,6 +38,7 @@
     <string name="player_repeat_one">Repeat: One</string>
     <string name="player_close">Close Player</string>
     <string name="player_now_playing">Now Playing</string>
+    <string name="player_recently_played">Recently Played</string>
     <string name="player_queue">Queue</string>
     <string name="player_next_up">Next Up</string>
     <!-- The full player's Spotify symbol: the song opens in the Spotify app. -->

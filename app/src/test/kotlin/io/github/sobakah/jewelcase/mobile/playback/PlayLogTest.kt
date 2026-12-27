@@ -34,6 +34,24 @@ class PlayLogTest {
         durationMs = durationMs
     )
 
+    /** Recently Played is the queue's, not the statistics': it goes on with them off. */
+    @Test
+    fun aSongPlayedLongEnoughIsRememberedWithoutTheStatistics() {
+        val saved = mutableListOf<PlayLogEntity>()
+        val remembered = mutableListOf<Long?>()
+        val log = PlayLog(
+            CoroutineScope(Dispatchers.Unconfined),
+            enabled = { false },
+            track = { track(it, "Wild Flower", 180_000) },
+            save = { saved += it },
+            remember = { remembered += it.localTrackId }
+        )
+        log.left(MediaItem.Builder().setMediaId(MediaIds.track(5, null)).build(), 30_000)
+        log.left(MediaItem.Builder().setMediaId(MediaIds.track(6, null)).build(), 29_000)
+        assertEquals(listOf(5L), remembered)
+        assertEquals(emptyList<PlayLogEntity>(), saved)
+    }
+
     @Test
     fun aLibrarySongIsLoggedWithItsTagsAndOnlyWhenOn() {
         val saved = mutableListOf<PlayLogEntity>()

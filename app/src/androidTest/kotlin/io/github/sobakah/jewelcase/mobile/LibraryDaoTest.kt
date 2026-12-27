@@ -18,9 +18,11 @@ import io.github.sobakah.jewelcase.mobile.library.db.LibraryDatabase
 import io.github.sobakah.jewelcase.mobile.library.db.PlayLogEntity
 import io.github.sobakah.jewelcase.mobile.library.db.QueueEntryEntity
 import io.github.sobakah.jewelcase.mobile.library.db.QueueStateEntity
+import io.github.sobakah.jewelcase.mobile.library.db.RecentlyPlayedEntity
 import io.github.sobakah.jewelcase.mobile.library.db.libraryTrack
 import io.github.sobakah.jewelcase.mobile.playback.goesOn
 import io.github.sobakah.jewelcase.mobile.playback.keptQueue
+import io.github.sobakah.jewelcase.mobile.playback.recentlyPlayedSongs
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -220,5 +222,33 @@ class LibraryDaoTest {
         assertEquals(listOf(0, 5_000L, true, 2), listOf(kept.index, kept.positionMs, kept.shuffle, kept.repeatMode))
         assertTrue(kept.goesOn(spotifyReady = true))
         assertFalse(kept.goesOn(spotifyReady = false))
+    }
+
+    @Test
+    fun recentlyPlayedHasTheNewestThirtySongsWhoseFilesAreThere() = runBlocking {
+        dao.upsertTracks(listOf(track(1, "here"), track(2, "gone later")))
+        dao.addRecentlyPlayed(RecentlyPlayedEntity(localTrackId = 1))
+        repeat(28) {
+            val uri = "spotify:track:$it"
+            dao.addRecentlyPlayed(
+                RecentlyPlayedEntity(
+                    localTrackId = null,
+                    spotifyUri = uri,
+                    title = "S$it",
+                    artists = listOf("A, B", "C")
+                )
+            )
+        }
+        dao.addRecentlyPlayed(RecentlyPlayedEntity(localTrackId = 2))
+        dao.addRecentlyPlayed(RecentlyPlayedEntity(localTrackId = 1))
+        val songs = dao.recentlyPlayedSongs().first()
+        assertEquals(30, songs.size)
+        assertEquals(listOf("S0", "gone later", "here"), listOf(songs.first(), songs[28], songs[29]).map { it.title })
+        assertEquals(listOf("A, B", "C"), songs.first().artists)
+
+        dao.deleteTracks(listOf(2))
+        assertEquals(29, dao.recentlyPlayedSongs().first().size)
+        dao.clearRecentlyPlayed()
+        assertTrue(dao.recentlyPlayedSongs().first().isEmpty())
     }
 }

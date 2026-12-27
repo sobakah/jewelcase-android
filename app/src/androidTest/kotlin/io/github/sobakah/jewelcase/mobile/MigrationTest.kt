@@ -32,7 +32,7 @@ class MigrationTest {
             )
             db.execSQL("INSERT INTO queue_entry (position, kind, localTrackId, artists) VALUES (0, 'local', 7, '')")
         }
-        helper.runMigrationsAndValidate(DB18, 26, true).use { db ->
+        helper.runMigrationsAndValidate(DB18, 27, true).use { db ->
             fun row(sql: String) = db.query(sql).use { c ->
                 c.moveToFirst()
                 List(c.columnCount) { c.getString(it) }

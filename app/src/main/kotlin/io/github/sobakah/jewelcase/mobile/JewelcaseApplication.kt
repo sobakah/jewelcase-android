@@ -243,7 +243,8 @@ class AppContainer(private val application: Application) {
         scope,
         enabled = { settings.listeningStats.first() },
         track = { library.dao.tracksById(listOf(it)).firstOrNull() },
-        save = statsDao::log
+        save = statsDao::log,
+        remember = library.dao::addRecentlyPlayed
     )
     val artistPictures = ArtistPictures(
         deezer,

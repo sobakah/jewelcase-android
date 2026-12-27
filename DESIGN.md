@@ -273,6 +273,7 @@ If App Remote stops working: §12.
 - **The shuffle spreads out** (`SpreadShuffle`, the same as Jewelcase's `spread.rs`): an artist's songs get evenly spaced places with a little chance, and so do the albums within an artist. Plain chance puts songs of one artist together more often than people expect.
 - *Shuffle Whole Albums* shuffles albums and keeps each in order, if the queue has more than one.
 - A song from Spotify carries Spotify's symbol everywhere (`SourceBadge`); a library song has no mark.
+- *Recently Played*, above the current song, has the last 30 songs that counted as played (§10.1's rule), as Jewelcase's queue does. It has a table of its own: the statistics can be off, are never shortened, and hold other devices' plays. The queue opens with the last two or three in sight and stays at the current song until you scroll. A tap plays a song in the current one's place, like a popular song.
 - The queue is stored and comes back paused at start, unless that's turned off.
 
 ## 7. Interface

@@ -376,4 +376,31 @@ interface LibraryDao :
 
     @Upsert
     suspend fun saveQueueState(state: QueueStateEntity)
+
+    /** The songs played lately, oldest first. */
+    @Transaction
+    @Query("SELECT * FROM recently_played ORDER BY id")
+    fun recentlyPlayed(): Flow<List<RecentlyPlayedRow>>
+
+    @Insert
+    suspend fun insertRecentlyPlayed(song: RecentlyPlayedEntity)
+
+    @Query(
+        "DELETE FROM recently_played WHERE id NOT IN (SELECT id FROM recently_played ORDER BY id DESC LIMIT :keep)"
+    )
+    suspend fun trimRecentlyPlayed(keep: Int)
+
+    @Transaction
+    suspend fun addRecentlyPlayed(song: RecentlyPlayedEntity) {
+        insertRecentlyPlayed(song)
+        trimRecentlyPlayed(RECENTLY_PLAYED)
+    }
+
+    @Query("DELETE FROM recently_played")
+    suspend fun clearRecentlyPlayed()
+
+    companion object {
+        /** How many songs *Recently Played* has (Jewelcase's `HISTORY_SHOWN`). */
+        const val RECENTLY_PLAYED = 30
+    }
 }
