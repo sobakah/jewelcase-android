@@ -207,7 +207,7 @@ output.
 ## Conventions
 
 - Commits go directly on `main` (history is linear) and end with
-  `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`. They are authored as
+  `Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>`. They are authored as
   `sobakah <88095929+sobakah@users.noreply.github.com>` (the repository's git config): the owner's
   name and personal email must not appear in commits.
 - **Change UI elements everywhere they appear**, unasked: the same component, shape and motion for
