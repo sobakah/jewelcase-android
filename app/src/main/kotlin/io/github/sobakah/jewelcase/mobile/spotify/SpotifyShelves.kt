@@ -187,7 +187,7 @@ class SpotifyShelves(
     /** An album's songs: kept (90 days) with the album, else one request. Throws as [SpotifyApi]. */
     suspend fun albumSongs(id: String): List<SpotifyAlbumSong> {
         // Without its album (just cleared in Settings) the page would have songs and no name.
-        val known = dao.albumNow(id) ?: return readAlbum(id, null)
+        if (dao.albumNow(id) == null) return readAlbum(id)
         synchronized(songs) { songs[id] }?.let { return it }
         dao.albumSongs(id)
             ?.takeIf { clock() - it.readAt in 0 until ALBUM_SONGS_MS }
@@ -196,11 +196,13 @@ class SpotifyShelves(
                 synchronized(songs) { songs[id] = kept }
                 return kept
             }
-        return readAlbum(id, known)
+        return readAlbum(id)
     }
 
-    private suspend fun readAlbum(id: String, known: SpotifyAlbumEntity?): List<SpotifyAlbumSong> {
+    private suspend fun readAlbum(id: String): List<SpotifyAlbumSong> {
         val (album, list) = withContext(Dispatchers.IO) { api.album(id) }
+        // Read only now: the album may have been saved while it was asked for.
+        val known = dao.albumNow(id)
         dao.upsertAlbums(listOf(album.toEntity(known?.savedPosition, known?.inLibrary ?: false)))
         dao.saveAlbumSongs(SpotifyAlbumSongsEntity(id, KeptJson.encodeSongs(list), clock()))
         synchronized(songs) { songs[id] = list }

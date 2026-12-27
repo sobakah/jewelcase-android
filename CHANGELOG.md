@@ -21,6 +21,8 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
   until the song really plays.
 - **Artists such as "Earth, Wind & Fire" stay one artist in the statistics** when older Spotify data
   is cleared or you disconnect Spotify. They were counted as three afterwards.
+- **An album saved while its page is still loading** stays on the shelf. Spotify had it, but the
+  button went back to *Save*.
 
 ## [1.5.0] — 2026-12-23
 

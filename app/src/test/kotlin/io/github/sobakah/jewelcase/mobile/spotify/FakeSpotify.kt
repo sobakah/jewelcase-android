@@ -75,7 +75,7 @@ class FakeSpotify(
     /**
      * Called on the server's thread midway through an answer, to hold it there: "GET
      * /v1/me/library/contains" once the answer is known (as Spotify had it), "PUT
-     * /v1/me/library" (or DELETE) before the change is made.
+     * /v1/me/library" (or DELETE) before the change is made, "GET /v1/albums/<id>".
      */
     @Volatile
     var hold: (String) -> Unit = {}
@@ -258,6 +258,7 @@ class FakeSpotify(
             }
 
             path.startsWith("/v1/albums/") && path.count { it == '/' } == 3 -> {
+                hold("GET $path")
                 val id = path.removePrefix("/v1/albums/")
                 val (album, tracks) = albums[id] ?: return send(exchange, 404, "{}")
                 send(

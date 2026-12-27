@@ -307,6 +307,36 @@ class SpotifyShelvesTest {
         assertEquals(1, spotify.requests.count { it == "GET /v1/artists/r" })
     }
 
+    /** The album's row was read before Spotify was asked and written back after: the save was lost. */
+    @Test
+    fun anAlbumSavedWhileItsSongsAreReadStaysSaved() = runBlocking {
+        val fake = FakeSpotify(parallel = true)
+        try {
+            val shelves = shelvesOn(fake)
+            fake.albums["x"] = FakeSpotify.album("x") to emptyList()
+            shelves.albumSongs("x")
+            // Its songs aren't kept any more, the album is: the page shows with Save.
+            dao.albumSongs.clear()
+            shelves.forgetKept()
+            val asked = CountDownLatch(1)
+            val saved = CountDownLatch(1)
+            fake.hold = {
+                if (it == "GET /v1/albums/x") {
+                    asked.countDown()
+                    saved.await(5, TimeUnit.SECONDS)
+                }
+            }
+            val page = launch(Dispatchers.IO) { shelves.albumSongs("x") }
+            assertTrue(withContext(Dispatchers.IO) { asked.await(5, TimeUnit.SECONDS) })
+            shelves.setSaved("x", saved = true)
+            saved.countDown()
+            page.join()
+            assertNotNull(dao.albums.getValue("x").savedPosition)
+        } finally {
+            fake.close()
+        }
+    }
+
     @Test
     fun aCheckAnsweredBeforeASaveHereDoesntUndoTheSave() = runBlocking {
         val fake = FakeSpotify(parallel = true)
