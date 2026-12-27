@@ -88,13 +88,19 @@ interface ShelfDao {
     /**
      * The Spotify artist of this name a library artist's Follow is for: a followed one, else the
      * only one the app knows. Of several unfollowed ones of the name (choosing a picture keeps
-     * them all) none: Follow could follow a stranger.
+     * them all) none: Follow could follow a stranger. Those of whom only the name is left
+     * ([KeptDao.clearSpotify]) don't count beside one with a picture or genres.
      */
     @Query(
         """
-        SELECT * FROM spotify_artist WHERE lower(name) = lower(:name)
-          AND (followedPosition IS NOT NULL
-            OR (SELECT COUNT(*) FROM spotify_artist WHERE lower(name) = lower(:name)) = 1)
+        WITH named AS (
+            SELECT *, imageUrl IS NOT NULL OR genres <> '' AS detailed
+            FROM spotify_artist WHERE lower(name) = lower(:name)
+        )
+        SELECT id, name, imageUrl, genres, followedPosition, releasesReadAt, releasesTotal FROM named
+        WHERE followedPosition IS NOT NULL
+          OR (detailed = (SELECT MAX(detailed) FROM named)
+            AND (SELECT COUNT(*) FROM named other WHERE other.detailed = named.detailed) = 1)
         ORDER BY followedPosition IS NULL, followedPosition LIMIT 1
         """
     )

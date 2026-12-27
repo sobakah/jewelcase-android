@@ -194,4 +194,20 @@ class ShelfDaoTest {
         // Follow would pick one at random, so none is offered.
         assertEquals(null, shelf.knownNamed("IVE").first())
     }
+
+    /** Names stay when what's kept is cleared: namesakes hid the artist opened since, for good. */
+    @Test
+    fun namesakesOfWhomOnlyTheNameIsLeftDontHideAnArtist() = runBlocking {
+        fun artist(id: String, picture: String?) = SpotifyArtistEntity(id, "IVE", picture, emptyList(), null)
+        shelf.upsertArtists(listOf(artist("a", null)))
+        assertEquals("a", shelf.knownNamed("ive").first()?.id)
+        shelf.upsertArtists(listOf(artist("b", null)))
+        assertEquals(null, shelf.knownNamed("ive").first())
+        shelf.upsertArtists(listOf(artist("b", "b.jpg")))
+        assertEquals("b", shelf.knownNamed("ive").first()?.id)
+        shelf.upsertArtists(listOf(artist("a", "a.jpg")))
+        assertEquals(null, shelf.knownNamed("ive").first())
+        shelf.followFirst("a")
+        assertEquals(artist("a", "a.jpg").copy(followedPosition = -1), shelf.knownNamed("ive").first())
+    }
 }
