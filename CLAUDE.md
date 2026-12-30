@@ -14,8 +14,8 @@ Jewelcase's repository (`../jewelcase`) is the reference for behaviour the two s
 
 <!-- This section is the same in all seven repositories. Change it in all of them or none. -->
 
-Seven programs by the same owner, each in its own private repository `sobakah/<name>` with its own
-CLAUDE.md. Other sessions work in the other repositories: change one only when the owner asks.
+Seven programs by the same owner, each in its own repository `sobakah/<name>` with its own CLAUDE.md:
+picktag's is private, the others are public. Other sessions work in the other repositories: change one only when the owner asks.
 
 | Program | What it does | Works with |
 |---|---|---|
