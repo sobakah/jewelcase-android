@@ -84,6 +84,9 @@ class DesktopSyncTest {
         override suspend fun relinkPlays() {
             relinked++
         }
+        val artistNames = mutableListOf<String>()
+        override suspend fun artistNames() = artistNames.toList()
+        override suspend fun takeSpotifysLists() = Unit
 
         override suspend fun playlists() = playlists.values.toList()
         override suspend fun items(playlistId: Long) = items[playlistId].orEmpty()
@@ -410,5 +413,52 @@ class DesktopSyncTest {
                 it.path
             }
         )
+        // Names with commas, which nothing here knows.
+        assertEquals(
+            listOf(
+                listOf("Kali Uchis", "Tyler, The Creator"),
+                listOf("Northern Lights", "Salt, Pepper & Co"),
+                emptyList()
+            ),
+            store.plays.sortedBy { it.played }.map { it.artists }
+        )
+    }
+
+    /** Jewelcase up to 1.5.1 writes a play's artists only joined with commas. */
+    @Test
+    fun spotifySongsPlayedOnAnOlderDesktopAreSplitByTheNamesKnown() = runBlocking {
+        fun play(id: Int, artist: String, albumArtist: String?, uri: String?) =
+            SyncFile.Play("desk:$id", id.toLong(), 30_000, "T", artist, null, albumArtist, null, uri, null)
+        store.artistNames += "Earth, Wind & Fire"
+        desktop(
+            desktopFile(
+                plays = listOf(
+                    play(1, "Kali Uchis, Earth, Wind & Fire", "Kali Uchis", "spotify:track:a"),
+                    play(2, "Tyler, The Creator, Kali Uchis", "Tyler, The Creator", "spotify:track:b"),
+                    play(3, "RM, Youjeen", "RM", null)
+                )
+            )
+        )
+        phone.sync(folder)
+        assertEquals(
+            listOf(listOf("Kali Uchis", "Earth, Wind & Fire"), listOf("Tyler, The Creator", "Kali Uchis"), emptyList()),
+            store.plays.sortedBy { it.played }.map { it.artists }
+        )
+    }
+
+    @Test
+    fun aPlaysArtistsAreWrittenOneByOne() = runBlocking {
+        val artists = listOf("Tyler, The Creator", "Kali Uchis")
+        store.plays += PlayLogEntity(
+            1, 5, 30_000, 60_000, null, "spotify:track:a", "T",
+            artists.joinToString(
+                ", "
+            ),
+            null, artists[0], null, null,
+            artists = artists
+        )
+        phone.sync(folder)
+        val written = SyncJson.decode(folder.files.getValue(SyncFile.fileName("phone")))!!.plays.single()
+        assertEquals(artists, written.artists)
     }
 }

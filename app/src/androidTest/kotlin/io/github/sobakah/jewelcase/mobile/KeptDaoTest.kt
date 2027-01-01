@@ -222,8 +222,7 @@ class KeptDaoTest {
         )
         assertEquals(listOf(followed, new), listOf("followed", "n").map { shelf.artistNow(it) })
         assertEquals(SpotifyArtistEntity("o", joint, null, emptyList(), null), shelf.artistNow("o"))
-        // The statistics keep the joint name whole by it.
-        assertTrue(joint in db.statsDao().artistNames())
+        assertTrue(joint in db.statsDao().namesForSplitting())
     }
 
     /** The statistics took an artist known by name for one with a picture, and never looked for it. */

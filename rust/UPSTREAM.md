@@ -17,7 +17,7 @@ Which files here come from Jewelcase (`sobakah/jewelcase`), from which commit, a
 | `src/lyrics/mod.rs` | `lyrics/src/lib.rs` | `e8a3279` | `59a9492` |
 | `src/lyrics/lrc.rs` | `lyrics/src/lrc.rs` | `99252feb5d68` |  |
 | `src/lyrics/sources.rs` | `lyrics/src/sources.rs` | `fe45320` |  |
-| `src/stats.rs` (part) | `core/src/db/stats.rs` | `8544d30` | `eb8eb75` |
+| `src/stats.rs` (part) | `core/src/db/stats.rs` | `a5626de` |  |
 
 Changes left out: 59a9492 in the lyrics (the Cantonese reading; the phone has its own in `cjk.rs`), and 621b5dd, ac5143f, f69434b and eb8eb75 in the statistics (the database half, which isn't copied).
 
@@ -87,10 +87,10 @@ Kotlin code, and parts of `src/lib.rs`, that follow Jewelcase's Rust name its fi
 
 ### `src/stats.rs` (Jewelcase's `core/src/db/stats.rs`, the pure part)
 
-- **Only `Summary::new`, `tally` and `Kind`**, with the types and the two tests of the ranking
-  (`most_played_first_with_the_change_since_before`,
-  `known_bands_stay_whole_and_each_artist_counts_once`), unchanged. Not copied: the
-  `Database` methods (the play log is a Room table here, `play_log`).
+- **Only `Summary::new`, `credited`, `tally` and `Kind`**, with the types and the tests of the
+  ranking. Not copied: the `Database` methods (the play log is a Room table here, `play_log`).
+- `split_streamed` is Jewelcase's split of old plays, whose queries are Kotlin's here.
+- `PlayEntry.streamed` says what a negative `track_id` says in Jewelcase.
 - The types are UniFFI records; `Trend::Moved(i32)` is `Trend::Moved { places }` (UniFFI enums
   need named fields).
 - `PlayEntry.track_id` is the play log's row on the phone, not a library or stream song.

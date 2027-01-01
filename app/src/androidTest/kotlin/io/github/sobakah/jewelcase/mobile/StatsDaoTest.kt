@@ -1,8 +1,12 @@
 package io.github.sobakah.jewelcase.mobile
 
+import android.os.Bundle
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
 import androidx.room.Room
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import io.github.sobakah.jewelcase.mobile.core.listeningSummary
 import io.github.sobakah.jewelcase.mobile.library.RoomPlayPictureStore
 import io.github.sobakah.jewelcase.mobile.library.db.AlbumPicture
 import io.github.sobakah.jewelcase.mobile.library.db.ArtistEntity
@@ -13,7 +17,15 @@ import io.github.sobakah.jewelcase.mobile.library.db.PlayArtistFoundEntity
 import io.github.sobakah.jewelcase.mobile.library.db.PlayLogEntity
 import io.github.sobakah.jewelcase.mobile.library.db.PlaySongFoundEntity
 import io.github.sobakah.jewelcase.mobile.library.db.SpotifyArtistEntity
+import io.github.sobakah.jewelcase.mobile.library.db.SpotifyVersionEntity
 import io.github.sobakah.jewelcase.mobile.library.db.libraryTrack
+import io.github.sobakah.jewelcase.mobile.playback.Extras
+import io.github.sobakah.jewelcase.mobile.playback.MediaIds
+import io.github.sobakah.jewelcase.mobile.playback.PlayLog
+import io.github.sobakah.jewelcase.mobile.ui.stats.playEntry
+import io.github.sobakah.jewelcase.mobile.ui.stats.songsCreditedTo
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -186,9 +198,70 @@ class StatsDaoTest {
         assertEquals(listOf("spotify:track:s"), stats.artistMostPlayed(null, "BJÖRK", 5).first().map { it.spotifyUri })
     }
 
+    /** Names with commas, which nothing here knows. */
     @Test
-    fun spotifysArtistsStayWholeTooWhenCreditsAreSplit() = runBlocking {
+    fun aSpotifySongsPlayCountsForEachOfItsArtists() = runBlocking {
+        val log =
+            PlayLog(CoroutineScope(Dispatchers.Unconfined), { true }, { null }, { stats.log(it) }, clock = { 5_000 })
+        for (artists in listOf(listOf("Tyler, The Creator", "Kali Uchis"), listOf("Earth, Wind & Fire"))) {
+            val extras = Bundle().apply { putStringArrayList(Extras.ARTISTS, ArrayList(artists)) }
+            val metadata = MediaMetadata.Builder().setTitle("T").setArtist(artists.joinToString(", "))
+                .setDurationMs(60_000).setExtras(extras).build()
+            val id = MediaIds.stream("spotify:track:${artists.size}", null)
+            log.left(MediaItem.Builder().setMediaId(id).setMediaMetadata(metadata).build(), 40_000)
+        }
+        stats.count().first { it == 2 }
+        val plays = stats.plays(0, 10)
+        assertEquals(
+            setOf("Tyler, The Creator", "Kali Uchis", "Earth, Wind & Fire"),
+            listeningSummary(plays.map(::playEntry), emptyList(), stats.artistNames()).artists.map { it.name }.toSet()
+        )
+        assertEquals(listOf("spotify:track:2"), songsCreditedTo("Tyler, The Creator", plays))
+    }
+
+    /** Plays and playlists from a Jewelcase that only has joined names take Spotify's list, if it's the same artists. */
+    @Test
+    fun joinedArtistsBecomeSpotifysList() = runBlocking {
+        val duet = listOf("Kali Uchis", "Tyler, The Creator")
+        val joined = duet.joinToString(", ")
+        stats.log(play(1, "duet").copy(artist = joined, artists = listOf("Kali Uchis", "Tyler", "The Creator")))
+        stats.log(play(2, "duet").copy(artist = "Someone else", artists = listOf("Someone else")))
+        stats.log(play(3, "other").copy(artist = joined, artists = listOf(joined)))
+        val playlists = db.localPlaylistDao()
+        val playlist = playlists.insert(LocalPlaylistEntity(name = "P", created = 1, modified = 1))
+        playlists.insertItems(
+            listOf(
+                LocalPlaylistItemEntity(
+                    playlistId = playlist, position = 0, trackId = null, spotifyUri = "spotify:track:duet",
+                    title = "duet", artists = listOf(joined),
+                    album = null,
+                    durationMs = 1,
+                    imageUrl = null,
+                    added = 1
+                )
+            )
+        )
+        stats.takeSpotifysLists()
+        assertEquals(listOf(joined), playlists.itemsNow(playlist).single().artists)
+
+        db.spotifyDao().saveVersion(
+            SpotifyVersionEntity(1, "spotify:track:duet", true, "duet", duet, null, 1, null, 1)
+        )
+        stats.takeSpotifysLists()
+        assertEquals(listOf(duet, listOf("Someone else"), listOf(joined)), stats.plays(0, 10).map { it.artists })
+        assertEquals(duet, playlists.itemsNow(playlist).single().artists)
+
+        // A song asked Spotify for its picture brings them too.
+        RoomPlayPictureStore(stats, db.shelfDao()) { 1 }.setSong("spotify:track:other", "u", 1, duet)
+        assertEquals(duet, stats.plays(3, 4).single().artists)
+    }
+
+    /** A file's credit is split without Spotify's names, which may go at any time. */
+    @Test
+    fun onlyTheLibrarysArtistsStayWhole() = runBlocking {
         db.shelfDao().upsertArtists(listOf(SpotifyArtistEntity("t", "Tyler, The Creator", null, emptyList(), 0)))
-        assertEquals(listOf("Tyler, The Creator"), db.statsDao().artistNames())
+        db.dao().insertArtists(listOf(ArtistEntity("name:ewf", "Earth, Wind & Fire", "Earth, Wind & Fire")))
+        assertEquals(listOf("Earth, Wind & Fire"), stats.artistNames())
+        assertEquals(listOf("Earth, Wind & Fire", "Tyler, The Creator"), stats.namesForSplitting().sorted())
     }
 }

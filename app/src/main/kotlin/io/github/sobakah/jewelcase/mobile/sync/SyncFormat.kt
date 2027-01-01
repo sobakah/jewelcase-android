@@ -56,7 +56,9 @@ data class SyncFile(
         val albumArtist: String?,
         val genre: String?,
         val uri: String?,
-        val path: String?
+        val path: String?,
+        /** The artists one by one, where the device knows them (Jewelcase from 1.6). */
+        val artists: List<String> = emptyList()
     )
 
     data class PlaylistSong(
@@ -208,6 +210,7 @@ object SyncJson {
         put("msPlayed", p.msPlayed)
         put("title", p.title)
         putOpt("artist", p.artist)
+        if (p.artists.isNotEmpty()) put("artists", JSONArray(p.artists))
         putOpt("album", p.album)
         putOpt("albumArtist", p.albumArtist)
         putOpt("genre", p.genre)
@@ -227,7 +230,8 @@ object SyncJson {
             json.text("albumArtist"),
             json.text("genre"),
             json.text("uri"),
-            json.text("path")
+            json.text("path"),
+            json.names("artists")
         )
     }
 
@@ -260,13 +264,12 @@ object SyncJson {
     private fun playlistOf(json: JSONObject): SyncFile.Playlist? {
         val id = json.text("id") ?: return null
         val songs = json.objects("songs").map { s ->
-            val artists = s.optJSONArray("artists")
             SyncFile.PlaylistSong(
                 s.text("uri"),
                 s.text("path"),
                 s.text("isrc"),
                 s.optString("title"),
-                if (artists == null) emptyList() else (0 until artists.length()).map { artists.optString(it) },
+                s.names("artists"),
                 s.text("album"),
                 s.optLong("durationMs"),
                 s.text("imageUrl")
@@ -284,6 +287,11 @@ object SyncJson {
     }
 
     private fun JSONObject.text(key: String) = if (isNull(key)) null else optString(key).takeIf { it.isNotEmpty() }
+
+    private fun JSONObject.names(key: String): List<String> {
+        val names = optJSONArray(key) ?: return emptyList()
+        return (0 until names.length()).map { names.optString(it) }.filter { it.isNotEmpty() }
+    }
 
     private fun JSONObject.longOrNull(key: String) = if (has(key) && !isNull(key)) optLong(key) else null
 

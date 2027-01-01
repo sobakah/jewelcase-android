@@ -98,8 +98,10 @@ lyrembed's list as text, one group per line (`TOMORROW X TOGETHER = TXT`). Only 
 
 ```json
 { "id": "<device>:<row>", "played": 1795400000, "msPlayed": 182000, "title": "…", "artist": "…",
-  "album": "…", "albumArtist": "…", "genre": "…", "uri": "spotify:track:…", "path": "…" }
+  "artists": ["…"], "album": "…", "albumArtist": "…", "genre": "…", "uri": "spotify:track:…", "path": "…" }
 ```
+
+`artists` lists the artists one by one, `artist` has them joined with ", ". The list is missing where the device only knows `artist`; Jewelcase up to 1.5.1 and Jewelcase Mobile up to 1.5.1 never write it. For a Spotify song a reader then splits `artist`, and takes Spotify's own list when it comes across it.
 
 A device writes only its own plays. A reader adds those whose `id` it doesn't have, and keeps the `id`. Deleting the statistics on a device also remembers the deleted IDs of others, so they don't come back. The other devices keep theirs.
 

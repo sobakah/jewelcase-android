@@ -28,19 +28,19 @@ class PlayLog(
         val at = clock() / 1000
         scope.launch {
             val entry = entry(item, playedMs, at) ?: return@launch
-            remember(recent(item, entry))
+            remember(recent(entry))
             if (enabled()) save(entry)
         }
     }
 
-    private fun recent(item: MediaItem, entry: PlayLogEntity) = if (entry.spotifyUri == null) {
+    private fun recent(entry: PlayLogEntity) = if (entry.spotifyUri == null) {
         RecentlyPlayedEntity(localTrackId = entry.trackId)
     } else {
         RecentlyPlayedEntity(
             localTrackId = null,
             spotifyUri = entry.spotifyUri,
             title = entry.title,
-            artists = item.mediaMetadata.extras?.getStringArrayList(Extras.ARTISTS).orEmpty(),
+            artists = entry.artists,
             album = entry.album,
             durationMs = entry.durationMs,
             imageUrl = entry.imageUrl
@@ -54,6 +54,7 @@ class PlayLog(
             val duration = metadata.durationMs ?: 0
             if (!counts(playedMs, duration)) return null
             val artists = metadata.extras?.getStringArrayList(Extras.ARTISTS).orEmpty()
+                .ifEmpty { listOfNotNull(metadata.artist?.toString()) }
             return PlayLogEntity(
                 played = at,
                 msPlayed = msPlayed(playedMs, duration),
@@ -61,11 +62,12 @@ class PlayLog(
                 trackId = null,
                 spotifyUri = uri,
                 title = metadata.title?.toString().orEmpty(),
-                artist = artists.joinToString(", ").ifEmpty { metadata.artist?.toString() },
+                artist = artists.joinToString(", ").ifEmpty { null },
                 album = metadata.albumTitle?.toString(),
                 albumArtist = artists.firstOrNull(),
                 genre = null,
-                imageUrl = metadata.extras?.getString(Extras.IMAGE_URL)
+                imageUrl = metadata.extras?.getString(Extras.IMAGE_URL),
+                artists = artists
             )
         }
         val id = MediaIds.parse(item.mediaId)?.trackId ?: return null
@@ -82,7 +84,8 @@ class PlayLog(
             album = song.album,
             albumArtist = song.albumArtist,
             genre = song.genres.firstOrNull(),
-            imageUrl = null
+            imageUrl = null,
+            artists = song.artists
         )
     }
 

@@ -157,8 +157,7 @@ class ShelfDaoTest {
         )
         assertEquals(0, shelf.releaseCount("f"))
         assertEquals(emptyList<SpotifyAlbumEntity>(), shelf.allAlbums())
-        // The statistics keep the joint name whole by it.
-        assertEquals(listOf(joint, "Opened"), db.statsDao().artistNames().sorted())
+        assertEquals(listOf(joint, "Opened"), db.statsDao().namesForSplitting().sorted())
     }
 
     @Test

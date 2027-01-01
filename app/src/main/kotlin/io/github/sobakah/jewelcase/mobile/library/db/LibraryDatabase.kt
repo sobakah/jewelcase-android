@@ -8,6 +8,8 @@ import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
 import androidx.room.migration.AutoMigrationSpec
 import androidx.sqlite.db.SupportSQLiteDatabase
+import io.github.sobakah.jewelcase.mobile.core.splitStreamedArtists
+import java.util.Locale
 
 /**
  * The library database (DESIGN.md §4.3). Every schema change is a new version with a new
@@ -55,7 +57,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         PlaySongFoundEntity::class,
         PlayArtistFoundEntity::class
     ],
-    version = 28,
+    version = 29,
     exportSchema = true,
     autoMigrations = [
         // From 18, the first release's (0.1.0): only the owner's debug builds had older ones.
@@ -80,7 +82,9 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         // 27: the songs played lately, above the queue (a new table only).
         AutoMigration(from = 26, to = 27),
         // 28: a file's artists one by one (new columns), for which every file is read again.
-        AutoMigration(from = 27, to = 28, spec = LibraryDatabase.ReadFilesAgain::class)
+        AutoMigration(from = 27, to = 28, spec = LibraryDatabase.ReadFilesAgain::class),
+        // 29: a play's artists one by one (a new column); the plays so far get theirs once.
+        AutoMigration(from = 28, to = 29, spec = LibraryDatabase.SplitArtists::class)
     ]
 )
 @TypeConverters(Converters::class)
@@ -121,6 +125,52 @@ abstract class LibraryDatabase : RoomDatabase() {
     class ReadFilesAgain : AutoMigrationSpec {
         override fun onPostMigrate(db: SupportSQLiteDatabase) {
             db.execSQL("UPDATE track SET readAgain = 1")
+        }
+    }
+
+    /**
+     * 28 → 29: Spotify songs' plays had their artists only joined with commas. Those Spotify's
+     * lists are still kept for get them; the others are split once, with the names known now
+     * ("Tyler, The Creator" stays one), as those names needn't stay. A list met later corrects
+     * them ([StatsDao.takeSpotifysLists]).
+     */
+    class SplitArtists : AutoMigrationSpec {
+        override fun onPostMigrate(db: SupportSQLiteDatabase) {
+            fun strings(sql: String) =
+                db.query(sql).use { c -> buildList { while (c.moveToNext()) add(c.getString(0)) } }
+            for (kept in listOf(SPOTIFYS, MAYBE_JOINED)) {
+                db.execSQL(
+                    "UPDATE play_log SET artists = s.artists FROM ($kept) s WHERE play_log.artists = '' " +
+                        "AND play_log.spotifyUri = s.uri AND play_log.artist = replace(s.artists, char(31), ', ')"
+                )
+            }
+            val known = strings(
+                "SELECT name FROM artist UNION SELECT name FROM spotify_artist UNION " +
+                    "SELECT albumArtist FROM play_log WHERE spotifyUri IS NOT NULL " +
+                    "AND substr(artist, 1, length(albumArtist) + 2) = albumArtist || ', '"
+            ).map { it.lowercase(Locale.ROOT) }
+            val credits = strings(
+                "SELECT DISTINCT artist FROM play_log WHERE spotifyUri IS NOT NULL AND artists = '' AND artist <> ''"
+            )
+            credits.zip(splitStreamedArtists(credits, known)).forEach { (credit, artists) ->
+                db.execSQL(
+                    "UPDATE play_log SET artists = ? WHERE spotifyUri IS NOT NULL AND artists = '' AND artist = ?",
+                    arrayOf(Converters().fromList(artists), credit)
+                )
+            }
+        }
+
+        private companion object {
+            const val SPOTIFYS =
+                "SELECT uri, artists FROM playlist_item WHERE artists <> '' " +
+                    "UNION SELECT uri, artists FROM spotify_version WHERE artists <> '' " +
+                    "UNION SELECT uri, artists FROM deezer_spotify_match WHERE artists <> ''"
+
+            /** Lists that may be Jewelcase's from a sync file, which up to 1.5.1 wrote several artists as one. */
+            const val MAYBE_JOINED =
+                "SELECT spotifyUri AS uri, artists FROM local_playlist_item WHERE instr(artists, char(31)) > 0 " +
+                    "UNION SELECT spotifyUri, artists FROM recently_played WHERE instr(artists, char(31)) > 0 " +
+                    "UNION SELECT spotifyUri, artists FROM queue_entry WHERE instr(artists, char(31)) > 0"
         }
     }
 

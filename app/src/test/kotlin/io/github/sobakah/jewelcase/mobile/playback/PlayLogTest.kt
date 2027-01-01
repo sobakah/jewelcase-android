@@ -27,7 +27,8 @@ class PlayLogTest {
     }
 
     private fun track(id: Long, title: String?, durationMs: Long) = libraryTrack(id, title = title).copy(
-        artist = "RM (feat. Youjeen)",
+        artist = "RM, Youjeen",
+        artists = listOf("RM", "Youjeen"),
         album = "Indigo",
         albumArtist = "RM",
         genres = listOf("K-Pop", "Hip-Hop"),
@@ -75,5 +76,6 @@ class PlayLogTest {
         assertEquals("K-Pop", entry.genre)
         assertEquals("RM", entry.albumArtist)
         assertEquals(5L, entry.trackId)
+        assertEquals(listOf("RM", "Youjeen"), entry.artists)
     }
 }

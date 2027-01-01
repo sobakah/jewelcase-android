@@ -64,6 +64,10 @@ class RoomSyncTest {
         )
         one.db.spotifyDao().saveOnlineLyrics(OnlineLyricsEntity(stream, 10, true, "[00:01.00]Hi", null, false))
         one.db.statsDao().log(PlayLogEntity(0, 100, 30_000, 60_000, 7, null, "Yun", "RM", "X", "RM", null, null))
+        val artists = listOf("Tyler, The Creator", "Kali Uchis")
+        one.db.statsDao().log(
+            PlayLogEntity(0, 200, 30_000, 60_000, null, stream, "S", "x", null, null, null, null, artists = artists)
+        )
         val list = one.db.localPlaylistDao().insert(LocalPlaylistEntity(name = "Mine", created = 1, modified = 1))
         one.db.localPlaylistDao().insertItems(
             listOf(
@@ -86,7 +90,9 @@ class RoomSyncTest {
         assertEquals(listOf<Long?>(9), spotify.allDecisions().map { it.trackId })
         assertEquals(listOf("KRA302200001"), spotify.allIsrcs().map { it.isrc })
         assertEquals("[00:01.00]Hi", spotify.allOnlineLyrics().single().synced)
-        assertEquals(listOf<Long?>(9), two.db.statsDao().plays(0, 1_000).map { it.trackId })
+        val plays = two.db.statsDao().plays(0, 1_000)
+        assertEquals(listOf<Long?>(9, null), plays.map { it.trackId })
+        assertEquals(listOf(emptyList(), artists), plays.map { it.artists })
         val playlists = two.db.localPlaylistDao()
         val copy = playlists.all().single()
         assertEquals("Mine", copy.name)
@@ -98,7 +104,7 @@ class RoomSyncTest {
         // Again, both ways: nothing twice, and one file for each device.
         one.sync()
         two.sync()
-        assertEquals(1, one.db.statsDao().plays(0, 1_000).size)
+        assertEquals(2, one.db.statsDao().plays(0, 1_000).size)
         assertEquals(1, one.db.localPlaylistDao().all().size)
         assertEquals(
             setOf("holiday.jpg", "jewelcase-sync-one.json", "jewelcase-sync-two.json"),

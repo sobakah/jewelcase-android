@@ -32,7 +32,7 @@ class MigrationTest {
             )
             db.execSQL("INSERT INTO queue_entry (position, kind, localTrackId, artists) VALUES (0, 'local', 7, '')")
         }
-        helper.runMigrationsAndValidate(DB18, 28, true).use { db ->
+        helper.runMigrationsAndValidate(DB18, 29, true).use { db ->
             fun row(sql: String) = db.query(sql).use { c ->
                 c.moveToFirst()
                 List(c.columnCount) { c.getString(it) }
@@ -86,9 +86,58 @@ class MigrationTest {
         }
     }
 
+    /** Plays of Spotify's songs: its kept list first, else split with the names known, once. */
+    @Test
+    fun version28To29ListsThePlaysArtists() {
+        val s = "\u001f"
+        helper.createDatabase(DB29, 28).use { db ->
+            fun play(uri: String?, artist: String, albumArtist: String?) = db.execSQL(
+                "INSERT INTO play_log (played, msPlayed, durationMs, spotifyUri, title, artist, albumArtist) " +
+                    "VALUES ((SELECT COUNT(*) FROM play_log), 1, 1, ?, 'T', ?, ?)",
+                arrayOf(uri, artist, albumArtist)
+            )
+            db.execSQL("INSERT INTO artist (`key`, name, sortName) VALUES ('k', 'Earth, Wind & Fire', 'E')")
+            for ((id, name, image) in listOf(
+                Triple("n", "Sly, The Stone", null),
+                Triple("p", "Pictured", "u")
+            )) {
+                db.execSQL(
+                    "INSERT INTO spotify_artist (id, name, imageUrl, genres) VALUES (?, ?, ?, '')",
+                    arrayOf(id, name, image)
+                )
+            }
+            db.execSQL(
+                "INSERT INTO recently_played (spotifyUri, artists) " +
+                    "VALUES ('kept', 'Kali Uchis${s}Salt, Pepper'), ('joined', 'A, B')"
+            )
+            play("kept", "Kali Uchis, Salt, Pepper", "Kali Uchis")
+            play("library", "A, Earth, Wind & Fire", "A")
+            play("spotify", "A, Sly, The Stone", "A")
+            play("first", "Tyler, The Creator, B", "Tyler, The Creator")
+            play("joined", "A, B", "A")
+            play(null, "A, B", "A")
+        }
+        helper.runMigrationsAndValidate(DB29, 29, true).use { db ->
+            fun column(sql: String) =
+                db.query(sql).use { c -> buildList { while (c.moveToNext()) add(c.getString(0)) } }
+            assertEquals(
+                listOf(
+                    "Kali Uchis${s}Salt, Pepper",
+                    "A${s}Earth, Wind & Fire",
+                    "A${s}Sly, The Stone",
+                    "Tyler, The Creator${s}B",
+                    "A${s}B",
+                    ""
+                ),
+                column("SELECT artists FROM play_log ORDER BY played")
+            )
+        }
+    }
+
     private companion object {
         const val DB18 = "migration-test-18"
         const val DB25 = "migration-test-25"
         const val DB28 = "migration-test-28"
+        const val DB29 = "migration-test-29"
     }
 }

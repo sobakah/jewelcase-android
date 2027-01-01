@@ -1,5 +1,6 @@
 package io.github.sobakah.jewelcase.mobile.sync
 
+import io.github.sobakah.jewelcase.mobile.core.splitStreamedArtists
 import io.github.sobakah.jewelcase.mobile.library.SongFinder
 import io.github.sobakah.jewelcase.mobile.library.db.ForgottenChoiceEntity
 import io.github.sobakah.jewelcase.mobile.library.db.LocalPlaylistDeletedEntity
@@ -13,6 +14,7 @@ import io.github.sobakah.jewelcase.mobile.library.db.PlayLogEntity
 import io.github.sobakah.jewelcase.mobile.library.db.TrackEntity
 import io.github.sobakah.jewelcase.mobile.library.findSong
 import java.io.IOException
+import java.util.Locale
 import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -62,6 +64,12 @@ interface SyncStore : SongFinder {
 
     /** Links plays without their song here to it, by title and artist. */
     suspend fun relinkPlays()
+
+    /** Artist names known now, to split a play's joined ones with. */
+    suspend fun artistNames(): List<String>
+
+    /** Where only the joined names came, plays and playlists' songs take Spotify's list of them. */
+    suspend fun takeSpotifysLists()
 
     suspend fun playlists(): List<LocalPlaylistEntity>
     suspend fun items(playlistId: Long): List<LocalPlaylistItemEntity>
@@ -113,7 +121,10 @@ class DesktopSync(
             }
             ensureSyncIds()
             others.filter { synced(it.device) }.sortedBy { it.written }.forEach { merge(it) }
-            if (others.any { synced(it.device) }) store.relinkPlays()
+            if (others.any { synced(it.device) }) {
+                store.relinkPlays()
+                store.takeSpotifysLists()
+            }
             folder.write(own, SyncJson.encode(snapshot()))
             val devices = others.sortedByDescending { it.written }
                 .map { Device(it.device, it.name.ifEmpty { it.device }, it.written, synced(it.device)) }
@@ -188,6 +199,7 @@ class DesktopSync(
         val have = store.remotePlayIds() + store.skippedPlayIds()
         val new = plays.filter { it.id !in have && !it.id.startsWith("$device:") }
         if (new.isEmpty()) return
+        val split = splitArtists(new)
         store.addPlays(
             new.map { p ->
                 val track = p.path?.let { store.trackByPath(it) }
@@ -204,10 +216,20 @@ class DesktopSync(
                     albumArtist = p.albumArtist,
                     genre = p.genre,
                     imageUrl = null,
-                    remoteId = p.id
+                    remoteId = p.id,
+                    artists = p.artists.ifEmpty { split[p.id].orEmpty() }
                 )
             }
         )
+    }
+
+    /** The artists of Spotify songs' plays from a Jewelcase that doesn't list them (up to 1.5.1), by the play's ID. */
+    private suspend fun splitArtists(plays: List<SyncFile.Play>): Map<String, List<String>> {
+        val joined = plays.filter { it.uri != null && it.artists.isEmpty() && it.artist != null }
+        if (joined.isEmpty()) return emptyMap()
+        // Their album artist is the first of them.
+        val known = (store.artistNames() + joined.mapNotNull { it.albumArtist }).map { it.lowercase(Locale.ROOT) }
+        return joined.map { it.id }.zip(splitStreamedArtists(joined.map { it.artist!! }, known)).toMap()
     }
 
     private suspend fun mergePlaylists(playlists: List<SyncFile.Playlist>) {
@@ -317,7 +339,7 @@ class DesktopSync(
         val plays = playTracks.first.map { p ->
             SyncFile.Play(
                 "$device:${p.id}", p.played, p.msPlayed, p.title, p.artist, p.album, p.albumArtist, p.genre,
-                p.spotifyUri, p.trackId?.let(playTracks.second::get)?.relativePath
+                p.spotifyUri, p.trackId?.let(playTracks.second::get)?.relativePath, p.artists
             )
         }
         val alive = store.playlists()

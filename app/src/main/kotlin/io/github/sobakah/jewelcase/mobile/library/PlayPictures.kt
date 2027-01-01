@@ -1,5 +1,6 @@
 package io.github.sobakah.jewelcase.mobile.library
 
+import io.github.sobakah.jewelcase.mobile.library.db.Converters
 import io.github.sobakah.jewelcase.mobile.library.db.PlayArtistFoundEntity
 import io.github.sobakah.jewelcase.mobile.library.db.PlaySongFoundEntity
 import io.github.sobakah.jewelcase.mobile.library.db.ShelfDao
@@ -20,8 +21,8 @@ interface PlayPictureStore {
     /** Those of these Spotify songs still without an image, unless Spotify had none lately. */
     suspend fun withoutImage(uris: List<String>): List<String>
 
-    /** What Spotify told; [imageUrl] null: it has none. */
-    suspend fun setSong(uri: String, imageUrl: String?, durationMs: Long)
+    /** What Spotify told; [imageUrl] null: it has none. [artists] go to the song's plays. */
+    suspend fun setSong(uri: String, imageUrl: String?, durationMs: Long, artists: List<String> = emptyList())
 
     /** Whether nothing is known of this artist's picture, nor that there's none. */
     suspend fun withoutPicture(artist: String): Boolean
@@ -42,8 +43,12 @@ class RoomPlayPictureStore(
         return uris.filter { it in without && it !in found }
     }
 
-    override suspend fun setSong(uri: String, imageUrl: String?, durationMs: Long) =
+    override suspend fun setSong(uri: String, imageUrl: String?, durationMs: Long, artists: List<String>) {
         stats.saveFound(PlaySongFoundEntity(uri, imageUrl, durationMs, clock()))
+        if (artists.isNotEmpty()) {
+            stats.setPlayArtists(uri, artists.joinToString(", "), Converters().fromList(artists))
+        }
+    }
 
     override suspend fun withoutPicture(artist: String): Boolean {
         // Known by name only (what was kept is cleared): looked for as any other.
@@ -96,7 +101,7 @@ class PlayPictures(
                     if (e.status != 404) throw e
                     null // The song is gone: that's kept too.
                 }
-                store.setSong(uri, found?.imageUrl, found?.durationMs ?: 0)
+                store.setSong(uri, found?.imageUrl, found?.durationMs ?: 0, found?.artists.orEmpty())
             }
         }
     }

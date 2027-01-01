@@ -66,11 +66,9 @@ import io.github.sobakah.jewelcase.mobile.core.PlayEntry
 import io.github.sobakah.jewelcase.mobile.core.Ranked
 import io.github.sobakah.jewelcase.mobile.core.Summary
 import io.github.sobakah.jewelcase.mobile.core.Trend
-import io.github.sobakah.jewelcase.mobile.core.creditsNaming
 import io.github.sobakah.jewelcase.mobile.core.listeningSummary
 import io.github.sobakah.jewelcase.mobile.library.db.AlbumPicture
 import io.github.sobakah.jewelcase.mobile.library.db.PlayLogEntity
-import io.github.sobakah.jewelcase.mobile.library.db.loggedArtists
 import io.github.sobakah.jewelcase.mobile.playback.QueueSong
 import io.github.sobakah.jewelcase.mobile.ui.LocalSongActions
 import io.github.sobakah.jewelcase.mobile.ui.PageKey
@@ -187,7 +185,7 @@ class StatisticsViewModel(application: Application) : AndroidViewModel(applicati
         // The period before, as long (none for All Time: nothing to compare with).
         val previous = if (period == StatsPeriod.All) emptyList() else stats.plays(from - (to - from), from)
         val knownNames = stats.artistNames().map { it.lowercase(Locale.ROOT) }
-        val summary = listeningSummary(current.map(::entry), previous.map(::entry), knownNames)
+        val summary = listeningSummary(current.map(::playEntry), previous.map(::playEntry), knownNames)
         val timeline = buckets.map { bucket ->
             bucket to current.filter { it.played >= bucket.start && it.played < bucket.end }.sumOf { it.msPlayed }
         }
@@ -205,7 +203,7 @@ class StatisticsViewModel(application: Application) : AndroidViewModel(applicati
                     if (known ==
                         null
                     ) {
-                        songsCreditedTo(ranked.name, current, knownNames)
+                        songsCreditedTo(ranked.name, current)
                     } else {
                         emptyList()
                     }
@@ -238,30 +236,30 @@ class StatisticsViewModel(application: Application) : AndroidViewModel(applicati
             period, summary, timeline, rows, artists, albumPictures, songPictures, albumKeys, tracks.keys, logging
         )
     }
-
-    private fun entry(row: PlayLogEntity) = PlayEntry(
-        played = row.played,
-        msPlayed = row.msPlayed.coerceAtLeast(0).toULong(),
-        trackId = row.id,
-        title = row.title,
-        artist = row.artist,
-        album = row.album,
-        albumArtist = row.albumArtist,
-        genre = row.genre
-    )
 }
 
-/**
- * The Spotify songs among [plays] whose credit names [name] as the statistics count it (whole
- * names, [known] staying whole: "IU" isn't in "Julius"), most played first.
- */
-internal fun songsCreditedTo(name: String, plays: List<PlayLogEntity>, known: List<String>): List<String> {
-    val spotify = plays.filter { it.spotifyUri?.startsWith("spotify:track:") == true }
-    val credits = spotify.mapNotNull { it.artist ?: it.albumArtist }.distinct()
-    val naming = credits.zip(creditsNaming(name, credits, known)).filter { it.second }.mapTo(HashSet()) { it.first }
-    return spotify.filter { (it.artist ?: it.albumArtist) in naming }
+/** A play for the library's summary. */
+internal fun playEntry(row: PlayLogEntity) = PlayEntry(
+    played = row.played,
+    msPlayed = row.msPlayed.coerceAtLeast(0).toULong(),
+    trackId = row.id,
+    title = row.title,
+    artist = row.artist,
+    album = row.album,
+    albumArtist = row.albumArtist,
+    genre = row.genre,
+    artists = row.artists,
+    streamed = row.spotifyUri != null
+)
+
+/** The Spotify songs among [plays] with [name] as an artist, as the statistics count them, most played first. */
+internal fun songsCreditedTo(name: String, plays: List<PlayLogEntity>): List<String> =
+    plays.filter { it.spotifyUri?.startsWith("spotify:track:") == true }
+        .filter { play ->
+            play.artists.ifEmpty { listOfNotNull(play.artist ?: play.albumArtist) }
+                .any { it.equals(name, ignoreCase = true) }
+        }
         .groupingBy { it.spotifyUri!! }.eachCount().entries.sortedByDescending { it.value }.map { it.key }
-}
 
 /**
  * Listening statistics (Jewelcase's, CONCEPT.md §6.3): a week, a month, a year or all time;
@@ -439,7 +437,7 @@ private fun StatsPage.queueSong(song: Ranked): QueueSong? {
     if (row.trackId in inLibrary) return QueueSong.Library(row.trackId!!)
     val image = row.imageUrl ?: songPictures[song.trackId]?.imageUrl
     return row.spotifyUri?.let {
-        QueueSong.Stream(it, row.title, loggedArtists(row.artist, row.albumArtist), row.album, row.durationMs, image)
+        QueueSong.Stream(it, row.title, row.artists, row.album, row.durationMs, image)
     }
 }
 

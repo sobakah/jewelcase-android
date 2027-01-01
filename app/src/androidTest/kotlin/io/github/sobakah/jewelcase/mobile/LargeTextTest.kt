@@ -92,7 +92,7 @@ class LargeTextTest {
     @Test
     fun popularSongsShowBothLines() {
         val app = ApplicationProvider.getApplicationContext<JewelcaseApplication>()
-        val row = MostPlayedRow(1, null, "Gyeong", "Artist", "Artist", "Judging", 60_000, null, null, 3, 0)
+        val row = MostPlayedRow(1, null, "Gyeong", "Artist", listOf("Artist"), "Judging", 60_000, null, null, 3, 0)
         show {
             CompositionLocalProvider(LocalPlayer provides app.container.player) {
                 LazyVerticalGrid(GridCells.Fixed(1)) {

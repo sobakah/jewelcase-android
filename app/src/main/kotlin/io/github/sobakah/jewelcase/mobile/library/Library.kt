@@ -158,6 +158,7 @@ class Library(
     private suspend fun relink() {
         val plays = db.statsDao().relinkPlays()
         if (plays > 0) Log.i(TAG, "$plays plays linked to their song again")
+        db.statsDao().takeSpotifysLists()
         val songs = db.localPlaylistDao().relink(dao)
         if (songs > 0) Log.i(TAG, "$songs playlist songs linked to their file again")
         linked = true

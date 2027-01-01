@@ -54,6 +54,9 @@ class RoomSyncStore(private val db: LibraryDatabase, private val settings: Setti
         stats.relinkPlays()
     }
 
+    override suspend fun artistNames() = stats.namesForSplitting()
+    override suspend fun takeSpotifysLists() = stats.takeSpotifysLists()
+
     override suspend fun playlists() = playlists.all()
     override suspend fun items(playlistId: Long) = playlists.itemsNow(playlistId)
     override suspend fun deletedPlaylists() = playlists.deleted()

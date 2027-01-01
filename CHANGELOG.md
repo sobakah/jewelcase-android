@@ -13,6 +13,9 @@ The next scan of your music folder reads every file once more.
 - **All artists of a song count** when its file lists them one by one, as some shops write them.
   Only the first was read, so guests were missing from the song, the search and the statistics.
   The same goes for release types, by which soundtracks are recognised.
+- **Spotify artists with a comma in their name**, such as "Tyler, The Creator", count as one artist
+  in the statistics, also with a guest and for songs played on the computer. Plays so far are sorted
+  out once in the update.
 - Plain lyrics with headings such as "[Verse 1: Name]" are no longer called synced.
 - An empty picture in a file no longer hides the album folder's cover.
 - **Songs with brackets inside brackets** in the title, such as "(feat. A, (G)I-DLE & B)", find

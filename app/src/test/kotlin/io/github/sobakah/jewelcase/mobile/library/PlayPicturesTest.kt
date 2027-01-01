@@ -2,7 +2,6 @@ package io.github.sobakah.jewelcase.mobile.library
 
 import io.github.sobakah.jewelcase.mobile.library.db.NamedSong
 import io.github.sobakah.jewelcase.mobile.library.db.creditedTo
-import io.github.sobakah.jewelcase.mobile.library.db.loggedArtists
 import io.github.sobakah.jewelcase.mobile.library.db.songsAgain
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifyException
 import io.github.sobakah.jewelcase.mobile.spotify.SpotifySong
@@ -33,7 +32,10 @@ class PlayPicturesTest {
             artists[name] = imageUrl
         }
 
-        override suspend fun setSong(uri: String, imageUrl: String?, durationMs: Long) {
+        val songArtists = mutableMapOf<String, List<String>>()
+
+        override suspend fun setSong(uri: String, imageUrl: String?, durationMs: Long, artists: List<String>) {
+            songArtists[uri] = artists
             images[uri] = imageUrl
             if (imageUrl == null) misses += uri
         }
@@ -165,18 +167,5 @@ class PlayPicturesTest {
         assertTrue(creditedTo("Björk, Arca", "Björk, Arca"))
         assertFalse("a part of a name", creditedTo("Björk", "Bj"))
         assertFalse("the guest", creditedTo("Björk, Arca", "Arca"))
-    }
-
-    @Test
-    fun aLoggedSongsFirstArtistStaysWhole() {
-        assertEquals(listOf("Tyler, The Creator"), loggedArtists("Tyler, The Creator", "Tyler, The Creator"))
-        assertEquals(
-            listOf("Tyler, The Creator", "Kali Uchis"),
-            loggedArtists("Tyler, The Creator, Kali Uchis", "Tyler, The Creator")
-        )
-        // Another device's play may name the album's artist.
-        assertEquals(listOf("RM", "Youjeen"), loggedArtists("RM, Youjeen", "Various Artists"))
-        assertEquals(listOf("RM", "Youjeen"), loggedArtists("RM, Youjeen", null))
-        assertEquals(emptyList<String>(), loggedArtists(null, "RM"))
     }
 }

@@ -213,12 +213,18 @@ data class PlayLogEntity(
     val title: String,
     val artist: String?,
     val album: String?,
+    /** A Spotify song's first artist. */
     val albumArtist: String?,
     val genre: String?,
     /** A Spotify song's album image (the statistics' covers). */
     val imageUrl: String?,
     /** A play read from another device's sync file ("<device>:<row>"); null: this phone's (version 14). */
-    val remoteId: String? = null
+    val remoteId: String? = null,
+    /**
+     * The artists one by one: every Spotify song's, and a file's that lists several; empty:
+     * [artist] is all there is (version 29).
+     */
+    @ColumnInfo(defaultValue = "") val artists: List<String> = emptyList()
 )
 
 /** Plays from other devices deleted with *Delete Statistics*: not read again (version 14). */

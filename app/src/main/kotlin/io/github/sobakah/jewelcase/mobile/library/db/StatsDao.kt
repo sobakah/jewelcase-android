@@ -24,7 +24,7 @@ interface StatsDao {
         SELECT p.id, p.played, p.msPlayed,
                CASE WHEN p.durationMs > 0 THEN p.durationMs ELSE COALESCE(f.durationMs, 0) END AS durationMs,
                p.trackId, p.spotifyUri, p.title, p.artist, p.album, p.albumArtist, p.genre,
-               COALESCE(p.imageUrl, f.imageUrl) AS imageUrl, p.remoteId
+               COALESCE(p.imageUrl, f.imageUrl) AS imageUrl, p.remoteId, p.artists
         FROM play_log p LEFT JOIN play_song_found f ON f.uri = p.spotifyUri
         WHERE p.played >= :from AND p.played < :to ORDER BY p.played, p.id
         """
@@ -85,7 +85,7 @@ interface StatsDao {
      */
     @Query(
         """
-        SELECT p.trackId, p.spotifyUri, COALESCE(t.title, p.title) AS title, p.artist, p.albumArtist, p.album,
+        SELECT p.trackId, p.spotifyUri, COALESCE(t.title, p.title) AS title, p.artist, p.artists, p.album,
                COALESCE(t.durationMs, NULLIF(p.durationMs, 0), f.durationMs, 0) AS durationMs,
                COALESCE(p.imageUrl, f.imageUrl) AS imageUrl, t.coverKey,
                COUNT(*) AS plays, MAX(p.played) AS lastPlayed
@@ -135,6 +135,49 @@ interface StatsDao {
         found.forEach { (trackId, plays) -> plays.chunked(MAX_BOUND).forEach { linkPlays(it, trackId) } }
         return found.values.sumOf { it.size }
     }
+
+    // Artists one by one (Jewelcase's `lists_reach_plays`) ---------------------------------------
+
+    /**
+     * Plays of Spotify songs with other artists than Spotify lists for the song, which were made
+     * from the joined names. Only where those are the same: a play keeps what played.
+     */
+    @Query(
+        """
+        SELECT DISTINCT p.spotifyUri AS uri, p.artist AS credit, s.artists FROM play_log p
+          JOIN ($SPOTIFYS_LISTS) s ON s.uri = p.spotifyUri
+        WHERE s.artists <> p.artists AND replace(s.artists, char(31), ', ') = p.artist
+        """
+    )
+    suspend fun playsToCorrect(): List<ListedArtists>
+
+    /** The same of playlists' songs: Jewelcase up to 1.5.1 wrote several artists as one. */
+    @Query(
+        """
+        SELECT DISTINCT i.spotifyUri AS uri, i.artists AS credit, s.artists FROM local_playlist_item i
+          JOIN ($SPOTIFYS_LISTS) s ON s.uri = i.spotifyUri
+        WHERE s.artists <> i.artists AND replace(s.artists, char(31), ', ') = i.artists
+        """
+    )
+    suspend fun playlistSongsToCorrect(): List<ListedArtists>
+
+    /** [artists]: as the column has them. */
+    @Query("UPDATE play_log SET artists = :artists WHERE spotifyUri = :uri AND artist = :credit")
+    suspend fun setPlayArtists(uri: String, credit: String, artists: String)
+
+    @Query("UPDATE local_playlist_item SET artists = :artists WHERE spotifyUri = :uri AND artists = :credit")
+    suspend fun setPlaylistArtists(uri: String, credit: String, artists: String)
+
+    /** Plays and playlists' songs take the artists Spotify lists, where only the joined names were known. */
+    @Transaction
+    suspend fun takeSpotifysLists() {
+        playsToCorrect().forEach { setPlayArtists(it.uri, it.credit, it.artists) }
+        playlistSongsToCorrect().forEach { setPlaylistArtists(it.uri, it.credit, it.artists) }
+    }
+
+    /** The names known now, to split a play's joined artists with where its list isn't known. */
+    @Query("SELECT name FROM artist UNION SELECT name FROM spotify_artist")
+    suspend fun namesForSplitting(): List<String>
 
     // Pictures (Jewelcase's `streams_without_image`, `spotify_album_picture`) -------------------
 
@@ -235,10 +278,11 @@ interface StatsDao {
     fun pictures(): Flow<Int>
 
     /**
-     * The library's and Spotify's artist names: they stay whole when credits are split
-     * ("Earth, Wind & Fire"; Jewelcase's `known_artist_names`).
+     * The library's artist names: a file's credit that is one of them isn't split (Jewelcase's
+     * `known_artist_names`). Not Spotify's, which may go at any time: its songs' plays have their
+     * artists listed.
      */
-    @Query("SELECT name FROM artist UNION SELECT name FROM spotify_artist")
+    @Query("SELECT name FROM artist")
     suspend fun artistNames(): List<String>
 }
 
@@ -259,6 +303,15 @@ data class LibrarySong(
     /** By the names the play log has: a song without a title goes by its file's. */
     fun named() = NamedSong(id, title ?: relativePath.substringAfterLast('/'), artist, album)
 }
+
+/** Songs of Spotify's with the artists as it lists them, as the column has them. */
+internal const val SPOTIFYS_LISTS =
+    "SELECT uri, artists FROM playlist_item WHERE artists <> '' " +
+        "UNION SELECT uri, artists FROM spotify_version WHERE uri IS NOT NULL AND artists <> '' " +
+        "UNION SELECT uri, artists FROM deezer_spotify_match WHERE artists <> ''"
+
+/** A Spotify song whose joined artists are [credit], with the list of them. */
+data class ListedArtists(val uri: String, val credit: String, val artists: String)
 
 data class PlayUri(val id: Long, val uri: String)
 
@@ -294,23 +347,13 @@ fun songsAgain(lost: List<NamedSong>, library: List<NamedSong>): Map<Long, List<
 fun creditedTo(credit: String, artist: String): Boolean =
     "${credit.replace("\u001f", ", ")}, ".startsWith("$artist, ", ignoreCase = true)
 
-/**
- * The artists of a Spotify song in the play log, which joins them with commas. [first], logged
- * apart, stays whole when its name has one ("Tyler, The Creator"); a guest's can't be told.
- */
-fun loggedArtists(credit: String?, first: String?): List<String> {
-    if (credit.isNullOrEmpty()) return emptyList()
-    if (first.isNullOrEmpty() || !creditedTo(credit, first)) return credit.split(", ")
-    return listOf(credit.take(first.length)) + credit.drop(first.length + 2).split(", ").filter { it.isNotEmpty() }
-}
-
 /** One of an artist's songs played most ([StatsDao.artistMostPlayed]). */
 data class MostPlayedRow(
     val trackId: Long?,
     val spotifyUri: String?,
     val title: String,
     val artist: String?,
-    val albumArtist: String?,
+    val artists: List<String>,
     val album: String?,
     val durationMs: Long,
     val imageUrl: String?,

@@ -4,7 +4,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use crate::library::artists::track_artist_names_keeping;
+use crate::library::artists::{spotify_artist_names, track_artist_names_keeping};
 
 /// One play from the log.
 #[derive(Debug, Clone, PartialEq, Eq, Default, uniffi::Record)]
@@ -16,9 +16,14 @@ pub struct PlayEntry {
     pub track_id: i64,
     pub title: String,
     pub artist: Option<String>,
+    /// The artists one by one, where that's known (Spotify's songs, files with several ARTIST
+    /// values). Empty: `artist` is all there is.
+    pub artists: Vec<String>,
     pub album: Option<String>,
     pub album_artist: Option<String>,
     pub genre: Option<String>,
+    /// A Spotify song (Jewelcase: a negative `track_id`).
+    pub streamed: bool,
 }
 
 /// How an entry moved against the period before.
@@ -53,6 +58,12 @@ pub struct Summary {
     pub artists: Vec<Ranked>,
     pub albums: Vec<Ranked>,
     pub genres: Vec<Ranked>,
+}
+
+/// A Spotify song's artists from their joined names, for plays without a list; `known`:
+/// lowercase names that stay whole.
+pub fn split_streamed(credit: &str, known: &HashSet<String>) -> Vec<String> {
+    spotify_artist_names(credit, |name| known.contains(&name.to_lowercase()))
 }
 
 impl Summary {
@@ -91,6 +102,33 @@ impl Summary {
     }
 }
 
+/// The artists of a play, each once (also for "A & B feat. A"): as listed,
+/// else the names in its credit. `names` caches them.
+fn credited<'a>(
+    entry: &PlayEntry,
+    names: &'a mut HashMap<String, Vec<String>>,
+    known: &HashSet<String>,
+) -> &'a [String] {
+    let Some(credit) = entry.artist.as_deref().or(entry.album_artist.as_deref()) else {
+        return &[];
+    };
+    let key = if entry.artists.is_empty() {
+        credit.to_owned()
+    } else {
+        entry.artists.join("\u{1f}")
+    };
+    names.entry(key).or_insert_with(|| {
+        let mut found = if entry.artists.is_empty() {
+            track_artist_names_keeping(credit, |n| known.contains(&n.to_lowercase()))
+        } else {
+            entry.artists.clone()
+        };
+        let mut seen = HashSet::new();
+        found.retain(|n| seen.insert(n.to_lowercase()));
+        found
+    })
+}
+
 #[derive(Debug, Clone, Copy)]
 enum Kind {
     Song,
@@ -121,31 +159,24 @@ impl Kind {
                 entry.artist.clone(),
             )],
             // Every credited artist ("A feat. B" counts for both).
-            Kind::Artist => {
-                let Some(credit) = entry.artist.as_deref().or(entry.album_artist.as_deref()) else {
-                    return Vec::new();
-                };
-                names
-                    .entry(credit.to_owned())
-                    .or_insert_with(|| {
-                        let mut found = track_artist_names_keeping(credit, |n| {
-                            known.contains(&n.to_lowercase())
-                        });
-                        // Once per play, also for "A & B feat. A".
-                        let mut seen = HashSet::new();
-                        found.retain(|n| seen.insert(n.to_lowercase()));
-                        found
-                    })
-                    .iter()
-                    .map(|name| (name.to_lowercase(), name.clone(), None))
-                    .collect()
-            }
+            Kind::Artist => credited(entry, names, known)
+                .iter()
+                .map(|name| (name.to_lowercase(), name.clone(), None))
+                .collect(),
             Kind::Album => entry
                 .album
                 .iter()
                 .filter(|album| !album.trim().is_empty())
                 .map(|album| {
-                    let artist = entry.album_artist.clone().or_else(|| entry.artist.clone());
+                    let mut artist = entry.album_artist.clone().or_else(|| entry.artist.clone());
+                    // A streamed song's album artist may be all its
+                    // artists: the songs with guests are of the same album.
+                    if entry.streamed
+                        && artist == entry.artist
+                        && let Some(first) = credited(entry, names, known).first()
+                    {
+                        artist = Some(first.clone());
+                    }
                     (
                         format!(
                             "{}\u{1f}{}",
@@ -221,10 +252,68 @@ mod tests {
             track_id: 1,
             title: title.into(),
             artist: Some(artist.into()),
+            artists: Vec::new(),
             album: Some(album.into()),
             album_artist: Some(artist.into()),
             genre: genre.map(Into::into),
+            streamed: false,
         }
+    }
+
+    #[test]
+    fn a_streamed_album_with_guests_is_one_album() {
+        let streamed = |artist: &str, album: &str| PlayEntry {
+            streamed: true,
+            ..play("Song", artist, album, None)
+        };
+        let known = HashSet::from(["earth, wind & fire".to_owned()]);
+        let plays = [
+            streamed("RM", "Indigo"),
+            streamed("RM, eAeon", "Indigo"),
+            // Logged with its first artist.
+            PlayEntry {
+                album_artist: Some("RM".into()),
+                ..streamed("RM, Youjeen", "Indigo")
+            },
+            streamed("Earth, Wind & Fire", "Gratitude"),
+        ];
+        let albums: Vec<(String, Option<String>, u32)> = Summary::new(&plays, &[], &known)
+            .albums
+            .into_iter()
+            .map(|a| (a.name, a.artist, a.plays))
+            .collect();
+        assert_eq!(
+            albums,
+            [
+                ("Indigo".into(), Some("RM".into()), 3),
+                ("Gratitude".into(), Some("Earth, Wind & Fire".into()), 1),
+            ]
+        );
+    }
+
+    /// Commas in names that nothing else here knows: the plays bring their artists one by one.
+    #[test]
+    fn listed_artists_count_whole() {
+        let listed = |artists: &[&str]| PlayEntry {
+            artists: artists.iter().map(|a| (*a).to_owned()).collect(),
+            ..play("Song", &artists.join(", "), "Album", None)
+        };
+        let plays = [
+            listed(&["Earth, Wind & Fire"]),
+            listed(&["Tyler, The Creator", "Kali Uchis"]),
+            listed(&["Kali Uchis", "Tyler, The Creator"]),
+        ];
+        let mut artists: Vec<(String, u32)> = (Summary::new(&plays, &[], &HashSet::new()).artists)
+            .into_iter()
+            .map(|a| (a.name, a.plays))
+            .collect();
+        artists.sort();
+        let expected = [
+            ("Earth, Wind & Fire", 1),
+            ("Kali Uchis", 2),
+            ("Tyler, The Creator", 2),
+        ];
+        assert_eq!(artists, expected.map(|(n, p)| (n.to_owned(), p)));
     }
 
     #[test]
