@@ -219,6 +219,27 @@ class StatsDaoTest {
         assertEquals(listOf("spotify:track:2"), songsCreditedTo("Tyler, The Creator", plays))
     }
 
+    /** Only the first of a file's artists was read up to 1.5.1: its plays were another song's then. */
+    @Test
+    fun aFilesArtistsReachItsEarlierPlays() = runBlocking {
+        db.dao().upsertTracks(
+            listOf(
+                track("a.flac", "B").copy(artist = "A, B", artists = listOf("A", "B")),
+                track("b.flac", "B").copy(artist = "A, B")
+            )
+        )
+        val (listed, joined) = stats.librarySongs().sortedBy { it.relativePath }.map { it.id }
+        fun played(at: Long, id: Long, artist: String) =
+            play(at, "T").copy(trackId = id, spotifyUri = null, artist = artist)
+        stats.log(played(1, listed, "A"))
+        stats.log(played(2, listed, "Someone else"))
+        stats.log(played(3, joined, "A"))
+        assertEquals(1, stats.takeFilesArtists())
+        assertEquals(0, stats.takeFilesArtists())
+        assertEquals(listOf("A, B", "Someone else", "A"), stats.plays(0, 10).map { it.artist })
+        assertEquals(listOf("A", "B"), stats.plays(0, 2).first().artists)
+    }
+
     /** One name with a comma by itself may be several, joined by Jewelcase. */
     @Test
     fun namesListedForPlaysStayWhole() = runBlocking {

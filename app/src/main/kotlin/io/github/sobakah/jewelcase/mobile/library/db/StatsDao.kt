@@ -175,6 +175,22 @@ interface StatsDao {
         playlistSongsToCorrect().forEach { setPlaylistArtists(it.uri, it.credit, it.artists) }
     }
 
+    /**
+     * Of several artists in a file only the first was read up to 1.5.1, and logged with its plays:
+     * they'd be another song's now. Returns how many plays.
+     */
+    @Query(
+        """
+        UPDATE play_log SET
+          artists = (SELECT t.artists FROM track t WHERE t.id = play_log.trackId),
+          artist = (SELECT t.artist FROM track t WHERE t.id = play_log.trackId)
+        WHERE trackId IN (SELECT t.id FROM track t WHERE t.id = play_log.trackId
+          AND instr(t.artists, char(31)) > 0
+          AND substr(t.artist, 1, length(play_log.artist) + 2) = play_log.artist || ', ')
+        """
+    )
+    suspend fun takeFilesArtists(): Int
+
     /** The names known now, to split a play's joined artists with where its list isn't known. */
     suspend fun namesForSplitting(): List<String> = (artistNames() + spotifysArtistNames()).distinct()
 
