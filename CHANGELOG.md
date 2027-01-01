@@ -30,6 +30,8 @@ The next scan of your music folder reads every file once more.
   month. It's also found when the files have an artist ID MusicBrainz doesn't know.
 - Playlist files (.m3u) of older Windows programs keep their accented letters, so their songs are
   found.
+- Removing one copy of a song from a Spotify playlist and then the other no longer puts one back
+  when Spotify refused the first change.
 
 ## [1.5.1] — 2026-12-27
 

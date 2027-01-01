@@ -430,6 +430,7 @@ class SpotifyEdits(
                 try {
                     snapshot = sendOne(id, op, snapshot) ?: snapshot
                     remote?.let { record(op, it) }
+                    refused.replaceAll { (ids, earlier) -> ids to settled(earlier, op) }
                     store.deleteOps(ids)
                 } catch (e: SpotifyException.Status) {
                     if (e.status >= 500) throw AnswerLost(ids, op, e)
@@ -514,6 +515,19 @@ class SpotifyEdits(
             }
             store.deleteOps(ids)
         }
+    }
+
+    /**
+     * An [earlier] removal Spotify refused, without the songs that [op] removed since: that took
+     * every copy and kept as many as are left here now. The earlier one would put back more.
+     */
+    private fun settled(earlier: Op, op: Op): Op = if (earlier is Op.Remove && op is Op.Remove) {
+        earlier.copy(
+            uris = earlier.uris.filter { it !in op.uris },
+            restore = earlier.restore.filter { it.first !in op.uris }
+        )
+    } else {
+        earlier
     }
 
     /** [op] wherever its songs are in [remote]: additions at the end, the order as it is on Spotify. */

@@ -217,6 +217,18 @@ class SpotifyEditsTest {
         assertEquals(listOf("b", "a"), mine())
     }
 
+    /** The second removal took both copies: the first, tried again, put one back. */
+    @Test
+    fun aRefusedRemovalDoesntUndoALaterOne() = runBlocking {
+        playlist("a", "b", "a")
+        edits.remove("p", 0)
+        edits.remove("p", 1)
+        spotify.refusingOnce += "DELETE /v1/playlists/p/items"
+        edits.flush()
+        assertEquals(listOf("b"), theirs())
+        assertEquals(listOf("b"), mine())
+    }
+
     /** Refused, and then not read back: the song Spotify never took stayed here for good. */
     @Test
     fun afterARefusalThatCouldntBeReadBackTheSongsCountAsUnread() = runBlocking {
