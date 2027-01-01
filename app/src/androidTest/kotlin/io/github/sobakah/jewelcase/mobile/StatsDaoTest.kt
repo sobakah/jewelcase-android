@@ -219,6 +219,29 @@ class StatsDaoTest {
         assertEquals(listOf("spotify:track:2"), songsCreditedTo("Tyler, The Creator", plays))
     }
 
+    /** One name with a comma by itself may be several, joined by Jewelcase. */
+    @Test
+    fun namesListedForPlaysStayWhole() = runBlocking {
+        stats.log(play(1, "a").copy(artists = listOf("Tyler, The Creator", "RM")))
+        stats.log(play(2, "b").copy(artists = listOf("Hall & Oates")))
+        stats.log(play(3, "c").copy(artists = listOf("RM, eAeon")))
+        assertEquals(listOf("Hall & Oates", "RM", "Tyler, The Creator"), stats.artistNames().sorted())
+    }
+
+    /** A song added here may have Jewelcase's joined names until Spotify has it. */
+    @Test
+    fun aPlaylistWithChangesWaitingCorrectsNoPlays() = runBlocking {
+        stats.log(play(1, "a").copy(artist = "RM, eAeon", artists = listOf("RM", "eAeon")))
+        val sql = db.openHelper.writableDatabase
+        sql.execSQL(
+            "INSERT INTO playlist_item (playlistId, position, uri, title, artists, durationMs, isLocal, isPlayable) " +
+                "VALUES ('p', 0, 'spotify:track:a', 'a', 'RM, eAeon', 1, 0, 1)"
+        )
+        sql.execSQL("INSERT INTO spotify_outbox (playlistId, op, created) VALUES ('p', '{}', 1)")
+        stats.takeSpotifysLists()
+        assertEquals(listOf("RM", "eAeon"), stats.plays(0, 10).single().artists)
+    }
+
     /** Plays and playlists from a Jewelcase that only has joined names take Spotify's list, if it's the same artists. */
     @Test
     fun joinedArtistsBecomeSpotifysList() = runBlocking {

@@ -102,20 +102,21 @@ impl Summary {
     }
 }
 
+/// The artists in lists (true) and credits met so far.
+type Names = HashMap<(bool, String), Vec<String>>;
+
 /// The artists of a play, each once (also for "A & B feat. A"): as listed,
 /// else the names in its credit. `names` caches them.
-fn credited<'a>(
-    entry: &PlayEntry,
-    names: &'a mut HashMap<String, Vec<String>>,
-    known: &HashSet<String>,
-) -> &'a [String] {
+fn credited<'a>(entry: &PlayEntry, names: &'a mut Names, known: &HashSet<String>) -> &'a [String] {
     let Some(credit) = entry.artist.as_deref().or(entry.album_artist.as_deref()) else {
         return &[];
     };
+    // A list of one name reads like the credit of a play without a list,
+    // which may be split.
     let key = if entry.artists.is_empty() {
-        credit.to_owned()
+        (false, credit.to_owned())
     } else {
-        entry.artists.join("\u{1f}")
+        (true, entry.artists.join("\u{1f}"))
     };
     names.entry(key).or_insert_with(|| {
         let mut found = if entry.artists.is_empty() {
@@ -143,7 +144,7 @@ impl Kind {
     fn groups(
         self,
         entry: &PlayEntry,
-        names: &mut HashMap<String, Vec<String>>,
+        names: &mut Names,
         known: &HashSet<String>,
     ) -> Vec<(String, String, Option<String>)> {
         match self {
@@ -289,6 +290,20 @@ mod tests {
                 ("Gratitude".into(), Some("Earth, Wind & Fire".into()), 1),
             ]
         );
+    }
+
+    /// A list of one name reads like a credit that is split: neither takes the other's names.
+    #[test]
+    fn a_credit_and_a_list_with_the_same_text() {
+        let credit = play("File", "Hall & Oates", "Album", None);
+        let listed = PlayEntry {
+            artists: vec!["Hall & Oates".into()],
+            ..credit.clone()
+        };
+        let artists = Summary::new(&[credit, listed], &[], &HashSet::new()).artists;
+        let mut names: Vec<&str> = artists.iter().map(|a| a.name.as_str()).collect();
+        names.sort_unstable();
+        assert_eq!(names, ["Hall", "Hall & Oates", "Oates"]);
     }
 
     /// Commas in names that nothing else here knows: the plays bring their artists one by one.

@@ -435,13 +435,20 @@ class DesktopSyncTest {
                 plays = listOf(
                     play(1, "Kali Uchis, Earth, Wind & Fire", "Kali Uchis", "spotify:track:a"),
                     play(2, "Tyler, The Creator, Kali Uchis", "Tyler, The Creator", "spotify:track:b"),
-                    play(3, "RM, Youjeen", "RM", null)
+                    play(3, "RM, Youjeen", "RM", null),
+                    // Without a known first artist the album's were all of them.
+                    play(4, "RM, eAeon", "RM, eAeon", "spotify:track:c")
                 )
             )
         )
         phone.sync(folder)
         assertEquals(
-            listOf(listOf("Kali Uchis", "Earth, Wind & Fire"), listOf("Tyler, The Creator", "Kali Uchis"), emptyList()),
+            listOf(
+                listOf("Kali Uchis", "Earth, Wind & Fire"),
+                listOf("Tyler, The Creator", "Kali Uchis"),
+                emptyList(),
+                listOf("RM", "eAeon")
+            ),
             store.plays.sortedBy { it.played }.map { it.artists }
         )
     }

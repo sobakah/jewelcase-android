@@ -176,8 +176,10 @@ interface StatsDao {
     }
 
     /** The names known now, to split a play's joined artists with where its list isn't known. */
-    @Query("SELECT name FROM artist UNION SELECT name FROM spotify_artist")
-    suspend fun namesForSplitting(): List<String>
+    suspend fun namesForSplitting(): List<String> = (artistNames() + spotifysArtistNames()).distinct()
+
+    @Query("SELECT name FROM spotify_artist")
+    suspend fun spotifysArtistNames(): List<String>
 
     // Pictures (Jewelcase's `streams_without_image`, `spotify_album_picture`) -------------------
 
@@ -279,11 +281,22 @@ interface StatsDao {
 
     /**
      * The library's artist names: a file's credit that is one of them isn't split (Jewelcase's
-     * `known_artist_names`). Not Spotify's, which may go at any time: its songs' plays have their
-     * artists listed.
+     * `known_artist_names`), nor one listed for a song or play. Not Spotify's, which may go at any
+     * time: its songs' plays have their artists listed.
      */
+    suspend fun artistNames(): List<String> = (libraryArtistNames() + listedNames()).distinct()
+
     @Query("SELECT name FROM artist")
-    suspend fun artistNames(): List<String>
+    suspend fun libraryArtistNames(): List<String>
+
+    /** One name with a comma by itself may be several: Jewelcase up to 1.5.1 wrote playlists' songs so. */
+    private suspend fun listedNames(): List<String> = artistLists().map { it.split(LIST_SEPARATOR) }
+        .filter { it.size > 1 || ", " !in it.single() }.flatten()
+
+    @Query(
+        "SELECT artists FROM play_log WHERE artists <> '' UNION SELECT artists FROM track WHERE artists <> ''"
+    )
+    suspend fun artistLists(): List<String>
 }
 
 /** SQLite's limit on bound values; [StatsDao.knownImages] binds each URI five times. */
@@ -304,9 +317,16 @@ data class LibrarySong(
     fun named() = NamedSong(id, title ?: relativePath.substringAfterLast('/'), artist, album)
 }
 
-/** Songs of Spotify's with the artists as it lists them, as the column has them. */
+/** What separates the names in an `artists` column ([Converters]). */
+private const val LIST_SEPARATOR = '\u001F'
+
+/**
+ * Songs of Spotify's with the artists as it lists them, as the column has them. Not of playlists
+ * with changes waiting: songs added here may have Jewelcase's joined names.
+ */
 internal const val SPOTIFYS_LISTS =
     "SELECT uri, artists FROM playlist_item WHERE artists <> '' " +
+        "AND playlistId NOT IN (SELECT playlistId FROM spotify_outbox) " +
         "UNION SELECT uri, artists FROM spotify_version WHERE uri IS NOT NULL AND artists <> '' " +
         "UNION SELECT uri, artists FROM deezer_spotify_match WHERE artists <> ''"
 

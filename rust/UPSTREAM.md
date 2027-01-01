@@ -17,7 +17,7 @@ Which files here come from Jewelcase (`sobakah/jewelcase`), from which commit, a
 | `src/lyrics/mod.rs` | `lyrics/src/lib.rs` | `e8a3279` | `59a9492` |
 | `src/lyrics/lrc.rs` | `lyrics/src/lrc.rs` | `99252feb5d68` |  |
 | `src/lyrics/sources.rs` | `lyrics/src/sources.rs` | `fe45320` |  |
-| `src/stats.rs` (part) | `core/src/db/stats.rs` | `a5626de` |  |
+| `src/stats.rs` (part) | `core/src/db/stats.rs` | `a604bf1` |  |
 
 Changes left out: 59a9492 in the lyrics (the Cantonese reading; the phone has its own in `cjk.rs`), and 621b5dd, ac5143f, f69434b and eb8eb75 in the statistics (the database half, which isn't copied).
 
@@ -36,8 +36,8 @@ Kotlin code, and parts of `src/lib.rs`, that follow Jewelcase's Rust name its fi
 | `ArtistAbout.kt` | `metadata/src/lib.rs` | `b8756b8` | taken: c54f813, fcbdbed, 9c31cc8. Left: 2e33e84: texts of Spotify artists, which the phone has; e8a3279: Wikidata tells whether an artist sings Cantonese, which the phone doesn't ask; b8756b8: comments |
 | `PlaylistFiles.kt` | `core/src/playlist_files.rs` | `b8756b8` | taken: 549ad66. Left: f69434b, b8756b8: a comment, unused code |
 | `SpreadShuffle.kt` | `core/src/spread.rs` | `7b12023` | the same shuffle |
-| `StatsDao.kt` | `core/src/db/stats.rs` | `a5626de` | taken: a5626de (with bb77847 and 814f3fe, in `src/stats.rs`). eb8eb75: plays no longer go to another album's song of that name, as here in `songsAgain`; plays kept on a Spotify song come back, which the phone never moves there (its plays keep their URI); names beyond ASCII in the picture lookups (here with `lower()`) |
-| `LocalPlaylistDao.kt` | `core/src/db.rs` | `323d940` | nothing of the playlists' matching. 224b271 and 99657d1: songs of both kinds in order, and removed at once, as here; 687703e, b180be9, a5626de: taken in the scanner and the statistics; aa48d49: a moved file keeps its lyrics' language, but the phone doesn't recognise a moved file; the rest is the desktop's covers, artist folders, song analysis and database settings |
+| `StatsDao.kt` | `core/src/db/stats.rs` | `a604bf1` | taken: a604bf1 (a list of one name with a comma isn't trusted here: it may be Jewelcase's joined text), a5626de (with bb77847 and 814f3fe, in `src/stats.rs`). eb8eb75: plays no longer go to another album's song of that name, as here in `songsAgain`; plays kept on a Spotify song come back, which the phone never moves there (its plays keep their URI); names beyond ASCII in the picture lookups (here with `lower()`) |
+| `LocalPlaylistDao.kt` | `core/src/db.rs` | `a604bf1` | nothing of the playlists' matching. 224b271 and 99657d1: songs of both kinds in order, and removed at once, as here; 687703e, b180be9, a5626de, a604bf1: taken in the scanner and the statistics; aa48d49: a moved file keeps its lyrics' language, but the phone doesn't recognise a moved file; the rest is the desktop's covers, artist folders, song analysis and database settings |
 | `lib.rs` | `app/src/spotify/sync.rs` | `08e4b16` | `spotify_search_queries` is `search_queries` and `quote`, unchanged; the ISRC query is made in Kotlin; the rest as for `SpotifyEdits.kt` |
 | `ReplayGain.kt` | `core/src/playback.rs` | `0a4aa83` | 0a4aa83: an unused function |
 | `Deezer.kt` | `metadata/src/lib.rs` | `b8756b8` | b8756b8: comments; the choice of a picture is unchanged |

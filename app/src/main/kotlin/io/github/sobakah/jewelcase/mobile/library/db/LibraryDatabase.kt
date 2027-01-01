@@ -57,7 +57,7 @@ import java.util.Locale
         PlaySongFoundEntity::class,
         PlayArtistFoundEntity::class
     ],
-    version = 30,
+    version = 31,
     exportSchema = true,
     autoMigrations = [
         // From 18, the first release's (0.1.0): only the owner's debug builds had older ones.
@@ -86,7 +86,9 @@ import java.util.Locale
         // 29: a play's artists one by one (a new column); the plays so far get theirs once.
         AutoMigration(from = 28, to = 29, spec = LibraryDatabase.SplitArtists::class),
         // 30: no new columns; Spotify's artists of whom only the name was left go.
-        AutoMigration(from = 29, to = 30, spec = LibraryDatabase.ForgetBareNames::class)
+        AutoMigration(from = 29, to = 30, spec = LibraryDatabase.ForgetBareNames::class),
+        // 31: no new columns; names with a comma that 29 split, though plays tell them.
+        AutoMigration(from = 30, to = 31, spec = LibraryDatabase.KeepSoloNames::class)
     ]
 )
 @TypeConverters(Converters::class)
@@ -185,6 +187,32 @@ abstract class LibraryDatabase : RoomDatabase() {
             "DELETE FROM spotify_artist WHERE followedPosition IS NULL AND imageUrl IS NULL AND genres = '' " +
                 "AND id NOT IN (SELECT artistId FROM spotify_artist_release)"
         )
+    }
+
+    /**
+     * 30 → 31: 29 took "Tyler, The Creator" for two where only songs without a guest played. This
+     * phone logged a song's first artist as the album's, so the same text in both is one name.
+     */
+    class KeepSoloNames : AutoMigrationSpec {
+        override fun onPostMigrate(db: SupportSQLiteDatabase) {
+            fun strings(sql: String) =
+                db.query(sql).use { c -> buildList { while (c.moveToNext()) add(c.getString(0)) } }
+            val solo = strings(
+                "SELECT DISTINCT artist FROM play_log WHERE spotifyUri IS NOT NULL AND remoteId IS NULL " +
+                    "AND artist = albumArtist AND instr(artist, ', ') > 0"
+            )
+            if (solo.isEmpty()) return
+            val credits = strings("SELECT DISTINCT artist FROM play_log WHERE spotifyUri IS NOT NULL AND artist <> ''")
+                .filter { credit -> solo.any { ", $credit, ".contains(", $it, ") } }
+            val known = (solo + strings("SELECT name FROM artist UNION SELECT name FROM spotify_artist"))
+                .map { it.lowercase(Locale.ROOT) }
+            credits.zip(splitStreamedArtists(credits, known)).forEach { (credit, artists) ->
+                db.execSQL(
+                    "UPDATE play_log SET artists = ? WHERE spotifyUri IS NOT NULL AND artist = ?",
+                    arrayOf(Converters().fromList(artists), credit)
+                )
+            }
+        }
     }
 
     companion object {

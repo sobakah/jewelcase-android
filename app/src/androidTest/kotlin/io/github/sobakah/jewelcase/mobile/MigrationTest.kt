@@ -158,11 +158,38 @@ class MigrationTest {
         }
     }
 
+    /** A name with a comma is known from a song this phone played without a guest. */
+    @Test
+    fun version30To31KeepsNamesWithACommaWhole() {
+        val s = "\u001f"
+        helper.createDatabase(DB31, 30).use { db ->
+            fun play(artist: String, albumArtist: String, artists: String, remoteId: String?) = db.execSQL(
+                "INSERT INTO play_log (played, msPlayed, durationMs, spotifyUri, title, artist, albumArtist, " +
+                    "artists, remoteId) VALUES ((SELECT COUNT(*) FROM play_log), 1, 1, 'u', 'T', ?, ?, ?, ?)",
+                arrayOf(artist, albumArtist, artists, remoteId)
+            )
+            play("Tyler, The Creator", "Tyler, The Creator", "Tyler${s}The Creator", null)
+            play("A, Tyler, The Creator", "A", "A${s}Tyler${s}The Creator", null)
+            play("RM, eAeon", "RM", "RM${s}eAeon", null)
+            // The computer's album artist may be all of them.
+            play("B, C", "B, C", "B${s}C", "desk:1")
+        }
+        helper.runMigrationsAndValidate(DB31, 31, true).use { db ->
+            db.query("SELECT artists FROM play_log ORDER BY played").use {
+                assertEquals(
+                    listOf("Tyler, The Creator", "A${s}Tyler, The Creator", "RM${s}eAeon", "B${s}C"),
+                    buildList { while (it.moveToNext()) add(it.getString(0)) }
+                )
+            }
+        }
+    }
+
     private companion object {
         const val DB18 = "migration-test-18"
         const val DB25 = "migration-test-25"
         const val DB28 = "migration-test-28"
         const val DB29 = "migration-test-29"
         const val DB30 = "migration-test-30"
+        const val DB31 = "migration-test-31"
     }
 }

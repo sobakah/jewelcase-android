@@ -227,8 +227,9 @@ class DesktopSync(
     private suspend fun splitArtists(plays: List<SyncFile.Play>): Map<String, List<String>> {
         val joined = plays.filter { it.uri != null && it.artists.isEmpty() && it.artist != null }
         if (joined.isEmpty()) return emptyMap()
-        // Their album artist is the first of them.
-        val known = (store.artistNames() + joined.mapNotNull { it.albumArtist }).map { it.lowercase(Locale.ROOT) }
+        // Their album artist is the first of them, or all in one where Jewelcase didn't know the first.
+        val first = joined.mapNotNull { play -> play.albumArtist?.takeIf { play.artist!!.startsWith("$it, ") } }
+        val known = (store.artistNames() + first).map { it.lowercase(Locale.ROOT) }
         return joined.map { it.id }.zip(splitStreamedArtists(joined.map { it.artist!! }, known)).toMap()
     }
 
