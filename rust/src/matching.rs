@@ -8,6 +8,7 @@
 use std::collections::{BTreeSet, HashMap};
 
 use crate::library::artists::{Aliases, track_artist_names};
+use crate::library::titles::first_bracketed;
 
 /// A track from Spotify (or another source), as far as matching cares.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -88,21 +89,31 @@ pub struct AlbumFacts<'a> {
     pub barcode: Option<&'a str>,
 }
 
-/// The same release (§9.8: Spotify albums that are in the library): the
-/// same barcode; or an artist in common and the titles agree (a name in
-/// brackets counts, edition notes don't matter); or an artist in common,
-/// the same year and number of songs and a word of the title in common
-/// ("樂-STAR" is "ROCK-STAR" on Spotify).
-pub fn same_album(local: &AlbumFacts, remote: &AlbumFacts, aliases: &Aliases) -> bool {
+/// What says that two albums are the same release, the surest last.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum SameAlbum {
+    /// An artist, the year, the number of songs and a word of the title in
+    /// common, one title being in another script ("樂-STAR" is "ROCK-STAR"
+    /// on Spotify).
+    Word,
+    /// An artist in common, and the titles agree (a name in brackets
+    /// counts, edition notes don't matter).
+    Title,
+    Barcode,
+}
+
+/// Whether these are the same release (§9.8: Spotify albums that are in the
+/// library).
+pub fn same_album(local: &AlbumFacts, remote: &AlbumFacts, aliases: &Aliases) -> Option<SameAlbum> {
     // A placeholder ("0000000000000", blank) is no barcode.
     if let (Some(a), Some(b)) = (local.barcode, remote.barcode)
         && !barcode_key(a).is_empty()
         && barcode_key(a) == barcode_key(b)
     {
-        return true;
+        return Some(SameAlbum::Barcode);
     }
     if artist_keys(local.artists, aliases).is_disjoint(&artist_keys(remote.artists, aliases)) {
-        return false;
+        return None;
     }
     // The same title is the same release only with the same version
     // ("X (Remixes)" isn't "X") and about as many songs (the single "Lover"
@@ -113,7 +124,7 @@ pub fn same_album(local: &AlbumFacts, remote: &AlbumFacts, aliases: &Aliases) ->
         || local.tracks.abs_diff(remote.tracks) <= 3.max(local.tracks.max(remote.tracks) / 5);
     if local_title.agrees(&remote_title) && local_title.notes == remote_title.notes && similar_size
     {
-        return true;
+        return Some(SameAlbum::Title);
     }
     let words = |title: &str| -> BTreeSet<String> {
         title
@@ -123,12 +134,22 @@ pub fn same_album(local: &AlbumFacts, remote: &AlbumFacts, aliases: &Aliases) ->
             .map(str::to_owned)
             .collect()
     };
-    local.year.is_some()
+    // Within one script, a common word says nothing: "Love Me", "Love You".
+    let same = (is_in_another_script(local.title) || is_in_another_script(remote.title))
+        && local.year.is_some()
         && local_title.notes == remote_title.notes
         && local.year == remote.year
         && local.tracks > 0
         && local.tracks == remote.tracks
-        && !words(local.title).is_disjoint(&words(remote.title))
+        && !words(local.title).is_disjoint(&words(remote.title));
+    same.then_some(SameAlbum::Word)
+}
+
+/// Whether a title has letters that aren't Latin ones.
+fn is_in_another_script(title: &str) -> bool {
+    title
+        .chars()
+        .any(|c| c.is_alphabetic() && !matches!(c, '\0'..='\u{24f}' | '\u{1e00}'..='\u{1eff}'))
 }
 
 /// The keys albums by these artists are compared and indexed by: each
@@ -185,18 +206,9 @@ impl Title {
         let mut rest = title.to_lowercase();
         let mut extras = Vec::new();
         // Bracketed parts: "(feat. X)", "[Inst.]", "(Butterfly)".
-        while let Some(open) = rest.find(['(', '[', '{', '（', '【']) {
-            let close = rest[open..]
-                .find([')', ']', '}', '）', '】'])
-                .map(|c| open + c);
-            let Some(close) = close else { break };
-            let close_len = rest[close..].chars().next().map_or(1, char::len_utf8);
-            extras.push(
-                rest[open..close]
-                    .trim_start_matches(['(', '[', '{', '（', '【'])
-                    .to_owned(),
-            );
-            rest.replace_range(open..close + close_len, " ");
+        while let Some((range, inside)) = first_bracketed(&rest, &['(', '[', '{', '（', '【']) {
+            extras.push(inside.to_owned());
+            rest.replace_range(range, " ");
         }
         // Spotify style suffixes: "Song - Live at Wembley", "Song - 2011 Remaster".
         while let Some(dash) = rest.rfind(" - ") {
@@ -288,11 +300,8 @@ fn alternate_title(extra: &str) -> Option<String> {
 /// featured artists and quotes ("Wildflower (with youjeen)" → "Wildflower").
 pub fn search_title(title: &str) -> String {
     let mut rest = title.to_owned();
-    while let Some(open) = rest.find(['(', '[']) {
-        let Some(close) = rest[open..].find([')', ']']).map(|c| open + c) else {
-            break;
-        };
-        rest.replace_range(open..=close, " ");
+    while let Some((range, _)) = first_bracketed(&rest, &['(', '[']) {
+        rest.replace_range(range, " ");
     }
     if let Some(dash) = rest.find(" - ") {
         rest.truncate(dash);
@@ -474,10 +483,11 @@ fn album_key(album: &str) -> String {
     Title::parse(album).base
 }
 
+/// By the names of `tags::format_name`.
 fn quality(format: &str) -> u8 {
     match format {
-        "FLAC" | "ALAC" | "WAV" | "AIFF" => 3,
-        "MPEG-4" | "Opus" | "Vorbis" => 2,
+        "FLAC" | "WAV" | "AIFF" | "WavPack" | "APE" => 3,
+        "MPEG-4" | "Opus" | "Ogg Vorbis" => 2,
         _ => 1,
     }
 }
@@ -542,12 +552,20 @@ mod tests {
     }
 
     #[test]
+    fn better_formats_win() {
+        assert_eq!(quality("WavPack"), quality("FLAC"));
+        assert!(quality("FLAC") > quality("Ogg Vorbis"));
+        assert!(quality("Ogg Vorbis") > quality("MP3"));
+    }
+
+    #[test]
     fn titles_are_cleaned_but_versions_kept() {
         let plain = Title::parse("Dynamite");
         assert_eq!(Title::parse("Dynamite (feat. Someone)"), plain);
         assert_eq!(Title::parse("DYNAMITE - 2020 Remaster"), plain);
         assert_eq!(Title::parse("Dynamite (Original Version)"), plain);
         assert_eq!(Title::parse("Dynamite feat. X"), plain);
+        assert_eq!(Title::parse("Dynamite (feat. A, (G)I-DLE & B)"), plain);
         assert_ne!(Title::parse("Dynamite (Inst.)"), plain);
         assert_eq!(
             Title::parse("Dynamite (Instrumental)").notes,
@@ -612,11 +630,15 @@ mod tests {
         assert_eq!(search_title("Dynamite - Tropical Remix"), "Dynamite");
         assert_eq!(search_title("Song feat. X"), "Song");
         assert_eq!(search_title("(Intro)"), "(Intro)");
+        assert_eq!(search_title("Song (feat. (G)I-DLE & B)"), "Song");
     }
 
     #[test]
     fn albums_are_the_same_release() {
         let aliases = Aliases::default();
+        let same_album = |local: &AlbumFacts, remote: &AlbumFacts, aliases: &Aliases| {
+            super::same_album(local, remote, aliases).is_some()
+        };
         let skz = vec!["Stray Kids".to_owned()];
         let bts = vec!["BTS".to_owned()];
         let facts = |title, artists: &'static [String], year, tracks, barcode| AlbumFacts {
@@ -692,6 +714,14 @@ mod tests {
             &facts("LOVE YOURSELF 結 'Answer'", bts, 2018, 26, None),
             &aliases
         ));
+        // A word in common isn't enough within one script.
+        assert!(!same_album(
+            &facts("Love Me", bts, 2023, 1, None),
+            &facts("Love You", bts, 2023, 1, None),
+            &aliases
+        ));
+        // The surest wins when several albums could be meant.
+        assert!(SameAlbum::Barcode > SameAlbum::Title && SameAlbum::Title > SameAlbum::Word);
     }
 
     #[test]

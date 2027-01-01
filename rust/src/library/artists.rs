@@ -15,7 +15,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 
 use super::TrackRecord;
 use super::grouping::AlbumInfo;
-use super::titles;
+use super::titles::{self, first_bracketed};
 
 /// Separators inside joint credits (§3.3). Deliberately not a
 /// plain "x", because of "TOMORROW X TOGETHER".
@@ -106,13 +106,6 @@ impl Aliases {
         }
     }
 
-    /// Runs `<program> --list-aliases`; empty if that fails.
-    pub fn from_program(program: &std::path::Path) -> Self {
-        Self::list_from_program(program)
-            .map(|text| Self::parse_lyrembed(&text))
-            .unwrap_or_default()
-    }
-
     /// lyrembed's aliases (`text`, as `--list-aliases` prints them),
     /// remembered in `cache`; when lyrembed can't be asked (`None`: not
     /// found, failing), the last list it gave. Artists are identified by
@@ -144,15 +137,6 @@ impl Aliases {
             .collect()
     }
 
-    /// `lyrembed` from `PATH`.
-    pub fn from_lyrembed() -> Self {
-        Self::from_program(std::path::Path::new("lyrembed"))
-    }
-
-    pub fn len(&self) -> usize {
-        self.canonical.len()
-    }
-
     /// Changes when the aliases do (artists are identified by them).
     pub fn fingerprint(&self) -> u64 {
         use std::hash::{Hash, Hasher};
@@ -161,10 +145,6 @@ impl Aliases {
         let mut hasher = std::collections::hash_map::DefaultHasher::new();
         pairs.hash(&mut hasher);
         hasher.finish()
-    }
-
-    pub fn is_empty(&self) -> bool {
-        self.canonical.is_empty()
     }
 
     /// The identity of a name: lowercase, with aliases resolved.
@@ -444,12 +424,9 @@ pub fn track_artist_names_keeping(artist: &str, known: impl Fn(&str) -> bool) ->
     let mut segments = Vec::new();
     let mut rest = artist.to_owned();
     // Bracketed credits first: "(feat. X)", "[prod. Y]".
-    while let Some(open) = rest.find(['(', '[']) {
-        let close = rest[open..].find([')', ']']).map(|c| open + c);
-        let Some(close) = close else { break };
-        let inner = rest[open + 1..close].to_owned();
-        segments.push(inner);
-        rest.replace_range(open..=close, " ");
+    while let Some((range, inside)) = first_bracketed(&rest, &['(', '[']) {
+        segments.push(inside.to_owned());
+        rest.replace_range(range, " ");
     }
     segments.insert(0, rest);
 
@@ -526,7 +503,7 @@ mod tests {
         ];
         let aliases = Aliases::parse_lyrembed(&Aliases::groups_to_text(&groups));
         assert_eq!(aliases.identity("방탄소년단"), aliases.identity("bts"));
-        assert_eq!(aliases.len(), 3);
+        assert_eq!(aliases.canonical.len(), 3);
     }
 
     use super::*;
@@ -571,7 +548,7 @@ mod tests {
             "tomorrow x together"
         );
         assert_eq!(aliases.identity("Adele"), "adele");
-        assert_eq!(aliases.len(), 5);
+        assert_eq!(aliases.canonical.len(), 5);
         assert_eq!(
             aliases.spellings("txt"),
             ["TOMORROW X TOGETHER", "TXT", "투모로우바이투게더"]
@@ -738,6 +715,10 @@ mod tests {
             ["Bang Chan", "Changbin", "HAN"]
         );
         assert_eq!(track_artist_names("A feat. B & C"), ["A", "B", "C"]);
+        assert_eq!(
+            track_artist_names("K/DA (feat. A, (G)I-DLE & B)"),
+            ["K/DA", "A", "(G)I-DLE", "B"]
+        );
         assert_eq!(
             track_artist_names("TOMORROW X TOGETHER"),
             ["TOMORROW X TOGETHER"]

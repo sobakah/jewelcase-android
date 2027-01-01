@@ -390,27 +390,30 @@ pub struct AlbumFacts {
     pub barcode: Option<String>,
 }
 
+impl AlbumFacts {
+    fn facts(&self) -> matching::AlbumFacts<'_> {
+        matching::AlbumFacts {
+            title: &self.title,
+            artists: &self.artists,
+            year: self.year,
+            tracks: self.tracks,
+            barcode: self.barcode.as_deref(),
+        }
+    }
+}
+
 /// For each of `spotify`'s albums, the index of the same release in `library`, if it has it
 /// (Jewelcase's `same_album`, CONCEPT.md §9.8: the barcode, else artists and title, else
-/// artists, year, song count and a word of the title): the shelves leave those out, and *Go to
-/// Album* opens the library's. `aliases` as for [`build_library`].
+/// artists, year, song count and a word in common when one title is in another script): the
+/// shelves leave those out, and *Go to Album* opens the library's. `aliases` as for [`build_library`].
 #[uniffi::export]
 pub fn library_albums_for(
     library: Vec<AlbumFacts>,
     spotify: Vec<AlbumFacts>,
     aliases: String,
 ) -> Vec<Option<u32>> {
-    fn facts(a: &AlbumFacts) -> matching::AlbumFacts<'_> {
-        matching::AlbumFacts {
-            title: &a.title,
-            artists: &a.artists,
-            year: a.year,
-            tracks: a.tracks,
-            barcode: a.barcode.as_deref(),
-        }
-    }
     let aliases = artists::Aliases::parse_lyrembed(&aliases);
-    let library: Vec<matching::AlbumFacts> = library.iter().map(facts).collect();
+    let library: Vec<matching::AlbumFacts> = library.iter().map(AlbumFacts::facts).collect();
     // As in Jewelcase's `local_album_for`: only albums by the same artist, or with the same
     // barcode, are compared, not all of them for every Spotify album.
     let keys = |album: &matching::AlbumFacts| {
@@ -429,16 +432,18 @@ pub fn library_albums_for(
     spotify
         .iter()
         .map(|album| {
-            let remote = facts(album);
+            let remote = album.facts();
             let candidates: BTreeSet<usize> = keys(&remote)
                 .filter_map(|key| index.get(&key))
                 .flatten()
                 .copied()
                 .collect();
+            // The surest, and of those the first.
             candidates
                 .into_iter()
-                .find(|&i| matching::same_album(&library[i], &remote, &aliases))
-                .map(|i| i as u32)
+                .filter_map(|i| Some((matching::same_album(&library[i], &remote, &aliases)?, i)))
+                .min_by_key(|&(by, _)| std::cmp::Reverse(by))
+                .map(|(_, i)| i as u32)
         })
         .collect()
 }
@@ -902,6 +907,7 @@ mod tests {
         let library = vec![
             album("I've IVE", "IVE", Some(2023), 11, Some("8804775253576")),
             album("Love Yourself 結 'Answer'", "BTS", Some(2018), 25, None),
+            album("Answer", "BTS", Some(2018), 25, Some("8809269509938")),
         ];
         let spotify = vec![
             // The same barcode, whatever the title says.
@@ -916,14 +922,22 @@ mod tests {
             album("Love Yourself 結 'Answer'", "BTS", Some(2018), 26, None),
             // Not in the library.
             album("MAP OF THE SOUL : 7", "BTS", Some(2020), 20, None),
+            // The barcode says more than the title of an album before it.
+            album(
+                "Love Yourself 結 'Answer'",
+                "BTS",
+                Some(2018),
+                25,
+                Some("8809269509938"),
+            ),
         ];
         assert_eq!(
             library_albums_for(library, spotify, String::new()),
-            [Some(0), Some(1), None]
+            [Some(0), Some(1), None, Some(2)]
         );
     }
 
-    /// The candidates leave nothing out, and the first album that fits is the one.
+    /// The candidates leave nothing out, and the first of the surest is the one.
     #[test]
     fn albums_are_found_as_by_comparing_all() {
         let artists = [
@@ -952,13 +966,17 @@ mod tests {
         };
         let (library, spotify) = (albums(1), albums(7));
         let aliases = "TXT = Tomorrow X Together";
+        let parsed = artists::Aliases::parse_lyrembed(aliases);
         let one_by_one: Vec<Option<u32>> = spotify
             .iter()
             .map(|album| {
-                (0..library.len() as u32).find(|&i| {
-                    let only = vec![library[i as usize].clone()];
-                    library_albums_for(only, vec![album.clone()], aliases.into())[0].is_some()
-                })
+                let sure = |i: u32| {
+                    matching::same_album(&library[i as usize].facts(), &album.facts(), &parsed)
+                };
+                (0..library.len() as u32)
+                    .filter_map(|i| Some((sure(i)?, i)))
+                    .min_by_key(|&(by, _)| std::cmp::Reverse(by))
+                    .map(|(_, i)| i)
             })
             .collect();
         assert!(one_by_one.iter().flatten().count() > 20);

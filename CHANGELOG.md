@@ -6,6 +6,15 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- **Songs with brackets inside brackets** in the title, such as "(feat. A, (G)I-DLE & B)", find
+  their file, and the statistics name their guests right.
+- **Two albums with a word in common** are no longer taken for one: a single "Love You" was hidden
+  from the Spotify shelves because of "Love Me" in your library.
+- Of several files of a song, Ogg Vorbis, WavPack and APE ones are played rather than an MP3.
+- The lyrics in WAV, AIFF and AAC files show in the player.
+
 ## [1.5.1] — 2026-12-27
 
 ### Added

@@ -10,13 +10,13 @@ Which files here come from Jewelcase (`sobakah/jewelcase`), from which commit, a
 |---|---|---|---|
 | `src/library/tags.rs` | `core/src/library/tags.rs` | `5d5b2e18a013` |  |
 | `src/library/flac.rs` | `core/src/library/flac.rs` | `bccc5abd59b6` |  |
-| `src/library/titles.rs` | `core/src/library/titles.rs` | `f69434b` |  |
+| `src/library/titles.rs` | `core/src/library/titles.rs` | `f8ddc0e` |  |
 | `src/library/grouping.rs` | `core/src/library/grouping.rs` | `f69434b` |  |
-| `src/library/artists.rs` | `core/src/library/artists.rs` | `f69434b` |  |
-| `src/matching.rs` | `core/src/matching.rs` | `99252feb5d68` |  |
+| `src/library/artists.rs` | `core/src/library/artists.rs` | `b8756b8` |  |
+| `src/matching.rs` | `core/src/matching.rs` | `f8ddc0e` |  |
 | `src/lyrics/mod.rs` | `lyrics/src/lib.rs` | `e8a3279` | `59a9492` |
 | `src/lyrics/lrc.rs` | `lyrics/src/lrc.rs` | `99252feb5d68` |  |
-| `src/lyrics/sources.rs` | `lyrics/src/sources.rs` | `99252feb5d68` |  |
+| `src/lyrics/sources.rs` | `lyrics/src/sources.rs` | `fe45320` |  |
 | `src/stats.rs` (part) | `core/src/db/stats.rs` | `8544d30` | `eb8eb75` |
 
 Changes left out: 59a9492 in the lyrics (the Cantonese reading; the phone has its own in `cjk.rs`), and 621b5dd, ac5143f, f69434b and eb8eb75 in the statistics (the database half, which isn't copied).
@@ -81,7 +81,8 @@ Kotlin code, and parts of `src/lib.rs`, that follow Jewelcase's Rust name its fi
 - `sources.rs`: `sidecar` and `read_text` are gone; `romanized_sidecar(path)` became
   `romanized_sidecar_name(song, names)`, the same rule picking one of the folder's file names;
   `embedded` reads an open `File` (seeking to the start, with the type hint) instead of a path;
-  `crate::lrc` is `super::lrc`, as the crate is a module here.
+  `crate::lrc` is `super::lrc`, as the crate is a module here. The byte order mark of a sidecar
+  is taken off where it's read, in `SongLyrics.kt`.
 
 ### `src/stats.rs` (Jewelcase's `core/src/db/stats.rs`, the pure part)
 
