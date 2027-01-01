@@ -137,7 +137,7 @@ rust/       jewelcase-mobile-core: lib.rs (what Kotlin calls), copies of Jewelca
             matching.rs, lyrics/ and stats.rs, the phone's own romanization (cjk.rs, jyutping.rs,
             romanization.rs, transliterate.rs); UPSTREAM.md: where the copies come from
 docs/       SYNC.md; DOCUMENTATION.md: how to write and rework documentation
-            COMMITS.md: how to write commits; for-jewelcase/: fixes from here Jewelcase needs too
+            COMMITS.md: how to write commits
 tools/      env.sh / env.fish (build environment), check-upstream.py, make-test-media.py,
             make-app-icons.py, sign-release.sh
 gradle/     libs.versions.toml: all versions
