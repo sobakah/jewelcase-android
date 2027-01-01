@@ -28,6 +28,8 @@ The next scan of your music folder reads every file once more.
   the second try, and removing one copy of a song no longer takes its other copies with it then.
 - **About an artist**: the text stays while Wikipedia doesn't answer, instead of being gone for a
   month. It's also found when the files have an artist ID MusicBrainz doesn't know.
+- Playlist files (.m3u) of older Windows programs keep their accented letters, so their songs are
+  found.
 
 ## [1.5.1] — 2026-12-27
 

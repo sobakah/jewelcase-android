@@ -281,7 +281,7 @@ class LocalPlaylistsViewModel(application: Application) : AndroidViewModel(appli
                         // Not a whole video picked by mistake.
                         val bytes = input.readNBytes(MAX_PLAYLIST_FILE_BYTES + 1)
                         if (bytes.size > MAX_PLAYLIST_FILE_BYTES) throw IOException("too large for a playlist")
-                        bytes.decodeToString()
+                        PlaylistFiles.decode(bytes)
                     } ?: throw IOException("can't be read")
                     PlaylistFiles.read(text, displayName(resolver, file))
                 }

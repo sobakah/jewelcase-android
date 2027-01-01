@@ -34,6 +34,13 @@ object PlaylistFiles {
         Xspf("xspf", "application/xspf+xml")
     }
 
+    /** A playlist file's text: UTF-8, else Windows-1252, which M3U files of older Windows programs are in. */
+    fun decode(bytes: ByteArray): String = try {
+        bytes.decodeToString(throwOnInvalidSequence = true)
+    } catch (_: CharacterCodingException) {
+        String(bytes, charset("windows-1252"))
+    }
+
     /** A playlist file's name (the XSPF title, else [fileName] without its extension) and entries. */
     fun read(text: String, fileName: String): Pair<String, List<Entry>> {
         val name = fileName.substringBeforeLast('.').ifEmpty { fileName }

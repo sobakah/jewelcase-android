@@ -73,6 +73,20 @@ class PlaylistFilesTest {
     }
 
     @Test
+    fun readsTheM3uOfAnOlderWindowsProgram() {
+        // "Björk - It’s" in Windows-1252; the same as UTF-8 stays as it is.
+        val line = "#EXTINF:200,Bj\u00F6rk - It\u2019s\nBj\u00F6rk.flac\n"
+        val old = line.map { if (it == '\u2019') 0x92.toByte() else it.code.toByte() }.toByteArray()
+        for (bytes in listOf(old, line.toByteArray())) {
+            val entry = PlaylistFiles.read(PlaylistFiles.decode(bytes), "Mix.m3u").second.single()
+            assertEquals(
+                listOf("Bj\u00F6rk", "It\u2019s", "Bj\u00F6rk.flac"),
+                listOf(entry.artist, entry.title, entry.location)
+            )
+        }
+    }
+
+    @Test
     fun m3u8ListsFilesOnly() {
         val text = PlaylistFiles.writeM3u8(
             listOf(
