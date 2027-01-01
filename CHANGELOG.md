@@ -26,6 +26,8 @@ The next scan of your music folder reads every file once more.
 - The lyrics in WAV, AIFF and AAC files show in the player.
 - **A playlist change Spotify refuses at first** is no longer lost when the connection drops before
   the second try, and removing one copy of a song no longer takes its other copies with it then.
+- **About an artist**: the text stays while Wikipedia doesn't answer, instead of being gone for a
+  month. It's also found when the files have an artist ID MusicBrainz doesn't know.
 
 ## [1.5.1] — 2026-12-27
 

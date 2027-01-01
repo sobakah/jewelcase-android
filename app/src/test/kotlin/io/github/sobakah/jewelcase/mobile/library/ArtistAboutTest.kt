@@ -127,6 +127,9 @@ class ArtistAboutTest {
             val uri = exchange.requestURI
             asked += uri.path + (uri.rawQuery?.let { "?$it" } ?: "")
             val body = when {
+                uri.path == "/ws/2/artist" && "Die+Band" in uri.query ->
+                    """{"artists": [{"id": "$MBID", "name": "Die Band", "score": 100}]}"""
+
                 uri.path == "/ws/2/artist/$MBID" ->
                     """{"relations": [
                     {"type": "official homepage", "url": {"resource": "https://example.org"}}]}"""
@@ -269,6 +272,44 @@ class ArtistAboutTest {
         assertEquals(1, asked.count { it.startsWith("/ws/2/artist/$MBID") })
     }
 
+    /** A month without the text because Wikipedia was away for a moment. */
+    @Test
+    fun whatWasKnownStaysWhileWikipediaDoesntAnswerAndItsAskedAgainTheNextDay() = runBlocking {
+        val store = Memory()
+        val lookup = lookup(store)
+        val query = AboutQuery("library:x", "Die Band", mbid = MBID)
+        lookup.about(query, "de")
+        now += ArtistAboutLookup.FOUND_MS
+        summaryFails = true
+        assertEquals("Eine Band.", lookup.about(query, "de").bio)
+        // Another artist's text isn't kept.
+        val other = store.kept.getValue("library:x").copy(mbid = "other", checkedAt = 0)
+        store.kept["library:x"] = other
+        assertNull(lookup.about(query, "de").bio)
+        summaryFails = false
+        now += ArtistAboutLookup.INCOMPLETE_MS - 1
+        assertNull(lookup.about(query, "de").bio)
+        now += 1
+        assertEquals("Eine Band.", lookup.about(query, "de").bio)
+    }
+
+    /** A mistyped or deleted ID in the tags: they're found by name, as without one. */
+    @Test
+    fun anIdMusicBrainzRefusesIsPassedOver() = runBlocking {
+        val about = lookup(Memory()).about(AboutQuery("library:z", "Die Band", mbid = WRONG_MBID), "de")
+        assertEquals(MBID, about.mbid)
+        assertEquals("https://example.org", about.website)
+        assertEquals("Eine Band.", about.bio)
+    }
+
+    @Test
+    fun aMergedWikidataItemIsFoundUnderItsNewId() {
+        val json = JSONObject(
+            """{"entities": {"Q2": {"sitelinks": {"enwiki": {"url": "https://en.wikipedia.org/wiki/A"}}}}}"""
+        )
+        assertEquals("https://en.wikipedia.org/wiki/A", AboutParse.wikidata(json, "Q1", "de")?.wikipediaUrl)
+    }
+
     @Test
     fun aWikipediaFailureKeepsWhatWasFound() = runBlocking {
         summaryFails = true
@@ -283,5 +324,6 @@ class ArtistAboutTest {
 
     private companion object {
         const val MBID = "0383dadf-2a4e-4d10-a46a-e9e041da8eb3"
+        const val WRONG_MBID = "00000000-2a4e-4d10-a46a-e9e041da8eb3"
     }
 }

@@ -63,7 +63,10 @@ object AboutParse {
 
     /** Jewelcase's `parse_wikidata`: the Spotify ID (P1902), the MusicBrainz ID (P434), Wikipedia in [language] else English. */
     fun wikidata(json: JSONObject, qid: String, language: String): Wikidata? {
-        val entity = json.optJSONObject("entities")?.optJSONObject(qid) ?: return null
+        val entities = json.optJSONObject("entities") ?: return null
+        // A merged item is given under the ID of the one it went into.
+        val entity = entities.optJSONObject(qid)
+            ?: entities.keys().asSequence().firstNotNullOfOrNull { entities.optJSONObject(it) } ?: return null
         fun claim(property: String): String? = entity.optJSONObject("claims")?.optJSONArray(property)
             ?.optJSONObject(0)?.optJSONObject("mainsnak")?.optJSONObject("datavalue")?.opt("value") as? String
 
@@ -176,11 +179,12 @@ class Wikimedia(
     /** A Wikipedia page's host ("de.wikipedia.org") to the address to ask. */
     @Volatile var wikipedia: (String) -> String = { "https://$it" }
 ) {
-    /** `null`: not there (404). */
+    /** `null`: not there, or refused (4xx but 429), which asking again won't change. */
     fun json(url: String): JSONObject? = httpGet(url, userAgent) {
         when (it.status) {
             200 -> JSONObject(it.text())
-            404 -> null
+            429 -> throw IOException("$url answered ${it.status}")
+            in 400..499 -> null
             else -> throw IOException("$url answered ${it.status}")
         }
     }
@@ -214,7 +218,8 @@ interface AboutStore {
  * through Wikidata's P1902), MusicBrainz's links, Wikidata's (the Spotify ID, Wikipedia in
  * [language], else English) and Wikipedia's summary. Kept 30 days, a miss 7; nothing is kept
  * when MusicBrainz can't be asked (offline, busy), so it's asked again next time. As on the
- * desktop, a failed Wikidata or Wikipedia request costs only what it would have brought.
+ * desktop, while Wikidata or Wikipedia doesn't answer, what was known of the artist stays, and
+ * they're asked again after a day.
  *
  * A lookup runs in [scope] (the app's), one per artist at a time: leaving the page doesn't
  * throw away what it finds, and opening the page again waits for the same lookup.
@@ -248,57 +253,81 @@ class ArtistAboutLookup(
         val kept = store.aboutNow(query.key)
         val age = kept?.let { clock() - it.checkedAt }
         val fresh = kept != null && kept.language == language &&
-            age!! < if (kept.mbid != null || kept.wikidataId != null) FOUND_MS else MISSED_MS
+            age!! < lifetime(kept)
         if (fresh && !force) return kept!!
-        return lookUp(query, language).also { store.saveAbout(it) }
+        val (found, complete) = lookUp(query, language)
+        val about = if (complete) found else found.withKnown(kept)
+        return about.also { store.saveAbout(it) }
     }
 
-    private fun lookUp(query: AboutQuery, language: String): ArtistAboutEntity {
+    private fun lifetime(about: ArtistAboutEntity) =
+        if (about.mbid != null || about.wikidataId != null) FOUND_MS else MISSED_MS
+
+    /** With what was [kept] of the same artist where nothing came now, due again in [INCOMPLETE_MS]. */
+    private fun ArtistAboutEntity.withKnown(kept: ArtistAboutEntity?): ArtistAboutEntity {
+        val known = kept?.takeIf { it.mbid == mbid && it.language == language }
+        val all = copy(
+            wikidataId = wikidataId ?: known?.wikidataId,
+            spotifyId = spotifyId ?: known?.spotifyId,
+            wikipediaUrl = known?.wikipediaUrl?.takeIf { bio == null } ?: wikipediaUrl,
+            bio = bio ?: known?.bio
+        )
+        return all.copy(checkedAt = clock() - lifetime(all) + INCOMPLETE_MS)
+    }
+
+    /** What's found now, and whether everyone answered. */
+    private fun lookUp(query: AboutQuery, language: String): Pair<ArtistAboutEntity, Boolean> {
+        var complete = true
+        fun <T> tolerant(request: () -> T?): T? = try {
+            request()
+        } catch (e: IOException) {
+            log("Wikimedia failed: ${e.message ?: e.javaClass.simpleName}")
+            complete = false
+            null
+        } catch (e: org.json.JSONException) {
+            log("Wikimedia answered no JSON: ${e.message}")
+            complete = false
+            null
+        }
+        fun wikidata(qid: String) = tolerant { wikimedia.entity(qid)?.let { AboutParse.wikidata(it, qid, language) } }
         var qid: String? = null
         var spotifyId = query.spotifyId
         var mbid = query.mbid?.takeIf { MusicBrainz.MBID.matches(it) }
         if (mbid == null && spotifyId != null) {
             qid = tolerant { wikimedia.searchByClaim("P1902=$spotifyId")?.let(AboutParse::wikidataSearch) }
         }
-        var wikidata = qid?.let { id -> wikidata(id, language) }
-        mbid = mbid ?: wikidata?.musicBrainzId?.takeIf { MusicBrainz.MBID.matches(it) } ?: identify(query)
-        var links = AboutParse.Links()
-        if (mbid != null) {
-            links = musicBrainz.json("artist/$mbid", "inc=url-rels")?.let(AboutParse::artistLinks) ?: links
-            // MusicBrainz often lacks the Wikidata link Wikidata has (its P434).
-            qid = qid ?: links.wikidataId
-                ?: tolerant { wikimedia.searchByClaim("P434=$mbid")?.let(AboutParse::wikidataSearch) }
-            if (wikidata == null) wikidata = qid?.let { id -> wikidata(id, language) }
+        var wikidata = qid?.let(::wikidata)
+        mbid = mbid ?: wikidata?.musicBrainzId?.takeIf { MusicBrainz.MBID.matches(it) }
+        var links = mbid?.let(::links)
+        if (links == null) {
+            // No ID, or one MusicBrainz refuses (mistyped, or deleted there).
+            mbid = identify(query)
+            links = mbid?.let(::links)
         }
-        spotifyId = spotifyId ?: links.spotifyId ?: wikidata?.spotifyId
-        val wikipedia = wikidata?.wikipediaUrl ?: links.wikipediaUrl
+        if (mbid != null) {
+            // MusicBrainz often lacks the Wikidata link Wikidata has (its P434).
+            qid = qid ?: links?.wikidataId
+                ?: tolerant { wikimedia.searchByClaim("P434=$mbid")?.let(AboutParse::wikidataSearch) }
+            if (wikidata == null) wikidata = qid?.let(::wikidata)
+        }
+        spotifyId = spotifyId ?: links?.spotifyId ?: wikidata?.spotifyId
+        val wikipedia = wikidata?.wikipediaUrl ?: links?.wikipediaUrl
         val bio = wikipedia?.let { url -> tolerant { wikimedia.summary(url)?.let(AboutParse::summary) } }
-        return ArtistAboutEntity(
+        val about = ArtistAboutEntity(
             key = query.key,
             mbid = mbid,
             wikidataId = qid,
             spotifyId = spotifyId,
-            website = links.website,
+            website = links?.website,
             wikipediaUrl = wikipedia,
             bio = bio,
             language = language,
             checkedAt = clock()
         )
+        return about to complete
     }
 
-    private fun wikidata(qid: String, language: String): AboutParse.Wikidata? =
-        tolerant { wikimedia.entity(qid)?.let { AboutParse.wikidata(it, qid, language) } }
-
-    /** A Wikimedia request that may fail: logged, and taken as nothing found (Jewelcase's too). */
-    private fun <T> tolerant(request: () -> T?): T? = try {
-        request()
-    } catch (e: IOException) {
-        log("Wikimedia failed: ${e.message ?: e.javaClass.simpleName}")
-        null
-    } catch (e: org.json.JSONException) {
-        log("Wikimedia answered no JSON: ${e.message}")
-        null
-    }
+    private fun links(mbid: String) = musicBrainz.json("artist/$mbid", "inc=url-rels")?.let(AboutParse::artistLinks)
 
     /** The MBID through the artist's releases (exact), else a confident search. */
     private fun identify(query: AboutQuery): String? {
@@ -315,6 +344,9 @@ class ArtistAboutLookup(
 
     companion object {
         const val FOUND_MS = 30 * 24 * 3600_000L
+
+        /** Someone didn't answer. */
+        const val INCOMPLETE_MS = 24 * 3600_000L
         const val MISSED_MS = 7 * 24 * 3600_000L
         private const val RELEASES_TRIED = 3
         private const val TAG = "JcAbout"
