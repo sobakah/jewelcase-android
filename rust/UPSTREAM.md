@@ -8,11 +8,11 @@ Which files here come from Jewelcase (`sobakah/jewelcase`), from which commit, a
 
 | File here | Jewelcase file | Commit | Checked |
 |---|---|---|---|
-| `src/library/tags.rs` | `core/src/library/tags.rs` | `a5626de` |  |
+| `src/library/tags.rs` | `core/src/library/tags.rs` | `900a846` |  |
 | `src/library/flac.rs` | `core/src/library/flac.rs` | `bccc5abd59b6` |  |
 | `src/library/titles.rs` | `core/src/library/titles.rs` | `f8ddc0e` |  |
 | `src/library/grouping.rs` | `core/src/library/grouping.rs` | `d004bd5` |  |
-| `src/library/artists.rs` | `core/src/library/artists.rs` | `a5626de` |  |
+| `src/library/artists.rs` | `core/src/library/artists.rs` | `900a846` |  |
 | `src/matching.rs` | `core/src/matching.rs` | `f8ddc0e` |  |
 | `src/lyrics/mod.rs` | `lyrics/src/lib.rs` | `e8a3279` | `59a9492` |
 | `src/lyrics/lrc.rs` | `lyrics/src/lrc.rs` | `99252feb5d68` |  |
