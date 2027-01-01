@@ -6,6 +6,8 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.5.2] — 2027-01-01
+
 The next scan of your music folder reads every file once more.
 
 ### Fixed
