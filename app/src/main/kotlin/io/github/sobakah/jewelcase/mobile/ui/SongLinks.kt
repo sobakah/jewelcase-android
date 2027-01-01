@@ -67,6 +67,9 @@ interface LibraryLinks {
     suspend fun creditedArtistKey(albumKey: String): String?
 
     suspend fun artistKeyNamed(name: String): String?
+
+    /** The artists of a song whose file lists them one by one. */
+    suspend fun listedArtists(trackId: Long): List<String>
 }
 
 /**
@@ -94,12 +97,15 @@ class SongLinks(private val library: LibraryLinks, private val shelves: SpotifyS
     }
 
     /**
-     * The artist's page: the library's artist of the song's artist's name, else its album's
-     * artist for a library song; else Spotify's artist, known or asked. Throws as [SpotifyApi].
+     * The artist's page: the library's artist of the song's artist's name, else for a library song
+     * the first its file lists that the library has, else its album's artist; else Spotify's artist, known or asked. Throws as [SpotifyApi].
      */
     suspend fun artist(song: SongRef): PageKey? {
         song.artist?.let { library.artistKeyNamed(it) }?.let { return PageKey.ArtistPage(it) }
         song.trackId?.let { id ->
+            for (name in library.listedArtists(id)) {
+                library.artistKeyNamed(name)?.let { return PageKey.ArtistPage(it) }
+            }
             val key = library.albumKeyOf(id)?.let { library.creditedArtistKey(it) }
             if (key != null) return PageKey.ArtistPage(key)
         }

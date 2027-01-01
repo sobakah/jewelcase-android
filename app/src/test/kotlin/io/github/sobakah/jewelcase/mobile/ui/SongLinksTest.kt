@@ -36,6 +36,9 @@ class SongLinksTest {
         override suspend fun creditedArtistKey(albumKey: String) = "artist-$albumKey"
 
         override suspend fun artistKeyNamed(name: String) = if (name.equals("IU", ignoreCase = true)) "iu" else null
+
+        override suspend fun listedArtists(trackId: Long) =
+            if (trackId == 8L) listOf("Tyler, The Creator", "IU") else emptyList()
     }
     private val links = SongLinks(library, shelves, api)
 
@@ -58,6 +61,10 @@ class SongLinksTest {
         assertEquals(
             PageKey.ArtistPage("artist-k1"),
             links.artist(SongRef("T", trackId = 7, artist = "RM (feat. eAeon)"))
+        )
+        assertEquals(
+            PageKey.ArtistPage("iu"),
+            links.artist(SongRef("T", trackId = 8, artist = "Tyler, The Creator, IU"))
         )
         assertEquals(0, spotify.apiRequests().size)
     }

@@ -190,6 +190,9 @@ class AppContainer(private val application: Application) {
             override suspend fun creditedArtistKey(albumKey: String) = library.dao.creditedArtistKey(albumKey)
 
             override suspend fun artistKeyNamed(name: String) = library.dao.artistKeyNamed(name)
+
+            override suspend fun listedArtists(trackId: Long) =
+                library.dao.tracksById(listOf(trackId)).firstOrNull()?.artists.orEmpty()
         },
         shelves,
         spotifyApi
