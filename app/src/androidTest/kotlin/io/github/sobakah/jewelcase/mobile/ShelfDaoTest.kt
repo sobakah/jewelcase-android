@@ -137,27 +137,19 @@ class ShelfDaoTest {
     }
 
     @Test
-    fun disconnectingLeavesOnlyTheArtistsNames() = runBlocking {
-        val joint = "Earth, Wind & Fire"
+    fun disconnectingForgetsAlbumsArtistsAndReleases() = runBlocking {
         shelf.replaceSaved(listOf(album("a", 0)))
         shelf.upsertArtists(
             listOf(
-                SpotifyArtistEntity("f", joint, "f.jpg", listOf("funk"), 0, releasesReadAt = 5, releasesTotal = 1),
+                SpotifyArtistEntity("f", "Followed", "f.jpg", listOf("funk"), 0, releasesReadAt = 5, releasesTotal = 1),
                 SpotifyArtistEntity("o", "Opened", "o.jpg", listOf("pop"), null)
             )
         )
         shelf.insertReleases(listOf(SpotifyArtistReleaseEntity("f", 0, "a")))
         shelf.forgetAccount()
-        assertEquals(
-            listOf(
-                SpotifyArtistEntity("f", joint, null, emptyList(), null),
-                SpotifyArtistEntity("o", "Opened", null, emptyList(), null)
-            ),
-            shelf.allArtists().sortedBy { it.id }
-        )
+        assertEquals(emptyList<SpotifyArtistEntity>(), shelf.allArtists())
         assertEquals(0, shelf.releaseCount("f"))
         assertEquals(emptyList<SpotifyAlbumEntity>(), shelf.allAlbums())
-        assertEquals(listOf(joint, "Opened"), db.statsDao().namesForSplitting().sorted())
     }
 
     @Test
@@ -192,21 +184,5 @@ class ShelfDaoTest {
         // Two unfollowed artists called IVE (choosing a picture keeps every one of the name):
         // Follow would pick one at random, so none is offered.
         assertEquals(null, shelf.knownNamed("IVE").first())
-    }
-
-    /** Names stay when what's kept is cleared: namesakes hid the artist opened since, for good. */
-    @Test
-    fun namesakesOfWhomOnlyTheNameIsLeftDontHideAnArtist() = runBlocking {
-        fun artist(id: String, picture: String?) = SpotifyArtistEntity(id, "IVE", picture, emptyList(), null)
-        shelf.upsertArtists(listOf(artist("a", null)))
-        assertEquals("a", shelf.knownNamed("ive").first()?.id)
-        shelf.upsertArtists(listOf(artist("b", null)))
-        assertEquals(null, shelf.knownNamed("ive").first())
-        shelf.upsertArtists(listOf(artist("b", "b.jpg")))
-        assertEquals("b", shelf.knownNamed("ive").first()?.id)
-        shelf.upsertArtists(listOf(artist("a", "a.jpg")))
-        assertEquals(null, shelf.knownNamed("ive").first())
-        shelf.followFirst("a")
-        assertEquals(artist("a", "a.jpg").copy(followedPosition = -1), shelf.knownNamed("ive").first())
     }
 }

@@ -47,8 +47,7 @@ class FakeShelfDao : ShelfDao {
 
     override fun knownNamed(name: String) = flowOf(
         artists.values.filter { it.name.equals(name, ignoreCase = true) }.let { named ->
-            named.filter { it.followedPosition != null }.minByOrNull { it.followedPosition!! }
-                ?: named.filter { it.imageUrl != null || it.genres.isNotEmpty() }.ifEmpty { named }.singleOrNull()
+            named.filter { it.followedPosition != null }.minByOrNull { it.followedPosition!! } ?: named.singleOrNull()
         }
     )
 
@@ -107,8 +106,7 @@ class FakeShelfDao : ShelfDao {
 
     override suspend fun deleteAlbums() = albums.clear()
 
-    override suspend fun forgetArtists() =
-        artists.replaceAll { id, a -> SpotifyArtistEntity(id, a.name, null, emptyList(), null) }
+    override suspend fun deleteArtists() = artists.clear()
 
     override suspend fun deleteReleases() = releases.clear()
 

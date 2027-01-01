@@ -32,7 +32,7 @@ class MigrationTest {
             )
             db.execSQL("INSERT INTO queue_entry (position, kind, localTrackId, artists) VALUES (0, 'local', 7, '')")
         }
-        helper.runMigrationsAndValidate(DB18, 29, true).use { db ->
+        helper.runMigrationsAndValidate(DB18, 30, true).use { db ->
             fun row(sql: String) = db.query(sql).use { c ->
                 c.moveToFirst()
                 List(c.columnCount) { c.getString(it) }
@@ -134,10 +134,35 @@ class MigrationTest {
         }
     }
 
+    @Test
+    fun version29To30ForgetsSpotifyArtistsOfWhomOnlyTheNameIsLeft() {
+        helper.createDatabase(DB30, 29).use { db ->
+            for ((id, values) in listOf(
+                "bare" to "NULL, '', NULL",
+                "pictured" to "'u', '', NULL",
+                "genre" to "NULL, 'pop', NULL",
+                "followed" to "NULL, '', 0",
+                "released" to "NULL, '', NULL"
+            )) {
+                db.execSQL(
+                    "INSERT INTO spotify_artist (id, name, imageUrl, genres, followedPosition) VALUES ('$id', 'N', $values)"
+                )
+            }
+            db.execSQL("INSERT INTO spotify_artist_release (artistId, position, albumId) VALUES ('released', 0, 'a')")
+        }
+        helper.runMigrationsAndValidate(DB30, 30, true).use { db ->
+            db.query("SELECT id FROM spotify_artist ORDER BY id").use {
+                val ids = buildList { while (it.moveToNext()) add(it.getString(0)) }
+                assertEquals(listOf("followed", "genre", "pictured", "released"), ids)
+            }
+        }
+    }
+
     private companion object {
         const val DB18 = "migration-test-18"
         const val DB25 = "migration-test-25"
         const val DB28 = "migration-test-28"
         const val DB29 = "migration-test-29"
+        const val DB30 = "migration-test-30"
     }
 }

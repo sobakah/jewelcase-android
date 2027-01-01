@@ -175,7 +175,7 @@ So requests are few by design: nothing is polled, unchanged playlists aren't rea
 - The login is Authorization Code with PKCE in a browser tab and comes back through `jewelcase-mobile://callback`.
 - Tokens are encrypted with a key in the Android Keystore and left out of backups.
 - Permissions added later are listed in `SpotifyAuth.ADDED`. A login without them works on, and the app asks to *Connect Again*.
-- Disconnecting forgets the playlists, saved albums and followed artists. Your choices for songs stay, and so do the names of artists, for the statistics (§7.3).
+- Disconnecting forgets the playlists, saved albums and followed artists. Your choices for songs and the statistics stay.
 
 ### 5.3 Reading the library
 

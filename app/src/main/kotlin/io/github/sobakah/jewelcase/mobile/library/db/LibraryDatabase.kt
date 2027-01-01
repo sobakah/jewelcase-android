@@ -57,7 +57,7 @@ import java.util.Locale
         PlaySongFoundEntity::class,
         PlayArtistFoundEntity::class
     ],
-    version = 29,
+    version = 30,
     exportSchema = true,
     autoMigrations = [
         // From 18, the first release's (0.1.0): only the owner's debug builds had older ones.
@@ -84,7 +84,9 @@ import java.util.Locale
         // 28: a file's artists one by one (new columns), for which every file is read again.
         AutoMigration(from = 27, to = 28, spec = LibraryDatabase.ReadFilesAgain::class),
         // 29: a play's artists one by one (a new column); the plays so far get theirs once.
-        AutoMigration(from = 28, to = 29, spec = LibraryDatabase.SplitArtists::class)
+        AutoMigration(from = 28, to = 29, spec = LibraryDatabase.SplitArtists::class),
+        // 30: no new columns; Spotify's artists of whom only the name was left go.
+        AutoMigration(from = 29, to = 30, spec = LibraryDatabase.ForgetBareNames::class)
     ]
 )
 @TypeConverters(Converters::class)
@@ -172,6 +174,17 @@ abstract class LibraryDatabase : RoomDatabase() {
                     "UNION SELECT spotifyUri, artists FROM recently_played WHERE instr(artists, char(31)) > 0 " +
                     "UNION SELECT spotifyUri, artists FROM queue_entry WHERE instr(artists, char(31)) > 0"
         }
+    }
+
+    /**
+     * 29 → 30: 1.5.1 kept the names of Spotify's artists when their pictures and genres were
+     * cleared. They'd pass for artists without a picture; asked for again when opened.
+     */
+    class ForgetBareNames : AutoMigrationSpec {
+        override fun onPostMigrate(db: SupportSQLiteDatabase) = db.execSQL(
+            "DELETE FROM spotify_artist WHERE followedPosition IS NULL AND imageUrl IS NULL AND genres = '' " +
+                "AND id NOT IN (SELECT artistId FROM spotify_artist_release)"
+        )
     }
 
     companion object {

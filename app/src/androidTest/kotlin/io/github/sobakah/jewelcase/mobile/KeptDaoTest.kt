@@ -198,17 +198,16 @@ class KeptDaoTest {
     }
 
     @Test
-    fun albumsNothingLeadsToGoAndOfSuchArtistsOnlyTheNameStays() = runBlocking {
+    fun albumsAndArtistsNothingLeadsToGoWithWhatTheyWereKeptFor() = runBlocking {
         shelf.replaceSaved(listOf(album("saved", 0)))
         shelf.upsertAlbums(listOf(album("release", null), album("opened", null), album("old", null)))
         val followed = SpotifyArtistEntity("followed", "F", "f.jpg", listOf("pop"), 0)
         val new = SpotifyArtistEntity("n", "New", "n.jpg", listOf("pop"), null, releasesReadAt = 100, releasesTotal = 1)
-        val joint = "Earth, Wind & Fire"
         shelf.replaceFollowed(listOf(followed))
         shelf.upsertArtists(
             listOf(
                 new,
-                SpotifyArtistEntity("o", joint, "o.jpg", listOf("funk", "soul"), null, 10, releasesTotal = 1)
+                SpotifyArtistEntity("o", "Old", "o.jpg", listOf("funk", "soul"), null, 10, releasesTotal = 1)
             )
         )
         shelf.insertReleases(
@@ -221,11 +220,9 @@ class KeptDaoTest {
             listOf("saved", "release", "opened", "old").filter { shelf.albumNow(it) != null }.sorted()
         )
         assertEquals(listOf(followed, new), listOf("followed", "n").map { shelf.artistNow(it) })
-        assertEquals(SpotifyArtistEntity("o", joint, null, emptyList(), null), shelf.artistNow("o"))
-        assertTrue(joint in db.statsDao().namesForSplitting())
+        assertNull(shelf.artistNow("o"))
     }
 
-    /** The statistics took an artist known by name for one with a picture, and never looked for it. */
     @Test
     fun aClearedPictureIsLookedForAgainAndItsReturnIsNoticed() = runBlocking {
         val store = RoomPlayPictureStore(db.statsDao(), shelf)

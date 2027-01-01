@@ -92,7 +92,7 @@ class KeptDataTest {
 
         override suspend fun deleteUnusedAlbums() = Unit
 
-        override suspend fun forgetUnusedArtistsDetails() = Unit
+        override suspend fun deleteUnusedArtists() = Unit
 
         override suspend fun popular(before: Long) = one
 

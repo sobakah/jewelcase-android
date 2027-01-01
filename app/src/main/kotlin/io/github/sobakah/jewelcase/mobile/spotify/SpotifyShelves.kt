@@ -53,7 +53,7 @@ class SpotifyShelves(
     /** One artist asked for at a time: a page's releases and its follow check ask together. */
     private val knowing = Mutex()
 
-    /** "album:<id>", "artist:<id>", "details:<id>" (there are none): asked of Spotify (or changed) while the app runs. */
+    /** "album:<id>", "artist:<id>": asked of Spotify (or changed) while the app runs. */
     private val checked = mutableSetOf<String>()
 
     /** "album:<id>", "artist:<id>": saved or followed here while the app runs; a check's answer then is late. */
@@ -141,8 +141,7 @@ class SpotifyShelves(
 
     /** An artist found by a search, kept as a known artist before its page opens (no request there). */
     suspend fun remember(artist: SpotifyArtist) {
-        val known = dao.artistNow(artist.id)
-        if (known == null || known.lacksDetails) dao.upsertArtists(listOf(artist.toEntity(known)))
+        if (dao.artistNow(artist.id) == null) dao.upsertArtists(listOf(artist.toEntity()))
     }
 
     /**
@@ -152,10 +151,8 @@ class SpotifyShelves(
     suspend fun artistsNamed(name: String): List<SpotifyArtistEntity> {
         val found = withContext(Dispatchers.IO) { api.searchArtists(name) }
         val known = dao.allArtists().associateBy { it.id }
-        val entities = found.map { artist ->
-            known[artist.id]?.takeUnless { it.lacksDetails } ?: artist.toEntity(known[artist.id])
-        }
-        dao.upsertArtists(entities.filter { it != known[it.id] })
+        val entities = found.map { artist -> known[artist.id] ?: artist.toEntity() }
+        dao.upsertArtists(entities.filter { it.id !in known })
         return entities
     }
 
@@ -221,43 +218,15 @@ class SpotifyShelves(
     /** Settings cleared what's kept: the songs held while the app runs go too. */
     fun forgetKept() = synchronized(songs) { songs.clear() }
 
-    /**
-     * The artist, asked of Spotify when not followed nor seen before, or when only the name is left
-     * of them: that does then if Spotify doesn't answer, and one who really has no more is asked
-     * about once while the app runs. Throws as [SpotifyApi].
-     */
+    /** The artist, asked of Spotify when not followed nor seen before. Throws as [SpotifyApi]. */
     suspend fun artist(id: String): SpotifyArtistEntity = knowing.withLock {
-        val known = dao.artistNow(id)
-        val none = "details:$id"
-        if (known != null && (!known.lacksDetails || synchronized(checked) { none in checked })) return@withLock known
-        val artist = try {
-            withContext(Dispatchers.IO) { api.artist(id) }
-        } catch (e: java.io.IOException) {
-            // A refusal (4xx) would come again; anything else may pass.
-            if (e is SpotifyException.Status && e.status < 500) synchronized(checked) { checked += none }
-            return@withLock known ?: throw e
-        }
-        // Read again: followed here while it was asked.
-        val entity = artist.toEntity(dao.artistNow(id))
-        if (entity.lacksDetails) synchronized(checked) { checked += none }
-        dao.upsertArtists(listOf(entity))
-        entity
+        dao.artistNow(id)?.let { return@withLock it }
+        val artist = withContext(Dispatchers.IO) { api.artist(id) }
+        // Looked for again: the sync may have brought them as followed while they were asked for.
+        dao.artistNow(id) ?: artist.toEntity().also { dao.upsertArtists(listOf(it)) }
     }
 
-    /** Only the name is left (what's kept was cleared), or Spotify has no more. The sync reads followed ones. */
-    private val SpotifyArtistEntity.lacksDetails
-        get() = followedPosition == null && imageUrl == null && genres.isEmpty()
-
-    /** With what the app knows of the artist by itself ([known]): followed, and which releases are kept. */
-    private fun SpotifyArtist.toEntity(known: SpotifyArtistEntity?) = SpotifyArtistEntity(
-        id = id,
-        name = name,
-        imageUrl = imageUrl,
-        genres = genres,
-        followedPosition = known?.followedPosition,
-        releasesReadAt = known?.releasesReadAt,
-        releasesTotal = known?.releasesTotal
-    )
+    private fun SpotifyArtist.toEntity() = SpotifyArtistEntity(id, name, imageUrl, genres, followedPosition = null)
 
     /**
      * The artist's releases: nothing asked when [force] is off and some were read within a week
@@ -355,7 +324,7 @@ class SpotifyShelves(
         store(on)
     }
 
-    /** Disconnect: Spotify's albums and artists go with the account, but for the artists' names. */
+    /** Disconnect: Spotify's albums and artists go with the account. */
     suspend fun forget() {
         dao.forgetAccount()
         memory.setSavedAlbumsSignature(null)
