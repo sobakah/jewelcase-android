@@ -207,9 +207,9 @@ output.
 ## Conventions
 
 - Commits go directly on `main` (history is linear) and end with
-  `Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>`. They are authored as
-  `sobakah <88095929+sobakah@users.noreply.github.com>` (the repository's git config): the owner's
-  name and personal email must not appear in commits.
+  `Co-Authored-By: Claude <model> <noreply@anthropic.com>`, naming the model that did the work.
+  They are authored as `sobakah <88095929+sobakah@users.noreply.github.com>` (the repository's
+  git config): the owner's name and personal email must not appear in commits.
 - **Change UI elements everywhere they appear**, unasked: the same component, shape and motion for
   the same role on every screen (source badges, row menus, sheets, button groups).
 - Material 3 Expressive throughout (DESIGN.md §7.1). Check the Compose Material3 release notes for
