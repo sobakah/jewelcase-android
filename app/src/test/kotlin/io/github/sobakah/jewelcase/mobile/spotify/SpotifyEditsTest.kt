@@ -17,6 +17,7 @@ import kotlinx.coroutines.withTimeout
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -181,6 +182,75 @@ class SpotifyEditsTest {
         assertEquals(SpotifyEdits.Message.Refused("Mine"), said.await())
         // Spotify's version is back.
         assertEquals(listOf("a"), mine())
+    }
+
+    /** It was gone as soon as Spotify refused it, before the second attempt got an answer. */
+    @Test
+    fun aRefusedChangeWaitsUntilItsSecondAttemptIsAnswered() = runBlocking {
+        playlist("a", "b", "c")
+        edits.remove("p", 0)
+        edits.add("p", listOf(song("x")))
+        spotify.refusingOnce += "POST /v1/playlists/p/items"
+        // The second page of the songs isn't given.
+        spotify.pageSize = 1
+        spotify.hold = { if (it == "GET /v1/playlists/p/items") spotify.interrupts += 503 to null }
+        edits.flush()
+        // The removal went out; the addition waits, though Spotify couldn't be read.
+        assertEquals(listOf("b", "c"), theirs())
+        assertEquals(1, store.outbox.size)
+        assertEquals(listOf("b", "c", "x"), mine())
+        spotify.hold = {}
+        edits.flush()
+        assertEquals(listOf("b", "c", "x"), theirs())
+        assertEquals(listOf("b", "c", "x"), mine())
+        assertTrue(store.outbox.isEmpty())
+    }
+
+    /** Spotify removes every copy of a song: the others weren't put back. */
+    @Test
+    fun aRefusedRemovalKeepsTheOtherCopies() = runBlocking {
+        playlist("a", "b", "a")
+        edits.remove("p", 0)
+        spotify.refusingOnce += "DELETE /v1/playlists/p/items"
+        edits.flush()
+        assertEquals(listOf("b", "a"), theirs())
+        assertEquals(listOf("b", "a"), mine())
+    }
+
+    /** Refused, and then not read back: the song Spotify never took stayed here for good. */
+    @Test
+    fun afterARefusalThatCouldntBeReadBackTheSongsCountAsUnread() = runBlocking {
+        playlist("a", "b")
+        liked("a")
+        spotify.refusing += "p"
+        spotify.refusingLibrary += "spotify:track:x"
+        edits.add("p", listOf(song("x")))
+        edits.add(LIKED_SONGS, listOf(song("x")))
+        spotify.interruptsFor["/v1/me/tracks"] = 503 to null
+        // The second attempt reads both pages; the read-back after it gets only the first.
+        spotify.pageSize = 1
+        var pages = 0
+        spotify.hold = {
+            if (it == "GET /v1/playlists/p/items" && ++pages == 3) spotify.interrupts += 503 to null
+        }
+        edits.flush()
+        assertEquals(listOf(null, null), listOf("p", LIKED_SONGS).map { store.playlist(it)?.readSnapshotId })
+    }
+
+    /** Asked for after the songs, a newer snapshot hid what had changed in between. */
+    @Test
+    fun aChangeMadeElsewhereDuringTheReadBackIsReadNextTime() = runBlocking {
+        playlist("a")
+        edits.rename("p", "Mine too")
+        spotify.hold = {
+            if (it == "GET /v1/playlists/p/items") {
+                spotify.hold = {}
+                spotify.changeElsewhere("p", listOf("spotify:track:a", "spotify:track:y"))
+            }
+        }
+        edits.flush()
+        assertEquals(listOf("a"), mine())
+        assertNotEquals(api.playlistSnapshot("p"), store.playlist("p")?.readSnapshotId)
     }
 
     @Test

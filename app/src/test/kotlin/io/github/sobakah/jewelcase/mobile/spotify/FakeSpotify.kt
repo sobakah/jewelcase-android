@@ -75,7 +75,8 @@ class FakeSpotify(
     /**
      * Called on the server's thread midway through an answer, to hold it there: "GET
      * /v1/me/library/contains" once the answer is known (as Spotify had it), "PUT
-     * /v1/me/library" (or DELETE) before the change is made, "GET /v1/albums/<id>".
+     * /v1/me/library" (or DELETE) before the change is made, "GET /v1/albums/<id>", "GET
+     * /v1/playlists/<id>/items" once a page is known.
      */
     @Volatile
     var hold: (String) -> Unit = {}
@@ -88,6 +89,9 @@ class FakeSpotify(
 
     /** Playlists whose changes Spotify refuses (403), as for others' playlists. */
     val refusing = mutableSetOf<String>()
+
+    /** "DELETE /v1/playlists/p/items": refused (403) this once, as for a position that's gone. */
+    val refusingOnce = mutableSetOf<String>()
     private var snapshots = 0
 
     /** The URIs of a playlist's songs, in order. */
@@ -349,7 +353,7 @@ class FakeSpotify(
                 synchronized(requests) { changes += "${exchange.requestMethod} $path" to body }
                 val id = path.removePrefix("/v1/playlists/").substringBefore('/')
                 if (tooMany(body)) return send(exchange, 400, """{"error":{"status":400,"message":"Too many"}}""")
-                if (id in refusing) {
+                if (id in refusing || refusingOnce.remove("${exchange.requestMethod} $path")) {
                     return send(exchange, 403, """{"error":{"status":403,"message":"Forbidden"}}""")
                 }
                 val list = items[id]?.toMutableList() ?: mutableListOf()
@@ -404,8 +408,14 @@ class FakeSpotify(
                 val id = path.removePrefix("/v1/playlists/").removeSuffix("/items")
                 when {
                     id in hidden -> send(exchange, 403, """{"error":{"status":403,"message":"Forbidden"}}""")
+
                     id !in items -> send(exchange, 404, """{"error":{"status":404,"message":"Not found"}}""")
-                    else -> send(exchange, 200, page(path, items.getValue(id), offset))
+
+                    else -> {
+                        val page = page(path, items.getValue(id), offset)
+                        hold("GET $path")
+                        send(exchange, 200, page)
+                    }
                 }
             }
 

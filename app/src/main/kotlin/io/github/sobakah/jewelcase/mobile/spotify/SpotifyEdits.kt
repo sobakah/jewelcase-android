@@ -36,6 +36,9 @@ interface EditStore {
     suspend fun updateOp(id: Long, op: String)
     suspend fun deleteOps(ids: List<Long>)
     suspend fun pending(): List<String>
+
+    /** Its songs to be read again at the next sync. */
+    suspend fun forgetRead(id: String)
 }
 
 class RoomEditStore(private val dao: SpotifyDao) : EditStore {
@@ -48,6 +51,7 @@ class RoomEditStore(private val dao: SpotifyDao) : EditStore {
     override suspend fun updateOp(id: Long, op: String) = dao.updateOp(id, op)
     override suspend fun deleteOps(ids: List<Long>) = dao.deleteOps(ids)
     override suspend fun pending() = dao.pendingPlaylists()
+    override suspend fun forgetRead(id: String) = dao.forgetRead(id)
 }
 
 /**
@@ -57,8 +61,8 @@ class RoomEditStore(private val dao: SpotifyDao) : EditStore {
  * place, the playlist's snapshot is asked first and, when it changed elsewhere, its songs are
  * read and each change placed again by the song it follows. Afterwards the playlist is read back
  * and compared: when it differs, Spotify's version is taken ("changed elsewhere — merged").
- * Offline, 429 and 5xx keep the outbox for later; a refusal (4xx) drops the change and applies
- * an addition or removal once more by its songs alone.
+ * Offline, 429 and 5xx keep the outbox for later; a change refused (4xx) is applied once more by
+ * its songs alone, after the others, and waits in the outbox until Spotify answered that.
  *
  * Liked Songs ([LIKED_SONGS]) go the same way with less: no places, a song only once, the newest
  * first, through Spotify's library instead of a playlist's songs.
@@ -406,7 +410,7 @@ class SpotifyEdits(
         val lost = ops.any { (it.second as? Op.Add)?.sent == true }
         var snapshot: String? = playlist.snapshotId
         var remote: MutableList<String?>? = null
-        val refused = mutableListOf<Op>()
+        val refused = mutableListOf<Pair<List<Long>, Op>>()
         try {
             // A song liked twice is there once: nothing to check.
             if (id != LIKED_SONGS && (lost || ops.any { it.second.positional })) {
@@ -430,14 +434,14 @@ class SpotifyEdits(
                 } catch (e: SpotifyException.Status) {
                     if (e.status >= 500) throw AnswerLost(ids, op, e)
                     log("$id: Spotify refused $op (${e.status} ${e.message})")
-                    store.deleteOps(ids)
-                    refused += op
+                    refused += ids to op
                 } catch (e: SpotifyException) {
                     throw e
                 } catch (e: IOException) {
                     throw AnswerLost(ids, op, e)
                 }
             }
+            if (refused.isNotEmpty() && id != LIKED_SONGS) reapply(id, refused)
         } catch (e: AnswerLost) {
             // An addition whose answer got lost may have arrived: marked, checked before it goes again.
             if (e.op is Op.Add) {
@@ -471,7 +475,9 @@ class SpotifyEdits(
             return Sent.Stop
         }
         if (refused.isNotEmpty()) {
-            if (id != LIKED_SONGS) reapply(id, refused)
+            store.deleteOps(refused.flatMap { it.first })
+            // Spotify's songs may be as before, its snapshot too: read again even if it fails now.
+            store.forgetRead(id)
             _messages.tryEmit(Message.Refused(playlist.name))
         }
         if (id == LIKED_SONGS) {
@@ -483,23 +489,50 @@ class SpotifyEdits(
         return Sent.GoOn
     }
 
-    /** A refused change once more by its songs alone (Jewelcase's `reapply_by_uri`): additions at the end, removals without places. */
-    private fun reapply(id: String, refused: List<Op>) {
-        val remote = runCatching { uriSlots(api.playlistItems(id)) }.getOrNull() ?: return
-        for (op in refused) {
-            runCatching {
-                when (op) {
-                    is Op.Add -> op.uris.filter {
-                        it !in remote
-                    }.takeIf { it.isNotEmpty() }?.let { api.addItems(id, it, null) }
+    /**
+     * The [refused] changes once more by their songs alone (Jewelcase's `apply_by_uri`). Each
+     * leaves the outbox once Spotify took or refused it again; no answer is thrown, as in [send].
+     */
+    private suspend fun reapply(id: String, refused: List<Pair<List<Long>, Op>>) {
+        val remote = try {
+            uriSlots(api.playlistItems(id))
+        } catch (e: SpotifyException.Status) {
+            // The playlist itself is refused: nothing more to try.
+            if (e.status >= 500) throw e
+            return log("$id: not applied again (${e.status} ${e.message})")
+        }
+        for ((ids, op) in refused) {
+            try {
+                applyBySong(id, op, remote)
+            } catch (e: SpotifyException.Status) {
+                if (e.status >= 500) throw AnswerLost(ids, op, e)
+                log("$id: refused again: $op (${e.status} ${e.message})")
+            } catch (e: SpotifyException) {
+                throw e
+            } catch (e: IOException) {
+                throw AnswerLost(ids, op, e)
+            }
+            store.deleteOps(ids)
+        }
+    }
 
-                    is Op.Remove -> if (op.uris.any { it in remote }) api.removeItems(id, op.uris, null)
+    /** [op] wherever its songs are in [remote]: additions at the end, the order as it is on Spotify. */
+    private fun applyBySong(id: String, op: Op, remote: List<String?>) {
+        when (op) {
+            is Op.Add -> op.uris.filter { it !in remote }.takeIf { it.isNotEmpty() }?.let { api.addItems(id, it, null) }
 
-                    is Op.Rename -> api.renamePlaylist(id, op.name)
+            // Every copy goes; those to keep come back, also when it was that which was refused.
+            is Op.Remove -> for (uri in op.uris.distinct()) {
+                val present = remote.count { it == uri }
+                val keep = op.restore.count { it.first == uri }
+                if (present > keep) api.removeItems(id, listOf(uri), null)
+                val left = if (present > keep) 0 else present
+                repeat(keep - left) { api.addItems(id, listOf(uri), null) }
+            }
 
-                    is Op.Move, is Op.Cover -> Unit
-                }
-            }.onFailure { log("$id: not applied again: $op ($it)") }
+            is Op.Rename -> api.renamePlaylist(id, op.name)
+
+            is Op.Move, is Op.Cover -> Unit
         }
     }
 
@@ -508,13 +541,14 @@ class SpotifyEdits(
         // New changes came meanwhile: they go next, and their read-back decides.
         if (store.ops(id).isNotEmpty()) return
         val playlist = store.playlist(id) ?: return
+        // Before the songs: a change in between then has another one, and is read next time.
+        val fresh = snapshot ?: runCatching { api.playlistSnapshot(id) }.getOrDefault(playlist.snapshotId)
         val entries = try {
             api.playlistItems(id)
         } catch (e: IOException) {
             log("$id: not read back ($e)")
             return
         }
-        val fresh = snapshot ?: runCatching { api.playlistSnapshot(id) }.getOrDefault(playlist.snapshotId)
         val mine = store.items(id).map { it.position to it.uri }
         val theirs = entries.filter { it.song != null }.map { it.position to it.song!!.uri }
         // Spotify's rows also when the songs are the same: they have the ISRC of one added here.

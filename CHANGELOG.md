@@ -24,6 +24,8 @@ The next scan of your music folder reads every file once more.
   from the Spotify shelves because of "Love Me" in your library.
 - Of several files of a song, Ogg Vorbis, WavPack and APE ones are played rather than an MP3.
 - The lyrics in WAV, AIFF and AAC files show in the player.
+- **A playlist change Spotify refuses at first** is no longer lost when the connection drops before
+  the second try, and removing one copy of a song no longer takes its other copies with it then.
 
 ## [1.5.1] — 2026-12-27
 
