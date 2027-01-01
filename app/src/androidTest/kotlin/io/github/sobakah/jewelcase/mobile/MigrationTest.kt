@@ -32,7 +32,7 @@ class MigrationTest {
             )
             db.execSQL("INSERT INTO queue_entry (position, kind, localTrackId, artists) VALUES (0, 'local', 7, '')")
         }
-        helper.runMigrationsAndValidate(DB18, 27, true).use { db ->
+        helper.runMigrationsAndValidate(DB18, 28, true).use { db ->
             fun row(sql: String) = db.query(sql).use { c ->
                 c.moveToFirst()
                 List(c.columnCount) { c.getString(it) }
@@ -68,8 +68,27 @@ class MigrationTest {
         }
     }
 
+    /** Files with several artists can't be told, so all are read again. */
+    @Test
+    fun version27To28ReadsEveryFileAgain() {
+        helper.createDatabase(DB28, 27).use { db ->
+            db.execSQL(
+                "INSERT INTO track (id, relativePath, documentUri, lastModified, size, added, albumArtists, genres, " +
+                    "mbAlbumArtistIds, compilation, hasLyrics, lyricsSynced, hasCover, durationMs, format) " +
+                    "VALUES (7, 'a.flac', 'u', 5, 6, 1, '', '', '', 0, 0, 0, 0, 1000, 'FLAC')"
+            )
+        }
+        helper.runMigrationsAndValidate(DB28, 28, true).use { db ->
+            db.query("SELECT id, lastModified, artists, readAgain FROM track").use {
+                it.moveToFirst()
+                assertEquals(listOf("7", "5", "", "1"), List(it.columnCount, it::getString))
+            }
+        }
+    }
+
     private companion object {
         const val DB18 = "migration-test-18"
         const val DB25 = "migration-test-25"
+        const val DB28 = "migration-test-28"
     }
 }

@@ -6,8 +6,15 @@ All notable changes to Jewelcase Mobile are documented here. The format follows
 
 ## [Unreleased]
 
+The next scan of your music folder reads every file once more.
+
 ### Fixed
 
+- **All artists of a song count** when its file lists them one by one, as some shops write them.
+  Only the first was read, so guests were missing from the song, the search and the statistics.
+  The same goes for release types, by which soundtracks are recognised.
+- Plain lyrics with headings such as "[Verse 1: Name]" are no longer called synced.
+- An empty picture in a file no longer hides the album folder's cover.
 - **Songs with brackets inside brackets** in the title, such as "(feat. A, (G)I-DLE & B)", find
   their file, and the statistics name their guests right.
 - **Two albums with a word in common** are no longer taken for one: a single "Love You" was hidden

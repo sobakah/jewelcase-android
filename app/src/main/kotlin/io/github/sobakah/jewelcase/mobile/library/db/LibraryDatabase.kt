@@ -55,7 +55,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         PlaySongFoundEntity::class,
         PlayArtistFoundEntity::class
     ],
-    version = 27,
+    version = 28,
     exportSchema = true,
     autoMigrations = [
         // From 18, the first release's (0.1.0): only the owner's debug builds had older ones.
@@ -78,7 +78,9 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         // 26: the queue's unshuffled order and its Next Up songs (new columns only).
         AutoMigration(from = 25, to = 26),
         // 27: the songs played lately, above the queue (a new table only).
-        AutoMigration(from = 26, to = 27)
+        AutoMigration(from = 26, to = 27),
+        // 28: a file's artists one by one (new columns), for which every file is read again.
+        AutoMigration(from = 27, to = 28, spec = LibraryDatabase.ReadFilesAgain::class)
     ]
 )
 @TypeConverters(Converters::class)
@@ -109,6 +111,16 @@ abstract class LibraryDatabase : RoomDatabase() {
                 "DELETE FROM spotify_artist WHERE followedPosition IS NULL " +
                     "AND id NOT IN (SELECT artistId FROM spotify_artist_release)"
             )
+        }
+    }
+
+    /**
+     * 27 → 28: of several artists, composers or release types only the first was read, and the
+     * database can't tell which files have more.
+     */
+    class ReadFilesAgain : AutoMigrationSpec {
+        override fun onPostMigrate(db: SupportSQLiteDatabase) {
+            db.execSQL("UPDATE track SET readAgain = 1")
         }
     }
 

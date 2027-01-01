@@ -12,7 +12,11 @@ use lofty::tag::{Accessor, ItemKey, Tag};
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct TrackTags {
     pub title: Option<String>,
+    /// As shown; several ARTIST values joined with commas.
     pub artist: Option<String>,
+    /// The names one by one where that's known: several ARTIST values, or
+    /// Spotify's list. Empty: `artist` is all there is.
+    pub artists: Vec<String>,
     pub album: Option<String>,
     pub album_artist: Option<String>,
     /// `ALBUMARTISTS` (Picard convention): the single names of a joint credit.
@@ -137,7 +141,8 @@ pub fn read_tags(
     Ok((tags, cover))
 }
 
-/// The embedded front cover (or the first picture) of a file.
+/// The embedded front cover (or the first picture) of a file; pictures
+/// without data don't count.
 pub fn read_front_cover(
     file: &mut File,
     hint: Option<FileType>,
@@ -165,11 +170,10 @@ fn read_tagged(
 }
 
 fn front_cover(tag: &Tag) -> Option<Vec<u8>> {
-    let pictures = tag.pictures();
-    pictures
-        .iter()
+    let pictures = || tag.pictures().iter().filter(|p| !p.data().is_empty());
+    pictures()
         .find(|p| p.pic_type() == PictureType::CoverFront)
-        .or_else(|| pictures.first())
+        .or_else(|| pictures().next())
         .map(|p| p.data().to_vec())
 }
 
@@ -190,7 +194,23 @@ fn fill_from_tag(tags: &mut TrackTags, tag: &Tag) {
     };
 
     tags.title = text(ItemKey::TrackTitle);
-    tags.artist = text(ItemKey::TrackArtist);
+    // Several values are several people (Picard, some shops), as a credit
+    // names them.
+    let people = |key: ItemKey| {
+        let mut names = texts(key);
+        let mut seen = std::collections::HashSet::new();
+        names.retain(|name| seen.insert(name.clone()));
+        names
+    };
+    let credit = |names: &[String]| (!names.is_empty()).then(|| names.join(", "));
+    let artists = people(ItemKey::TrackArtist);
+    tags.artist = credit(&artists);
+    // One value may be a credit itself ("A feat. B"): no list.
+    tags.artists = if artists.len() > 1 {
+        artists
+    } else {
+        Vec::new()
+    };
     tags.album = text(ItemKey::AlbumTitle);
     tags.album_artist = text(ItemKey::AlbumArtist);
     tags.album_artists = texts(ItemKey::AlbumArtists);
@@ -206,7 +226,7 @@ fn fill_from_tag(tags: &mut TrackTags, tag: &Tag) {
     .into_iter()
     .find_map(|key| text(key).as_deref().and_then(parse_year));
     tags.genres = texts(ItemKey::Genre);
-    tags.composer = text(ItemKey::Composer);
+    tags.composer = credit(&people(ItemKey::Composer));
     tags.mb_album_id = text(ItemKey::MusicBrainzReleaseId).and_then(|v| mbid(&v));
     tags.mb_release_group_id = text(ItemKey::MusicBrainzReleaseGroupId).and_then(|v| mbid(&v));
     tags.mb_track_id = text(ItemKey::MusicBrainzTrackId).and_then(|v| mbid(&v));
@@ -214,7 +234,8 @@ fn fill_from_tag(tags: &mut TrackTags, tag: &Tag) {
         .iter()
         .filter_map(|v| mbid(v))
         .collect();
-    tags.release_type = text(ItemKey::MusicBrainzReleaseType);
+    let types = texts(ItemKey::MusicBrainzReleaseType);
+    tags.release_type = (!types.is_empty()).then(|| types.join("; "));
     tags.compilation = text(ItemKey::FlagCompilation).is_some_and(|v| v == "1" || v == "true");
     tags.isrcs = texts(ItemKey::Isrc);
     if tags.isrcs.is_empty() {
@@ -386,8 +407,8 @@ fn parse_lyrics(text: &str) -> Option<Lyrics> {
     let lines: Vec<&str> = text
         .lines()
         .map(|line| {
-            let stripped = strip_lrc_tags(line);
-            synced |= stripped.len() != line.len();
+            let (stripped, timed) = strip_lrc_tags(line);
+            synced |= timed;
             stripped.trim()
         })
         .filter(|line| !line.is_empty())
@@ -399,15 +420,22 @@ fn parse_lyrics(text: &str) -> Option<Lyrics> {
     Some(Lyrics { synced, excerpt })
 }
 
-/// Removes leading `[mm:ss.xx]` / `[ar:…]` tags of an LRC line.
-fn strip_lrc_tags(mut line: &str) -> &str {
+/// Removes leading `[mm:ss.xx]` / `[ar:…]` tags of an LRC line, and says
+/// whether one was a time ("[Verse 1: RM]" isn't).
+fn strip_lrc_tags(mut line: &str) -> (&str, bool) {
+    let mut timed = false;
     while let Some(rest) = line.trim_start().strip_prefix('[') {
         match rest.split_once(']') {
-            Some((inner, after)) if inner.contains(':') => line = after,
+            Some((inner, after)) if inner.contains(':') => {
+                timed |= inner
+                    .chars()
+                    .all(|c| c.is_ascii_digit() || matches!(c, ':' | '.' | ' '));
+                line = after;
+            }
             _ => break,
         }
     }
-    line
+    (line, timed)
 }
 
 #[cfg(test)]
@@ -561,6 +589,40 @@ mod tests {
         flac
     }
 
+    #[test]
+    fn several_artists_and_release_types_are_all_kept() {
+        let dir = tempfile::TempDir::new().unwrap();
+        let path = dir.path().join("a.flac");
+        let comments = [
+            "ARTIST=A",
+            "ARTIST=B",
+            "ARTIST=A",
+            "COMPOSER=C",
+            "COMPOSER=D",
+            "RELEASETYPE=album",
+            "RELEASETYPE=soundtrack",
+        ];
+        std::fs::write(&path, flac_with_comments(&comments)).unwrap();
+        let (tags, _) = read_tags(&mut File::open(&path).unwrap(), None).unwrap();
+        assert_eq!(tags.artist.as_deref(), Some("A, B"));
+        assert_eq!(tags.artists, ["A", "B"]);
+        assert_eq!(tags.composer.as_deref(), Some("C, D"));
+        assert_eq!(tags.release_type.as_deref(), Some("album; soundtrack"));
+    }
+
+    #[test]
+    fn opus_under_other_ogg_names() {
+        let dir = tempfile::tempdir().unwrap();
+        for name in ["a.oga", "a.ogg"] {
+            let path = dir.path().join(name);
+            std::fs::write(&path, opus_with_comments(&["TITLE=Airbag"])).unwrap();
+            let (tags, _) = read_tags(&mut File::open(&path).unwrap(), None).unwrap();
+            assert_eq!(tags.format, "Opus", "{name}");
+            assert_eq!(tags.title.as_deref(), Some("Airbag"), "{name}");
+            read_front_cover(&mut File::open(&path).unwrap(), None).unwrap();
+        }
+    }
+
     /// A file that can't be read (here: opened only for writing, as the caller opens it) names
     /// the real cause, not only that it couldn't be parsed.
     #[test]
@@ -608,6 +670,18 @@ mod tests {
     }
 
     #[test]
+    fn an_empty_picture_is_no_cover() {
+        use lofty::picture::Picture;
+        let picture =
+            |data: &[u8], pic_type| Picture::unchecked(data.to_vec()).pic_type(pic_type).build();
+        let mut tag = Tag::new(lofty::tag::TagType::Id3v2);
+        tag.push_picture(picture(b"", PictureType::CoverFront));
+        assert_eq!(front_cover(&tag), None);
+        tag.push_picture(picture(b"back", PictureType::CoverBack));
+        assert_eq!(front_cover(&tag).as_deref(), Some(&b"back"[..]));
+    }
+
+    #[test]
     fn lyrics_excerpt() {
         let lrc = "[ar:BTS]\n[00:01.00]First line\n[00:03.50][00:40.00]Second line\n\nThird";
         assert_eq!(
@@ -619,6 +693,7 @@ mod tests {
         );
         let plain = "Hello\nWorld";
         assert!(!parse_lyrics(plain).unwrap().synced);
+        assert!(!parse_lyrics("[Verse 1: RM]\nHello").unwrap().synced);
         assert_eq!(parse_lyrics("[ar:x]\n\n"), None);
     }
 }

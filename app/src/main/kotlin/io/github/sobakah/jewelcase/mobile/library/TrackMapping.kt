@@ -23,6 +23,7 @@ fun trackEntity(document: AudioDocument, tags: Tags, id: Long, added: Long, cove
     coverKey = coverKey,
     title = tags.title,
     artist = tags.artist,
+    artists = tags.artists,
     album = tags.album,
     albumArtist = tags.albumArtist,
     albumArtists = tags.albumArtists,
@@ -62,6 +63,7 @@ fun TrackEntity.toGroupTrack() = GroupTrack(
     tags = Tags(
         title = title,
         artist = artist,
+        artists = artists,
         album = album,
         albumArtist = albumArtist,
         albumArtists = albumArtists,

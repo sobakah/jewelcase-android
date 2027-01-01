@@ -8,11 +8,11 @@ Which files here come from Jewelcase (`sobakah/jewelcase`), from which commit, a
 
 | File here | Jewelcase file | Commit | Checked |
 |---|---|---|---|
-| `src/library/tags.rs` | `core/src/library/tags.rs` | `5d5b2e18a013` |  |
+| `src/library/tags.rs` | `core/src/library/tags.rs` | `a5626de` |  |
 | `src/library/flac.rs` | `core/src/library/flac.rs` | `bccc5abd59b6` |  |
 | `src/library/titles.rs` | `core/src/library/titles.rs` | `f8ddc0e` |  |
 | `src/library/grouping.rs` | `core/src/library/grouping.rs` | `f69434b` |  |
-| `src/library/artists.rs` | `core/src/library/artists.rs` | `b8756b8` |  |
+| `src/library/artists.rs` | `core/src/library/artists.rs` | `a5626de` |  |
 | `src/matching.rs` | `core/src/matching.rs` | `f8ddc0e` |  |
 | `src/lyrics/mod.rs` | `lyrics/src/lib.rs` | `e8a3279` | `59a9492` |
 | `src/lyrics/lrc.rs` | `lyrics/src/lrc.rs` | `99252feb5d68` |  |
@@ -50,12 +50,13 @@ Kotlin code, and parts of `src/lib.rs`, that follow Jewelcase's Rust name its fi
   Every read seeks to the start first: the same file is read for its tags in the scan and
   for its cover when the cover loader shows it.
 - `read_file` (Jewelcase's, which reads the tags and `RELEASECOMMENT` in one go) probes the
-  open `File` with the hint instead of opening the path.
+  open `File` with the hint instead of opening the path. Jewelcase's `probe`, for names that
+  don't tell the type, isn't needed: the contents always decide here.
 - **Peaks and R128 gains** are read too (`replaygain_track_peak`, `replaygain_album_peak`,
   `r128_track`, `r128_album`, `parse_q78`): Jewelcase leaves them to GStreamer's `rgvolume`,
   which Android doesn't have. `lib.rs` applies Jewelcase's rule (`prefer_replaygain_tags` in
   `core/src/playback.rs`): ReplayGain tags win; R128 alone counts with +5 dB.
-- The test `every_isrc_of_a_file` opens the file for `read_tags` (`&mut File`, no hint).
+- The tests open the file for `read_tags` (`&mut File`, no hint).
 
 ### `src/library/flac.rs`
 

@@ -21,7 +21,9 @@ data class KnownFile(
     val added: Long,
     val coverKey: String?,
     val hasCover: Boolean,
-    val documentUri: String
+    val documentUri: String,
+    /** Read it although it's the same ([TrackEntity.readAgain]). */
+    val readAgain: Boolean = false
 )
 
 /**
@@ -83,7 +85,7 @@ interface LibraryDao :
     suspend fun forgetSongLanguage(song: String)
 
     @Query(
-        "SELECT id, relativePath, lastModified, size, added, coverKey, hasCover, documentUri FROM track"
+        "SELECT id, relativePath, lastModified, size, added, coverKey, hasCover, documentUri, readAgain FROM track"
     )
     suspend fun knownFiles(): List<KnownFile>
 

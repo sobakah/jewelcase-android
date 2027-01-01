@@ -21,9 +21,14 @@ class ScannerTest {
         albumArtist: String = "Artist",
         disc: Int = 1,
         number: Int = 1,
-        hasCover: Boolean = false
+        hasCover: Boolean = false,
+        artists: List<String> = emptyList()
     ) = Tags(
-        title = title, artist = albumArtist, album = album, albumArtist = albumArtist, albumArtists = emptyList(),
+        title = title,
+        artist = artists.joinToString(", ").ifEmpty {
+            albumArtist
+        },
+        artists = artists, album = album, albumArtist = albumArtist, albumArtists = emptyList(),
         albumArtistSort = null, disc = disc.toUInt(), number = number.toUInt(), year = 2024, genres = emptyList(),
         mbAlbumId = null, mbReleaseGroupId = null, mbAlbumArtistIds = emptyList(), releaseComment = null,
         releaseType = null, compilation = false, isrc = null, isrcs = emptyList(), barcode = null, gainTrackDb = null,
@@ -72,7 +77,8 @@ class ScannerTest {
                 it.added,
                 it.coverKey,
                 it.hasCover,
-                it.documentUri
+                it.documentUri,
+                it.readAgain
             )
         }
 
@@ -147,6 +153,27 @@ class ScannerTest {
         assertEquals("a, retagged", store.tracks.getValue(idOfA).title) // same row, same ID
         assertEquals(1000L, store.tracks.getValue(idOfA).added)
         assertEquals(1, store.albums.single().tracks.size)
+    }
+
+    /** After an update that reads more of a file: it's the same song, with its cover's thumbnail. */
+    @Test
+    fun filesMarkedAreReadOnceMore() {
+        val forgotten = mutableListOf<String>()
+        val scanner = Scanner(store, nowSeconds = { 1000 }, forgetCovers = { forgotten += it })
+        source.add("A/Album/01 a.flac", tags("a", hasCover = true))
+        source.add("A/Album/02 b.flac", tags("b", number = 2))
+        runBlocking { scanner.scan(source) }
+        val a = store.tracks.values.single { it.title == "a" }
+        store.tracks[a.id] = a.copy(readAgain = true, added = 7)
+        source.add("A/Album/01 a.flac", tags("a", hasCover = true, artists = listOf("Tyler, The Creator", "Artist")))
+        source.reads.clear()
+        assertEquals(1, runBlocking { scanner.scan(source) }.read)
+        assertEquals(listOf("A/Album/01 a.flac"), source.reads)
+        val now = store.tracks.getValue(a.id)
+        assertEquals(listOf("Tyler, The Creator", "Artist"), now.artists)
+        assertEquals(7L, now.added)
+        assertTrue(forgotten.isEmpty())
+        assertEquals(0, runBlocking { scanner.scan(source) }.read)
     }
 
     @Test

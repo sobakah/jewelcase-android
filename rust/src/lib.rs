@@ -30,6 +30,8 @@ uniffi::setup_scaffolding!();
 pub struct Tags {
     pub title: Option<String>,
     pub artist: Option<String>,
+    /// Several ARTIST values, one by one; empty: `artist` is all there is.
+    pub artists: Vec<String>,
     pub album: Option<String>,
     pub album_artist: Option<String>,
     /// `ALBUMARTISTS` (Picard): the single names of a joint credit.
@@ -699,6 +701,7 @@ fn from_track_tags(tags: TrackTags, has_cover: bool) -> Tags {
         has_cover,
         title: tags.title,
         artist: tags.artist,
+        artists: tags.artists,
         album: tags.album,
         album_artist: tags.album_artist,
         album_artists: tags.album_artists,
@@ -730,6 +733,7 @@ fn to_track_tags(tags: Tags) -> TrackTags {
     TrackTags {
         title: tags.title,
         artist: tags.artist,
+        artists: tags.artists,
         album: tags.album,
         album_artist: tags.album_artist,
         album_artists: tags.album_artists,

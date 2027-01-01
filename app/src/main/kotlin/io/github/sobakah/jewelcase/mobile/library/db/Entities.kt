@@ -22,6 +22,8 @@ data class TrackEntity(
     val coverKey: String?,
     val title: String?,
     val artist: String?,
+    /** Several ARTIST values, one by one; empty: [artist] is all there is (version 28). */
+    @ColumnInfo(defaultValue = "") val artists: List<String> = emptyList(),
     val album: String?,
     val albumArtist: String?,
     val albumArtists: List<String>,
@@ -53,7 +55,9 @@ data class TrackEntity(
     val bitrate: Int?,
     val sampleRate: Int?,
     val bitDepth: Int?,
-    val channels: Int?
+    val channels: Int?,
+    /** To be read at the next scan although the file is the same: an update reads more of it (version 28). */
+    @ColumnInfo(defaultValue = "0") val readAgain: Boolean = false
 )
 
 /** An album, derived from its tracks by Jewelcase's rules (Rust `group_albums`). */

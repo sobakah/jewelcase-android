@@ -6,6 +6,7 @@ import io.github.sobakah.jewelcase.mobile.core.TagException
 import io.github.sobakah.jewelcase.mobile.core.Tags
 import io.github.sobakah.jewelcase.mobile.core.albumFolder
 import io.github.sobakah.jewelcase.mobile.core.buildLibrary
+import io.github.sobakah.jewelcase.mobile.library.db.KnownFile
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -30,8 +31,8 @@ data class ScanResult(
 
 /**
  * The library scan (DESIGN.md §4.2): walks the folder, reads only new and changed files
- * (path, modification time, size), removes gone ones, gives every file its cover, and groups
- * the albums again when anything changed.
+ * (path, modification time, size) and those marked to read again, removes gone ones, gives
+ * every file its cover, and groups the albums again when anything changed.
  */
 class Scanner(
     private val store: LibraryStore,
@@ -53,10 +54,9 @@ class Scanner(
         val listed = clock()
         val known = store.knownFiles().associateBy { it.relativePath }
 
-        val changed = listing.audio.filter { doc ->
-            val k = known[doc.relativePath]
-            k == null || k.lastModified != doc.lastModified || k.size != doc.size || k.documentUri != doc.uri
-        }
+        val changed = listing.audio.filter { known[it.relativePath]?.isOf(it) != true }
+        // The same files, of which an update reads more; their covers stay.
+        val toRead = changed + (listing.audio - changed.toSet()).filter { known[it.relativePath]?.readAgain == true }
         val foundPaths = listing.audio.mapTo(HashSet()) { it.relativePath }
         val gone = known.values.filter { it.relativePath !in foundPaths }
         val removed = gone.map { it.id }
@@ -69,7 +69,7 @@ class Scanner(
         val unreadable = mutableListOf<String>()
         val permits = Semaphore(parallelism)
         val read: List<Pair<AudioDocument, Tags>> = coroutineScope {
-            changed.map { doc ->
+            toRead.map { doc ->
                 async {
                     permits.withPermit {
                         val tags = try {
@@ -84,7 +84,7 @@ class Scanner(
                             synchronized(unreadable) { unreadable += "${doc.relativePath}: $e" }
                             null
                         }
-                        progress(done.incrementAndGet(), changed.size)
+                        progress(done.incrementAndGet(), toRead.size)
                         tags?.let { doc to it }
                     }
                 }
@@ -134,6 +134,9 @@ class Scanner(
             readMillis = (readDone - listed) / 1_000_000
         )
     }
+
+    private fun KnownFile.isOf(document: AudioDocument) =
+        lastModified == document.lastModified && size == document.size && documentUri == document.uri
 
     /** An embedded picture wins; else cover/folder/front in the album folder (Jewelcase's order). */
     private fun coverKey(uri: String, relativePath: String, hasCover: Boolean, covers: FolderCovers): String? =
